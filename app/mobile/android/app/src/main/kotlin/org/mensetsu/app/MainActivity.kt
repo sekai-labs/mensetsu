@@ -2,16 +2,21 @@ package org.mensetsu.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import org.mensetsu.app.core.navigation.AppRoutes
+import org.mensetsu.app.core.network.NetworkManager
+import org.mensetsu.app.core.theme.AppShapes
+import org.mensetsu.app.core.theme.AppTypography
 import org.mensetsu.app.core.theme.DarkColorScheme
 import org.mensetsu.app.core.theme.LightColorScheme
-import org.mensetsu.app.core.theme.AppTypography
 import org.mensetsu.app.features.auth.AuthScreen
 import org.mensetsu.app.features.settings.LlmSettingsScreen
 import org.mensetsu.app.features.settings.ServerSetupScreen
@@ -29,7 +34,8 @@ class MainActivity : ComponentActivity() {
             val isDark = isSystemInDarkTheme()
             MaterialTheme(
                 colorScheme = if (isDark) DarkColorScheme else LightColorScheme,
-                typography = AppTypography
+                typography = AppTypography,
+                shapes = AppShapes
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -42,80 +48,133 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-sealed class Screen {
-    data object ServerSetup : Screen()
-    data object Auth : Screen()
-    data object WorkspaceList : Screen()
-    data class WorkspaceDetail(val workspaceId: String) : Screen()
-    data object Settings : Screen()
+private fun initialRoute(networkManager: NetworkManager): String {
+    return when {
+        !networkManager.isEndpointConfigured() -> AppRoutes.SERVER_SETUP
+        networkManager.getAccessToken() == null && networkManager.getRefreshToken() == null -> AppRoutes.AUTH
+        else -> AppRoutes.WORKSPACE_LIST
+    }
 }
 
 @Composable
-fun AppNavigation(networkManager: org.mensetsu.app.core.network.NetworkManager) {
-    var currentScreen by remember {
-        mutableStateOf<Screen>(
-            if (!networkManager.isEndpointConfigured()) {
-                Screen.ServerSetup
-            } else if (networkManager.getAccessToken() != null || networkManager.getRefreshToken() != null) {
-                Screen.WorkspaceList
-            } else {
-                Screen.Auth
-            }
-        )
+fun AppNavigation(networkManager: NetworkManager) {
+    var route by rememberSaveable { mutableStateOf(initialRoute(networkManager)) }
+    var authNotice by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // Re-derive the destination from persisted state so a restored detail or
+    // settings route can never sit in front of a signed-out or unconfigured
+    // session (for example after the server URL was removed).
+    val resolvedRoute = when {
+        !networkManager.isEndpointConfigured() -> AppRoutes.SERVER_SETUP
+        networkManager.getAccessToken() == null && networkManager.getRefreshToken() == null -> AppRoutes.AUTH
+        else -> route
+    }
+    val detailWorkspaceId = AppRoutes.workspaceId(resolvedRoute)
+    val destination =
+        if (AppRoutes.isWorkspaceDetail(resolvedRoute) && detailWorkspaceId == null) {
+            AppRoutes.WORKSPACE_LIST
+        } else {
+            resolvedRoute
+        }
+
+    BackHandler(
+        enabled = destination == AppRoutes.SETTINGS || AppRoutes.isWorkspaceDetail(destination)
+    ) {
+        route = AppRoutes.WORKSPACE_LIST
     }
 
-    when (val screen = currentScreen) {
-        is Screen.ServerSetup -> {
+    // Reached from the sign-in screen's server control, not first launch.
+    BackHandler(
+        enabled = destination == AppRoutes.SERVER_SETUP &&
+            networkManager.isEndpointConfigured()
+    ) {
+        route = AppRoutes.AUTH
+    }
+
+    fun sessionExpired() {
+        networkManager.clearSession()
+        authNotice = "Your session expired. Sign in again."
+        route = AppRoutes.AUTH
+    }
+
+    when {
+        destination == AppRoutes.SERVER_SETUP -> {
             ServerSetupScreen(
                 networkManager = networkManager,
                 onEndpointSaved = {
-                    currentScreen = Screen.Auth
+                    authNotice = null
+                    route = AppRoutes.AUTH
                 }
             )
         }
-        is Screen.Auth -> {
+        destination == AppRoutes.AUTH -> {
             AuthScreen(
                 networkManager = networkManager,
+                initialError = authNotice,
                 onAuthSuccess = {
-                    currentScreen = Screen.WorkspaceList
+                    authNotice = null
+                    route = AppRoutes.WORKSPACE_LIST
                 },
                 onChangeServer = {
-                    currentScreen = Screen.ServerSetup
+                    route = AppRoutes.SERVER_SETUP
                 }
             )
         }
-        is Screen.WorkspaceList -> {
+        destination == AppRoutes.WORKSPACE_LIST -> {
             WorkspaceListScreen(
                 networkManager = networkManager,
                 onNavigateToDetail = { id ->
-                    currentScreen = Screen.WorkspaceDetail(id)
+                    route = AppRoutes.workspaceDetail(id)
                 },
                 onNavigateToSettings = {
-                    currentScreen = Screen.Settings
+                    route = AppRoutes.SETTINGS
                 },
                 onLogout = {
-                    currentScreen = Screen.Auth
-                }
+                    authNotice = null
+                    route = AppRoutes.AUTH
+                },
+                onSessionExpired = ::sessionExpired
             )
         }
-        is Screen.WorkspaceDetail -> {
-            WorkspaceDetailScreen(
-                workspaceId = screen.workspaceId,
-                networkManager = networkManager,
-                onBack = {
-                    currentScreen = Screen.WorkspaceList
-                }
-            )
-        }
-        is Screen.Settings -> {
+        destination == AppRoutes.SETTINGS -> {
             LlmSettingsScreen(
                 networkManager = networkManager,
                 onBack = {
-                    currentScreen = Screen.WorkspaceList
+                    route = AppRoutes.WORKSPACE_LIST
                 },
                 onEndpointChanged = {
-                    currentScreen = Screen.Auth
-                }
+                    authNotice = null
+                    route = AppRoutes.AUTH
+                },
+                onSessionExpired = ::sessionExpired
+            )
+        }
+        AppRoutes.isWorkspaceDetail(destination) -> {
+            if (detailWorkspaceId != null) {
+                WorkspaceDetailScreen(
+                    workspaceId = detailWorkspaceId,
+                    networkManager = networkManager,
+                    onBack = {
+                        route = AppRoutes.WORKSPACE_LIST
+                    },
+                    onSessionExpired = ::sessionExpired
+                )
+            }
+        }
+        else -> {
+            WorkspaceListScreen(
+                networkManager = networkManager,
+                onNavigateToDetail = { id ->
+                    route = AppRoutes.workspaceDetail(id)
+                },
+                onNavigateToSettings = {
+                    route = AppRoutes.SETTINGS
+                },
+                onLogout = {
+                    authNotice = null
+                    route = AppRoutes.AUTH
+                },
+                onSessionExpired = ::sessionExpired
             )
         }
     }

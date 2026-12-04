@@ -12,45 +12,126 @@ interface Props {
 
 const props = defineProps<Props>()
 
+/**
+ * Human-readable label for the node, derived from its skill data by the
+ * interview utilities.
+ */
 const label = computed(() => getSkillNodeLabel(props.data))
+/**
+ * Status category (e.g. mastered / gap) used to style the node, derived from
+ * the node's skill data.
+ */
 const statusCategory = computed(() => getSkillNodeStatusCategory(props.data))
 </script>
 
 <template>
   <div
-    class="px-3.5 py-2.5 rounded-lg border shadow-sm transition-all text-xs font-mono select-none min-w-[200px] max-w-[260px] cursor-pointer"
-    :class="[
-      statusCategory === 'matched'
-        ? 'bg-emerald-50/90 dark:bg-emerald-950/80 border-emerald-300 dark:border-emerald-700 text-emerald-950 dark:text-emerald-100 hover:border-emerald-500'
-        : (statusCategory === 'in_progress'
-          ? 'bg-sky-50/90 dark:bg-sky-950/80 border-sky-300 dark:border-sky-700 text-sky-950 dark:text-sky-100 hover:border-sky-500'
-          : 'bg-amber-50/90 dark:bg-amber-950/80 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-100 hover:border-amber-500'),
-      selected ? 'ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-slate-900 shadow-md' : '',
-    ]"
+    class="kg-node"
+    :data-state="statusCategory"
+    :class="{ 'is-selected': selected }"
   >
-    <Handle type="target" :position="Position.Top" class="!bg-indigo-500 !w-2 !h-2" />
+    <Handle type="target" :position="Position.Top" class="kg-handle" />
 
-    <div class="flex items-center justify-between gap-2 mb-1.5">
-      <span class="font-bold truncate text-[11px] leading-tight" :title="label">
-        {{ label }}
-      </span>
-      <span
-        class="text-[9px] uppercase px-1.5 py-0.2 rounded font-bold shrink-0"
-        :class="{
-          'bg-emerald-200/80 dark:bg-emerald-900/80 text-emerald-800 dark:text-emerald-200': statusCategory === 'matched',
-          'bg-sky-200/80 dark:bg-sky-900/80 text-sky-800 dark:text-sky-200': statusCategory === 'in_progress',
-          'bg-amber-200/80 dark:bg-amber-900/80 text-amber-800 dark:text-amber-200': statusCategory === 'gap',
-        }"
-      >
+    <div class="kg-node-head">
+      <span class="kg-node-label" :title="label">{{ label }}</span>
+      <span class="kg-node-badge">
         {{ statusCategory === 'matched' ? 'MATCH' : (statusCategory === 'in_progress' ? 'PROGRESS' : 'GAP') }}
       </span>
     </div>
 
-    <div class="flex items-center justify-between text-[10px] opacity-75 pt-1 border-t border-current/15">
-      <span class="capitalize truncate max-w-[110px]">{{ (props.data.category || 'general').replace(/_/g, ' ') }}</span>
-      <span class="capitalize text-[9px] shrink-0">{{ props.data.importance || 'core' }}</span>
+    <div class="kg-node-meta">
+      <span class="kg-node-cat">{{ (props.data.category || 'general').replace(/_/g, ' ') }}</span>
+      <span class="kg-node-imp">{{ props.data.importance || 'core' }}</span>
     </div>
 
-    <Handle type="source" :position="Position.Bottom" class="!bg-indigo-500 !w-2 !h-2" />
+    <Handle type="source" :position="Position.Bottom" class="kg-handle" />
   </div>
 </template>
+
+<style scoped>
+.kg-node {
+  min-width: 12.5rem;
+  max-width: 16.5rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 3px;
+  border: 1px solid var(--border-strong, #363e4d);
+  background: var(--bg-panel, #14171c);
+  color: var(--ink-primary, #e6edf3);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.72rem;
+  user-select: none;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.kg-node[data-state="matched"] { border-color: var(--accent-teal-border, rgba(45, 212, 191, 0.38)); }
+.kg-node[data-state="in_progress"] { border-color: var(--accent-amber-border, rgba(251, 191, 36, 0.4)); }
+.kg-node[data-state="gap"] { border-color: var(--accent-coral-border, rgba(248, 113, 113, 0.42)); }
+
+.kg-node:hover { background: var(--bg-elevated, #1b1f26); }
+.kg-node.is-selected {
+  outline: 2px solid var(--accent-teal, #2dd4bf);
+  outline-offset: 2px;
+}
+
+.kg-node-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.kg-node-label {
+  font-weight: 700;
+  font-size: 0.74rem;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kg-node-badge {
+  flex: none;
+  padding: 0.1rem 0.32rem;
+  border-radius: 2px;
+  font-size: 0.58rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.kg-node[data-state="matched"] .kg-node-badge {
+  background: var(--accent-teal-dim);
+  color: var(--accent-teal);
+}
+.kg-node[data-state="in_progress"] .kg-node-badge {
+  background: var(--accent-amber-dim);
+  color: var(--accent-amber);
+}
+.kg-node[data-state="gap"] .kg-node-badge {
+  background: var(--accent-coral-dim);
+  color: var(--accent-coral);
+}
+
+.kg-node-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--border-hairline, #252a34);
+  font-size: 0.62rem;
+  color: var(--ink-muted, #8b949e);
+  text-transform: capitalize;
+}
+
+.kg-node-cat { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kg-node-imp { flex: none; }
+
+.kg-handle {
+  width: 0.45rem !important;
+  height: 0.45rem !important;
+  background: var(--accent-teal, #2dd4bf) !important;
+  border: 1px solid var(--bg-canvas, #111217) !important;
+}
+</style>

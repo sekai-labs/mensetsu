@@ -5,6 +5,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 def utc_now() -> datetime:
+    """Return the current time as a timezone-aware UTC datetime.
+
+    Used as the default timestamp factory for contract models so all emitted
+    timestamps are UTC regardless of host timezone.
+
+    Returns:
+        A ``datetime`` with ``timezone.utc`` set.
+    """
     return datetime.now(timezone.utc)
 
 
@@ -37,6 +45,7 @@ ArtifactType = Literal[
     "validation_result",
     "routing_decision",
 ]
+ArtifactReviewStatus = Literal["pending", "approved", "rejected", "superseded"]
 
 
 class WorkflowProgress(BaseModel):
@@ -82,6 +91,8 @@ class WorkflowRun(BaseModel):
     status: RunStatus
     current_phase: str = "initialization"
     plan_revision: int = 1
+    final_revision_target: str | None = None
+    final_revisions_used: int = 0
     progress: WorkflowProgress = Field(default_factory=WorkflowProgress)
     last_seq: int = 0
     started_at: datetime | None = None
@@ -107,6 +118,7 @@ class WorkflowTask(BaseModel):
     attempt: int = 1
     required: bool = True
     added_in_revision: int = 1
+    superseded_in_revision: int | None = None
     execution_ids: list[str] = Field(default_factory=list)
     input_data: dict[str, Any] = Field(default_factory=dict)
     output_data: dict[str, Any] = Field(default_factory=dict)
@@ -240,6 +252,7 @@ class Artifact(BaseModel):
     source_links: list[SourceLink] = Field(default_factory=list)
     evidence: EvidenceProvenance | None = None
     content: dict[str, Any] | str = Field(default_factory=dict)
+    review_status: ArtifactReviewStatus = "approved"
     created_at: datetime = Field(default_factory=utc_now)
 
 
@@ -271,6 +284,7 @@ class TaskGraphNodeData(BaseModel):
     task_type: str
     required: bool
     added_in_revision: int
+    superseded_in_revision: int | None = None
     execution_ids: list[str] = Field(default_factory=list)
     group: str = "default"
 
@@ -371,6 +385,23 @@ class ToolInvocationsPageResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     items: list[ToolInvocation]
+    next_cursor: str | None = None
+
+class AgentExecutionsPageResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    items: list[AgentExecution]
+    next_cursor: str | None = None
+
+
+class DelegationsPageResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    items: list[Delegation]
+    next_cursor: str | None = None
+
+
+class ArtifactsPageResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    items: list[Artifact]
     next_cursor: str | None = None
 
 
@@ -644,6 +675,36 @@ class WorkerRecoveredPayload(BaseModel):
     resumed_tasks_count: int
 
 
+class AdvisorReviewedPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    execution_id: str
+    agent_id: str
+    verdict: Literal["approve", "revise", "block"]
+    issue: Literal[
+        "none",
+        "off_objective",
+        "unsupported_claim",
+        "incomplete",
+        "unsafe_method",
+        "output_mismatch",
+    ]
+    target_stage: Literal[
+        "research", "job", "synthesis", "curriculum", "questions", "plan"
+    ] | None = None
+    reason: str
+
+
+class AdvisorReplanRequestedPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    execution_id: str
+    agent_id: str
+    target_stage: Literal[
+        "research", "job", "synthesis", "curriculum", "questions", "plan"
+    ]
+    attempt: int
+    reason: str
+
+
 EventPayload = Union[
     WorkflowCreatedPayload,
     WorkflowStartedPayload,
@@ -680,8 +741,11 @@ EventPayload = Union[
     CheckpointCreatedPayload,
     ExecutionResumedPayload,
     WorkerRecoveredPayload,
-]
+    AdvisorReviewedPayload,
+    AdvisorReplanRequestedPayload,
 
+
+]
 
 class BaseExecutionEvent(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -803,6 +867,16 @@ class AgentFailedEvent(BaseExecutionEvent):
     payload: AgentFailedPayload
 
 
+class AdvisorReviewedEvent(BaseExecutionEvent):
+    type: Literal["advisor.reviewed"] = "advisor.reviewed"
+    payload: AdvisorReviewedPayload
+
+
+class AdvisorReplanRequestedEvent(BaseExecutionEvent):
+    type: Literal["advisor.replan_requested"] = "advisor.replan_requested"
+    payload: AdvisorReplanRequestedPayload
+
+
 class DelegationRequestedEvent(BaseExecutionEvent):
     type: Literal["delegation.requested"] = "delegation.requested"
     payload: DelegationRequestedPayload
@@ -910,6 +984,8 @@ ExecutionEvent = Annotated[
         CheckpointCreatedEvent,
         ExecutionResumedEvent,
         WorkerRecoveredEvent,
+        AdvisorReviewedEvent,
+        AdvisorReplanRequestedEvent,
     ],
     Field(discriminator="type"),
 ]

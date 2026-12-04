@@ -20,6 +20,11 @@ pub struct ParsedSseFrame {
 }
 
 impl ParsedSseFrame {
+    /// Converts this parsed frame into an Axum SSE [`Event`], carrying id, event, data, and retry.
+    ///
+    /// # Returns
+    /// An Axum event with any present id, event name, and retry duration attached; always includes
+    /// the frame's data payload.
     pub fn into_axum_event(self) -> Event {
         let mut ev = Event::default().data(self.data);
         if let Some(id) = self.id {
@@ -36,10 +41,25 @@ impl ParsedSseFrame {
 }
 
 impl SseParser {
+    /// Creates an empty parser ready to accept SSE bytes.
+    ///
+    /// # Returns
+    /// A parser with no buffered bytes and no in-progress fields.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Feeds a chunk of raw SSE bytes and returns every frame completed by it.
+    ///
+    /// Partial lines are retained until a terminator arrives, so chunks may split anywhere,
+    /// including mid-UTF-8 sequence. A blank line dispatches the accumulated frame; comment lines
+    /// (starting with `:`) are ignored, and an empty frame is not emitted.
+    ///
+    /// # Arguments
+    /// * `chunk` - Raw bytes received from the upstream event stream.
+    ///
+    /// # Returns
+    /// Frames completed by this chunk, in order; may be empty.
     pub fn feed(&mut self, chunk: &[u8]) -> Vec<ParsedSseFrame> {
         self.buffer.extend_from_slice(chunk);
         let mut frames = Vec::new();
@@ -66,6 +86,14 @@ impl SseParser {
         frames
     }
 
+    /// Extracts the next complete line from the internal buffer, consuming its terminator.
+    ///
+    /// Handles LF and CRLF endings. A lone trailing CR is retained because the following LF may
+    /// still arrive in a later chunk.
+    ///
+    /// # Returns
+    /// The line without its terminator (lossily UTF-8 decoded), or `None` when no complete line is
+    /// buffered.
     fn next_line(&mut self) -> Option<String> {
         let buf = &self.buffer;
         let len = buf.len();
@@ -98,6 +126,13 @@ impl SseParser {
         None
     }
 
+    /// Interprets one SSE field line (`data`, `event`, `id`, or `retry`) and accumulates its value.
+    ///
+    /// Unknown fields are ignored, `id` values containing NUL are dropped per the SSE spec, and a
+    /// non-numeric `retry` is ignored. Data lines are collected in order for later joining.
+    ///
+    /// # Arguments
+    /// * `line` - Field line without its line terminator.
     fn process_field(&mut self, line: &str) {
         let (field, value) = match line.find(':') {
             Some(colon_idx) => {
@@ -139,6 +174,7 @@ impl SseParser {
 mod tests {
     use super::*;
 
+    /// Verifies that LF-terminated SSE input parses into one frame with id, event, and data.
     #[test]
     fn test_single_frame_lf() {
         let mut parser = SseParser::new();
@@ -151,6 +187,7 @@ mod tests {
         assert_eq!(f.data, "{\"seq\":1}");
     }
 
+    /// Verifies that CRLF-terminated SSE input parses into one frame with id, event, and data.
     #[test]
     fn test_single_frame_crlf() {
         let mut parser = SseParser::new();
@@ -163,6 +200,7 @@ mod tests {
         assert_eq!(f.data, "{\"done\":true}");
     }
 
+    /// Feeds input one byte at a time to prove buffering works across arbitrary chunk boundaries.
     #[test]
     fn test_chunk_boundary_split_every_byte() {
         let mut parser = SseParser::new();
@@ -178,6 +216,7 @@ mod tests {
         assert_eq!(f.data, "{\"msg\":\"hello world\"}");
     }
 
+    /// Verifies multiple `data` lines are joined with newlines in a single frame.
     #[test]
     fn test_multiline_data() {
         let mut parser = SseParser::new();
@@ -189,6 +228,7 @@ mod tests {
         assert_eq!(f.data, "line 1\nline 2\nline 3");
     }
 
+    /// Verifies each frame carries only its own id, and an id does not leak into later frames.
     #[test]
     fn test_id_preservation_and_reset() {
         let mut parser = SseParser::new();
@@ -203,6 +243,7 @@ mod tests {
         assert_eq!(frames[2].data, "third");
     }
 
+    /// Verifies comment lines are skipped and a `retry` field is captured as a duration.
     #[test]
     fn test_comments_and_retry() {
         let mut parser = SseParser::new();
@@ -214,6 +255,7 @@ mod tests {
         assert_eq!(frames[0].data, "test");
     }
 
+    /// Smoke-tests conversion of a parsed frame into an Axum event.
     #[test]
     fn test_into_axum_event() {
         let frame = ParsedSseFrame {

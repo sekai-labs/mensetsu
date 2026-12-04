@@ -11,6 +11,14 @@ pub struct WorkflowService {
 }
 
 impl WorkflowService {
+    /// Creates a workflow service backed by the given run and workspace repositories.
+    ///
+    /// # Arguments
+    /// * `workflow_repo` - Repository used to look up workflow runs and their workspace.
+    /// * `workspace_repo` - Repository used to verify workspace ownership.
+    ///
+    /// # Returns
+    /// A service holding both repositories for authorization and listing operations.
     pub fn new(
         workflow_repo: Arc<dyn WorkflowRunRepository>,
         workspace_repo: Arc<dyn WorkspaceRepository>,
@@ -21,6 +29,21 @@ impl WorkflowService {
         }
     }
 
+    /// Verifies that a workflow run exists and belongs to a workspace owned by the user.
+    ///
+    /// Resolution goes run → workspace → owner. A missing run, missing workspace, or
+    /// non-owning user all surface as `NotFound` so callers cannot probe run IDs.
+    ///
+    /// # Arguments
+    /// * `run_id` - Workflow run being authorized.
+    /// * `user_id` - User requesting access; must equal the workspace owner.
+    ///
+    /// # Returns
+    /// The resolved [`RunOwnership`] linking run, workspace, and user.
+    ///
+    /// # Errors
+    /// Returns `NotFound` when the run or its workspace does not exist, or when the
+    /// workspace is owned by a different user. Propagates repository errors.
     pub async fn authorize_run(
         &self,
         run_id: &WorkflowRunId,
@@ -47,6 +70,25 @@ impl WorkflowService {
         Ok(RunOwnership::new(run_id.clone(), ws_id, user_id.clone()))
     }
 
+    /// Lists workflow run IDs owned by a user, optionally filtered by workspace, status, or type.
+    ///
+    /// When a workspace filter is supplied, ownership of that workspace is checked first
+    /// so an unauthorized caller cannot enumerate runs by guessing workspace IDs.
+    ///
+    /// # Arguments
+    /// * `user_id` - Owner whose runs are listed.
+    /// * `workspace_id` - Optional workspace filter; must be owned by `user_id`.
+    /// * `status` - Optional run status filter.
+    /// * `run_type` - Optional run type filter.
+    /// * `limit` - Maximum number of run IDs to return (page size).
+    /// * `cursor` - Opaque pagination cursor from a previous call.
+    ///
+    /// # Returns
+    /// A page of run IDs plus the cursor for the next page, or `None` when exhausted.
+    ///
+    /// # Errors
+    /// Returns `Forbidden` when the workspace is not owned by the user, `NotFound`
+    /// when it does not exist, and propagates repository/cursor errors.
     pub async fn list_user_run_ids(
         &self,
         user_id: &UserId,

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { WorkspaceResponse, MatchAnalysisResponse } from '../features/interviews/models/interview.model'
+import { buildRoleFitLedgerRows } from '../features/interviews/utils/interview.util'
 
 describe('Web Domain Contracts and Calculations', () => {
   it('correctly models workspace response state', () => {
@@ -39,4 +40,21 @@ describe('Web Domain Contracts and Calculations', () => {
     expect(match.strengths.length).toBe(1)
     expect(match.gaps.length).toBe(1)
   })
+
+  it('keeps role requirements, candidate proof, and recommended focus separate in the ledger', () => {
+    const match: MatchAnalysisResponse = {
+      workspace_id: 'ws_ledger',
+      overall_match_ratio: 0.5,
+      strengths: [{ skill: 'Rust', evidence_quote: 'Built Rust services', relevance: 'Required: production Rust experience' }],
+      gaps: [{ skill: 'Temporal', requirement_quote: 'Required: durable workflow experience', importance: 'required', recommended_focus: 'Study workflow replay and idempotency' }],
+      risks: [],
+      wording_improvements: [],
+    }
+    const rows = buildRoleFitLedgerRows(match)
+    expect(rows).toEqual([
+      { id: 'match-0', label: 'Rust', state: 'supported', requirement: 'Required: production Rust experience', candidateEvidence: 'Built Rust services', assessment: null },
+      { id: 'gap-0', label: 'Temporal', state: 'gap', requirement: 'Required: durable workflow experience', candidateEvidence: null, assessment: 'Study workflow replay and idempotency' },
+    ])
+  })
+
 })

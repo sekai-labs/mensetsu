@@ -10,7 +10,6 @@ allowed_tools:
   - delegate_task
 delegation_permissions:
   - technical-research
-max_budget: 1.0
 tool_calls_budget: 40
 model_calls_budget: 40
 wall_time_seconds: 480

@@ -18,6 +18,20 @@ pub struct AuthenticatedUser {
 impl FromRequestParts<AppState> for AuthenticatedUser {
     type Rejection = AppError;
 
+    /// Extracts and validates the caller's access token from either the `Authorization: Bearer`
+    /// header or the `mensetsu_access` cookie, then proves the backing session is active and owned
+    /// by the token's subject.
+    ///
+    /// # Arguments
+    /// * `parts` - Request parts inspected for the bearer header or cookie.
+    /// * `state` - Application state providing the token verifier and session repository.
+    ///
+    /// # Returns
+    /// The authenticated user and session identifiers for downstream handlers.
+    ///
+    /// # Errors
+    /// Returns `Unauthorized` when no token is present, the token fails verification, the session
+    /// is missing/inactive, or the session user does not match the token subject.
     async fn from_request_parts(
         parts: &mut Parts,
         state: &AppState,

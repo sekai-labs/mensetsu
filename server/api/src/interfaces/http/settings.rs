@@ -125,6 +125,20 @@ pub struct UpdateCandidateProfileRequestDto {
     pub target_locations: Vec<String>,
 }
 
+/// Validates the candidate profile update payload before persistence.
+///
+/// Enforces non-blank optional fields, phone format and length limits, HTTPS-only
+/// profile URLs without embedded credentials, and bounded, case-insensitively unique
+/// keyword/location arrays with no required/excluded overlap.
+///
+/// # Arguments
+/// * `payload` - Candidate profile update supplied by the authenticated user.
+///
+/// # Returns
+/// `Ok(())` when all fields satisfy the documented constraints.
+///
+/// # Errors
+/// Returns [`AppError::Validation`] describing the first violated constraint.
 fn validate_candidate_profile(payload: &UpdateCandidateProfileRequestDto) -> Result<()> {
     for value in [
         &payload.phone,
@@ -220,6 +234,10 @@ fn validate_candidate_profile(payload: &UpdateCandidateProfileRequestDto) -> Res
 mod candidate_profile_validation_tests {
     use super::*;
 
+    /// Builds a valid candidate profile fixture used by the validation tests.
+    ///
+    /// # Returns
+    /// A fully populated request DTO that passes [`validate_candidate_profile`].
     fn profile() -> UpdateCandidateProfileRequestDto {
         UpdateCandidateProfileRequestDto {
             phone: Some("+1 (555) 123-4567".into()),
@@ -235,6 +253,8 @@ mod candidate_profile_validation_tests {
     }
 
     #[test]
+    /// Checks that a valid profile passes validation while each malformed variant is
+    /// rejected (short phone, oversized role, non-HTTPS URL, duplicate/overlapping keywords).
     fn candidate_profile_accepts_valid_data_and_rejects_invalid_constraints() {
         assert!(validate_candidate_profile(&profile()).is_ok());
         let mut invalid = profile();
@@ -268,6 +288,14 @@ struct StoredCandidateProfile {
     target_locations: Vec<String>,
 }
 
+/// Builds the settings and candidate-profile router with all user-scoped endpoints mounted.
+///
+/// # Arguments
+/// * `state` - Application state shared by the handlers.
+///
+/// # Returns
+/// A [`Router`] with the settings/profile, candidate-profile, LLM config, BYOK provider,
+/// routing, and model-discovery routes attached and state applied.
 pub fn settings_routes(state: AppState) -> Router {
     Router::new()
         .route("/api/v1/settings/profile", get(get_profile))
@@ -306,6 +334,17 @@ pub fn settings_routes(state: AppState) -> Router {
         .with_state(state)
 }
 
+/// Produces a human-readable masked form of an API key for display.
+///
+/// Keeps at most the last four characters and a provider prefix hint while never
+/// splitting UTF-8 code points.
+///
+/// # Arguments
+/// * `key` - Plaintext API key to mask.
+///
+/// # Returns
+/// `***` for keys of six or fewer characters, otherwise a prefix plus the trailing
+/// four characters.
 fn mask_key(key: &str) -> String {
     let character_count = key.chars().count();
     if character_count <= 6 {
@@ -328,6 +367,21 @@ fn mask_key(key: &str) -> String {
     format!("{prefix}{}", &key[last_four_start..])
 }
 
+/// Returns the authenticated user's profile (id, email, name, role).
+///
+/// Requires authentication via [`AuthenticatedUser`]; the user is loaded from the
+/// identity service by the authenticated id. 401 is produced by the extractor when
+/// the request is unauthenticated.
+///
+/// # Arguments
+/// * `state` - Application state providing the identity service.
+/// * `auth_user` - Authenticated caller whose profile is returned.
+///
+/// # Returns
+/// The caller's profile as [`UserProfileResponseDto`].
+///
+/// # Errors
+/// Propagates identity lookup failures (e.g. user not found, database errors).
 #[utoipa::path(
     get,
     path = "/api/v1/settings/profile",
@@ -352,6 +406,20 @@ pub async fn get_profile(
         role: user.role,
     }))
 }
+/// Returns the authenticated user's stored candidate profile.
+///
+/// Requires authentication. When no profile row exists yet, an empty profile is
+/// returned rather than a 404. 401 comes from the auth extractor.
+///
+/// # Arguments
+/// * `state` - Application state providing the database client.
+/// * `auth_user` - Authenticated caller whose profile row is read.
+///
+/// # Returns
+/// The stored profile, or an all-empty [`CandidateProfileDto`] when none exists.
+///
+/// # Errors
+/// Returns [`AppError::Database`] when the query fails or the stored row is malformed.
 #[utoipa::path(
     get,
     path = "/api/v1/candidate-profile",
@@ -399,6 +467,23 @@ pub async fn get_candidate_profile(
     }))
 }
 
+/// Validates and upserts the authenticated user's candidate profile.
+///
+/// Requires authentication. The record id is derived deterministically from the user
+/// id, so repeated calls overwrite the same profile. 400 is returned for invalid
+/// payloads and 401 from the auth extractor.
+///
+/// # Arguments
+/// * `state` - Application state providing the database client.
+/// * `auth_user` - Authenticated caller whose profile is written.
+/// * `payload` - Candidate profile update to validate and persist.
+///
+/// # Returns
+/// The persisted profile as returned by the upsert (`RETURN AFTER`).
+///
+/// # Errors
+/// Returns [`AppError::Validation`] for constraint violations and [`AppError::Database`]
+/// when the upsert fails or returns a missing/malformed row.
 #[utoipa::path(
     put,
     path = "/api/v1/candidate-profile",
@@ -451,6 +536,22 @@ pub async fn update_candidate_profile(
     }))
 }
 
+/// Lists the caller's LLM provider configuration, including shared and inherited entries.
+///
+/// Requires authentication. For each known provider the user's own config wins;
+/// otherwise an admin-shared config is reported as inherited. Admin users see every
+/// stored config as their own; non-admins additionally read `is_shared = true` rows.
+/// Keys are decrypted only to compute masked display values.
+///
+/// # Arguments
+/// * `state` - Application state providing identity, database, and encryption services.
+/// * `auth_user` - Authenticated caller whose configuration is listed.
+///
+/// # Returns
+/// One [`LlmConfigItemDto`] per known provider, always in the fixed provider order.
+///
+/// # Errors
+/// Propagates identity lookup and database query failures.
 #[utoipa::path(
     get,
     path = "/api/v1/settings/llm",
@@ -562,6 +663,25 @@ pub async fn get_llm_settings(
     Ok(Json(result))
 }
 
+/// Creates or updates one LLM provider configuration for the authenticated user.
+///
+/// Requires authentication. The provider name is case-normalised and must be one of
+/// the supported providers. Omitted or blank API keys preserve the stored secret;
+/// omitted optional fields fall back to existing values. Only admins may mark a
+/// configuration shared; non-admins always store `is_shared = false`. 400 is returned
+/// for unsupported providers and 403 for non-admins attempting to share.
+///
+/// # Arguments
+/// * `state` - Application state providing identity, database, and encryption services.
+/// * `auth_user` - Authenticated caller owning the configuration.
+/// * `payload` - Provider configuration to upsert.
+///
+/// # Returns
+/// The resulting configuration with masked key metadata.
+///
+/// # Errors
+/// Returns [`AppError::Validation`] for unsupported providers and [`AppError::Database`]
+/// when the read or upsert query fails.
 #[utoipa::path(
     put,
     path = "/api/v1/settings/llm",
@@ -687,6 +807,21 @@ pub async fn upsert_llm_setting(
     }))
 }
 
+/// Deletes the authenticated user's configuration for one LLM provider.
+///
+/// Requires authentication. Idempotent: deleting a missing row still succeeds. The
+/// provider path segment is case-normalised before deletion.
+///
+/// # Arguments
+/// * `state` - Application state providing the database client.
+/// * `auth_user` - Authenticated caller whose config is deleted.
+/// * `provider` - Provider identifier from the URL path.
+///
+/// # Returns
+/// `200 OK` once the delete statement executes.
+///
+/// # Errors
+/// Returns [`AppError::Database`] when the delete query fails.
 #[utoipa::path(
     delete,
     path = "/api/v1/settings/llm/{provider}",
@@ -710,6 +845,22 @@ pub async fn delete_llm_setting(
 
     Ok(StatusCode::OK)
 }
+/// Merges enabled system providers and the caller's BYOK overrides into one list.
+///
+/// Requires authentication. For each enabled system provider the active key source is
+/// reported as `user`, `system`, or `none`, based on which encrypted key exists. Known
+/// default providers missing from the system list are appended with source `none` so
+/// the UI can always render the standard providers.
+///
+/// # Arguments
+/// * `state` - Application state providing the database client.
+/// * `auth_user` - Authenticated caller whose overrides are merged.
+///
+/// # Returns
+/// A [`ProviderStatusItemDto`] per system provider followed by any missing defaults.
+///
+/// # Errors
+/// Returns [`AppError::Database`] when either provider query fails.
 #[utoipa::path(
     get,
     path = "/api/v1/settings/llm/providers",
@@ -840,6 +991,21 @@ pub async fn get_combined_providers(
     Ok(Json(result))
 }
 
+/// Resolves the encrypted API key to persist for a user provider override.
+///
+/// A non-blank submitted key is trimmed and encrypted; an omitted or blank submission
+/// preserves the existing encrypted key, enabling partial updates.
+///
+/// # Arguments
+/// * `submitted_key` - Plaintext key from the request, if any.
+/// * `existing_key` - Currently stored encrypted key, if any.
+/// * `crypto` - Encryption service used to encrypt a replacement key.
+///
+/// # Returns
+/// The encrypted key to store, or `None` when neither source yields one.
+///
+/// # Errors
+/// Returns an encryption error when a replacement key cannot be encrypted.
 fn resolve_user_provider_key(
     submitted_key: Option<&str>,
     existing_key: Option<&str>,
@@ -851,6 +1017,25 @@ fn resolve_user_provider_key(
     }
 }
 
+/// Creates or updates the caller's BYOK credentials for one provider.
+///
+/// Requires authentication. The provider key is lower-cased and the record id is
+/// derived from the user id and provider key. A supplied base URL is validated against
+/// SSRF protections before being stored; blank base URLs clear the override while an
+/// omitted one preserves the existing value. Key handling follows
+/// [`resolve_user_provider_key`].
+///
+/// # Arguments
+/// * `state` - Application state providing the database, encryption, and SSRF config.
+/// * `auth_user` - Authenticated caller owning the override.
+/// * `payload` - Provider key, optional API key, and optional base URL.
+///
+/// # Returns
+/// `200 OK` once the override is persisted.
+///
+/// # Errors
+/// Returns [`AppError`] for SSRF/URL validation failures, encryption failures, or
+/// database errors from the read/upsert queries.
 #[utoipa::path(
     put,
     path = "/api/v1/settings/llm/providers",
@@ -918,6 +1103,21 @@ pub async fn upsert_user_provider(
     Ok(StatusCode::OK)
 }
 
+/// Deletes the caller's BYOK override for one provider, reverting to admin configuration.
+///
+/// Requires authentication. Idempotent; the provider path segment is lower-cased and
+/// combined with the user id to form the record id.
+///
+/// # Arguments
+/// * `state` - Application state providing the database client.
+/// * `auth_user` - Authenticated caller whose override is removed.
+/// * `provider_key` - Provider identifier from the URL path.
+///
+/// # Returns
+/// `200 OK` once the delete statement executes.
+///
+/// # Errors
+/// Returns [`AppError::Database`] when the delete query fails.
 #[utoipa::path(
     delete,
     path = "/api/v1/settings/llm/providers/{provider_key}",
@@ -943,6 +1143,20 @@ pub async fn delete_user_provider(
     Ok(StatusCode::OK)
 }
 
+/// Returns the caller's per-slot model routing matrix.
+///
+/// Requires authentication. A missing record or unparsable slots value degrades to an
+/// empty map rather than an error.
+///
+/// # Arguments
+/// * `state` - Application state providing the database client.
+/// * `auth_user` - Authenticated caller whose routing is read.
+///
+/// # Returns
+/// The stored slot-to-configuration mapping, or an empty map when none is stored.
+///
+/// # Errors
+/// Returns [`AppError::Database`] when the routing query fails.
 #[utoipa::path(
     get,
     path = "/api/v1/settings/llm/routing",
@@ -972,6 +1186,22 @@ pub async fn get_user_routing(
     Ok(Json(UserRoutingResponseDto { slots }))
 }
 
+/// Replaces the caller's per-slot model routing matrix.
+///
+/// Requires authentication. The whole slot map is serialised and upserted under the
+/// user's routing record, overwriting any previous matrix.
+///
+/// # Arguments
+/// * `state` - Application state providing the database client.
+/// * `auth_user` - Authenticated caller whose routing is written.
+/// * `payload` - Complete slot-to-configuration mapping to persist.
+///
+/// # Returns
+/// `200 OK` once the upsert executes.
+///
+/// # Errors
+/// Returns [`AppError::Validation`] if the slots cannot be serialised and
+/// [`AppError::Database`] when the upsert query fails.
 #[utoipa::path(
     put,
     path = "/api/v1/settings/llm/routing",
@@ -1005,6 +1235,17 @@ pub async fn update_user_routing(
     Ok(StatusCode::OK)
 }
 
+/// Classifies an IP address as unsafe for outbound model-provider requests.
+///
+/// Blocks loopback, private, link-local, unspecified, multicast, broadcast, reserved,
+/// documentation, and IPv6 unique-local/link-local ranges; IPv4-mapped IPv6 addresses
+/// are evaluated against the IPv4 rules.
+///
+/// # Arguments
+/// * `ip` - Address resolved from a provider host.
+///
+/// # Returns
+/// `true` when the address must not be contacted.
 fn is_blocked_model_ip(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(ip) => {
@@ -1040,6 +1281,21 @@ fn is_blocked_model_ip(ip: IpAddr) -> bool {
     }
 }
 
+/// Validates a model-provider base URL and resolves it to public socket addresses.
+///
+/// Rejects non-HTTP(S) schemes, embedded credentials, query strings, fragments, and
+/// any host resolving to blocked ranges. The returned URL has `/models` appended for
+/// discovery requests.
+///
+/// # Arguments
+/// * `raw_url` - Provider base URL supplied by the caller.
+///
+/// # Returns
+/// The `/models` URL plus the resolved public socket addresses to pin the connection to.
+///
+/// # Errors
+/// Returns [`AppError::Forbidden`] for malformed URLs, unresolvable hosts, or hosts
+/// resolving to blocked/private addresses.
 async fn resolve_public_model_url(raw_url: &str) -> Result<(reqwest::Url, Vec<SocketAddr>)> {
     let mut url = reqwest::Url::parse(raw_url)
         .map_err(|_| AppError::Forbidden("Invalid model provider URL".into()))?;
@@ -1079,6 +1335,25 @@ async fn resolve_public_model_url(raw_url: &str) -> Result<(reqwest::Url, Vec<So
     Ok((url, addresses))
 }
 
+/// Discovers available models for a provider by querying its `/models` endpoint.
+///
+/// Requires authentication. The base URL is taken from the payload or a provider
+/// default, passed through [`resolve_public_model_url`], and contacted with redirects
+/// disabled, no proxy, a five-second timeout, and DNS pinned to the verified addresses.
+/// A caller-supplied API key is sent as a bearer token. On a failed or non-success
+/// response, a static per-provider fallback list is returned instead of an error.
+///
+/// # Arguments
+/// * `state` - Application state (unused by this handler).
+/// * `auth_user` - Authenticated caller (authorization only).
+/// * `payload` - Provider key, optional base URL override, and optional API key.
+///
+/// # Returns
+/// The provider's JSON model listing, or a `{ "data": [...] }` fallback document.
+///
+/// # Errors
+/// Returns [`AppError::Forbidden`] for SSRF-rejected URLs and [`AppError::Internal`]
+/// when the HTTP client cannot be built.
 #[utoipa::path(
     post,
     path = "/api/v1/settings/llm/models",
@@ -1152,6 +1427,7 @@ mod model_discovery_security_tests {
     use std::net::IpAddr;
 
     #[test]
+    /// Asserts that loopback, private, link-local, CGNAT, and IPv6 local addresses are blocked.
     fn rejects_private_and_link_local_addresses() {
         for address in [
             "127.0.0.1",
@@ -1170,6 +1446,7 @@ mod model_discovery_security_tests {
     }
 
     #[test]
+    /// Asserts that representative public IPv4 and IPv6 addresses are allowed.
     fn allows_public_addresses() {
         for address in ["1.1.1.1", "2606:4700:4700::1111"] {
             assert!(
@@ -1180,6 +1457,7 @@ mod model_discovery_security_tests {
     }
 
     #[tokio::test]
+    /// Asserts that private and non-HTTP provider URLs are rejected before any connection.
     async fn rejects_private_provider_url_before_connecting() {
         assert!(super::resolve_public_model_url("http://127.0.0.1/v1")
             .await
@@ -1196,6 +1474,7 @@ mod provider_key_update_tests {
     use crate::shared::encryption::CryptoService;
 
     #[test]
+    /// Asserts that omitted/blank keys preserve a stored secret and a replacement re-encrypts.
     fn blank_or_omitted_key_preserves_existing_secret_and_replacement_updates_it() {
         let crypto = CryptoService::new("deterministic test encryption key");
         let existing = crypto.encrypt("existing test secret").unwrap();
@@ -1232,6 +1511,7 @@ mod key_mask_tests {
     use super::mask_key;
 
     #[test]
+    /// Asserts that masking unicode keys preserves code points and only reveals the last four.
     fn masks_unicode_keys_without_splitting_utf8() {
         assert_eq!(mask_key("sk-abcdef"), "sk-...cdef");
         assert_eq!(mask_key("sk-abcdef秘密"), "sk-...ef秘密");

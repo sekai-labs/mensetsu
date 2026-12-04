@@ -23,6 +23,17 @@ struct LegacyResumeRecord {
 struct WorkspaceOwner {
     user_id: String,
 }
+/// Extracts the key portion of a `table:key` record ID and strips backtick quoting.
+///
+/// # Arguments
+/// - `record`: full record ID string as stored in the database.
+/// - `table`: table name the prefix must match.
+///
+/// # Returns
+/// The bare record key without the table prefix or backticks.
+///
+/// # Errors
+/// Returns an error when `record` does not start with `<table>:`.
 fn record_key<'a>(record: &'a str, table: &str) -> Result<&'a str, Box<dyn std::error::Error>> {
     let key = record
         .strip_prefix(table)
@@ -35,6 +46,23 @@ fn record_key<'a>(record: &'a str, table: &str) -> Result<&'a str, Box<dyn std::
 }
 
 #[tokio::main]
+/// Migrates legacy inline `source_pdf_base64` resume data into S3 objects and
+/// rewrites each resume record to reference the new upload.
+///
+/// Connects to SurrealDB and the configured S3 bucket, then for each resume with
+/// inline base64 PDF data: validates size (max 5 MiB) and `%PDF` magic, uploads
+/// to `resumes/final/<uuid>.pdf`, verifies the stored object via HEAD, creates a
+/// `resume_upload` record, and clears the inline base64. Records that already have
+/// upload/object references are verified for owner, workspace, key prefix, size,
+/// and `attached` status before their inline data is cleared. Invalid records are
+/// preserved and reported rather than deleted.
+///
+/// # Returns
+/// `Ok(())` when every candidate migrated or was cleanly skipped.
+///
+/// # Errors
+/// Returns an error if connection/setup fails, any database operation fails, or one
+/// or more records could not be migrated (after printing the failing record IDs).
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt::init();
 

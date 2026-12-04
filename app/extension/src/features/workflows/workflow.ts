@@ -192,11 +192,7 @@ export function createWorkflow({
       }
     }
     try {
-      const applications = await activeApi.listApplications();
-      const match = applications.find((item) => {
-        const canonical = String(item.canonical_url ?? '');
-        return canonical === String(scan.canonicalUrl ?? '');
-      });
+      const match = await activeApi.findApplicationByCanonicalUrl(String(scan.canonicalUrl ?? ''));
       return match ? normalizeApplicationEnvelope(match) : null;
     } catch {
       return null;

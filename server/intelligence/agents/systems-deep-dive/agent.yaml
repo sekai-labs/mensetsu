@@ -11,5 +11,4 @@ delegation_permissions: []
 tool_calls_budget: 20
 model_calls_budget: 12
 llm_request_timeout_s: 60
-max_budget: 0.5
 wall_time_seconds: 420

@@ -72,7 +72,7 @@ async function handleContentMessage(message: ExtensionMessage): Promise<unknown>
           jobs: [],
           blocked: {
             reason: REASON.UNSUPPORTED_SITE,
-            detail: 'This site is not supported for job discovery. Open a LinkedIn or TopCV job listing page.'
+            detail: 'This site is not supported for job discovery. Open a LinkedIn or TopCV job listing page to scan visible jobs.'
           }
         };
         return unsupported;
@@ -89,7 +89,7 @@ async function handleContentMessage(message: ExtensionMessage): Promise<unknown>
           sourceUrl: url,
           blocked: {
             reason: REASON.UNSUPPORTED_SITE,
-            detail: 'This site is not supported by Mensetsu.'
+            detail: 'This site is not supported for job scanning. Supported job pages are Greenhouse, LinkedIn, and TopCV.'
           }
         };
       }
@@ -105,7 +105,7 @@ async function handleContentMessage(message: ExtensionMessage): Promise<unknown>
       const adapter = getAdapterForUrl(url);
       const fill = adapter?.fill;
       if (!adapter || !adapter.capabilities?.fill || typeof fill !== 'function') {
-        throw new Error('This site does not support automated form filling.');
+        throw new Error('This site does not support automated form filling. Fill the employer form yourself and confirm the result in Mensetsu.');
       }
 
       let resume = message.resume ?? null;
@@ -129,10 +129,10 @@ async function handleContentMessage(message: ExtensionMessage): Promise<unknown>
           return {
             clicked: false,
             manualSubmitRequired: true,
-            detail: 'Manual submission on site required to prevent PII exposure in GET URL.'
+            detail: 'Manual submission on the employer site is required to keep personal data out of GET URLs.'
           };
         }
-        throw new Error('This site does not support automated submit clicking.');
+        throw new Error('This site does not support submit automation. Submit on the employer site and confirm the result in Mensetsu.');
       }
       return submit.call(adapter, page);
     }

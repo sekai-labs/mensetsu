@@ -50,7 +50,7 @@ pub enum UserTokenUsageError {
 
 pub async fn admin_daily_token_usage(configuration: &configuration::Configuration, ) -> Result<models::DailyTokenUsageResponseDto, Error<AdminDailyTokenUsageError>> {
 
-    let uri_str = format!("{}/api/v1/admin/usage/tokens/daily", configuration.base_path);
+    let uri_str = format!("{}/api/v1/admin/analytics/tokens/daily", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
@@ -189,7 +189,7 @@ pub async fn admin_token_usage(configuration: &configuration::Configuration, bef
 
 pub async fn user_daily_token_usage(configuration: &configuration::Configuration, ) -> Result<models::DailyTokenUsageResponseDto, Error<UserDailyTokenUsageError>> {
 
-    let uri_str = format!("{}/api/v1/usage/tokens/daily", configuration.base_path);
+    let uri_str = format!("{}/api/v1/analytics/tokens/daily", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {

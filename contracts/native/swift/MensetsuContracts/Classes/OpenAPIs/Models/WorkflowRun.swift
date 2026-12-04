@@ -19,6 +19,7 @@ public struct WorkflowRun: Codable, JSONEncodable, Hashable {
     public var degradedReasons: [String]?
     public var durationMs: Double?
     public var errorMessage: String?
+    public var finalRevisionsUsed: Int64?
     public var id: String
     public var lastSeq: Int64?
     public var planRevision: Int64?
@@ -32,7 +33,7 @@ public struct WorkflowRun: Codable, JSONEncodable, Hashable {
     public var workflowName: String
     public var workspaceId: String
 
-    public init(completedAt: String? = nil, createdAt: String, currentPhase: String? = nil, degraded: Bool? = nil, degradedReasons: [String]? = nil, durationMs: Double? = nil, errorMessage: String? = nil, id: String, lastSeq: Int64? = nil, planRevision: Int64? = nil, progress: WorkflowProgress? = nil, startedAt: String? = nil, status: RunStatus, type: WorkflowType, updatedAt: String, userId: String, workflowId: String, workflowName: String, workspaceId: String) {
+    public init(completedAt: String? = nil, createdAt: String, currentPhase: String? = nil, degraded: Bool? = nil, degradedReasons: [String]? = nil, durationMs: Double? = nil, errorMessage: String? = nil, finalRevisionsUsed: Int64? = nil, id: String, lastSeq: Int64? = nil, planRevision: Int64? = nil, progress: WorkflowProgress? = nil, startedAt: String? = nil, status: RunStatus, type: WorkflowType, updatedAt: String, userId: String, workflowId: String, workflowName: String, workspaceId: String) {
         self.completedAt = completedAt
         self.createdAt = createdAt
         self.currentPhase = currentPhase
@@ -40,6 +41,7 @@ public struct WorkflowRun: Codable, JSONEncodable, Hashable {
         self.degradedReasons = degradedReasons
         self.durationMs = durationMs
         self.errorMessage = errorMessage
+        self.finalRevisionsUsed = finalRevisionsUsed
         self.id = id
         self.lastSeq = lastSeq
         self.planRevision = planRevision
@@ -62,6 +64,7 @@ public struct WorkflowRun: Codable, JSONEncodable, Hashable {
         case degradedReasons = "degraded_reasons"
         case durationMs = "duration_ms"
         case errorMessage = "error_message"
+        case finalRevisionsUsed = "final_revisions_used"
         case id
         case lastSeq = "last_seq"
         case planRevision = "plan_revision"
@@ -87,6 +90,7 @@ public struct WorkflowRun: Codable, JSONEncodable, Hashable {
         try container.encodeIfPresent(degradedReasons, forKey: .degradedReasons)
         try container.encodeIfPresent(durationMs, forKey: .durationMs)
         try container.encodeIfPresent(errorMessage, forKey: .errorMessage)
+        try container.encodeIfPresent(finalRevisionsUsed, forKey: .finalRevisionsUsed)
         try container.encode(id, forKey: .id)
         try container.encodeIfPresent(lastSeq, forKey: .lastSeq)
         try container.encodeIfPresent(planRevision, forKey: .planRevision)

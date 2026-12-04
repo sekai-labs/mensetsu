@@ -6,6 +6,12 @@ marked.setOptions({
   breaks: true,
 })
 
+/**
+ * Escapes characters that are unsafe in HTML text/attribute contexts.
+ *
+ * @param value Raw text.
+ * @returns Text with `& < > " '` replaced by entities.
+ */
 const escapeHtml = (value: string): string =>
   value.replace(/[&<>"']/g, (char) => {
     switch (char) {
@@ -24,6 +30,16 @@ const escapeHtml = (value: string): string =>
     }
   })
 
+/**
+ * Renders trusted-lite Markdown to sanitized HTML.
+ *
+ * Parses with GFM + hard line breaks, then sanitizes through DOMPurify using the
+ * HTML profile. Empty/non-string input yields `''`; parse failures are logged
+ * and fall back to HTML-escaped plain text.
+ *
+ * @param content Markdown source (may be null/undefined).
+ * @returns Sanitized HTML safe for `v-html`.
+ */
 export function renderMarkdown(content: string | null | undefined): string {
   if (!content || typeof content !== 'string') {
     return ''

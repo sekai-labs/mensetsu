@@ -4,8 +4,7 @@ import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAuthService } from '~/features/auth/services/auth.service'
 import { useApiClient } from '~/services/api.client'
-import type { OAuthIdentityDto, OAuthProviderSummaryDto, TotpSetupResponse } from '~/features/auth/models/auth.model'
-import AppButton from '~/components/ui/AppButton.vue'
+import type { OAuthIdentityDto, TotpSetupResponse } from '~/features/auth/models/auth.model'
 import { safeExternalHttpUrl } from '~/utils/safe-external-url'
 import TokenUsageView from '~/components/usage/TokenUsageView.vue'
 
@@ -63,6 +62,7 @@ const providerApiKey = ref<string>('')
 const providerBaseUrl = ref<string>('')
 const isSavingProvider = ref<boolean>(false)
 const providerFeedback = ref<string>('')
+const providerFeedbackTone = ref<'ok' | 'error'>('ok')
 
 interface ModelSlot {
   provider_key: string
@@ -81,6 +81,7 @@ const { data: routingMatrix, refresh: refreshRouting } = await useAsyncData('use
 const matrixState = ref<Record<string, SlotConfig>>({})
 const isSavingMatrix = ref(false)
 const matrixFeedback = ref('')
+const matrixFeedbackTone = ref<'ok' | 'error'>('ok')
 
 watch(
   routingMatrix,
@@ -92,6 +93,14 @@ watch(
   { immediate: true }
 )
 
+/**
+ * Persists a provider API key and/or base URL override for the selected provider.
+ *
+ * Requires at least one non-empty field. Toggles `isSavingProvider`, writes
+ * feedback/tone for the UI, and refreshes the provider list on success.
+ *
+ * @returns Resolves when the save attempt and refresh complete.
+ */
 const handleSaveProviderKey = async () => {
   if (!providerApiKey.value.trim() && !providerBaseUrl.value.trim()) return
   isSavingProvider.value = true
@@ -107,14 +116,25 @@ const handleSaveProviderKey = async () => {
     })
     providerApiKey.value = ''
     providerFeedback.value = 'Provider configuration saved successfully.'
+    providerFeedbackTone.value = 'ok'
     await refreshProviders()
   } catch (err: any) {
     providerFeedback.value = err?.data?.error?.message || err?.message || 'Failed to save configuration.'
+    providerFeedbackTone.value = 'error'
   } finally {
     isSavingProvider.value = false
   }
 }
 
+/**
+ * Reverts one provider to the platform default by deleting its user override.
+ *
+ * Refreshes the provider list on success; failure is shown in the shared
+ * provider feedback with an error tone.
+ *
+ * @param providerKey Provider identifier to clear.
+ * @returns Resolves when the request and refresh finish.
+ */
 const handleClearProviderKey = async (providerKey: string) => {
   try {
     await request(`/api/v1/settings/llm/providers/${encodeURIComponent(providerKey)}`, {
@@ -123,9 +143,18 @@ const handleClearProviderKey = async (providerKey: string) => {
     await refreshProviders()
   } catch (err: any) {
     providerFeedback.value = 'Failed to revert provider to platform default.'
+    providerFeedbackTone.value = 'error'
   }
 }
 
+/**
+ * Persists the edited per-slot model routing matrix.
+ *
+ * Sends the `matrixState` copy, sets feedback/tone, and refreshes routing
+ * from the server on success.
+ *
+ * @returns Resolves when the save attempt and refresh complete.
+ */
 const handleSaveRoutingMatrix = async () => {
   isSavingMatrix.value = true
   matrixFeedback.value = ''
@@ -137,9 +166,11 @@ const handleSaveRoutingMatrix = async () => {
       },
     })
     matrixFeedback.value = 'Model routing matrix updated.'
+    matrixFeedbackTone.value = 'ok'
     await refreshRouting()
   } catch (err: any) {
     matrixFeedback.value = err?.data?.error?.message || err?.message || 'Failed to update routing matrix.'
+    matrixFeedbackTone.value = 'error'
   } finally {
     isSavingMatrix.value = false
   }
@@ -153,6 +184,13 @@ const isDisabling2fa = ref(false)
 const totpDisableCode = ref('')
 const isSubmittingDisable = ref(false)
 
+/**
+ * Requests a new TOTP secret and QR payload for 2FA enrollment.
+ *
+ * Stores the response in `totpSetupData`; clears and sets `twoFaError`.
+ *
+ * @returns Resolves when the setup request settles.
+ */
 const handleStart2faSetup = async () => {
   twoFaError.value = ''
   try {
@@ -162,6 +200,14 @@ const handleStart2faSetup = async () => {
   }
 }
 
+/**
+ * Confirms the entered TOTP code to finish 2FA enrollment.
+ *
+ * On success clears the setup payload and code input; sets `twoFaError` on
+ * failure.
+ *
+ * @returns Resolves when verification settles.
+ */
 const handleVerify2fa = async () => {
   twoFaError.value = ''
   try {
@@ -173,6 +219,14 @@ const handleVerify2fa = async () => {
   }
 }
 
+/**
+ * Disables 2FA after confirming the current 6-digit code.
+ *
+ * Requires a non-empty code, toggles `isSubmittingDisable`, and clears the
+ * disable flow on success; surfaces the API message or a fallback error.
+ *
+ * @returns Resolves when the disable request settles.
+ */
 const handleDisable2fa = async () => {
   twoFaError.value = ''
   if (!totpDisableCode.value.trim()) {
@@ -226,12 +280,27 @@ onMounted(() => {
   }
 })
 
+/**
+ * Finds the linked OAuth identity matching a provider key, case-insensitively.
+ *
+ * @param providerKey Provider identifier to look up.
+ * @returns The matching identity, or `undefined` when not linked.
+ */
 const getLinkedIdentity = (providerKey: string): OAuthIdentityDto | undefined => {
   return (linkedOAuthAccounts.value || []).find(
     (a) => a.provider_key.toLowerCase() === providerKey.toLowerCase()
   )
 }
 
+/**
+ * Starts OAuth account linking and redirects to the provider.
+ *
+ * Rejects non-http(s) authorization URLs; on error shows the API message and
+ * clears the linking indicator.
+ *
+ * @param providerKey Provider to link.
+ * @returns Resolves once the redirect is initiated or an error is recorded.
+ */
 const handleLinkOAuth = async (providerKey: string) => {
   oauthFeedback.value = ''
   oauthError.value = ''
@@ -247,6 +316,15 @@ const handleLinkOAuth = async (providerKey: string) => {
   }
 }
 
+/**
+ * Unlinks an OAuth account after confirmation.
+ *
+ * Refreshes linked accounts on success. A last-sign-in-method rejection
+ * (400/409 or an "only/sole/last" message) is surfaced as a translated error.
+ *
+ * @param account Linked identity to remove.
+ * @returns Resolves when the request and refresh finish.
+ */
 const handleUnlinkOAuth = async (account: OAuthIdentityDto) => {
   oauthFeedback.value = ''
   oauthError.value = ''
@@ -278,185 +356,214 @@ const handleUnlinkOAuth = async (account: OAuthIdentityDto) => {
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-9">
-    <header class="mb-7 border-b border-surface-border pb-5">
-      <h1 class="text-2xl font-semibold tracking-tight text-text-primary">Settings</h1>
-      <p class="mt-1 max-w-2xl text-sm text-text-muted">
-        Configure model providers, workflow routing, and account security.
-      </p>
+  <div class="notebook-page">
+    <header class="page-heading">
+      <div>
+        <h1>Settings</h1>
+        <p class="page-lede">Set up model providers, routing, and account security.</p>
+      </div>
+      <span class="heading-stamp">Account &amp; workspace</span>
     </header>
 
-    <div class="grid gap-8 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10">
-      <nav aria-label="Settings sections" class="self-start lg:sticky lg:top-6">
-        <p class="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wide text-text-muted">Workspace</p>
-        <div class="flex gap-1 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible">
-          <button type="button" @click="activeTab = 'providers'" :aria-current="activeTab === 'providers' ? 'page' : undefined" :class="['min-h-10 shrink-0 rounded-md px-3 text-left text-sm transition', activeTab === 'providers' ? 'bg-surface-elevated font-medium text-text-primary' : 'text-text-muted hover:bg-surface-elevated hover:text-text-primary']">Provider credentials</button>
-          <button type="button" @click="activeTab = 'routing'" :aria-current="activeTab === 'routing' ? 'page' : undefined" :class="['min-h-10 shrink-0 rounded-md px-3 text-left text-sm transition', activeTab === 'routing' ? 'bg-surface-elevated font-medium text-text-primary' : 'text-text-muted hover:bg-surface-elevated hover:text-text-primary']">Model routing</button>
-          <button type="button" @click="activeTab = 'security'" :aria-current="activeTab === 'security' ? 'page' : undefined" :class="['min-h-10 shrink-0 rounded-md px-3 text-left text-sm transition', activeTab === 'security' ? 'bg-surface-elevated font-medium text-text-primary' : 'text-text-muted hover:bg-surface-elevated hover:text-text-primary']">Security &amp; 2FA</button>
-          <button type="button" @click="activeTab = 'usage'" :aria-current="activeTab === 'usage' ? 'page' : undefined" :class="['min-h-10 shrink-0 rounded-md px-3 text-left text-sm transition', activeTab === 'usage' ? 'bg-surface-elevated font-medium text-text-primary' : 'text-text-muted hover:bg-surface-elevated hover:text-text-primary']">Token usage</button>
-          <button type="button" @click="activeTab = 'extension'" :aria-current="activeTab === 'extension' ? 'page' : undefined" :class="['min-h-10 shrink-0 rounded-md px-3 text-left text-sm transition', activeTab === 'extension' ? 'bg-surface-elevated font-medium text-text-primary' : 'text-text-muted hover:bg-surface-elevated hover:text-text-primary']">Browser extension</button>
+    <div class="settings-layout">
+      <nav aria-label="Settings sections" class="settings-index">
+        <p class="index-label">Sections</p>
+        <div class="index-list">
+          <button type="button" class="index-tab" :class="{ 'is-active': activeTab === 'providers' }" @click="activeTab = 'providers'" :aria-current="activeTab === 'providers' ? 'page' : undefined">
+            <span class="index-number" aria-hidden="true">01</span>
+            <span>Provider credentials</span>
+          </button>
+          <button type="button" class="index-tab" :class="{ 'is-active': activeTab === 'routing' }" @click="activeTab = 'routing'" :aria-current="activeTab === 'routing' ? 'page' : undefined">
+            <span class="index-number" aria-hidden="true">02</span>
+            <span>Model routing</span>
+          </button>
+          <button type="button" class="index-tab" :class="{ 'is-active': activeTab === 'security' }" @click="activeTab = 'security'" :aria-current="activeTab === 'security' ? 'page' : undefined">
+            <span class="index-number" aria-hidden="true">03</span>
+            <span>Security &amp; 2FA</span>
+          </button>
+          <button type="button" class="index-tab" :class="{ 'is-active': activeTab === 'usage' }" @click="activeTab = 'usage'" :aria-current="activeTab === 'usage' ? 'page' : undefined">
+            <span class="index-number" aria-hidden="true">04</span>
+            <span>Token usage</span>
+          </button>
+          <button type="button" class="index-tab" :class="{ 'is-active': activeTab === 'extension' }" @click="activeTab = 'extension'" :aria-current="activeTab === 'extension' ? 'page' : undefined">
+            <span class="index-number" aria-hidden="true">05</span>
+            <span>Browser extension</span>
+          </button>
         </div>
       </nav>
-      <main class="min-w-0">
-    <div v-if="activeTab === 'extension'" class="space-y-6">
-      <section class="rounded-xl border border-surface-border bg-surface-elevated/70 p-5 shadow-sm">
-        <h2 class="text-sm font-bold text-text-primary">Install the browser extension</h2>
-        <p class="mt-2 text-sm text-text-muted">
-          Build both browser variants from the repository with <code class="rounded bg-surface-base px-1.5 py-0.5 font-mono text-xs text-text-primary">cd app/extension &amp;&amp; npm run build</code>.
+      <div class="settings-main">
+    <div v-if="activeTab === 'extension'" class="settings-panel">
+      <section class="settings-sheet">
+        <h2>Install the browser extension</h2>
+        <p>
+          Build both browser variants from the repository with <code>cd app/extension &amp;&amp; npm run build</code>.
         </p>
-        <p class="mt-2 text-xs text-text-muted">Supported browsers: Chrome 116+ and Firefox 128+.</p>
-        <ol class="mt-4 list-decimal space-y-3 pl-5 text-sm text-text-muted">
+        <p>Supported browsers: Chrome 116+ and Firefox 128+.</p>
+        <ol class="mt-2 list-decimal space-y-2 pl-5">
           <li>
-            <span class="font-medium text-text-primary">Chrome:</span> open <code class="font-mono text-xs text-text-primary">chrome://extensions</code>, enable Developer mode, choose Load unpacked, and select <code class="font-mono text-xs text-text-primary">app/extension/dist/chrome</code>.
+            <strong>Chrome:</strong> open <code>chrome://extensions</code>, enable Developer mode, choose Load unpacked, and select <code>app/extension/dist/chrome</code>.
           </li>
           <li>
-            <span class="font-medium text-text-primary">Firefox:</span> open <code class="font-mono text-xs text-text-primary">about:debugging#/runtime/this-firefox</code>, choose Load Temporary Add-on, and select <code class="font-mono text-xs text-text-primary">app/extension/dist/firefox/manifest.json</code>. Temporary add-ons must be loaded again after Firefox restarts.
+            <strong>Firefox:</strong> open <code>about:debugging#/runtime/this-firefox</code>, choose Load Temporary Add-on, and select <code>app/extension/dist/firefox/manifest.json</code>. Temporary add-ons must be loaded again after Firefox restarts.
           </li>
         </ol>
-        <p class="mt-4 text-xs text-text-muted">
+        <p>
           Firefox temporary installation is for local testing. Persistent distribution requires a signed Firefox package.
         </p>
       </section>
 
-      <section class="rounded-xl border border-surface-border bg-surface-elevated/70 p-5 shadow-sm">
-        <h2 class="text-sm font-bold text-text-primary">Connect the extension to your account</h2>
-        <ol class="mt-3 list-decimal space-y-2 pl-5 text-sm text-text-muted">
+      <section class="settings-sheet">
+        <h2>Connect the extension to your account</h2>
+        <ol class="mt-2 list-decimal space-y-2 pl-5">
           <li>Open the extension popup. On first use, enter your Mensetsu API base origin and select Test connection &amp; continue.</li>
-          <li>Use the API origin, not the web app address; enter only the origin, without a path such as <code class="font-mono text-xs text-text-primary">/api/v1</code>. HTTPS is required except for explicitly enabled loopback development.</li>
+          <li>Use the API origin, not the web app address; enter only the origin, without a path such as <code>/api/v1</code>. HTTPS is required except for explicitly enabled loopback development.</li>
           <li>Approve the browser prompt to let the extension contact that API. After its health check succeeds, the popup shows the sign-in form.</li>
           <li>Sign in with your Mensetsu account. Changing the saved API origin signs the extension out.</li>
         </ol>
-        <p class="mt-4 text-sm text-text-muted">
+        <p>
           The extension never sends email or clicks a final application submit button. It fills forms only on verified supported pages after your approval; all other website applications stay manual.
         </p>
       </section>
-      <section class="rounded-xl border border-surface-border bg-surface-elevated/70 p-5 shadow-sm">
-        <h2 class="text-sm font-bold text-text-primary">Discover and apply to jobs</h2>
-        <ol class="mt-3 list-decimal space-y-2 pl-5 text-sm text-text-muted">
+      <section class="settings-sheet">
+        <h2>Discover and apply to jobs</h2>
+        <ol class="mt-2 list-decimal space-y-2 pl-5">
           <li>Sign in to LinkedIn or TopCV in your browser and open a job-search results page. Browser policy prevents the extension from reliably opening its toolbar popup automatically, so click its icon to open Discover and scan visible jobs. Use the site’s normal scrolling or pagination and scan again for more; no background crawl runs. Enable LinkedIn page detection in extension settings before scanning LinkedIn.</li>
           <li>Matching compares your Mensetsu target role, required and excluded keywords, and target locations using accent-insensitive text matching. Add Vietnamese and English variants to your profile when both appear in job listings. Review the captured fields; open the job detail and scan again if the description is incomplete. Save jobs one at a time; missing details are never invented.</li>
           <li>Open a saved job in Apply mode and select a completed PDF resume from Mensetsu. If a visible employer email was captured, review the draft, attach the resume in your mail client, and send it yourself. The extension does not send email or attach files to email.</li>
           <li>Without a usable employer email, open the job’s application page and complete it yourself unless the extension identifies a verified supported form. Unsupported or login-gated forms are not automated.</li>
-          <li>After sending the email or submitting the website form, confirm the outcome in the extension. The extension records the confirmed application and queues interview preparation; queued means the work is waiting to be delivered, not that the employer received anything else.</li>
+          <li>After sending the email or submitting the website form, confirm the outcome in the extension. The extension records the confirmed application and queues interview preparation; queued means preparation is waiting to start, not that the employer has received anything else.</li>
           <li>If you scan the same job again with changed details before its application is final, a prepared, approved, or needs-review application returns to Needs review. Approve the revised facts before preparing again. Submitting, submitted, and unknown applications keep their original facts.</li>
         </ol>
-        <p class="mt-4 text-sm text-text-muted">
+        <p>
           Submitted/queued means you confirmed that you submitted the employer application. Processing, Ready, and Failed describe the interview-preparation workspace, not the employer's response. No state sends employer email or clicks the employer's final submit action.
         </p>
       </section>
     </div>
 
-    <div v-if="activeTab === 'providers'" class="space-y-6">
-      <div class="space-y-5">
-        <div class="border-b border-surface-border pb-4">
-          <h2 class="text-base font-semibold text-text-primary">Provider credentials</h2>
-          <p class="mt-1 text-sm text-text-muted">Personal keys take precedence over shared platform keys when configured.</p>
+    <div v-if="activeTab === 'providers'" class="settings-panel">
+      <div class="settings-stack">
+        <div class="panel-heading">
+          <div>
+            <h2>Provider credentials</h2>
+            <p>Personal keys take precedence over shared platform keys when configured.</p>
+          </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-          <div v-for="p in (providers || [])" :key="p.provider_key"
-            class="rounded-md border border-surface-border bg-surface-base p-3 transition hover:border-slate-400 dark:hover:border-slate-600"
-            :class="selectedProvider === p.provider_key ? 'border-slate-500 bg-surface-elevated ring-1 ring-slate-400/50 dark:ring-slate-600/50' : ''"
+        <div class="provider-grid">
+          <article
+            v-for="p in (providers || [])"
+            :key="p.provider_key"
+            class="provider-card"
+            :class="{ 'is-selected': selectedProvider === p.provider_key }"
           >
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold uppercase text-text-primary">{{ p.name }}</span>
-              <span class="rounded px-1.5 py-0.5 text-[10px] font-mono uppercase"
-                :class="p.active_key_source === 'user' ? 'bg-primary/10 text-primary' : 'bg-surface-elevated text-text-muted'"
-              >
-                {{ p.active_key_source }}
-              </span>
+            <div class="provider-top">
+              <h3>{{ p.name }}</h3>
+              <span class="key-stamp" :data-source="p.active_key_source">{{ p.active_key_source }}</span>
             </div>
-            <p class="mt-1 text-xs text-text-muted truncate">{{ p.base_url || 'Default cloud endpoint' }}</p>
-            <div class="mt-3 flex items-center justify-between border-t border-surface-border/50 pt-2 text-xs">
-              <button type="button" @click="selectedProvider = p.provider_key" class="text-primary hover:underline font-medium">Configure</button>
-              <button v-if="p.is_user_override" type="button" @click="handleClearProviderKey(p.provider_key)" class="text-danger hover:underline">Revert to default</button>
+            <p class="provider-url">{{ p.base_url || 'Default cloud endpoint' }}</p>
+            <div class="provider-actions">
+              <button type="button" class="inline-action" @click="selectedProvider = p.provider_key">Configure</button>
+              <button v-if="p.is_user_override" type="button" class="danger-action" @click="handleClearProviderKey(p.provider_key)">Revert to default</button>
             </div>
-          </div>
+          </article>
         </div>
 
-        <div class="rounded-xl border border-surface-border bg-surface-elevated/70 p-5 shadow-sm space-y-4">
-          <h3 class="text-sm font-bold text-text-primary uppercase tracking-wide">Configure {{ selectedProvider }}</h3>
-          <div v-if="providerFeedback" class="p-3 bg-surface-base text-text-primary text-xs rounded-lg border border-surface-border">
+        <section class="settings-sheet">
+          <div class="sheet-heading">
+            <div>
+              <h3>Configure {{ selectedProvider }}</h3>
+            </div>
+          </div>
+          <p v-if="providerFeedback" class="feedback" :data-state="providerFeedbackTone" :role="providerFeedbackTone === 'error' ? 'alert' : 'status'">
             {{ providerFeedback }}
-          </div>
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label class="block text-xs font-semibold text-text-muted mb-1">API Key</label>
-              <input v-model="providerApiKey" type="password" placeholder="Enter key (leave blank to keep current)" class="w-full bg-surface-base border border-surface-border rounded-lg px-3 py-2 text-sm font-mono text-text-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+          </p>
+          <div class="field-grid">
+            <div class="field">
+              <label class="field-label" for="provider-api-key">API key</label>
+              <input id="provider-api-key" v-model="providerApiKey" type="password" placeholder="Enter key (leave blank to keep current)" class="text-input">
             </div>
-            <div>
-              <label class="block text-xs font-semibold text-text-muted mb-1">Base URL (Optional)</label>
-              <input v-model="providerBaseUrl" type="url" placeholder="https://api.openai.com/v1" class="w-full bg-surface-base border border-surface-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+            <div class="field">
+              <label class="field-label" for="provider-base-url">Base URL (optional)</label>
+              <input id="provider-base-url" v-model="providerBaseUrl" type="url" placeholder="https://api.openai.com/v1" class="text-input">
             </div>
           </div>
-          <div class="flex justify-end">
-            <AppButton size="sm" :loading="isSavingProvider" @click="handleSaveProviderKey">Save credentials</AppButton>
+          <div class="sheet-actions">
+            <button type="button" class="primary-action" :disabled="isSavingProvider" @click="handleSaveProviderKey">
+              {{ isSavingProvider ? 'Saving…' : 'Save credentials' }}
+            </button>
           </div>
-        </div>
+        </section>
       </div>
     </div>
 
-    <div v-if="activeTab === 'routing'" class="space-y-6">
-      <div class="space-y-5">
-        <div class="flex justify-between items-center border-b border-surface-border pb-4">
+    <div v-if="activeTab === 'routing'" class="settings-panel">
+      <div class="settings-stack">
+        <div class="panel-heading with-action">
           <div>
-            <h2 class="text-base font-semibold text-text-primary">Pipeline model routing matrix</h2>
-            <p class="mt-1 text-sm text-text-muted">Map tasks to specialized models across research and extraction.</p>
+            <h2>Model routing</h2>
+            <p>Choose which model handles each kind of task.</p>
           </div>
-          <AppButton size="sm" :loading="isSavingMatrix" @click="handleSaveRoutingMatrix">Apply matrix</AppButton>
+          <button type="button" class="primary-action" :disabled="isSavingMatrix" @click="handleSaveRoutingMatrix">
+            {{ isSavingMatrix ? 'Saving…' : 'Save routing' }}
+          </button>
         </div>
 
-        <div v-if="matrixFeedback" class="p-3 bg-surface-base text-text-primary text-xs rounded-lg border border-surface-border">
+        <p v-if="matrixFeedback" class="feedback" :data-state="matrixFeedbackTone" :role="matrixFeedbackTone === 'error' ? 'alert' : 'status'">
           {{ matrixFeedback }}
-        </div>
+        </p>
 
-        <div class="grid grid-cols-1 gap-4">
-          <div v-for="slot in [
-            { id: 'extraction', label: 'CV & Document Extraction', desc: 'Parses structure from uploaded resumes and job descriptions' },
-            { id: 'research', label: 'Company & Culture Web Research', desc: 'Gathers public facts, citations, and architecture notes' },
-            { id: 'matching', label: 'Gap & Match Analysis', desc: 'Computes multi-dimensional alignment and role fit' },
-            { id: 'qa', label: 'Lesson & Interview Question Synthesis', desc: 'Produces learning units and interview question dossiers' },
-            { id: 'reasoning', label: 'Orchestration & Verification', desc: 'Validates workflow logic and ensures deterministic execution' },
-          ]" :key="slot.id" class="rounded-xl border border-surface-border bg-surface-elevated/70 p-4 shadow-sm">
-            <div class="flex justify-between items-start mb-3">
+        <div class="routing-list">
+          <div v-for="(slot, index) in [
+            { id: 'extraction', label: 'CV and document reading', desc: 'Reads uploaded resumes and job descriptions' },
+            { id: 'research', label: 'Company research', desc: 'Gathers public facts, sources, and architecture notes' },
+            { id: 'matching', label: 'Role fit', desc: 'Compares your experience with the role' },
+            { id: 'qa', label: 'Lessons and questions', desc: 'Writes lessons and interview questions' },
+            { id: 'reasoning', label: 'Workflow checks', desc: 'Checks the workflow logic and results' },
+          ]" :key="slot.id" class="routing-sheet">
+            <div class="routing-head">
+              <span class="routing-index" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
               <div>
-                <h3 class="text-xs font-bold text-text-primary uppercase tracking-wide">{{ slot.label }}</h3>
-                <p class="text-xs text-text-muted">{{ slot.desc }}</p>
+                <h3>{{ slot.label }}</h3>
+                <p>{{ slot.desc }}</p>
               </div>
             </div>
-            <div v-if="matrixState[slot.id]" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-surface-border/50">
-              <div>
-                <label class="block text-[11px] font-semibold text-text-muted mb-1">Primary model</label>
-                <div class="grid grid-cols-2 gap-2">
+            <div v-if="matrixState[slot.id]" class="routing-fields">
+              <div class="field-group">
+                <span class="field-label">Primary model</span>
+                <div class="routing-pair">
                   <input
                     v-model="matrixState[slot.id].primary.provider_key"
                     type="text"
                     placeholder="Provider"
-                    class="bg-surface-elevated border border-surface-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-text-primary"
-                  />
+                    class="text-input is-mono"
+                    aria-label="Primary provider"
+                  >
                   <input
                     v-model="matrixState[slot.id].primary.model"
                     type="text"
                     placeholder="Model ID"
-                    class="bg-surface-elevated border border-surface-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-text-primary"
-                  />
+                    class="text-input is-mono"
+                    aria-label="Primary model ID"
+                  >
                 </div>
               </div>
-              <div>
-                <label class="block text-[11px] font-semibold text-text-muted mb-1">Fallback model (optional)</label>
-                <div v-if="matrixState[slot.id].fallback" class="grid grid-cols-2 gap-2">
+              <div class="field-group">
+                <span class="field-label">Fallback model (optional)</span>
+                <div v-if="matrixState[slot.id].fallback" class="routing-pair">
                   <input
                     v-model="matrixState[slot.id].fallback!.provider_key"
                     type="text"
                     placeholder="Provider"
-                    class="bg-surface-elevated border border-surface-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-text-primary"
-                  />
+                    class="text-input is-mono"
+                    aria-label="Fallback provider"
+                  >
                   <input
                     v-model="matrixState[slot.id].fallback!.model"
                     type="text"
-                    placeholder="Fallback Model ID"
-                    class="bg-surface-elevated border border-surface-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-text-primary"
-                  />
+                    placeholder="Fallback model ID"
+                    class="text-input is-mono"
+                    aria-label="Fallback model ID"
+                  >
                 </div>
               </div>
             </div>
@@ -466,30 +573,30 @@ const handleUnlinkOAuth = async (account: OAuthIdentityDto) => {
     </div>
 
     <!-- Security & 2FA Tab -->
-    <div v-if="activeTab === 'security'" class="space-y-6">
+    <div v-if="activeTab === 'security'" class="settings-panel">
       <!-- Connected Accounts (OAuth / OIDC) -->
-      <div class="bg-surface-elevated/70 border border-surface-border rounded-xl p-5 shadow-sm space-y-4">
-        <div class="border-b border-surface-border pb-3">
-          <h2 class="text-sm font-bold text-text-primary">{{ $t('oauth.connectedAccounts') }}</h2>
-          <p class="text-xs text-text-muted">{{ $t('oauth.connectedAccountsDesc') }}</p>
+      <div class="settings-sheet">
+        <div class="sheet-heading">
+          <h2>{{ $t('oauth.connectedAccounts') }}</h2>
+          <p>{{ $t('oauth.connectedAccountsDesc') }}</p>
         </div>
 
-        <div v-if="oauthFeedback" class="p-3 bg-success/10 text-success text-xs rounded-lg border border-success/20">
+        <p v-if="oauthFeedback" class="feedback" data-state="ok" role="status">
           {{ oauthFeedback }}
-        </div>
+        </p>
 
-        <div v-if="oauthError" class="p-3 bg-danger/10 text-danger text-xs rounded-lg border border-danger/20">
+        <p v-if="oauthError" class="feedback" data-state="error" role="alert">
           {{ oauthError }}
-        </div>
+        </p>
 
         <div v-if="publicOAuthProviders && publicOAuthProviders.length > 0" class="space-y-3">
           <div
             v-for="prov in publicOAuthProviders"
             :key="prov.provider_key"
-            class="p-3 bg-surface-base border border-surface-border rounded-lg flex items-center justify-between"
+            class="oauth-row"
           >
             <div class="flex items-center gap-3">
-              <div class="w-8 h-8 rounded-full bg-surface-elevated flex items-center justify-center border border-surface-border shrink-0">
+              <div class="oauth-icon">
                 <svg v-if="prov.provider_type === 'google'" class="w-4 h-4" viewBox="0 0 24 24">
                   <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
                   <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
@@ -510,15 +617,15 @@ const handleUnlinkOAuth = async (account: OAuthIdentityDto) => {
 
               <div>
                 <div class="flex items-center gap-2">
-                  <span class="text-xs font-semibold text-text-primary">{{ prov.name }}</span>
+                  <span class="oauth-name">{{ prov.name }}</span>
                   <span
                     v-if="getLinkedIdentity(prov.provider_key)"
-                    class="px-1.5 py-0.2 text-[10px] font-mono bg-success/15 text-success rounded"
+                    class="connected-stamp"
                   >
                     {{ $t('oauth.connected') }}
                   </span>
                 </div>
-                <p v-if="getLinkedIdentity(prov.provider_key)?.email" class="text-[11px] text-text-muted font-mono">
+                <p v-if="getLinkedIdentity(prov.provider_key)?.email" class="oauth-email">
                   {{ getLinkedIdentity(prov.provider_key)?.email }}
                 </p>
               </div>
@@ -530,7 +637,7 @@ const handleUnlinkOAuth = async (account: OAuthIdentityDto) => {
                 type="button"
                 @click="handleUnlinkOAuth(getLinkedIdentity(prov.provider_key)!)"
                 :disabled="isUnlinkingProvider === prov.provider_key"
-                class="px-3 py-1 text-xs text-danger hover:bg-danger/10 border border-danger/30 rounded-lg transition disabled:opacity-50"
+                class="danger-outline-action"
               >
                 {{ isUnlinkingProvider === prov.provider_key ? 'Disconnecting...' : $t('oauth.disconnect') }}
               </button>
@@ -539,63 +646,63 @@ const handleUnlinkOAuth = async (account: OAuthIdentityDto) => {
                 type="button"
                 @click="handleLinkOAuth(prov.provider_key)"
                 :disabled="isLinkingProvider === prov.provider_key"
-                class="px-3 py-1 text-xs font-medium bg-primary text-white hover:bg-primary-hover rounded-lg transition disabled:opacity-50"
+                class="primary-action"
               >
                 {{ isLinkingProvider === prov.provider_key ? 'Connecting...' : $t('oauth.connect') }}
               </button>
             </div>
           </div>
         </div>
-        <div v-else class="text-xs text-text-muted">
+        <p v-else class="empty-inline">
           {{ $t('oauth.noProvidersConfigured') }}
-        </div>
+        </p>
       </div>
 
       <!-- Two-Factor Authentication (TOTP) -->
-      <div class="bg-surface-elevated/70 border border-surface-border rounded-xl p-5 shadow-sm space-y-4">
-        <h2 class="text-sm font-bold text-text-primary">Two-Factor Authentication (TOTP)</h2>
-        <p class="text-xs text-text-muted">
-          Protect your account with RFC 6238 compliant hardware or software authenticators.
+      <div class="settings-sheet">
+        <h2>Two-Factor Authentication (TOTP)</h2>
+        <p>
+          Use an authenticator app or a hardware key to protect your account.
         </p>
 
-        <div v-if="twoFaError" class="p-3 bg-danger/10 text-danger text-xs rounded-lg border border-danger/20">
+        <p v-if="twoFaError" class="feedback" data-state="error" role="alert">
           {{ twoFaError }}
-        </div>
+        </p>
 
-        <div v-if="user?.totp_enabled" class="p-4 bg-surface-base border border-surface-border rounded-lg space-y-3">
+        <div v-if="user?.totp_enabled" class="totp-state">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-medium text-emerald-600 dark:text-emerald-400">2FA is currently active on your account.</span>
+            <span class="totp-active">Two-factor authentication is on.</span>
             <button
               v-if="!isDisabling2fa"
               type="button"
               @click="isDisabling2fa = true"
-              class="px-3 py-1 bg-danger/90 hover:bg-danger text-white rounded text-xs font-medium transition"
+              class="danger-action"
             >
               Disable 2FA
             </button>
           </div>
-          <div v-if="isDisabling2fa" class="pt-3 border-t border-surface-border/60 space-y-2">
-            <p class="text-xs text-text-muted">{{ $t('oauth.disable2fa.description') }}</p>
-            <div class="flex gap-2">
+          <div v-if="isDisabling2fa" class="pt-3 border-t border-[var(--border-hairline)] space-y-2">
+            <p class="text-xs text-[var(--ink-muted)]">{{ $t('oauth.disable2fa.description') }}</p>
+            <div class="disable-row">
               <input
                 v-model="totpDisableCode"
                 type="text"
                 maxlength="8"
                 :placeholder="$t('oauth.disable2fa.codePlaceholder')"
-                class="bg-surface-elevated border border-surface-border rounded-lg px-3 py-1.5 text-xs font-mono text-text-primary focus:outline-none focus:ring-1 focus:ring-danger"
+                class="text-input is-mono"
               />
               <button
                 type="button"
                 @click="handleDisable2fa"
                 :disabled="isSubmittingDisable"
-                class="px-3 py-1.5 bg-danger text-white rounded-lg text-xs font-semibold hover:bg-danger-hover disabled:opacity-50 transition"
+                class="danger-action"
               >
                 {{ isSubmittingDisable ? 'Disabling...' : $t('oauth.disable2fa.confirmButton') }}
               </button>
               <button
                 type="button"
                 @click="isDisabling2fa = false; totpDisableCode = ''; twoFaError = ''"
-                class="px-3 py-1.5 text-xs text-text-muted hover:text-text-primary"
+                class="text-action"
               >
                 {{ $t('oauth.disable2fa.cancelButton') }}
               </button>
@@ -603,26 +710,27 @@ const handleUnlinkOAuth = async (account: OAuthIdentityDto) => {
           </div>
         </div>
 
-        <div v-else-if="totpSetupData" class="space-y-4 p-4 border border-surface-border rounded-lg">
-          <div class="text-xs text-text-muted">Scan QR code with your authenticator app:</div>
+        <div v-else-if="totpSetupData" class="totp-state">
+          <div class="field-label">Scan QR code with your authenticator app</div>
           <img
             :src="totpSetupData.qr_code_data_url"
             alt="Authenticator app QR code"
-            class="w-48 h-48 bg-white p-2 rounded"
+            class="qr-code"
           />
-          <div class="flex gap-2">
+          <div class="totp-verify">
             <input
               v-model="totpCodeInput"
               type="text"
               placeholder="6-digit code"
-              class="bg-surface-base border border-surface-border rounded-lg px-3 py-1.5 text-sm font-mono text-text-primary"
+              class="text-input is-mono"
+              aria-label="6-digit verification code"
             />
             <button
               type="button"
               @click="handleVerify2fa"
-              class="px-4 py-1.5 text-xs font-semibold bg-primary text-white rounded-lg"
+              class="primary-action"
             >
-              Verify & Enable
+              Verify &amp; Enable
             </button>
           </div>
         </div>
@@ -631,7 +739,7 @@ const handleUnlinkOAuth = async (account: OAuthIdentityDto) => {
           <button
             type="button"
             @click="handleStart2faSetup"
-            class="px-4 py-2 text-xs font-semibold bg-primary text-white rounded-lg hover:bg-primary-hover transition"
+            class="primary-action"
           >
             Configure 2FA
           </button>
@@ -639,11 +747,331 @@ const handleUnlinkOAuth = async (account: OAuthIdentityDto) => {
       </div>
     </div>
 
-    <div v-if="activeTab === 'usage'" class="space-y-6">
-      <TokenUsageView />
+    <div v-if="activeTab === 'usage'" class="settings-panel">
+      <div class="settings-sheet usage-sheet">
+        <TokenUsageView />
+      </div>
     </div>
-</main>
+    </div>
 </div>
 
 </div>
 </template>
+
+<style scoped>
+.notebook-page {
+  display: grid;
+  gap: 1.15rem;
+  color: var(--ink-primary);
+  max-width: 78rem;
+  margin: 0 auto;
+}
+.page-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem;
+  border-bottom: 1px solid var(--border-hairline);
+  padding-bottom: 1rem;
+}
+.page-heading h1 { font-size: 1.5rem; line-height: 1.2; font-weight: 650; letter-spacing: -0.02em; color: var(--ink-primary); }
+.page-lede { max-width: 68ch; margin-top: 0.35rem; color: var(--ink-secondary); font-size: 0.875rem; line-height: 1.5; }
+.heading-stamp {
+  flex: none;
+  padding: 0.42rem 0.65rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  color: var(--ink-muted);
+  font: 600 0.65rem/1.3 var(--font-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.settings-layout { display: grid; grid-template-columns: 14rem minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.settings-index {
+  position: sticky;
+  top: 1.25rem;
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.85rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+}
+.index-label { margin: 0; color: var(--ink-muted); font: 600 0.65rem/1.3 var(--font-mono); letter-spacing: 0.05em; text-transform: uppercase; }
+.index-list { display: grid; gap: 0.15rem; border-top: 1px solid var(--border-hairline); padding-top: 0.35rem; }
+.index-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.55rem;
+  padding: 0.45rem 0.55rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-secondary);
+  text-align: left;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.index-tab:hover { background: var(--bg-elevated); color: var(--ink-primary); }
+.index-tab.is-active { background: var(--bg-active); color: var(--accent-teal); font-weight: 600; }
+.index-number { color: var(--ink-muted); font: 600 0.6875rem/1.3 var(--font-mono); }
+.index-tab.is-active .index-number { color: var(--accent-teal); }
+.settings-main { min-width: 0; }
+.settings-panel { display: grid; gap: 1rem; }
+.settings-stack { display: grid; gap: 1rem; }
+.panel-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border-hairline);
+  padding-bottom: 0.75rem;
+}
+.panel-heading.with-action { align-items: center; }
+.panel-heading h2 { font-size: 1.05rem; line-height: 1.3; font-weight: 600; color: var(--ink-primary); }
+.panel-heading p { margin-top: 0.2rem; color: var(--ink-muted); font-size: 0.8125rem; line-height: 1.5; }
+.settings-sheet {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+}
+.sheet-heading { display: grid; gap: 0.2rem; padding-bottom: 0.55rem; border-bottom: 1px solid var(--border-hairline); }
+.sheet-heading h2,
+.settings-sheet > h2 { font-size: 1rem; line-height: 1.3; font-weight: 600; color: var(--ink-primary); }
+.sheet-heading h3 { font-size: 0.9375rem; line-height: 1.3; font-weight: 600; color: var(--ink-primary); }
+.settings-sheet > p,
+.sheet-heading p { margin: 0; color: var(--ink-secondary); font-size: 0.8125rem; line-height: 1.55; }
+.settings-sheet ol { margin: 0; padding-left: 1.35rem; display: grid; gap: 0.45rem; color: var(--ink-secondary); font-size: 0.8125rem; line-height: 1.55; }
+.settings-sheet li { padding-left: 0.15rem; }
+.settings-sheet strong,
+.settings-sheet .font-medium { color: var(--ink-primary); font-weight: 600; }
+.settings-sheet code {
+  padding: 0.1rem 0.35rem;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  color: var(--accent-teal);
+  font: 500 0.75rem/1.4 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.provider-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 0.65rem; }
+.provider-card {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.provider-card:hover { border-color: var(--border-strong); background: var(--bg-elevated); }
+.provider-card.is-selected { border-color: var(--accent-teal); background: var(--accent-teal-dim); }
+.provider-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.provider-top h3 { font: 650 0.75rem/1.3 var(--font-mono); letter-spacing: 0.03em; text-transform: uppercase; color: var(--ink-primary); overflow-wrap: anywhere; }
+.key-stamp {
+  flex: none;
+  padding: 0.1rem 0.35rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-xs);
+  background: var(--bg-canvas);
+  color: var(--ink-muted);
+  font: 600 0.625rem/1.4 var(--font-mono);
+  text-transform: uppercase;
+}
+.key-stamp[data-source="user"] { border-color: var(--accent-teal-border); background: var(--accent-teal-dim); color: var(--accent-teal); }
+.provider-url { margin: 0; color: var(--ink-muted); font: 500 0.6875rem/1.4 var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.provider-actions { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding-top: 0.45rem; border-top: 1px solid var(--border-hairline); flex-wrap: wrap; }
+.inline-action {
+  min-height: 1.9rem;
+  padding: 0.1rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-teal);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.danger-action {
+  min-height: 2.2rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--accent-coral-border);
+  border-radius: var(--radius-sm);
+  background: var(--accent-coral-dim);
+  color: var(--accent-coral);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.danger-action:hover:not(:disabled) { filter: brightness(1.08); }
+.danger-action:disabled { opacity: 0.5; cursor: not-allowed; }
+.danger-outline-action {
+  min-height: 2.2rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--accent-coral-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--accent-coral);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.danger-outline-action:hover:not(:disabled) { background: var(--accent-coral-dim); }
+.danger-outline-action:disabled { opacity: 0.5; cursor: not-allowed; }
+.text-action {
+  min-height: 2.1rem;
+  padding: 0.2rem 0.1rem;
+  border: 0;
+  background: transparent;
+  color: var(--accent-teal);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.primary-action {
+  min-height: 2.4rem;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--accent-teal);
+  border-radius: var(--radius-sm);
+  background: var(--accent-teal);
+  color: var(--accent-teal-ink);
+  font-size: 0.78rem;
+  font-weight: 650;
+  cursor: pointer;
+  justify-self: start;
+}
+.primary-action:hover:not(:disabled) { filter: brightness(1.06); }
+.primary-action:disabled { opacity: 0.45; cursor: not-allowed; }
+.sheet-actions { display: flex; justify-content: flex-end; }
+.field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; }
+.field { display: grid; gap: 0.3rem; min-width: 0; }
+.field-label { color: var(--ink-secondary); font: 600 0.6875rem/1.3 var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; }
+.text-input {
+  width: 100%;
+  min-height: 2.45rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-size: 0.84rem;
+}
+.text-input.is-mono { font-family: var(--font-mono); font-size: 0.78rem; }
+.text-input::placeholder { color: var(--ink-muted); }
+.feedback {
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  color: var(--ink-secondary);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.feedback[data-state="error"] { border-color: var(--accent-coral-border); background: var(--accent-coral-dim); color: var(--accent-coral); }
+.feedback[data-state="ok"] { border-color: var(--accent-teal-border); background: var(--accent-teal-dim); color: var(--accent-teal); }
+.routing-list { display: grid; gap: 0.65rem; }
+.routing-sheet {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+}
+.routing-head { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 0.5rem; align-items: start; }
+.routing-index { color: var(--accent-teal); font: 600 0.72rem/1.5 var(--font-mono); }
+.routing-head h3 { font-size: 0.8125rem; line-height: 1.35; font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; color: var(--ink-primary); }
+.routing-head p { margin: 0; color: var(--ink-muted); font-size: 0.78rem; line-height: 1.45; }
+.routing-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; padding-top: 0.6rem; border-top: 1px solid var(--border-hairline); }
+.field-group { display: grid; gap: 0.28rem; min-width: 0; }
+.routing-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem; }
+.oauth-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+}
+.oauth-row:hover { border-color: var(--border-strong); background: var(--bg-elevated); }
+.oauth-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: 50%;
+  background: var(--bg-panel);
+  color: var(--ink-primary);
+}
+.oauth-icon svg { width: 1rem; height: 1rem; }
+.oauth-name { font-size: 0.8125rem; font-weight: 600; color: var(--ink-primary); }
+.connected-stamp {
+  padding: 0.1rem 0.35rem;
+  border: 1px solid var(--accent-teal-border);
+  border-radius: var(--radius-xs);
+  background: var(--accent-teal-dim);
+  color: var(--accent-teal);
+  font: 600 0.625rem/1.4 var(--font-mono);
+  text-transform: uppercase;
+}
+.oauth-email { margin: 0.1rem 0 0; color: var(--ink-muted); font: 500 0.6875rem/1.4 var(--font-mono); overflow-wrap: anywhere; }
+.totp-state {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+}
+.totp-active { color: var(--accent-teal); font-size: 0.8rem; font-weight: 600; }
+.totp-verify { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; }
+.totp-verify .text-input { max-width: 10.5rem; }
+.disable-row { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; }
+.disable-row .text-input { max-width: 10.5rem; }
+.qr-code { width: 10rem; height: 10rem; padding: 0.45rem; background: #fff; border: 1px solid var(--border-hairline); border-radius: var(--radius-sm); }
+.usage-sheet { padding: 1.05rem; }
+.empty-inline {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px dashed var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+}
+.notebook-page :focus-visible { outline: 2px solid var(--accent-teal); outline-offset: 2px; }
+@media (max-width: 900px) {
+  .settings-layout { grid-template-columns: minmax(0, 1fr); }
+  .settings-index { position: static; }
+  .index-list { display: flex; overflow-x: auto; border-top: 0; border-bottom: 1px solid var(--border-hairline); padding-top: 0; padding-bottom: 0.25rem; }
+  .index-tab { flex: none; min-height: 2.6rem; white-space: nowrap; }
+  .index-number { display: none; }
+}
+@media (max-width: 620px) {
+  .page-heading { align-items: flex-start; flex-direction: column; }
+  .field-grid, .routing-fields { grid-template-columns: minmax(0, 1fr); }
+  .index-tab { min-height: 44px; }
+  .primary-action, .danger-action, .danger-outline-action, .text-input, .text-action { min-height: 44px; }
+  .oauth-row { align-items: flex-start; flex-direction: column; }
+  .oauth-row > div:last-child { width: 100%; }
+  .danger-outline-action, .primary-action { width: 100%; }
+  .sheet-actions { justify-content: stretch; }
+  .sheet-actions .primary-action { width: 100%; }
+}
+</style>

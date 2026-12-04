@@ -1,46 +1,38 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { useI18n } from 'vue-i18n'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
-import type { SourceCitation } from '~/features/interviews/models/interview.model'
-import EvidenceDrawer from '~/components/ui/EvidenceDrawer.vue'
-import { CheckCircle2, AlertCircle, Sparkles, AlertTriangle, Search, Filter } from 'lucide-vue-next'
+import { CheckCircle2, AlertCircle, Sparkles, AlertTriangle, Search } from 'lucide-vue-next'
 
 definePageMeta({
   layout: 'workspace',
 })
 
-const { t } = useI18n()
 const route = useRoute()
+/** Current interview workspace id from the route, stringified for the data key and requests. */
 const workspaceId = computed(() => String(route.params.id))
-const { getWorkspaceMatch, getWorkspaceCompany } = useInterviewService()
+const { getWorkspaceMatch } = useInterviewService()
 
 const { data: match, pending: pendingMatch, error: errorMatch, refresh: refreshMatch } = await useAsyncData(
   `match-analysis-${workspaceId.value}`,
   () => getWorkspaceMatch(workspaceId.value)
 )
-const { data: company } = await useAsyncData(
-  `match-company-${workspaceId.value}`,
-  () => getWorkspaceCompany(workspaceId.value)
-)
 
 const activeFilter = ref<'all' | 'strengths' | 'gaps' | 'wording' | 'risks'>('all')
 const searchQuery = ref<string>('')
-const selectedSource = ref<SourceCitation | null>(null)
-const isDrawerOpen = ref<boolean>(false)
 
-const openFirstCitation = () => {
-  if (company.value?.sources?.length) {
-    selectedSource.value = company.value.sources[0] || null
-    isDrawerOpen.value = true
-  }
-}
-
+/**
+ * Overall match ratio as a rounded whole percentage (0–100).
+ * The API returns a 0–1 fraction; 0 is shown while data is absent.
+ */
 const matchRatio = computed(() => {
   return match.value?.overall_match_ratio ? Math.round(match.value.overall_match_ratio * 100) : 0
 })
 
+/**
+ * Strengths matching the case-insensitive search across skill, evidence quote and relevance.
+ * Returns all strengths when the query is blank.
+ */
 const filteredStrengths = computed(() => {
   const items = match.value?.strengths || []
   if (!searchQuery.value.trim()) return items
@@ -53,6 +45,10 @@ const filteredStrengths = computed(() => {
   )
 })
 
+/**
+ * Gaps matching the case-insensitive search across skill, requirement quote and
+ * recommended focus. Returns all gaps when the query is blank.
+ */
 const filteredGaps = computed(() => {
   const items = match.value?.gaps || []
   if (!searchQuery.value.trim()) return items
@@ -65,6 +61,10 @@ const filteredGaps = computed(() => {
   )
 })
 
+/**
+ * Resume wording suggestions matching the case-insensitive search across the
+ * original bullet, improved bullet and rationale. Returns all when the query is blank.
+ */
 const filteredWording = computed(() => {
   const items = match.value?.wording_improvements || []
   if (!searchQuery.value.trim()) return items
@@ -77,6 +77,10 @@ const filteredWording = computed(() => {
   )
 })
 
+/**
+ * Likely interview questions / risks whose text contains the case-insensitive
+ * search query. Returns all risks when the query is blank.
+ */
 const filteredRisks = computed(() => {
   const items = match.value?.risks || []
   if (!searchQuery.value.trim()) return items
@@ -86,283 +90,516 @@ const filteredRisks = computed(() => {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div class="border-b border-slate-200 dark:border-slate-800 pb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+  <div class="wb-page">
+    <header class="wb-page-header">
       <div>
-        <div class="flex items-center gap-2 text-xs font-mono text-indigo-600 dark:text-indigo-400 font-semibold mb-1">
-          <span>{{ $t('match.badge') }}</span>
-          <span>•</span>
-          <span>EVIDENCE DECOMPOSITION</span>
-        </div>
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          {{ $t('match.title') }}
-        </h1>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-          {{ $t('match.subtitle') }}
-        </p>
+        <h1>{{ $t('match.title') }}</h1>
+        <p class="wb-page-lede">{{ $t('match.subtitle') }}</p>
       </div>
 
-      <div class="flex items-center gap-3">
-        <div class="text-right">
-          <div class="text-[10px] font-mono uppercase text-slate-400">{{ $t('overview.matchAlignment') }}</div>
-          <div
-            class="text-2xl font-bold font-mono tabular-nums"
-            :class="matchRatio >= 70 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'"
-          >
-            {{ matchRatio }}%
-          </div>
-        </div>
+      <div class="match-stamp" :data-state="matchRatio >= 70 ? 'supported' : 'caution'">
+        <span>{{ $t('overview.matchAlignment') }}</span>
+        <strong>{{ matchRatio }}%</strong>
       </div>
-    </div>
+    </header>
 
-    <div v-if="errorMatch" class="p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-lg text-xs space-y-2">
-      <div class="font-semibold text-rose-800 dark:text-rose-300">Failed to load match analysis</div>
-      <p class="text-rose-600 dark:text-rose-400">{{ errorMatch.message || String(errorMatch) }}</p>
-      <button
-        type="button"
-        class="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded font-medium transition-colors"
-        @click="() => refreshMatch()"
-      >
-        {{ $t('common.retry') }}
-      </button>
-    </div>
+    <section v-if="errorMatch" class="wb-state wb-state-error" role="alert">
+      <h2>Could not load role fit</h2>
+      <p>{{ errorMatch.message || String(errorMatch) }}</p>
+      <button type="button" class="wb-btn wb-btn-outline" @click="refreshMatch()">{{ $t('common.retry') }}</button>
+    </section>
 
-    <div v-else-if="pendingMatch" class="space-y-4">
-      <div class="h-10 bg-slate-100 dark:bg-slate-800/40 rounded-lg animate-pulse"></div>
-      <div class="h-32 bg-slate-100 dark:bg-slate-800/40 rounded-lg animate-pulse"></div>
-    </div>
+    <section v-else-if="pendingMatch" class="analysis-loading" aria-label="Loading role fit" aria-busy="true">
+      <div class="wb-skeleton loading-line w-1/3" />
+      <div class="wb-skeleton loading-register" />
+      <div class="wb-skeleton loading-line w-1/2" />
+      <div class="wb-skeleton loading-register short" />
+    </section>
 
     <template v-else>
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
-          <button
-            type="button"
-            @click="activeFilter = 'all'"
-            class="px-3 py-1.5 rounded-md font-medium transition-colors"
-            :class="activeFilter === 'all' ? 'bg-indigo-600 text-white shadow-2xs font-semibold' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'"
-          >
+      <section class="filter-bar" aria-label="Role-fit filters">
+        <div class="filter-tabs" role="group" aria-label="Filter results">
+          <button type="button" class="filter-tab" :class="{ 'is-active': activeFilter === 'all' }" :aria-pressed="activeFilter === 'all'" @click="activeFilter = 'all'">
             {{ $t('match.filters.all') }}
           </button>
-          <button
-            type="button"
-            @click="activeFilter = 'strengths'"
-            class="px-3 py-1.5 rounded-md font-medium transition-colors flex items-center gap-1.5"
-            :class="activeFilter === 'strengths' ? 'bg-indigo-600 text-white shadow-2xs font-semibold' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'"
-          >
-            <CheckCircle2 class="w-3.5 h-3.5 text-emerald-500" />
+          <button type="button" class="filter-tab" :class="{ 'is-active': activeFilter === 'strengths' }" :aria-pressed="activeFilter === 'strengths'" @click="activeFilter = 'strengths'">
+            <CheckCircle2 class="filter-icon" aria-hidden="true" />
             <span>{{ $t('match.filters.strengths') }} ({{ match?.strengths?.length || 0 }})</span>
           </button>
-          <button
-            type="button"
-            @click="activeFilter = 'gaps'"
-            class="px-3 py-1.5 rounded-md font-medium transition-colors flex items-center gap-1.5"
-            :class="activeFilter === 'gaps' ? 'bg-indigo-600 text-white shadow-2xs font-semibold' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'"
-          >
-            <AlertCircle class="w-3.5 h-3.5 text-amber-500" />
+          <button type="button" class="filter-tab" :class="{ 'is-active': activeFilter === 'gaps' }" :aria-pressed="activeFilter === 'gaps'" @click="activeFilter = 'gaps'">
+            <AlertCircle class="filter-icon" aria-hidden="true" />
             <span>{{ $t('match.filters.gaps') }} ({{ match?.gaps?.length || 0 }})</span>
           </button>
-          <button
-            type="button"
-            @click="activeFilter = 'wording'"
-            class="px-3 py-1.5 rounded-md font-medium transition-colors flex items-center gap-1.5"
-            :class="activeFilter === 'wording' ? 'bg-indigo-600 text-white shadow-2xs font-semibold' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'"
-          >
-            <Sparkles class="w-3.5 h-3.5 text-indigo-400" />
+          <button type="button" class="filter-tab" :class="{ 'is-active': activeFilter === 'wording' }" :aria-pressed="activeFilter === 'wording'" @click="activeFilter = 'wording'">
+            <Sparkles class="filter-icon" aria-hidden="true" />
             <span>{{ $t('match.filters.wording') }} ({{ match?.wording_improvements?.length || 0 }})</span>
           </button>
-          <button
-            type="button"
-            @click="activeFilter = 'risks'"
-            class="px-3 py-1.5 rounded-md font-medium transition-colors flex items-center gap-1.5"
-            :class="activeFilter === 'risks' ? 'bg-indigo-600 text-white shadow-2xs font-semibold' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'"
-          >
-            <AlertTriangle class="w-3.5 h-3.5 text-rose-500" />
+          <button type="button" class="filter-tab" :class="{ 'is-active': activeFilter === 'risks' }" :aria-pressed="activeFilter === 'risks'" @click="activeFilter = 'risks'">
+            <AlertTriangle class="filter-icon" aria-hidden="true" />
             <span>{{ $t('match.filters.risks') }} ({{ match?.risks?.length || 0 }})</span>
           </button>
         </div>
 
-        <div class="relative w-full sm:w-64">
-          <Search class="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
-          <input
-            v-model="searchQuery"
-            type="text"
-            :placeholder="$t('match.searchPlaceholder')"
-            class="w-full pl-9 pr-3 py-1.5 text-xs rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-          />
+        <div class="search-field">
+          <label class="sr-only" for="match-search">{{ $t('match.searchPlaceholder') }}</label>
+          <div class="search-input-wrap">
+            <Search class="search-icon" aria-hidden="true" />
+            <input
+              id="match-search"
+              v-model="searchQuery"
+              type="search"
+              :placeholder="$t('match.searchPlaceholder')"
+              class="wb-input search-input"
+              autocomplete="off"
+            >
+          </div>
         </div>
-      </div>
+      </section>
 
-      <div
-        class="max-h-[min(42rem,calc(100vh_-_24rem))] space-y-6 overflow-y-auto overscroll-contain rounded-md pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"
-        role="region"
-        aria-label="Match analysis results"
-        tabindex="0"
-      >
-      <div v-show="activeFilter === 'all' || activeFilter === 'strengths'" class="space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-1.5">
-            <CheckCircle2 class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            <span>{{ $t('match.verifiedMatchesTitle') }}</span>
-          </h2>
-          <span class="text-[11px] font-mono text-slate-400">{{ filteredStrengths.length }} verified items</span>
-        </div>
+      <div class="ledger-stack" role="region" aria-label="Role-fit results">
+        <section v-show="activeFilter === 'all' || activeFilter === 'strengths'" class="wb-panel" aria-labelledby="strengths-title">
+          <div class="wb-section-head">
+            <h2 id="strengths-title">{{ $t('match.verifiedMatchesTitle') }}</h2>
+            <span class="ledger-count">{{ filteredStrengths.length }} matches</span>
+          </div>
 
-        <div v-if="!filteredStrengths.length" class="p-6 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-400">
-          No matching verified strengths found.
-        </div>
+          <div v-if="!filteredStrengths.length" class="state-inline">
+            No matching strengths found.
+          </div>
 
-        <div v-else class="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-white dark:bg-slate-900 shadow-2xs">
-          <div
-            v-for="(st, idx) in filteredStrengths"
-            :key="idx"
-            class="p-4 space-y-2.5 hover:bg-slate-50/60 dark:hover:bg-slate-850/40 transition-colors"
-          >
-            <div class="flex items-center justify-between gap-4">
-              <div class="flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-                <span class="text-xs font-bold text-slate-900 dark:text-white font-mono">{{ st.skill }}</span>
-                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                  Verified Match
-                </span>
+          <ol v-else class="evidence-register">
+            <li v-for="(st, idx) in filteredStrengths" :key="idx" class="evidence-row" data-state="supported">
+              <span class="row-gutter" aria-hidden="true" />
+              <span class="row-index" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
+              <div class="row-body">
+                <div class="row-top">
+                  <h3>{{ st.skill }}</h3>
+                  <span class="row-stamp is-supported">Match</span>
+                </div>
+                <div class="quote-block">
+                  <span class="quote-label">{{ $t('match.resumeEvidence') }}</span>
+                  <blockquote>“{{ st.evidence_quote }}”</blockquote>
+                </div>
+                <p class="row-note"><span>{{ $t('match.roleRelevance') }}:</span> {{ st.relevance }}</p>
               </div>
-              <button
-                type="button"
-                class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline font-medium shrink-0"
-                @click="openFirstCitation"
-              >
-                Inspect Citation →
-              </button>
-            </div>
+            </li>
+          </ol>
+        </section>
 
-            <div class="p-3 bg-slate-50 dark:bg-slate-850/70 rounded-md border-l-2 border-emerald-500 text-xs text-slate-700 dark:text-slate-300">
-              <div class="text-[10px] font-mono uppercase text-slate-400 mb-0.5">{{ $t('match.resumeEvidence') }}</div>
-              <p class="italic m-0">"{{ st.evidence_quote }}"</p>
-            </div>
-
-            <div class="text-[11px] text-slate-500">
-              <span class="font-medium text-slate-700 dark:text-slate-300">{{ $t('match.roleRelevance') }}:</span> {{ st.relevance }}
-            </div>
+        <section v-show="activeFilter === 'all' || activeFilter === 'gaps'" class="wb-panel" aria-labelledby="gaps-title">
+          <div class="wb-section-head">
+            <h2 id="gaps-title">{{ $t('match.gapsTitle') }}</h2>
+            <span class="ledger-count">{{ filteredGaps.length }} items</span>
           </div>
-        </div>
-      </div>
 
-      <div v-show="activeFilter === 'all' || activeFilter === 'gaps'" class="space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-1.5">
-            <AlertCircle class="w-4 h-4 text-amber-600 dark:text-amber-400" />
-            <span>{{ $t('match.gapsTitle') }}</span>
-          </h2>
-          <span class="text-[11px] font-mono text-slate-400">{{ filteredGaps.length }} items</span>
-        </div>
+          <div v-if="!filteredGaps.length" class="state-inline">
+            No gaps found.
+          </div>
 
-        <div v-if="!filteredGaps.length" class="p-6 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-400">
-          No missing requirements or gaps found.
-        </div>
-
-        <div v-else class="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-white dark:bg-slate-900 shadow-2xs">
-          <div
-            v-for="(gap, idx) in filteredGaps"
-            :key="idx"
-            class="p-4 space-y-2.5 hover:bg-slate-50/60 dark:hover:bg-slate-850/40 transition-colors"
-          >
-            <div class="flex items-center justify-between gap-4">
-              <div class="flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
-                <span class="text-xs font-bold text-slate-900 dark:text-white font-mono">{{ gap.skill }}</span>
-                <span
-                  class="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded font-semibold"
-                  :class="gap.importance === 'required' ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-900' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'"
-                >
-                  {{ gap.importance }}
-                </span>
+          <ol v-else class="evidence-register">
+            <li v-for="(gap, idx) in filteredGaps" :key="idx" class="evidence-row" data-state="gap">
+              <span class="row-gutter" aria-hidden="true" />
+              <span class="row-index" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
+              <div class="row-body">
+                <div class="row-top">
+                  <h3>{{ gap.skill }}</h3>
+                  <span class="row-stamp is-gap" :data-mandatory="gap.importance === 'required' ? 'true' : 'false'">{{ gap.importance }}</span>
+                  <NuxtLink :to="`/interviews/${encodeURIComponent(workspaceId)}/learning`" class="row-link">
+                    Study plan →
+                  </NuxtLink>
+                </div>
+                <div class="quote-block">
+                  <span class="quote-label">{{ $t('match.jobRequirement') }}</span>
+                  <blockquote>“{{ gap.requirement_quote }}”</blockquote>
+                </div>
+                <p class="strategy-note">
+                  <span>{{ $t('match.preparationStrategy') }}:</span> {{ gap.recommended_focus }}
+                </p>
               </div>
-              <NuxtLink
-                :to="`/interviews/${encodeURIComponent(workspaceId)}/learning`"
-                class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline font-medium shrink-0"
-              >
-                Study Plan Module →
-              </NuxtLink>
-            </div>
+            </li>
+          </ol>
+        </section>
 
-            <div class="p-3 bg-slate-50 dark:bg-slate-850/70 rounded-md border-l-2 border-amber-500 text-xs text-slate-700 dark:text-slate-300">
-              <div class="text-[10px] font-mono uppercase text-slate-400 mb-0.5">{{ $t('match.jobRequirement') }}</div>
-              <p class="m-0">"{{ gap.requirement_quote }}"</p>
-            </div>
-
-            <div class="text-xs text-amber-900 dark:text-amber-200 bg-amber-50/60 dark:bg-amber-950/30 p-2.5 rounded border border-amber-200/60 dark:border-amber-900/40">
-              <span class="font-semibold">{{ $t('match.preparationStrategy') }}:</span> {{ gap.recommended_focus }}
-            </div>
+        <section v-show="activeFilter === 'all' || activeFilter === 'wording'" class="wb-panel" aria-labelledby="wording-title">
+          <div class="wb-section-head">
+            <h2 id="wording-title">{{ $t('match.wordingTitle') }}</h2>
+            <span class="ledger-count">{{ filteredWording.length }} entries</span>
           </div>
-        </div>
-      </div>
 
-      <div v-show="activeFilter === 'all' || activeFilter === 'wording'" class="space-y-3">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-1.5">
-          <Sparkles class="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-          <span>{{ $t('match.wordingTitle') }}</span>
-        </h2>
-
-        <div v-if="!filteredWording.length" class="p-6 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-400">
-          No specific bullet improvements suggested.
-        </div>
-
-        <div v-else class="space-y-3">
-          <div
-            v-for="(w, idx) in filteredWording"
-            :key="idx"
-            class="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-2xs space-y-2.5"
-          >
-            <div class="space-y-1">
-              <span class="text-[10px] font-mono uppercase text-slate-400">{{ $t('match.originalBullet') }}</span>
-              <p class="text-xs text-slate-500 line-through m-0">
-                {{ w.original_bullet }}
-              </p>
-            </div>
-
-            <div class="space-y-1">
-              <span class="text-[10px] font-mono uppercase text-emerald-600 dark:text-emerald-400 font-bold">{{ $t('match.suggestedBullet') }}</span>
-              <p class="text-xs font-semibold text-slate-900 dark:text-white m-0">
-                {{ w.improved_bullet }}
-              </p>
-            </div>
-
-            <div class="text-[11px] text-slate-500 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <span class="font-medium text-slate-700 dark:text-slate-300">{{ $t('match.rationale') }}:</span> {{ w.rationale }}
-            </div>
+          <div v-if="!filteredWording.length" class="state-inline">
+            No resume wording suggestions.
           </div>
-        </div>
-      </div>
 
-      <div v-show="activeFilter === 'all' || activeFilter === 'risks'" class="space-y-3">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-1.5">
-          <AlertTriangle class="w-4 h-4 text-rose-500" />
-          <span>{{ $t('match.risksTitle') }}</span>
-        </h2>
+          <ol v-else class="evidence-register">
+            <li v-for="(w, idx) in filteredWording" :key="idx" class="wording-row">
+              <span class="row-index" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
+              <div class="wording-body">
+                <div class="wording-pair">
+                  <div class="wording-cell is-original">
+                    <span class="quote-label">{{ $t('match.originalBullet') }}</span>
+                    <p>{{ w.original_bullet }}</p>
+                  </div>
+                  <div class="wording-cell is-suggested">
+                    <span class="quote-label">{{ $t('match.suggestedBullet') }}</span>
+                    <p>{{ w.improved_bullet }}</p>
+                  </div>
+                </div>
+                <p class="row-note"><span>{{ $t('match.rationale') }}:</span> {{ w.rationale }}</p>
+              </div>
+            </li>
+          </ol>
+        </section>
 
-        <div v-if="!filteredRisks.length" class="p-6 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-400">
-          No critical probe risks identified.
-        </div>
-
-        <div v-else class="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-white dark:bg-slate-900 shadow-2xs">
-          <div
-            v-for="(risk, idx) in filteredRisks"
-            :key="idx"
-            class="p-3.5 flex items-start gap-3 hover:bg-slate-50/60 dark:hover:bg-slate-850/40 transition-colors"
-          >
-            <span class="w-2 h-2 rounded-full bg-rose-500 mt-1 shrink-0"></span>
-            <p class="text-xs text-slate-700 dark:text-slate-300 m-0 leading-relaxed">
-              {{ risk }}
-            </p>
+        <section v-show="activeFilter === 'all' || activeFilter === 'risks'" class="wb-panel" aria-labelledby="risks-title">
+          <div class="wb-section-head">
+            <h2 id="risks-title">{{ $t('match.risksTitle') }}</h2>
+            <span class="ledger-count">{{ filteredRisks.length }} items</span>
           </div>
-        </div>
-      </div>
+
+          <div v-if="!filteredRisks.length" class="state-inline">
+            No likely interview questions identified.
+          </div>
+
+          <ol v-else class="evidence-register">
+            <li v-for="(risk, idx) in filteredRisks" :key="idx" class="risk-row">
+              <span class="row-index" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
+              <p>{{ risk }}</p>
+            </li>
+          </ol>
+        </section>
       </div>
     </template>
-
-    <EvidenceDrawer
-      :is-open="isDrawerOpen"
-      :citation="selectedSource"
-      @close="isDrawerOpen = false"
-    />
   </div>
 </template>
+
+<style scoped>
+.match-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: 3px;
+  border: 1px solid var(--accent-teal-border);
+  background: var(--accent-teal-dim);
+  font: 600 0.7rem/1 "JetBrains Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-teal);
+}
+
+.match-stamp strong {
+  font-size: 1.15rem;
+}
+
+.match-stamp[data-state="caution"] {
+  border-color: var(--accent-amber-border);
+  background: var(--accent-amber-dim);
+  color: var(--accent-amber);
+}
+
+.filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--border-hairline);
+  border-radius: 3px;
+  background: var(--bg-panel);
+  overflow: hidden;
+}
+
+.filter-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.65rem;
+  border: 0;
+  border-right: 1px solid var(--border-hairline);
+  background: transparent;
+  color: var(--ink-muted);
+  font: 600 0.72rem/1.2 "JetBrains Mono", ui-monospace, monospace;
+  cursor: pointer;
+}
+
+.filter-tab:last-child {
+  border-right: 0;
+}
+
+.filter-tab:hover {
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
+}
+
+.filter-tab.is-active {
+  background: var(--bg-active);
+  color: var(--accent-teal);
+}
+
+.filter-icon {
+  width: 0.85rem;
+  height: 0.85rem;
+  flex: none;
+}
+
+.search-field {
+  width: min(100%, 19rem);
+}
+
+.search-input-wrap {
+  position: relative;
+}
+
+.search-icon {
+  position: absolute;
+  left: 0.65rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 0.85rem;
+  height: 0.85rem;
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
+.search-input {
+  padding-left: 2rem;
+}
+
+.ledger-stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.ledger-count {
+  color: var(--ink-muted);
+  font: 500 0.68rem/1.2 "JetBrains Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.evidence-register {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evidence-row {
+  display: grid;
+  grid-template-columns: 3px 2rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.85rem 1rem 0.85rem 0;
+  border-bottom: 1px solid var(--border-hairline);
+  align-items: stretch;
+}
+
+.evidence-row:last-child,
+.wording-row:last-child,
+.risk-row:last-child {
+  border-bottom: 0;
+}
+
+.row-gutter {
+  background: var(--accent-teal);
+}
+
+.evidence-row[data-state="gap"] .row-gutter {
+  background: var(--accent-coral);
+}
+
+.wording-row,
+.risk-row {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--border-hairline);
+  align-items: start;
+}
+
+.row-index {
+  color: var(--ink-muted);
+  font: 600 0.7rem/1.4 "JetBrains Mono", ui-monospace, monospace;
+  padding-top: 0.1rem;
+}
+
+.row-body,
+.wording-body {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.row-top {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.row-top h3 {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: var(--ink-primary);
+}
+
+.row-stamp {
+  padding: 0.14rem 0.38rem;
+  border-radius: 2px;
+  font: 600 0.62rem/1.3 "JetBrains Mono", ui-monospace, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.row-stamp.is-supported {
+  background: var(--accent-teal-dim);
+  border: 1px solid var(--accent-teal-border);
+  color: var(--accent-teal);
+}
+
+.row-stamp.is-gap {
+  background: var(--accent-coral-dim);
+  border: 1px solid var(--accent-coral-border);
+  color: var(--accent-coral);
+}
+
+.row-link {
+  margin-left: auto;
+  color: var(--accent-teal);
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.row-link:hover {
+  text-decoration: underline;
+}
+
+.quote-block {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 2px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+}
+
+.quote-label {
+  color: var(--ink-muted);
+  font: 600 0.6rem/1.2 "JetBrains Mono", ui-monospace, monospace;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.quote-block blockquote {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.row-note {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.row-note span {
+  color: var(--ink-secondary);
+  font-weight: 600;
+}
+
+.strategy-note {
+  margin: 0;
+  padding: 0.55rem 0.7rem;
+  border-radius: 2px;
+  border: 1px solid var(--accent-amber-border);
+  background: var(--accent-amber-dim);
+  color: var(--ink-primary);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.strategy-note span {
+  color: var(--accent-amber);
+  font-weight: 600;
+}
+
+.wording-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.wording-cell {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.6rem 0.7rem;
+  border-radius: 2px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+}
+
+.wording-cell.is-original p {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  text-decoration: line-through;
+}
+
+.wording-cell.is-suggested {
+  border-color: var(--accent-teal-border);
+  background: var(--accent-teal-dim);
+}
+
+.wording-cell.is-suggested .quote-label {
+  color: var(--accent-teal);
+}
+
+.wording-cell.is-suggested p {
+  margin: 0;
+  color: var(--ink-primary);
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.risk-row p {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+}
+
+.state-inline {
+  padding: 1rem;
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+}
+
+.analysis-loading {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.loading-line { height: 0.9rem; }
+.loading-register { height: 7rem; }
+.loading-register.short { height: 4.5rem; }
+
+@media (max-width: 800px) {
+  .search-field { width: 100%; }
+  .wording-pair { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 560px) {
+  .filter-tab { min-height: 44px; }
+  .row-link { margin-left: 0; }
+}
+</style>

@@ -45,6 +45,17 @@ public actor TokenManager {
         try keychainStore.clearRefreshToken()
     }
 
+    /// Only an explicit rejection from the token endpoint invalidates the
+    /// stored refresh token. Transport failures, timeouts and 5xx responses
+    /// are transient and must not sign the user out.
+    public static func isDefinitiveAuthFailure(_ error: Error) -> Bool {
+        if let response = error as? ErrorResponse,
+           case let .error(statusCode, _, _, _) = response {
+            return statusCode == 400 || statusCode == 401 || statusCode == 403
+        }
+        return false
+    }
+
     private func clearRefreshTask() {
         refreshTask = nil
     }
@@ -95,7 +106,8 @@ public actor TokenManager {
             return newAccessToken
         } catch {
             self.clearRefreshTask()
-            if self.isValidEpoch(startEpoch) {
+            if self.isValidEpoch(startEpoch),
+               Self.isDefinitiveAuthFailure(error) {
                 try? self.clear()
             }
             throw error
@@ -112,9 +124,10 @@ public actor TokenManager {
         }
         if let token = token, !token.isEmpty {
             try keychainStore.saveRefreshToken(token)
-        } else {
-            try keychainStore.clearRefreshToken()
         }
+        // A nil/empty value from a rotation response means the server did not
+        // issue a replacement: keep the existing refresh token instead of
+        // destroying the session.
     }
 }
 

@@ -62,6 +62,13 @@ pub struct MetricsSummaryResponseDto {
     pub service_metrics: Option<ServiceMetricsDto>,
 }
 
+/// Escapes a Prometheus label value so untrusted text cannot break the exposition format.
+///
+/// # Arguments
+/// * `value` - Raw label value, typically a method or path.
+///
+/// # Returns
+/// The value with backslashes, double quotes, and newlines backslash-escaped.
 fn escape_prometheus_label_value(value: &str) -> String {
     let mut escaped = String::with_capacity(value.len());
     for character in value.chars() {
@@ -85,12 +92,20 @@ pub struct MetricsCollector {
 }
 
 impl Default for MetricsCollector {
+    /// Constructs an empty collector, matching [`MetricsCollector::new`].
+    ///
+    /// # Returns
+    /// A collector with no recorded requests or latencies.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl MetricsCollector {
+    /// Creates an empty collector with zeroed counters, histograms, and sliding window.
+    ///
+    /// # Returns
+    /// A collector ready to record requests.
     pub fn new() -> Self {
         Self {
             requests_total: RwLock::new(HashMap::new()),
@@ -99,6 +114,17 @@ impl MetricsCollector {
         }
     }
 
+    /// Records one completed request in the counters, latency histogram, and five-minute window.
+    ///
+    /// Statuses below 500 count as successes for the service success rate. Latency buckets are
+    /// cumulative per observation against [`HISTOGRAM_BUCKETS`] in seconds. Entries older than five
+    /// minutes are pruned from the sliding window as a side effect.
+    ///
+    /// # Arguments
+    /// * `method` - HTTP method label.
+    /// * `path` - Route template or normalized path label.
+    /// * `status` - HTTP status code.
+    /// * `duration_seconds` - Request latency in seconds.
     pub fn record(&self, method: &str, path: &str, status: u16, duration_seconds: f64) {
         let is_success = status < 500;
         let now = Instant::now();
@@ -146,6 +172,14 @@ impl MetricsCollector {
         }
     }
 
+    /// Computes service-level gauges from the recent-request sliding window.
+    ///
+    /// Prunes entries older than five minutes first. With no requests in the window, the success
+    /// rate is reported as 100%.
+    ///
+    /// # Returns
+    /// A tuple of the five-minute success percentage (`0.0..=100.0`) and the average requests per
+    /// second over the trailing 60 seconds.
     pub fn get_admin_metrics(&self) -> (f64, f64) {
         let now = Instant::now();
         let five_mins = Duration::from_secs(300);
@@ -177,6 +211,14 @@ impl MetricsCollector {
         (success_rate_percent, requests_per_second)
     }
 
+    /// Renders all collected metrics in Prometheus text exposition format.
+    ///
+    /// Emits the `http_requests_total` counter, the `http_request_duration_seconds` histogram
+    /// (per-bucket counts, `+Inf`, sum, and count), and the service-level gauges. Metric series are
+    /// sorted for deterministic output and label values are escaped.
+    ///
+    /// # Returns
+    /// The full exposition text, ending with the service gauges.
     pub fn render_prometheus(&self) -> String {
         let mut buffer = String::new();
 
@@ -249,6 +291,17 @@ impl MetricsCollector {
     }
 }
 
+/// Replaces high-cardinality path segments with `{id}` to keep metric label cardinality bounded.
+///
+/// Segments are treated as ids when they use known record prefixes (`usr_`, `ws_`, `run_`, `exec_`,
+/// `task_`, `event_`, `upload_`, `job_`, `app_`), parse as a UUID, are all digits, or are 20+ hex
+/// characters. Leading/trailing slashes are normalized.
+///
+/// # Arguments
+/// * `path` - Raw request path.
+///
+/// # Returns
+/// The normalized path with a leading slash, or `/` for an empty path.
 pub fn normalize_path(path: &str) -> String {
     let trimmed = path.trim_matches('/');
     if trimmed.is_empty() {
@@ -288,6 +341,18 @@ pub fn normalize_path(path: &str) -> String {
     format!("/{}", normalized.join("/"))
 }
 
+/// Middleware that measures every request and records its method, path, status, and latency.
+///
+/// Prefers Axum's matched route template for the path label; falls back to
+/// [`normalize_path`] for unmatched routes. Measurement covers the entire downstream handler.
+///
+/// # Arguments
+/// * `State(metrics)` - Shared collector receiving the observation.
+/// * `req` - Incoming request forwarded to the rest of the chain.
+/// * `next` - Remaining middleware/handler chain.
+///
+/// # Returns
+/// The downstream response, unmodified; recording is a side effect.
 pub async fn metrics_middleware(
     State(metrics): State<Arc<MetricsCollector>>,
     req: axum::extract::Request,
@@ -310,6 +375,13 @@ pub async fn metrics_middleware(
     res
 }
 
+/// Builds the router for the Prometheus endpoint and the authenticated metrics summary.
+///
+/// # Arguments
+/// * `state` - Application state shared with both handlers.
+///
+/// # Returns
+/// A router exposing `GET /metrics` and `GET /api/v1/metrics/summary`.
 pub fn metrics_routes(state: AppState) -> Router {
     Router::new()
         .route("/metrics", get(prometheus_metrics))
@@ -326,6 +398,21 @@ pub fn metrics_routes(state: AppState) -> Router {
     ),
     security(("bearerAuth" = []))
 )]
+/// Serves Prometheus metrics after validating a dedicated bearer token.
+///
+/// The endpoint is disabled (returning unauthorized) when no non-empty
+/// `prometheus_metrics_token` is configured. Comparison of the supplied token is constant-time.
+///
+/// # Arguments
+/// * `state` - Application state providing the collector and configured metrics token.
+/// * `headers` - Request headers expected to contain `Authorization: Bearer <token>`.
+///
+/// # Returns
+/// The exposition text with content type `text/plain; version=0.0.4; charset=utf-8`.
+///
+/// # Errors
+/// Returns `Unauthorized` when metrics are disabled, the header is missing/malformed, or the token
+/// does not match.
 pub async fn prometheus_metrics(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -379,6 +466,19 @@ pub async fn prometheus_metrics(
     ),
     security(("bearerAuth" = []))
 )]
+/// Returns token-usage totals for the caller and, for admins, platform-wide totals and service
+/// gauges.
+///
+/// # Arguments
+/// * `state` - Application state providing the database, collector, and token-usage loader.
+/// * `auth_user` - Authenticated user whose role determines extra fields.
+///
+/// # Returns
+/// A summary with the user's token totals; `platform_token_totals` and `service_metrics` are
+/// populated only when the caller has the `admin` role.
+///
+/// # Errors
+/// Returns a database error when the role lookup or token-usage queries fail.
 pub async fn metrics_summary(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,
@@ -398,10 +498,22 @@ pub async fn metrics_summary(
         .and_then(|v| v.as_str())
         == Some("admin");
 
-    let user_totals = load_scope_totals(&state.db, Some(user_id)).await?;
+    let user_totals = load_scope_totals(
+        &state.db,
+        Some(user_id),
+        false,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+    )
+    .await?;
 
     if is_admin {
-        let platform_totals = load_scope_totals(&state.db, None).await?;
+        let platform_totals =
+            load_scope_totals(&state.db, None, false, None, None, None, None, None, None).await?;
         let (success_rate_percent, requests_per_second) = state.metrics.get_admin_metrics();
         Ok(Json(MetricsSummaryResponseDto {
             token_totals: user_totals,
@@ -423,6 +535,8 @@ pub async fn metrics_summary(
 mod prometheus_label_tests {
     use super::MetricsCollector;
 
+    /// Ensures untrusted method/path labels are escaped identically in counter and histogram
+    /// output.
     #[test]
     fn escapes_untrusted_labels_in_counter_and_histogram_output() {
         let metrics = MetricsCollector::new();

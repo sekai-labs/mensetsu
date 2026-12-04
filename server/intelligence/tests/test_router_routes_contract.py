@@ -6,8 +6,11 @@ import grpc
 import src.orchestration.shared as shared_mod
 from src.contracts.v1 import (
     AgentExecution,
+    AgentExecutionsPageResponse,
     Artifact,
+    ArtifactsPageResponse,
     Delegation,
+    DelegationsPageResponse,
     WorkflowRun,
     WorkflowTask,
 )
@@ -152,11 +155,20 @@ async def test_all_control_commands_and_contract_responses(grpc_control_server, 
     ledger.list_workflow_runs = mock_list_runs
     ledger.get_task = lambda r, t: mock_return(task if t == "task_1" else None)
     ledger.list_agent_executions_for_run = lambda r: mock_return([agent])
+    ledger.list_agent_executions_page = lambda r, c, l: mock_return(
+        AgentExecutionsPageResponse(items=[agent], next_cursor=None)
+    )
     ledger.get_agent_execution = lambda r, e: mock_return(agent if e == "exec_1" else None)
     ledger.list_tools_for_execution = mock_list_tools
     ledger.get_tool_invocation = mock_tool_inv
     ledger.list_delegations_for_run = lambda r: mock_return([delegation])
+    ledger.list_delegations_page = lambda r, c, l: mock_return(
+        DelegationsPageResponse(items=[delegation], next_cursor=None)
+    )
     ledger.list_artifacts_for_run = lambda r: mock_return([artifact])
+    ledger.list_artifacts_page = lambda r, c, l: mock_return(
+        ArtifactsPageResponse(items=[artifact], next_cursor=None)
+    )
     ledger.get_logs_page = mock_logs_page
     ledger.get_task_graph = mock_task_graph
     ledger.get_delegation_graph = mock_del_graph
@@ -215,11 +227,12 @@ async def test_all_control_commands_and_contract_responses(grpc_control_server, 
 
         e = await call_cmd(
             control_pb2.ControlCommand(
-                correlation_id="5", list_agents=control_pb2.ListAgentsCommand(run_id=run_id)
+                correlation_id="5",
+                list_agents=control_pb2.ListAgentsCommand(run_id=run_id, limit=1),
             )
         )
         assert e.status_code == 200
-        assert json.loads(e.payload_json)[0]["id"] == "exec_1"
+        assert json.loads(e.payload_json)["items"][0]["id"] == "exec_1"
 
         e = await call_cmd(
             control_pb2.ControlCommand(
@@ -254,19 +267,20 @@ async def test_all_control_commands_and_contract_responses(grpc_control_server, 
         e = await call_cmd(
             control_pb2.ControlCommand(
                 correlation_id="9",
-                list_delegations=control_pb2.ListDelegationsCommand(run_id=run_id),
+                list_delegations=control_pb2.ListDelegationsCommand(run_id=run_id, limit=1),
             )
         )
         assert e.status_code == 200
-        assert json.loads(e.payload_json)[0]["id"] == "del_1"
+        assert json.loads(e.payload_json)["items"][0]["id"] == "del_1"
 
         e = await call_cmd(
             control_pb2.ControlCommand(
-                correlation_id="10", list_artifacts=control_pb2.ListArtifactsCommand(run_id=run_id)
+                correlation_id="10",
+                list_artifacts=control_pb2.ListArtifactsCommand(run_id=run_id, limit=1),
             )
         )
         assert e.status_code == 200
-        assert json.loads(e.payload_json)[0]["id"] == "art_1"
+        assert json.loads(e.payload_json)["items"][0]["id"] == "art_1"
 
         e = await call_cmd(
             control_pb2.ControlCommand(

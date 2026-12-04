@@ -1,6 +1,17 @@
 use std::fs;
 use utoipa::OpenApi;
 
+/// Recursively rebuilds a JSON value with object keys sorted lexicographically.
+///
+/// Used to produce byte-stable OpenAPI output so regenerating the spec yields no
+/// spurious diffs.
+///
+/// # Arguments
+/// - `value`: JSON value to sort.
+///
+/// # Returns
+/// A new value with every object's keys ordered and nested values sorted; scalars
+/// are cloned unchanged.
 fn sort_json(value: &serde_json::Value) -> serde_json::Value {
     match value {
         serde_json::Value::Object(map) => {
@@ -19,6 +30,11 @@ fn sort_json(value: &serde_json::Value) -> serde_json::Value {
     }
 }
 
+/// Generates the OpenAPI document from the router's `ApiDoc`, sorts it, and writes
+/// it to `contracts/rest/openapi.json` at the repository root.
+///
+/// Intended to be run as a maintenance binary; panics rather than returning errors
+/// if serialization, directory creation, or file writing fails.
 fn main() {
     let openapi = mensetsu_api::interfaces::http::ApiDoc::openapi();
     let val = serde_json::to_value(&openapi).expect("Failed to convert OpenAPI spec to JSON Value");

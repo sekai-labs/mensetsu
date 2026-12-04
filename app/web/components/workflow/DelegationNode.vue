@@ -11,79 +11,154 @@ const props = defineProps<{
   selected?: boolean
 }>()
 
+/**
+ * Badge/border/icon styling for the delegation's status (`completed`,
+ * `running`, `failed`, or a neutral default).
+ */
 const statusConfig = computed(() => {
   switch (props.data.status) {
     case 'completed':
-      return {
-        badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400 dark:border-emerald-800',
-        borderClass: 'border-emerald-300 dark:border-emerald-800',
-        icon: CheckCircle2,
-        iconClass: 'text-emerald-600 dark:text-emerald-400',
-      }
+      return { badgeClass: 'np-badge-teal', borderClass: 'np-border-teal', icon: CheckCircle2, iconClass: 'np-icon-teal' }
     case 'running':
-      return {
-        badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-400 dark:border-indigo-800',
-        borderClass: 'border-indigo-400 dark:border-indigo-600 ring-2 ring-indigo-500/20',
-        icon: Loader2,
-        iconClass: 'text-indigo-600 dark:text-indigo-400 animate-spin',
-      }
+      return { badgeClass: 'np-badge-amber', borderClass: 'np-border-amber', icon: Loader2, iconClass: 'np-icon-amber np-spin' }
     case 'failed':
-      return {
-        badgeClass: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-400 dark:border-rose-800',
-        borderClass: 'border-rose-300 dark:border-rose-800',
-        icon: AlertCircle,
-        iconClass: 'text-rose-600 dark:text-rose-400',
-      }
+      return { badgeClass: 'np-badge-rust', borderClass: 'np-border-rust', icon: AlertCircle, iconClass: 'np-icon-rust' }
     default:
-      return {
-        badgeClass: 'bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-800',
-        borderClass: 'border-slate-200 dark:border-slate-800',
-        icon: CircleDot,
-        iconClass: 'text-slate-400',
-      }
+      return { badgeClass: '', borderClass: 'np-border-rule', icon: CircleDot, iconClass: 'np-icon-muted' }
   }
 })
 </script>
 
 <template>
   <div
-    class="w-64 rounded-lg bg-white dark:bg-slate-900 border shadow-xs transition-all duration-150 select-none cursor-pointer"
-    :class="[
-      statusConfig.borderClass,
-      selected ? 'ring-2 ring-indigo-600 dark:ring-indigo-400 shadow-md' : 'hover:border-slate-400 dark:hover:border-slate-600'
-    ]"
+    class="delegation-node"
+    :class="[statusConfig.borderClass, selected ? 'is-selected' : '']"
     data-testid="delegation-node"
     :data-agent-id="data.agent_id"
   >
-    <Handle type="target" :position="Position.Left" class="!bg-slate-400 !w-2 !h-2" />
+    <Handle type="target" :position="Position.Left" class="np-handle" />
 
-    <div class="p-3 space-y-2">
-
-      <div class="flex items-center justify-between gap-1">
-        <span class="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-          <Bot class="w-3.5 h-3.5" />
+    <div class="node-body">
+      <div class="node-top">
+        <span class="node-kind">
+          <Bot class="kind-icon" aria-hidden="true" />
           <span>Agent Node</span>
         </span>
-        <span
-          class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium border"
-          :class="statusConfig.badgeClass"
-        >
-          <component :is="statusConfig.icon" class="w-3 h-3 shrink-0" :class="statusConfig.iconClass" />
-          <span class="capitalize">{{ data.status }}</span>
+        <span class="np-badge" :class="statusConfig.badgeClass">
+          <component :is="statusConfig.icon" class="np-badge-icon" :class="statusConfig.iconClass" aria-hidden="true" />
+          <span class="np-capitalize">{{ data.status }}</span>
         </span>
       </div>
 
+      <div class="node-name">{{ label || data.agent_id }}</div>
 
-      <div class="text-xs font-mono font-semibold text-slate-900 dark:text-white truncate">
-        {{ label || data.agent_id }}
-      </div>
-
-
-      <div class="pt-2 border-t border-slate-100 dark:border-slate-800/80 text-[11px] text-slate-500 font-mono truncate">
-        Task: {{ data.task_id }}
-      </div>
+      <div class="node-foot">Task: {{ data.task_id }}</div>
     </div>
 
-    <Handle type="source" :position="Position.Right" class="!bg-slate-400 !w-2 !h-2" />
+    <Handle type="source" :position="Position.Right" class="np-handle" />
   </div>
 </template>
+
+<style scoped>
+.delegation-node {
+  width: 16rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  color: var(--ink-primary);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.delegation-node:hover {
+  border-color: var(--border-strong);
+}
+.delegation-node.is-selected {
+  box-shadow: 0 0 0 2px var(--accent-teal);
+}
+.np-border-teal { border-color: var(--accent-teal); }
+.np-border-amber { border-color: var(--accent-amber); }
+.np-border-rust { border-color: var(--accent-coral); }
+.np-border-rule { border-color: var(--border-hairline); }
+.node-body {
+  padding: 0.7rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.node-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+.node-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--accent-teal);
+  font: 600 0.6875rem/1.4 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.kind-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.np-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.08rem 0.35rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-xs);
+  background: var(--bg-canvas);
+  color: var(--ink-muted);
+  font: 600 0.65rem/1.4 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.np-badge-teal { border-color: var(--accent-teal-border); background: var(--accent-teal-dim); color: var(--accent-teal); }
+.np-badge-amber { border-color: var(--accent-amber-border); background: var(--accent-amber-dim); color: var(--accent-amber); }
+.np-badge-rust { border-color: var(--accent-coral-border); background: var(--accent-coral-dim); color: var(--accent-coral); }
+.np-badge-icon {
+  width: 0.68rem;
+  height: 0.68rem;
+  flex: none;
+}
+.np-icon-teal { color: var(--accent-teal); }
+.np-icon-amber { color: var(--accent-amber); }
+.np-icon-rust { color: var(--accent-coral); }
+.np-icon-muted { color: var(--ink-muted); }
+.np-capitalize { text-transform: capitalize; }
+.np-spin { animation: np-spin 1.2s linear infinite; }
+.node-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-primary);
+  font: 600 0.78rem/1.3 var(--font-mono);
+}
+.node-foot {
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--border-hairline);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-secondary);
+  font: 500 0.6875rem/1.4 var(--font-mono);
+}
+:deep(.np-handle) {
+  width: 0.45rem;
+  height: 0.45rem;
+  background: var(--border-strong);
+  border: 1px solid var(--bg-canvas);
+}
+@keyframes np-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .np-spin { animation: none; }
+  .delegation-node { transition: none; }
+}
+</style>

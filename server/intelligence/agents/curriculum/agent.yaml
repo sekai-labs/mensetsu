@@ -7,7 +7,6 @@ allowed_tools:
   - save_evidence
   - save_finding
   - update_notes
-max_budget: 1.0
 tool_calls_budget: 10
 model_calls_budget: 15
 wall_time_seconds: 600

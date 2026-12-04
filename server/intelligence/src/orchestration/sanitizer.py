@@ -23,6 +23,18 @@ TOKEN_COUNT_KEYS = frozenset(
 )
 
 def sanitize_text(text: str) -> str:
+    """Redact secrets, credentials, emails, and phone numbers from a string.
+
+    Applied to log payloads and persisted tool output. API-key, bearer-token,
+    email, and North-American-style phone patterns are replaced with fixed
+    markers; the input is returned unchanged when it is not a string.
+
+    Args:
+        text: Value to redact; non-string values pass through untouched.
+
+    Returns:
+        The redacted string (or the original non-string value).
+    """
     if not isinstance(text, str):
         return text
     text = SECRET_KEY_PATTERN.sub("[REDACTED_API_KEY]", text)
@@ -34,11 +46,37 @@ def sanitize_text(text: str) -> str:
 
 
 def _normalize_key(key: Any) -> str:
+    """Normalize a mapping key to snake_case for sensitive-name matching.
+
+    Inserts separators at camelCase boundaries, collapses non-alphanumeric
+    runs to underscores, and lowercases, so ``apiKey`` and ``api-key`` both
+    match the same sensitive-key regex.
+
+    Args:
+        key: Key of any type; it is stringified first.
+
+    Returns:
+        Lowercase snake_case form of ``key``.
+    """
     separated = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", str(key))
     return re.sub(r"[^A-Za-z0-9]+", "_", separated).strip("_").lower()
 
 
 def sanitize_data(data: Any) -> Any:
+    """Recursively redact secrets and PII in JSON-like structures.
+
+    Dictionary values under keys that look sensitive (authorization, token,
+    password, credential, private key, and similar) are replaced wholesale
+    with ``[REDACTED]`` unless the key is a token *count* such as
+    ``total_tokens``. Strings are passed through :func:`sanitize_text`;
+    lists and dicts are rebuilt without mutating the input.
+
+    Args:
+        data: Arbitrary decoded JSON value.
+
+    Returns:
+        A sanitized copy with the same shape for containers.
+    """
     if isinstance(data, dict):
         sanitized = {}
         for key, value in data.items():

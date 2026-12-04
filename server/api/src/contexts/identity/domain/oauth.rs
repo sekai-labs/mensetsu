@@ -26,6 +26,14 @@ pub enum OAuthProviderType {
 }
 
 impl OAuthProviderType {
+    /// Parses a provider type from its lowercase string token, accepting any
+    /// case and surrounding whitespace.
+    ///
+    /// # Arguments
+    /// * `raw` - Serialized provider type such as `"google"` or `"oauth2"`.
+    ///
+    /// # Returns
+    /// The matching variant, or `None` for unrecognized tokens.
     pub fn parse(raw: &str) -> Option<Self> {
         match raw.trim().to_ascii_lowercase().as_str() {
             "google" => Some(Self::Google),
@@ -38,10 +46,17 @@ impl OAuthProviderType {
     }
 
     /// Provider types that require OIDC discovery and ID-token validation.
+    ///
+    /// # Returns
+    /// `true` for Google and generic OIDC providers, `false` otherwise.
     pub fn is_oidc(self) -> bool {
         matches!(self, Self::Google | Self::Oidc)
     }
 
+    /// Returns the well-known issuer URL bundled for a provider type, if any.
+    ///
+    /// # Returns
+    /// The default issuer for Google, or `None` when the admin must supply one.
     pub fn default_issuer(self) -> Option<&'static str> {
         match self {
             Self::Google => Some("https://accounts.google.com"),
@@ -49,6 +64,10 @@ impl OAuthProviderType {
         }
     }
 
+    /// Returns the OAuth scopes conventionally requested for a provider type.
+    ///
+    /// # Returns
+    /// A fresh owned vector so callers may mutate it without affecting defaults.
     pub fn default_scopes(self) -> Vec<String> {
         match self {
             Self::Google => vec!["openid", "email", "profile"],
@@ -62,6 +81,11 @@ impl OAuthProviderType {
         .collect()
     }
 
+    /// Returns the hard-coded authorization endpoint for providers without
+    /// OIDC discovery (GitHub, Facebook).
+    ///
+    /// # Returns
+    /// The endpoint URL, or `None` when it must be configured explicitly.
     pub fn default_authorization_endpoint(self) -> Option<&'static str> {
         match self {
             Self::Github => Some("https://github.com/login/oauth/authorize"),
@@ -70,6 +94,11 @@ impl OAuthProviderType {
         }
     }
 
+    /// Returns the hard-coded token endpoint for providers without OIDC
+    /// discovery.
+    ///
+    /// # Returns
+    /// The endpoint URL, or `None` when it must be configured explicitly.
     pub fn default_token_endpoint(self) -> Option<&'static str> {
         match self {
             Self::Github => Some("https://github.com/login/oauth/access_token"),
@@ -78,6 +107,11 @@ impl OAuthProviderType {
         }
     }
 
+    /// Returns the hard-coded userinfo endpoint for providers without OIDC
+    /// discovery.
+    ///
+    /// # Returns
+    /// The endpoint URL, or `None` when it must be configured explicitly.
     pub fn default_userinfo_endpoint(self) -> Option<&'static str> {
         match self {
             Self::Github => Some("https://api.github.com/user"),
@@ -86,6 +120,11 @@ impl OAuthProviderType {
         }
     }
 
+    /// Returns the hard-coded email-list endpoint for providers that expose a
+    /// separate address lookup (currently GitHub).
+    ///
+    /// # Returns
+    /// The endpoint URL, or `None` when the provider has no separate endpoint.
     pub fn default_email_endpoint(self) -> Option<&'static str> {
         match self {
             Self::Github => Some("https://api.github.com/user/emails"),
@@ -111,6 +150,14 @@ pub enum OAuthFlowPurpose {
 }
 
 impl From<OAuthIntent> for OAuthFlowPurpose {
+    /// Converts the caller-facing intent into the persisted flow purpose; the
+    /// two enums mirror each other one-to-one.
+    ///
+    /// # Arguments
+    /// * `intent` - Requested login or link intent.
+    ///
+    /// # Returns
+    /// The corresponding persisted flow purpose.
     fn from(intent: OAuthIntent) -> Self {
         match intent {
             OAuthIntent::Login => Self::Login,
@@ -120,6 +167,10 @@ impl From<OAuthIntent> for OAuthFlowPurpose {
 }
 
 impl OAuthFlowPurpose {
+    /// Returns the stable persistence token for the purpose.
+    ///
+    /// # Returns
+    /// Either `"login"` or `"link"`.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Login => "login",
@@ -154,6 +205,17 @@ pub struct OAuthProviderConfig {
 }
 
 impl std::fmt::Debug for OAuthProviderConfig {
+    /// Formats the provider config for logs with the encrypted client secret
+    /// redacted so secrets cannot leak through diagnostics.
+    ///
+    /// # Arguments
+    /// * `f` - Destination formatter.
+    ///
+    /// # Returns
+    /// The formatter result.
+    ///
+    /// # Errors
+    /// Propagates formatter write errors.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("OAuthProviderConfig")
             .field("provider_key", &self.provider_key)
@@ -181,6 +243,10 @@ impl std::fmt::Debug for OAuthProviderConfig {
 }
 
 impl OAuthProviderConfig {
+    /// Convenience predicate delegating to the provider type's OIDC check.
+    ///
+    /// # Returns
+    /// `true` when this provider uses OIDC discovery and ID tokens.
     pub fn is_oidc(&self) -> bool {
         self.provider_type.is_oidc()
     }
@@ -203,6 +269,20 @@ pub struct OAuthFlowState {
 }
 
 impl OAuthFlowState {
+    /// Creates a pending authorization flow with a random id, state token, and
+    /// expiry, capturing the encrypted PKCE verifier and optional nonce.
+    ///
+    /// # Arguments
+    /// * `provider_key` - Provider the flow belongs to.
+    /// * `purpose` - Whether the flow will log in or link an account.
+    /// * `link_user_id` - User being linked, required for link flows.
+    /// * `encrypted_code_verifier` - Encrypted PKCE verifier.
+    /// * `nonce` - Optional OIDC nonce to bind the ID token.
+    /// * `redirect_uri` - Redirect URI registered for the exchange.
+    /// * `ttl_seconds` - Lifetime of the flow state in seconds.
+    ///
+    /// # Returns
+    /// A fresh, unused flow state expiring after the TTL.
     pub fn new(
         provider_key: String,
         purpose: OAuthFlowPurpose,
@@ -243,6 +323,19 @@ pub struct UserOAuthIdentity {
 }
 
 impl UserOAuthIdentity {
+    /// Creates a link between a local user and an external provider identity,
+    /// stamping creation and last-login times with now.
+    ///
+    /// # Arguments
+    /// * `user_id` - Local user owning the link.
+    /// * `provider_key` - Configured provider key.
+    /// * `provider_user_id` - Stable subject identifier from the provider.
+    /// * `email` - Email reported by the provider, if any.
+    /// * `email_verified` - Whether the provider vouched for the email.
+    /// * `display_name` - Optional sanitized display name.
+    ///
+    /// # Returns
+    /// A new identity record with a generated id.
     pub fn new(
         user_id: UserId,
         provider_key: String,
@@ -287,6 +380,17 @@ pub struct AuthHandoff {
 }
 
 impl AuthHandoff {
+    /// Creates a one-use handoff record binding a hashed exchange code to an
+    /// encrypted payload destined for the web BFF.
+    ///
+    /// # Arguments
+    /// * `user_id` - User the handoff authenticates.
+    /// * `code_hash` - SHA-256 hash of the handoff code.
+    /// * `encrypted_payload` - Encrypted serialized exchange response.
+    /// * `ttl_seconds` - Lifetime of the handoff in seconds.
+    ///
+    /// # Returns
+    /// A fresh, unused handoff expiring after the TTL.
     pub fn new(
         user_id: UserId,
         code_hash: String,
@@ -307,18 +411,31 @@ impl AuthHandoff {
 }
 
 /// Generates a one-use handoff code with 256 bits of entropy.
+///
+/// # Returns
+/// A 64-character lowercase hex string safe to place in a redirect query.
 pub fn generate_handoff_code() -> String {
     let mut bytes = [0u8; 32];
     rand::thread_rng().fill_bytes(&mut bytes);
     hex::encode(bytes)
 }
 
+/// Hashes a handoff code for storage so the raw code is never persisted.
+///
+/// # Arguments
+/// * `code` - Raw handoff code returned to the browser.
+///
+/// # Returns
+/// The lowercase hex SHA-256 digest of the code.
 pub fn hash_handoff_code(code: &str) -> String {
     use sha2::{Digest, Sha256};
     format!("{:x}", Sha256::digest(code.as_bytes()))
 }
 
 /// Generates an opaque, URL-safe state token with 256 bits of entropy.
+///
+/// # Returns
+/// A 64-character lowercase hex string suitable as an OAuth `state` value.
 pub fn generate_state_token() -> String {
     let mut bytes = [0u8; 32];
     rand::thread_rng().fill_bytes(&mut bytes);
@@ -326,6 +443,9 @@ pub fn generate_state_token() -> String {
 }
 
 /// RFC 7636 verifier: 64 unreserved characters.
+///
+/// # Returns
+/// A random alphanumeric string usable as a PKCE code verifier.
 pub fn generate_code_verifier() -> String {
     rand::thread_rng()
         .sample_iter(&Alphanumeric)
@@ -335,11 +455,26 @@ pub fn generate_code_verifier() -> String {
 }
 
 /// S256 challenge: base64url(sha256(verifier)) without padding.
+///
+/// # Arguments
+/// * `verifier` - The PKCE code verifier.
+///
+/// # Returns
+/// The unpadded base64url-encoded digest sent as `code_challenge`.
 pub fn code_challenge_s256(verifier: &str) -> String {
     use sha2::{Digest, Sha256};
     URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
 }
 
+/// Compares the expected nonce with the one carried by an ID token in constant
+/// time, rejecting absent or length-mismatched values.
+///
+/// # Arguments
+/// * `expected` - Nonce generated for the flow.
+/// * `actual` - Nonce claim from the ID token, if present.
+///
+/// # Returns
+/// `true` only when both are present and byte-equal.
 pub fn verify_nonce(expected: &str, actual: Option<&str>) -> bool {
     match actual {
         Some(actual) if actual.len() == expected.len() => {
@@ -349,12 +484,31 @@ pub fn verify_nonce(expected: &str, actual: Option<&str>) -> bool {
     }
 }
 
+/// Canonicalizes an issuer URL by trimming whitespace and trailing slashes so
+/// equivalent spellings compare equal.
+///
+/// # Arguments
+/// * `raw` - Issuer string from configuration or discovery.
+///
+/// # Returns
+/// The trimmed issuer without a trailing slash.
 pub fn normalize_issuer(raw: &str) -> String {
     raw.trim().trim_end_matches('/').to_string()
 }
 
 /// Validates a redirect URI that is only ever used for front-channel browser
 /// redirects (never fetched by the server).
+/// Requires an http(s) URL with a host, no embedded credentials, and no
+/// fragment.
+///
+/// # Arguments
+/// * `raw` - Candidate redirect URI from admin configuration.
+///
+/// # Returns
+/// `Ok(())` when the URI is safe for browser redirection.
+///
+/// # Errors
+/// Returns [`AppError::Validation`] describing the first violated rule.
 pub fn validate_redirect_uri(raw: &str) -> Result<()> {
     let url = reqwest::Url::parse(raw)
         .map_err(|_| AppError::Validation("redirect_uri is not a valid URL".into()))?;
@@ -409,6 +563,14 @@ pub enum AudienceClaim {
 }
 
 impl AudienceClaim {
+    /// Checks whether the token audience includes the expected client id,
+    /// handling both the single-string and array encodings.
+    ///
+    /// # Arguments
+    /// * `client_id` - Expected OAuth client identifier.
+    ///
+    /// # Returns
+    /// `true` if the audience contains the client id.
     pub fn contains(&self, client_id: &str) -> bool {
         match self {
             Self::Single(value) => value == client_id,
@@ -427,6 +589,21 @@ pub struct ValidatedIdToken {
 
 /// Validates the security-critical claims of an OIDC ID token. Signature
 /// verification happens separately against the provider JWKS.
+///
+/// # Arguments
+/// * `claims` - Decoded ID-token claims.
+/// * `expected_issuer` - Issuer configured/discovered for the provider.
+/// * `expected_audience` - OAuth client id the token must be issued for.
+/// * `expected_nonce` - Nonce bound to this authorization flow.
+/// * `now` - Current time used for expiry evaluation.
+/// * `leeway_seconds` - Clock-skew tolerance allowed on expiry.
+///
+/// # Returns
+/// The subject, normalized email, verified flag, and display name to use.
+///
+/// # Errors
+/// Returns [`AppError::Unauthorized`] on issuer, audience, subject, expiry, or
+/// nonce mismatch.
 pub fn validate_id_token_claims(
     claims: &IdTokenClaims,
     expected_issuer: &str,
@@ -473,6 +650,14 @@ pub fn validate_id_token_claims(
     })
 }
 
+/// Interprets a JSON claim as a boolean, accepting native booleans and the
+/// case-insensitive strings `"true"`/`"false"`.
+///
+/// # Arguments
+/// * `value` - Raw JSON claim value, if present.
+///
+/// # Returns
+/// The parsed boolean, defaulting to `false` for absent or other types.
 pub fn json_bool(value: Option<&serde_json::Value>) -> bool {
     match value {
         Some(serde_json::Value::Bool(value)) => *value,
@@ -481,6 +666,14 @@ pub fn json_bool(value: Option<&serde_json::Value>) -> bool {
     }
 }
 
+/// Extracts a non-empty string claim, converting numeric values to their text
+/// representation.
+///
+/// # Arguments
+/// * `value` - Raw JSON claim value, if present.
+///
+/// # Returns
+/// The trimmed string, or `None` for absent, empty, or unsupported values.
 pub fn claim_string(value: Option<&serde_json::Value>) -> Option<String> {
     match value? {
         serde_json::Value::String(value) if !value.trim().is_empty() => {
@@ -491,6 +684,15 @@ pub fn claim_string(value: Option<&serde_json::Value>) -> Option<String> {
     }
 }
 
+/// Interprets a JSON claim as a boolean, accepting booleans, `"true"`-style
+/// strings, and non-zero numbers, falling back to a caller-supplied default.
+///
+/// # Arguments
+/// * `value` - Raw JSON claim value, if present.
+/// * `default` - Value returned for absent or unrecognized claims.
+///
+/// # Returns
+/// The interpreted boolean or `default`.
 pub fn claim_bool(value: Option<&serde_json::Value>, default: bool) -> bool {
     match value {
         Some(serde_json::Value::Bool(value)) => *value,
@@ -502,6 +704,13 @@ pub fn claim_bool(value: Option<&serde_json::Value>, default: bool) -> bool {
 
 /// Rejects control characters in claim-derived display values before they are
 /// persisted or rendered.
+///
+/// # Arguments
+/// * `value` - Optional raw display name from the provider.
+///
+/// # Returns
+/// A control-character-free, trimmed value capped at 120 characters, or `None`
+/// when the result is empty.
 pub fn sanitize_display_name(value: Option<String>) -> Option<String> {
     value
         .map(|value| {
@@ -516,6 +725,13 @@ pub fn sanitize_display_name(value: Option<String>) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
+/// Trims an optional string and discards it when only whitespace remains.
+///
+/// # Arguments
+/// * `value` - Optional string from a request payload.
+///
+/// # Returns
+/// The trimmed non-empty string, or `None`.
 pub fn optional_trimmed(value: Option<String>) -> Option<String> {
     value
         .map(|value| value.trim().to_string())

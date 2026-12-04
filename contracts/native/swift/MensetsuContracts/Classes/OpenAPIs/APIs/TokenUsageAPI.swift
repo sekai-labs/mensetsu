@@ -30,14 +30,14 @@ open class TokenUsageAPI {
     }
 
     /**
-     - GET /api/v1/admin/usage/tokens/daily
+     - GET /api/v1/admin/analytics/tokens/daily
      - Bearer Token:
        - type: http
        - name: bearerAuth
      - returns: RequestBuilder<DailyTokenUsageResponseDto> 
      */
     open class func adminDailyTokenUsageWithRequestBuilder() -> RequestBuilder<DailyTokenUsageResponseDto> {
-        let localVariablePath = "/api/v1/admin/usage/tokens/daily"
+        let localVariablePath = "/api/v1/admin/analytics/tokens/daily"
         let localVariableURLString = MensetsuContractsAPI.basePath + localVariablePath
         let localVariableParameters: [String: Any]? = nil
 
@@ -164,14 +164,14 @@ open class TokenUsageAPI {
     }
 
     /**
-     - GET /api/v1/usage/tokens/daily
+     - GET /api/v1/analytics/tokens/daily
      - Bearer Token:
        - type: http
        - name: bearerAuth
      - returns: RequestBuilder<DailyTokenUsageResponseDto> 
      */
     open class func userDailyTokenUsageWithRequestBuilder() -> RequestBuilder<DailyTokenUsageResponseDto> {
-        let localVariablePath = "/api/v1/usage/tokens/daily"
+        let localVariablePath = "/api/v1/analytics/tokens/daily"
         let localVariableURLString = MensetsuContractsAPI.basePath + localVariablePath
         let localVariableParameters: [String: Any]? = nil
 

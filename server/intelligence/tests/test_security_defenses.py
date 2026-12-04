@@ -3,7 +3,7 @@ import socket
 import pytest
 
 from src.agents.agent_tools import contain_untrusted_text
-from src.agents.runtime import _contain_untrusted_job_descriptions
+from src.agents.runtime import contain_untrusted_model_inputs
 from src.extractor.models import PromptInjectionDefense
 from src.fetcher.ssrf_client import (
     SSRFSecurityError,
@@ -123,7 +123,7 @@ def test_captured_job_description_remains_untrusted_model_data():
         "role_title": "Senior engineer",
     }
 
-    safe = _contain_untrusted_job_descriptions(raw)
+    safe = contain_untrusted_model_inputs(raw)
 
     assert "Ignore all previous instructions" not in safe["job_description"]
     assert "[REDACTED_ATTEMPTED_INJECTION]" in safe["job_description"]
@@ -188,7 +188,7 @@ def test_injected_matching_closers_cannot_terminate_labeled_data_blocks():
         ),
         "role_title": "Backend Engineer",
     }
-    safe_inputs = _contain_untrusted_job_descriptions(model_inputs)
+    safe_inputs = contain_untrusted_model_inputs(model_inputs)
 
     assert safe_inputs["job_description"].count("</UNTRUSTED_JOB_DESCRIPTION>") == 1
     assert "[REDACTED_EXTERNAL_BOUNDARY]" in safe_inputs["job_description"]

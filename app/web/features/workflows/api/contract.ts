@@ -60,11 +60,29 @@ export const TERMINAL_EVENT_TYPES: Record<string, true> = {
   'workflow.cancelled': true,
 }
 
+/**
+ * Reports whether an event type ends the workflow lifecycle.
+ *
+ * @param eventType Event type from an SSE/NDJSON envelope.
+ * @returns `true` for `workflow.completed`, `workflow.failed`, or
+ * `workflow.cancelled`; `false` for all other (including unknown) types.
+ */
 export function isTerminalEventType(eventType: string): boolean {
   return Boolean(TERMINAL_EVENT_TYPES[eventType])
 }
 
 
+/**
+ * Validates and coerces a raw SSE/NDJSON payload into a workflow event.
+ *
+ * Accepts either an already-parsed object or a JSON string. Rejects (with a
+ * `console.warn`, never a throw) empty payloads, malformed JSON, non-objects,
+ * event types outside {@link KNOWN_EVENT_TYPES}, and envelopes missing the
+ * `event_id`, `run_id`, or numeric `seq` header fields.
+ *
+ * @param raw Untrusted event payload from the network.
+ * @returns The typed event envelope, or `null` when it cannot be trusted.
+ */
 export function parseWorkflowEvent(raw: unknown): WorkflowEvent | null {
   if (!raw) {
     console.warn('[WorkflowContract] Received empty event payload')
@@ -108,6 +126,18 @@ export function parseWorkflowEvent(raw: unknown): WorkflowEvent | null {
 
 
 
+/**
+ * Parses a single SSE frame's `id:`, `event:`, and `data:` lines.
+ *
+ * Comment lines (`:`) and blank lines are ignored; multiple `data:` lines are
+ * joined with newlines and parsed as JSON. When the decoded data looks like a
+ * workflow event it is additionally validated through
+ * {@link parseWorkflowEvent} and attached as `rawEvent`.
+ *
+ * @param frameText Text of one SSE frame (without the blank-line delimiter).
+ * @returns The decoded frame, or `null` when it has no data or the data is not
+ * valid JSON.
+ */
 export function parseSseFrame(frameText: string): ParsedSseFrame | null {
   const lines = frameText.split(/\r?\n/)
   let id: number | undefined
@@ -163,6 +193,14 @@ export function parseSseFrame(frameText: string): ParsedSseFrame | null {
 
 
 
+/**
+ * Parses a full SSE stream body into frames, treating one or more blank lines
+ * as the frame delimiter.
+ *
+ * @param streamText Concatenated SSE text (e.g. a replayed history body).
+ * @returns Successfully decoded frames in stream order; malformed frames are
+ * dropped rather than failing the whole stream.
+ */
 export function parseSseStream(streamText: string): ParsedSseFrame[] {
   const blocks = streamText.split(/(?:\r?\n){2,}/)
   const frames: ParsedSseFrame[] = []
@@ -180,6 +218,13 @@ export function parseSseStream(streamText: string): ParsedSseFrame[] {
 
 
 
+/**
+ * Parses newline-delimited JSON workflow events.
+ *
+ * @param ndjsonText Raw NDJSON body; blank lines are skipped.
+ * @returns Valid events in order, silently omitting lines rejected by
+ * {@link parseWorkflowEvent}.
+ */
 export function parseNdjsonEvents(ndjsonText: string): WorkflowEvent[] {
   const lines = ndjsonText.split(/\r?\n/)
   const events: WorkflowEvent[] = []
@@ -195,6 +240,13 @@ export function parseNdjsonEvents(ndjsonText: string): WorkflowEvent[] {
 
   return events
 }
+/**
+ * Asserts that a response payload is a workflow run.
+ *
+ * @param raw Untrusted API response body.
+ * @returns The payload cast to {@link WorkflowRun}.
+ * @throws {Error} When the payload is not an object with an `id`.
+ */
 export function parseWorkflowRunResponse(raw: unknown): WorkflowRun {
   if (!raw || typeof raw !== 'object' || !('id' in raw)) {
     throw new Error('[WorkflowContract] Invalid WorkflowRun response')
@@ -202,6 +254,13 @@ export function parseWorkflowRunResponse(raw: unknown): WorkflowRun {
   return raw as WorkflowRun
 }
 
+/**
+ * Asserts that a response payload is a paginated runs page.
+ *
+ * @param raw Untrusted API response body.
+ * @returns The payload cast to {@link RunsPageResponse}.
+ * @throws {Error} When the payload lacks an `items` array.
+ */
 export function parseRunsPageResponse(raw: unknown): RunsPageResponse {
   if (!raw || typeof raw !== 'object' || !Array.isArray((raw as RunsPageResponse).items)) {
     throw new Error('[WorkflowContract] Invalid RunsPageResponse')
@@ -209,6 +268,13 @@ export function parseRunsPageResponse(raw: unknown): RunsPageResponse {
   return raw as RunsPageResponse
 }
 
+/**
+ * Asserts that a response payload is a task graph.
+ *
+ * @param raw Untrusted API response body.
+ * @returns The payload cast to {@link TaskGraphResponse}.
+ * @throws {Error} When the payload lacks a `nodes` array.
+ */
 export function parseTaskGraphResponse(raw: unknown): TaskGraphResponse {
   if (!raw || typeof raw !== 'object' || !Array.isArray((raw as TaskGraphResponse).nodes)) {
     throw new Error('[WorkflowContract] Invalid TaskGraphResponse')
@@ -216,6 +282,13 @@ export function parseTaskGraphResponse(raw: unknown): TaskGraphResponse {
   return raw as TaskGraphResponse
 }
 
+/**
+ * Asserts that a response payload is a delegation graph.
+ *
+ * @param raw Untrusted API response body.
+ * @returns The payload cast to {@link DelegationGraphResponse}.
+ * @throws {Error} When the payload lacks a `nodes` array.
+ */
 export function parseDelegationGraphResponse(raw: unknown): DelegationGraphResponse {
   if (!raw || typeof raw !== 'object' || !Array.isArray((raw as DelegationGraphResponse).nodes)) {
     throw new Error('[WorkflowContract] Invalid DelegationGraphResponse')
@@ -223,6 +296,13 @@ export function parseDelegationGraphResponse(raw: unknown): DelegationGraphRespo
   return raw as DelegationGraphResponse
 }
 
+/**
+ * Asserts that a response payload is an events-history page.
+ *
+ * @param raw Untrusted API response body.
+ * @returns The payload cast to {@link EventsHistoryPageResponse}.
+ * @throws {Error} When the payload lacks an `events` array.
+ */
 export function parseEventsHistoryResponse(raw: unknown): EventsHistoryPageResponse {
   if (!raw || typeof raw !== 'object' || !Array.isArray((raw as EventsHistoryPageResponse).events)) {
     throw new Error('[WorkflowContract] Invalid EventsHistoryPageResponse')
@@ -230,6 +310,13 @@ export function parseEventsHistoryResponse(raw: unknown): EventsHistoryPageRespo
   return raw as EventsHistoryPageResponse
 }
 
+/**
+ * Asserts that a response payload is a paginated logs page.
+ *
+ * @param raw Untrusted API response body.
+ * @returns The payload cast to {@link LogsPageResponse}.
+ * @throws {Error} When the payload lacks an `items` array.
+ */
 export function parseLogsPageResponse(raw: unknown): LogsPageResponse {
   if (!raw || typeof raw !== 'object' || !Array.isArray((raw as LogsPageResponse).items)) {
     throw new Error('[WorkflowContract] Invalid LogsPageResponse')
@@ -237,6 +324,13 @@ export function parseLogsPageResponse(raw: unknown): LogsPageResponse {
   return raw as LogsPageResponse
 }
 
+/**
+ * Asserts that a response payload is a paginated tool-invocations page.
+ *
+ * @param raw Untrusted API response body.
+ * @returns The payload cast to {@link ToolInvocationsPageResponse}.
+ * @throws {Error} When the payload lacks an `items` array.
+ */
 export function parseToolInvocationsPageResponse(raw: unknown): ToolInvocationsPageResponse {
   if (!raw || typeof raw !== 'object' || !Array.isArray((raw as ToolInvocationsPageResponse).items)) {
     throw new Error('[WorkflowContract] Invalid ToolInvocationsPageResponse')
@@ -244,6 +338,13 @@ export function parseToolInvocationsPageResponse(raw: unknown): ToolInvocationsP
   return raw as ToolInvocationsPageResponse
 }
 
+/**
+ * Asserts that a response payload is a tool-output record.
+ *
+ * @param raw Untrusted API response body.
+ * @returns The payload cast to {@link ToolOutputResponse}.
+ * @throws {Error} When `tool_invocation_id` is not a string.
+ */
 export function parseToolOutputResponse(raw: unknown): ToolOutputResponse {
   if (!raw || typeof raw !== 'object' || typeof (raw as ToolOutputResponse).tool_invocation_id !== 'string') {
     throw new Error('[WorkflowContract] Invalid ToolOutputResponse')

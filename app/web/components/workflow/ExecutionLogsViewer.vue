@@ -31,6 +31,10 @@ const agentFilter = ref<string>('all')
 const autoScroll = ref(true)
 const copied = ref(false)
 
+/**
+ * Sorted, unique execution IDs present in the logs, used to populate the agent
+ * filter.
+ */
 const availableAgents = computed(() => {
   const set = new Set<string>()
   for (const l of props.logs) {
@@ -41,6 +45,10 @@ const availableAgents = computed(() => {
   return Array.from(set).sort()
 })
 
+/**
+ * Logs matching the severity and agent filters plus a case-insensitive search
+ * over message, component, and execution ID. Preserves input order.
+ */
 const filteredLogs = computed(() => {
   return props.logs.filter((l) => {
     if (severityFilter.value !== 'all' && l.severity !== severityFilter.value) {
@@ -66,6 +74,13 @@ const { list, containerProps, wrapperProps } = useVirtualList(filteredLogs, {
   itemHeight: 28,
 })
 
+/**
+ * Copy the filtered logs to the clipboard as `[timestamp] [SEVERITY] [exec]
+ * message` lines and briefly flag the copy as done.
+ *
+ * @returns Promise that resolves after the clipboard write attempt; failures
+ *   are swallowed.
+ */
 const copySelectedLogs = async () => {
   const content = filteredLogs.value
     .map(
@@ -83,38 +98,44 @@ const copySelectedLogs = async () => {
   }
 }
 
+/**
+ * Text/background classes for a log severity.
+ *
+ * @param sev Severity level; unknown levels use the debug/muted styling.
+ * @returns The CSS utility class string.
+ */
 const getSeverityClass = (sev: LogSeverity) => {
   switch (sev) {
     case 'error':
-      return 'text-rose-500 bg-rose-950/20 font-semibold'
+      return 'text-[var(--accent-coral)] bg-[var(--accent-coral-dim)] font-semibold'
     case 'warn':
-      return 'text-amber-400 bg-amber-950/20'
+      return 'text-[var(--accent-amber)] bg-[var(--accent-amber-dim)]'
     case 'info':
-      return 'text-indigo-400'
+      return 'text-[var(--accent-teal)]'
     case 'debug':
     default:
-      return 'text-slate-500'
+      return 'text-[var(--ink-muted)]'
   }
 }
 </script>
 
 <template>
-  <div class="h-full flex flex-col bg-slate-950 text-slate-300 font-mono text-xs rounded-lg border border-slate-800 overflow-hidden shadow-inner">
+  <div class="h-full flex flex-col bg-[var(--bg-terminal)] text-[var(--ink-secondary)] font-mono text-xs rounded-[var(--radius-md)] border border-[var(--border-hairline)] overflow-hidden">
 
-    <div class="p-2.5 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0">
+    <div class="p-2.5 bg-[var(--bg-chrome)] border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3 shrink-0">
       <div class="flex flex-wrap items-center gap-3">
-        <div class="flex items-center gap-1.5 text-slate-400">
-          <Terminal class="w-4 h-4 text-slate-400" />
-          <span class="font-semibold text-slate-200">Terminal Logs</span>
-          <span class="text-[10px] text-slate-500">({{ filteredLogs.length }})</span>
+        <div class="flex items-center gap-1.5 text-[var(--ink-muted)]">
+          <Terminal class="w-4 h-4 text-[var(--accent-teal)]" />
+          <span class="font-semibold text-[var(--ink-primary)]">Logs</span>
+          <span class="text-[10px] text-[var(--ink-muted)]">({{ filteredLogs.length }})</span>
         </div>
 
 
         <select
           v-model="severityFilter"
-          class="bg-slate-800 border border-slate-700 text-slate-300 rounded px-2 py-0.5 text-[11px]"
+          class="bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--ink-primary)] rounded-[var(--radius-xs)] px-2 py-0.5 text-[11px]"
         >
-          <option value="all">All Severities</option>
+          <option value="all">All levels</option>
           <option value="debug">debug</option>
           <option value="info">info</option>
           <option value="warn">warn</option>
@@ -125,9 +146,9 @@ const getSeverityClass = (sev: LogSeverity) => {
         <select
           v-if="availableAgents.length > 0"
           v-model="agentFilter"
-          class="bg-slate-800 border border-slate-700 text-slate-300 rounded px-2 py-0.5 text-[11px]"
+          class="bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--ink-primary)] rounded-[var(--radius-xs)] px-2 py-0.5 text-[11px]"
         >
-          <option value="all">All Agents</option>
+          <option value="all">All agents</option>
           <option v-for="a in availableAgents" :key="a" :value="a">{{ a }}</option>
         </select>
       </div>
@@ -139,25 +160,27 @@ const getSeverityClass = (sev: LogSeverity) => {
             v-model="searchQuery"
             type="text"
             placeholder="Search logs..."
-            class="w-full bg-slate-800 border border-slate-700 rounded pl-7 pr-2 py-0.5 text-[11px] text-slate-200 placeholder:text-slate-500"
+            class="w-full bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[var(--radius-xs)] pl-7 pr-2 py-0.5 text-[11px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
           />
-          <Search class="w-3.5 h-3.5 text-slate-500 absolute left-2 top-1.5" />
+          <Search class="w-3.5 h-3.5 text-[var(--ink-muted)] absolute left-2 top-1.5" />
         </div>
 
 
         <button
-          class="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors"
+          type="button"
+          class="p-1 rounded-[var(--radius-xs)] bg-[var(--bg-panel)] hover:bg-[var(--bg-elevated)] text-[var(--ink-secondary)] border border-[var(--border-hairline)] transition-colors"
           :title="isPaused ? 'Resume stream' : 'Pause stream'"
           @click="emit('update:isPaused', !isPaused)"
         >
-          <Play v-if="isPaused" class="w-3.5 h-3.5 text-emerald-400" />
-          <Pause v-else class="w-3.5 h-3.5 text-amber-400" />
+          <Play v-if="isPaused" class="w-3.5 h-3.5 text-[var(--accent-teal)]" />
+          <Pause v-else class="w-3.5 h-3.5 text-[var(--accent-amber)]" />
         </button>
 
 
         <button
-          class="p-1 rounded border transition-colors"
-          :class="autoScroll ? 'bg-indigo-950 text-indigo-400 border-indigo-700' : 'bg-slate-800 text-slate-400 border-slate-700 hover:bg-slate-700'"
+          type="button"
+          class="p-1 rounded-[var(--radius-xs)] border transition-colors"
+          :class="autoScroll ? 'bg-[var(--accent-teal-dim)] text-[var(--accent-teal)] border-[var(--accent-teal-border)]' : 'bg-[var(--bg-panel)] text-[var(--ink-muted)] border-[var(--border-hairline)] hover:bg-[var(--bg-elevated)]'"
           title="Toggle auto-scroll"
           @click="autoScroll = !autoScroll"
         >
@@ -166,11 +189,12 @@ const getSeverityClass = (sev: LogSeverity) => {
 
 
         <button
-          class="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors"
+          type="button"
+          class="p-1 rounded-[var(--radius-xs)] bg-[var(--bg-panel)] hover:bg-[var(--bg-elevated)] text-[var(--ink-secondary)] border border-[var(--border-hairline)] transition-colors"
           title="Copy logs"
           @click="copySelectedLogs"
         >
-          <Check v-if="copied" class="w-3.5 h-3.5 text-emerald-400" />
+          <Check v-if="copied" class="w-3.5 h-3.5 text-[var(--accent-teal)]" />
           <Copy v-else class="w-3.5 h-3.5" />
         </button>
       </div>
@@ -180,29 +204,30 @@ const getSeverityClass = (sev: LogSeverity) => {
     <div v-bind="containerProps" class="flex-1 overflow-y-auto p-2 min-h-[300px]">
       <div v-if="hasMore" class="p-2 text-center">
         <button
-          class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs border border-slate-700 flex items-center gap-1.5 mx-auto"
+          type="button"
+          class="px-3 py-1 bg-[var(--bg-panel)] hover:bg-[var(--bg-elevated)] text-[var(--ink-secondary)] rounded-[var(--radius-xs)] text-xs border border-[var(--border-hairline)] flex items-center gap-1.5 mx-auto"
           :disabled="isLoadingMore"
           @click="emit('load-more')"
         >
           <Loader2 v-if="isLoadingMore" class="w-3 h-3 animate-spin" />
-          <span>Load Prior Logs</span>
+          <span>Load earlier logs</span>
         </button>
       </div>
 
-      <div v-if="filteredLogs.length === 0" class="p-8 text-center text-slate-500">
-        No log entries recorded.
+      <div v-if="filteredLogs.length === 0" class="p-8 text-center text-[var(--ink-muted)]">
+        No log entries yet.
       </div>
 
       <div v-else v-bind="wrapperProps">
         <div
           v-for="{ data: log, index } in list"
           :key="log.id || index"
-          class="flex items-start gap-2 py-0.5 px-1.5 hover:bg-slate-900/60 rounded text-[11px] leading-relaxed select-text"
-          :class="log.severity === 'error' ? 'bg-rose-950/20 text-rose-300' : ''"
+          class="flex items-start gap-2 py-0.5 px-1.5 hover:bg-[var(--bg-elevated)] rounded-[var(--radius-xs)] text-[11px] leading-relaxed select-text"
+          :class="log.severity === 'error' ? 'bg-[var(--accent-coral-dim)] text-[var(--accent-coral)]' : ''"
         >
 
-          <span class="text-slate-600 shrink-0 w-8 text-right">#{{ log.seq }}</span>
-          <span class="text-slate-500 shrink-0">{{ log.ts ? log.ts.slice(11, 23) : '' }}</span>
+          <span class="text-[var(--ink-muted)] shrink-0 w-8 text-right">#{{ log.seq }}</span>
+          <span class="text-[var(--ink-muted)] shrink-0">{{ log.ts ? log.ts.slice(11, 23) : '' }}</span>
 
 
           <span
@@ -213,11 +238,11 @@ const getSeverityClass = (sev: LogSeverity) => {
           </span>
 
 
-          <span v-if="log.execution_id" class="text-indigo-400 shrink-0">[{{ log.execution_id }}]</span>
-          <span v-if="log.component" class="text-slate-500 shrink-0">({{ log.component }})</span>
+          <span v-if="log.execution_id" class="text-[var(--accent-teal)] shrink-0">[{{ log.execution_id }}]</span>
+          <span v-if="log.component" class="text-[var(--ink-muted)] shrink-0">({{ log.component }})</span>
 
 
-          <span class="text-slate-200 break-all flex-1">{{ log.message }}</span>
+          <span class="text-[var(--ink-primary)] break-all flex-1">{{ log.message }}</span>
         </div>
       </div>
     </div>

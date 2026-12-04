@@ -16,6 +16,10 @@ use crate::shared::error::{AppError, Result};
 pub struct WorkspaceId(pub String);
 
 impl Default for WorkspaceId {
+    /// Generates a random UUID string to use as a workspace identifier.
+    ///
+    /// # Returns
+    /// A new [`WorkspaceId`] wrapping a v4 UUID.
     fn default() -> Self {
         Self(Uuid::new_v4().to_string())
     }
@@ -80,6 +84,30 @@ pub struct Workspace {
 }
 
 impl Workspace {
+    /// Constructs a new pending workspace, validating that enough information was supplied.
+    ///
+    /// Company and role are trimmed. Either may be blank only when a non-blank user
+    /// prompt is present, in which case a placeholder value ("Target Company"/"Target
+    /// Role") is stored. The initial status is `Pending`, progress is `0`, and the phase
+    /// is `PreparingInput`. `workflow_mode` defaults to `hybrid` when a prompt exists
+    /// and `static` otherwise.
+    ///
+    /// # Arguments
+    /// * `user_id` - Owner of the workspace.
+    /// * `company_name` - Target company; may be blank if `user_prompt` is set.
+    /// * `role_title` - Target role; may be blank if `user_prompt` is set.
+    /// * `seniority` - Optional seniority level.
+    /// * `target_date` - Optional target completion date (UTC).
+    /// * `prep_time_weeks` - Optional preparation window in weeks.
+    /// * `user_prompt` - Optional free-form goal used as the initial objective.
+    /// * `workflow_mode` - Optional workflow mode override.
+    ///
+    /// # Returns
+    /// A fully initialized, unsaved workspace.
+    ///
+    /// # Errors
+    /// Returns `Validation` when both company and prompt are blank, or both role and
+    /// prompt are blank.
     pub fn new(
         user_id: UserId,
         company_name: String,
@@ -144,6 +172,17 @@ impl Workspace {
         })
     }
 
+    /// Advances the pipeline phase, clamps progress to 100%, and refreshes the timestamp.
+    ///
+    /// Status is derived from the new phase: `Ready` and `Failed` set the matching
+    /// terminal status, while any other phase marks the workspace `Processing`.
+    ///
+    /// # Arguments
+    /// * `phase` - New pipeline phase.
+    /// * `percent` - Reported completion percentage; values above 100 are clamped.
+    ///
+    /// # Returns
+    /// Nothing; mutates the workspace in place.
     pub fn advance_progress(&mut self, phase: PipelinePhase, percent: u8) {
         self.current_phase = phase.clone();
         self.progress_percent = percent.min(100);

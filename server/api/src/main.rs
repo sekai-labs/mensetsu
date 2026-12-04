@@ -12,6 +12,20 @@ use mensetsu_api::{
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 #[tokio::main]
+/// Boots the API process: loads and validates configuration, wires database,
+/// storage, identity/OAuth, workspace, workflow, and Intelligence gRPC clients,
+/// then serves HTTP (Axum) and the internal resume gRPC service concurrently.
+///
+/// The tracing subscriber is initialized from `RUST_LOG` (default `info`). Startup
+/// aborts if configuration validation, database/storage connection, or the initial
+/// Intelligence gRPC connection fails. The process ends when either server stops.
+///
+/// # Returns
+/// Never returns `Ok`; the select loop only exits via an error path.
+///
+/// # Errors
+/// Returns an error if configuration is invalid, any dependency fails to
+/// initialize, the bind address cannot be parsed or bound, or either server fails.
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::registry()
         .with(

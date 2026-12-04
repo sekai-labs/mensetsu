@@ -1,0 +1,43 @@
+---
+import DocsLayout from '../../../layouts/DocsLayout.astro';
+import DocsPageHeader from '../../../components/docs/DocsPageHeader.astro';
+---
+
+<DocsLayout title="Use your results | Mensetsu guides" description="Review a preparation workspace, check its sources, and use learning units and interview questions to guide study.">
+  <div>
+    <DocsPageHeader
+      title="Use your results as working material."
+      summary="Read the workspace from the role outward. Check what supports each conclusion, then decide what deserves more study or practice."
+      crumbs={[{ label: 'For candidates', path: '/docs' }, { label: 'Use your results' }]}
+    />
+
+    <section>
+      <h2>Review the role comparison</h2>
+      <ol>
+        <li>Open <strong>Match Analysis</strong> to review strengths, gaps, wording suggestions, and risks shown for the workspace.</li>
+        <li>Compare each point with the résumé material and job description you supplied. A match ratio is not a hiring decision or a guarantee of interview performance.</li>
+        <li>Use a gap as a question to investigate. It may reflect missing input or an imperfect analysis rather than a missing ability.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>Check company research</h2>
+      <p>Open the company and sources views to inspect the available source details. Confirm important claims against the linked material, especially when sources are old, indirect, or do not support the summary.</p>
+      <p>Research is assistive. If a source cannot be opened or the finding is unclear, do not repeat it as a fact in an interview.</p>
+    </section>
+
+    <section>
+      <h2>Turn the comparison into a study session</h2>
+      <ol>
+        <li>Open the learning path and choose a unit related to a gap or requirement you want to revisit.</li>
+        <li>Use the question list to select a role-related prompt. The practice view lets you move between questions and use a timer while rehearsing.</li>
+        <li>Write and refine your own answer. The current practice view is a rehearsal aid, not an interviewer, score, or assessment of job readiness.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>When a result looks wrong</h2>
+      <p>Return to the role, job description, résumé, or source that informed it. Correct the input in the workspace where possible, then review the updated material. If a service reports an error or does not advance, ask your instance operator to check the workspace status and service logs.</p>
+    </section>
+  </div>
+</DocsLayout>

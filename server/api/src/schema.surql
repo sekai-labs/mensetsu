@@ -92,6 +92,8 @@ DEFINE FIELD OVERWRITE workflow_mode ON TABLE workspace TYPE string DEFAULT 'hyb
 DEFINE FIELD OVERWRITE created_at ON TABLE workspace TYPE datetime DEFAULT time::now();
 DEFINE FIELD OVERWRITE updated_at ON TABLE workspace TYPE datetime DEFAULT time::now();
 DEFINE INDEX IF NOT EXISTS idx_workspace_user ON TABLE workspace COLUMNS user_id;
+DEFINE INDEX IF NOT EXISTS idx_workspace_user_created ON TABLE workspace COLUMNS user_id, created_at;
+DEFINE INDEX IF NOT EXISTS idx_workspace_user_status_created ON TABLE workspace COLUMNS user_id, status, created_at;
 
 DEFINE TABLE OVERWRITE resume_upload SCHEMAFULL;
 DEFINE FIELD OVERWRITE user_id ON TABLE resume_upload TYPE record<user>;
@@ -104,6 +106,7 @@ DEFINE FIELD OVERWRITE status ON TABLE resume_upload TYPE string ASSERT $value I
 DEFINE FIELD OVERWRITE created_at ON TABLE resume_upload TYPE datetime DEFAULT time::now();
 DEFINE FIELD OVERWRITE updated_at ON TABLE resume_upload TYPE datetime DEFAULT time::now();
 DEFINE INDEX IF NOT EXISTS idx_resume_upload_user ON TABLE resume_upload COLUMNS user_id;
+DEFINE INDEX IF NOT EXISTS idx_resume_upload_user_status_created ON TABLE resume_upload COLUMNS user_id, status, created_at;
 DEFINE INDEX IF NOT EXISTS idx_resume_upload_key ON TABLE resume_upload COLUMNS object_key UNIQUE;
 
 DEFINE TABLE OVERWRITE resume SCHEMAFULL;
@@ -169,7 +172,9 @@ DEFINE FIELD OVERWRITE contact_email ON TABLE job_application TYPE option<string
 DEFINE FIELD OVERWRITE created_at ON TABLE job_application TYPE datetime DEFAULT time::now();
 DEFINE FIELD OVERWRITE updated_at ON TABLE job_application TYPE datetime DEFAULT time::now();
 DEFINE INDEX IF NOT EXISTS idx_job_application_user_url ON TABLE job_application COLUMNS user_id, canonical_url UNIQUE;
+DEFINE INDEX IF NOT EXISTS idx_job_application_user_created ON TABLE job_application COLUMNS user_id, created_at;
 DEFINE INDEX IF NOT EXISTS idx_job_application_user_status ON TABLE job_application COLUMNS user_id, status;
+DEFINE INDEX IF NOT EXISTS idx_job_application_user_status_created ON TABLE job_application COLUMNS user_id, status, created_at;
 
 DEFINE TABLE OVERWRITE saved_job SCHEMAFULL;
 DEFINE FIELD OVERWRITE user_id ON TABLE saved_job TYPE record<user>;
@@ -286,6 +291,8 @@ DEFINE FIELD OVERWRITE access_status ON TABLE source TYPE option<string>;
 DEFINE FIELD OVERWRITE freshness_metadata ON TABLE source TYPE option<object>;
 DEFINE FIELD OVERWRITE retrieved_at ON TABLE source TYPE datetime DEFAULT time::now();
 DEFINE INDEX IF NOT EXISTS idx_source_workspace ON TABLE source COLUMNS workspace_id;
+DEFINE INDEX IF NOT EXISTS idx_source_workspace_retrieved ON TABLE source COLUMNS workspace_id, retrieved_at;
+DEFINE INDEX IF NOT EXISTS idx_source_workspace_type_retrieved ON TABLE source COLUMNS workspace_id, source_type, retrieved_at;
 
 DEFINE TABLE OVERWRITE source_chunk SCHEMAFULL;
 DEFINE FIELD OVERWRITE workspace_id ON TABLE source_chunk TYPE record<workspace>;
@@ -311,6 +318,8 @@ DEFINE FIELD OVERWRITE contradiction_note ON TABLE claim TYPE option<string>;
 DEFINE FIELD OVERWRITE conflicting_claim_id ON TABLE claim TYPE option<record<claim>>;
 DEFINE FIELD OVERWRITE created_at ON TABLE claim TYPE datetime DEFAULT time::now();
 DEFINE INDEX IF NOT EXISTS idx_claim_workspace ON TABLE claim COLUMNS workspace_id;
+DEFINE INDEX IF NOT EXISTS idx_claim_workspace_created ON TABLE claim COLUMNS workspace_id, created_at;
+DEFINE INDEX IF NOT EXISTS idx_claim_workspace_type_created ON TABLE claim COLUMNS workspace_id, claim_type, created_at;
 
 DEFINE TABLE OVERWRITE skill SCHEMAFULL;
 DEFINE FIELD OVERWRITE workspace_id ON TABLE skill TYPE option<record<workspace>>;
@@ -370,6 +379,8 @@ DEFINE FIELD OVERWRITE diagram.* ON TABLE learning_unit TYPE any;
 DEFINE FIELD OVERWRITE completed ON TABLE learning_unit TYPE bool DEFAULT false;
 DEFINE FIELD OVERWRITE created_at ON TABLE learning_unit TYPE datetime DEFAULT time::now();
 DEFINE INDEX IF NOT EXISTS idx_learning_workspace ON TABLE learning_unit COLUMNS workspace_id;
+DEFINE INDEX IF NOT EXISTS idx_learning_workspace_created ON TABLE learning_unit COLUMNS workspace_id, created_at;
+DEFINE INDEX IF NOT EXISTS idx_learning_workspace_completed_created ON TABLE learning_unit COLUMNS workspace_id, completed, created_at;
 
 DEFINE TABLE OVERWRITE interview_question SCHEMAFULL;
 DEFINE FIELD OVERWRITE workspace_id ON TABLE interview_question TYPE record<workspace>;
@@ -384,6 +395,9 @@ DEFINE FIELD OVERWRITE common_weaknesses ON TABLE interview_question TYPE array<
 DEFINE FIELD OVERWRITE follow_up_questions ON TABLE interview_question TYPE array<string>;
 DEFINE FIELD OVERWRITE created_at ON TABLE interview_question TYPE datetime DEFAULT time::now();
 DEFINE INDEX IF NOT EXISTS idx_question_workspace ON TABLE interview_question COLUMNS workspace_id;
+DEFINE INDEX IF NOT EXISTS idx_question_workspace_created ON TABLE interview_question COLUMNS workspace_id, created_at;
+DEFINE INDEX IF NOT EXISTS idx_question_workspace_category_created ON TABLE interview_question COLUMNS workspace_id, category, created_at;
+DEFINE INDEX IF NOT EXISTS idx_question_workspace_difficulty_created ON TABLE interview_question COLUMNS workspace_id, difficulty, created_at;
 
 DEFINE TABLE OVERWRITE company_research SCHEMAFULL;
 DEFINE FIELD OVERWRITE workspace_id ON TABLE company_research TYPE record<workspace>;
@@ -404,6 +418,7 @@ DEFINE FIELD OVERWRITE error_message ON TABLE pipeline_execution TYPE option<str
 DEFINE FIELD OVERWRITE started_at ON TABLE pipeline_execution TYPE datetime DEFAULT time::now();
 DEFINE FIELD OVERWRITE completed_at ON TABLE pipeline_execution TYPE option<datetime>;
 DEFINE INDEX IF NOT EXISTS idx_pipeline_exec_ws ON TABLE pipeline_execution COLUMNS workspace_id;
+DEFINE INDEX IF NOT EXISTS idx_pipeline_execution_workspace_status ON TABLE pipeline_execution COLUMNS workspace_id, status;
 DEFINE FIELD OVERWRITE details.* ON TABLE pipeline_execution TYPE any;
 
 DEFINE TABLE OVERWRITE pipeline_log SCHEMAFULL;
@@ -426,6 +441,8 @@ DEFINE FIELD OVERWRITE type ON TABLE workflow_run TYPE string ASSERT $value IN [
 DEFINE FIELD OVERWRITE status ON TABLE workflow_run TYPE string ASSERT $value IN ['pending', 'running', 'completed', 'failed', 'cancelled'];
 DEFINE FIELD OVERWRITE current_phase ON TABLE workflow_run TYPE string;
 DEFINE FIELD OVERWRITE plan_revision ON TABLE workflow_run TYPE int DEFAULT 1;
+DEFINE FIELD OVERWRITE final_revision_target ON TABLE workflow_run TYPE option<string>;
+DEFINE FIELD OVERWRITE final_revisions_used ON TABLE workflow_run TYPE int DEFAULT 0;
 DEFINE FIELD OVERWRITE progress ON TABLE workflow_run TYPE object FLEXIBLE DEFAULT {};
 DEFINE FIELD OVERWRITE last_seq ON TABLE workflow_run TYPE int DEFAULT 0;
 DEFINE FIELD OVERWRITE started_at ON TABLE workflow_run TYPE option<datetime>;
@@ -438,6 +455,8 @@ DEFINE FIELD OVERWRITE degraded ON TABLE workflow_run TYPE bool DEFAULT false;
 DEFINE FIELD OVERWRITE degraded_reasons ON TABLE workflow_run TYPE array<string> DEFAULT [];
 DEFINE INDEX IF NOT EXISTS idx_workflow_run_workspace ON TABLE workflow_run COLUMNS workspace_id;
 DEFINE INDEX IF NOT EXISTS idx_workflow_run_created_at ON TABLE workflow_run COLUMNS created_at;
+DEFINE INDEX IF NOT EXISTS idx_workflow_run_user_created ON TABLE workflow_run COLUMNS user_id, created_at;
+DEFINE INDEX IF NOT EXISTS idx_workflow_run_user_status_created ON TABLE workflow_run COLUMNS user_id, status, created_at;
 DEFINE TABLE OVERWRITE run_idempotency SCHEMAFULL;
 DEFINE FIELD OVERWRITE request_hash ON TABLE run_idempotency TYPE string;
 DEFINE FIELD OVERWRITE run_id ON TABLE run_idempotency TYPE record<workflow_run>;
@@ -457,6 +476,7 @@ DEFINE FIELD OVERWRITE status ON TABLE workflow_task TYPE string ASSERT $value I
 DEFINE FIELD OVERWRITE attempt ON TABLE workflow_task TYPE int DEFAULT 1;
 DEFINE FIELD OVERWRITE required ON TABLE workflow_task TYPE bool DEFAULT true;
 DEFINE FIELD OVERWRITE added_in_revision ON TABLE workflow_task TYPE int DEFAULT 1;
+DEFINE FIELD OVERWRITE superseded_in_revision ON TABLE workflow_task TYPE option<int>;
 DEFINE FIELD OVERWRITE execution_ids ON TABLE workflow_task TYPE array<string> DEFAULT [];
 DEFINE FIELD OVERWRITE input_data ON TABLE workflow_task TYPE object FLEXIBLE DEFAULT {};
 DEFINE FIELD OVERWRITE output_data ON TABLE workflow_task TYPE object FLEXIBLE DEFAULT {};
@@ -489,6 +509,7 @@ DEFINE FIELD OVERWRITE error ON TABLE agent_execution TYPE option<string>;
 DEFINE FIELD OVERWRITE started_at ON TABLE agent_execution TYPE datetime DEFAULT time::now();
 DEFINE FIELD OVERWRITE completed_at ON TABLE agent_execution TYPE option<datetime>;
 DEFINE INDEX IF NOT EXISTS idx_agent_execution_run ON TABLE agent_execution COLUMNS run_id;
+DEFINE INDEX IF NOT EXISTS idx_agent_execution_run_started ON TABLE agent_execution COLUMNS run_id, started_at;
 
 DEFINE TABLE OVERWRITE delegated_to TYPE RELATION IN agent_execution OUT agent_execution SCHEMAFULL;
 DEFINE FIELD OVERWRITE delegation_id ON TABLE delegated_to TYPE string;
@@ -508,6 +529,7 @@ DEFINE FIELD OVERWRITE error ON TABLE delegated_to TYPE option<string>;
 DEFINE FIELD OVERWRITE created_at ON TABLE delegated_to TYPE datetime DEFAULT time::now();
 DEFINE FIELD OVERWRITE completed_at ON TABLE delegated_to TYPE option<datetime>;
 DEFINE INDEX IF NOT EXISTS idx_delegated_to_run ON TABLE delegated_to COLUMNS run_id;
+DEFINE INDEX IF NOT EXISTS idx_delegated_to_run_created ON TABLE delegated_to COLUMNS run_id, created_at, delegation_id;
 
 DEFINE TABLE OVERWRITE tool_invocation SCHEMAFULL;
 DEFINE FIELD OVERWRITE run_id ON TABLE tool_invocation TYPE record<workflow_run>;
@@ -523,6 +545,7 @@ DEFINE FIELD OVERWRITE started_at ON TABLE tool_invocation TYPE datetime DEFAULT
 DEFINE FIELD OVERWRITE completed_at ON TABLE tool_invocation TYPE option<datetime>;
 DEFINE INDEX IF NOT EXISTS idx_tool_invocation_run ON TABLE tool_invocation COLUMNS run_id;
 DEFINE INDEX IF NOT EXISTS idx_tool_invocation_execution ON TABLE tool_invocation COLUMNS execution_id;
+DEFINE INDEX IF NOT EXISTS idx_tool_invocation_execution_started ON TABLE tool_invocation COLUMNS execution_id, started_at;
 
 DEFINE TABLE OVERWRITE artifact SCHEMAFULL;
 DEFINE FIELD OVERWRITE run_id ON TABLE artifact TYPE record<workflow_run>;
@@ -538,8 +561,11 @@ DEFINE FIELD OVERWRITE source_links.* ON TABLE artifact TYPE object FLEXIBLE;
 DEFINE FIELD OVERWRITE evidence ON TABLE artifact TYPE option<object>;
 DEFINE FIELD OVERWRITE evidence.* ON TABLE artifact TYPE any;
 DEFINE FIELD OVERWRITE content ON TABLE artifact TYPE object FLEXIBLE DEFAULT {};
+DEFINE FIELD OVERWRITE review_status ON TABLE artifact TYPE string ASSERT $value IN ['pending', 'approved', 'rejected', 'superseded'] DEFAULT 'approved';
 DEFINE FIELD OVERWRITE created_at ON TABLE artifact TYPE datetime DEFAULT time::now();
 DEFINE INDEX IF NOT EXISTS idx_artifact_run ON TABLE artifact COLUMNS run_id;
+DEFINE INDEX IF NOT EXISTS idx_artifact_run_created ON TABLE artifact COLUMNS run_id, created_at;
+DEFINE INDEX IF NOT EXISTS idx_artifact_run_review_created ON TABLE artifact COLUMNS run_id, review_status, created_at;
 
 DEFINE TABLE OVERWRITE execution_event SCHEMAFULL;
 DEFINE FIELD OVERWRITE schema_version ON TABLE execution_event TYPE string DEFAULT '1.0';
@@ -557,6 +583,7 @@ DEFINE FIELD OVERWRITE trace_id ON TABLE execution_event TYPE option<string>;
 DEFINE FIELD OVERWRITE payload ON TABLE execution_event TYPE object FLEXIBLE DEFAULT {};
 DEFINE INDEX IF NOT EXISTS idx_execution_event_run_seq ON TABLE execution_event COLUMNS run_id, seq UNIQUE;
 DEFINE INDEX IF NOT EXISTS idx_execution_event_type ON TABLE execution_event COLUMNS type;
+DEFINE INDEX IF NOT EXISTS idx_execution_event_event_id ON TABLE execution_event COLUMNS event_id UNIQUE;
 
 DEFINE TABLE OVERWRITE execution_log SCHEMAFULL;
 DEFINE FIELD OVERWRITE run_id ON TABLE execution_log TYPE record<workflow_run>;

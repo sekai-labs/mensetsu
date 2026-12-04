@@ -179,10 +179,11 @@ pub async fn dismiss_saved_job(configuration: &configuration::Configuration, id:
     }
 }
 
-pub async fn list_saved_jobs(configuration: &configuration::Configuration, limit: Option<i32>, cursor: Option<&str>) -> Result<models::SavedJobsPageResponseDto, Error<ListSavedJobsError>> {
+pub async fn list_saved_jobs(configuration: &configuration::Configuration, limit: Option<i32>, cursor: Option<&str>, q: Option<&str>) -> Result<models::SavedJobsPageResponseDto, Error<ListSavedJobsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_query_limit = limit;
     let p_query_cursor = cursor;
+    let p_query_q = q;
 
     let uri_str = format!("{}/api/v1/saved-jobs", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
@@ -192,6 +193,9 @@ pub async fn list_saved_jobs(configuration: &configuration::Configuration, limit
     }
     if let Some(ref param_value) = p_query_cursor {
         req_builder = req_builder.query(&[("cursor", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_q {
+        req_builder = req_builder.query(&[("q", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());

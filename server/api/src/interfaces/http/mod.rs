@@ -7,6 +7,7 @@ pub mod health;
 pub mod metrics;
 pub mod middleware;
 pub mod oauth;
+pub mod pagination;
 pub mod resume_uploads;
 pub mod saved_jobs;
 pub mod settings;
@@ -38,15 +39,13 @@ use crate::{
             },
             domain::{SessionId, User, UserId, UserStatus},
         },
-        knowledge::domain::{
-            CompanyClaim, CompanyResearch, KnowledgeEdge, KnowledgeGraphResponse,
-            KnowledgeSkillNode, SourceCitation,
-        },
+        knowledge::domain::{KnowledgeEdge, KnowledgeSkillNode},
         learning::domain::{LearningUnit, VisualDiagram},
         practice::domain::{InterviewQuestion, QuestionCategory, QuestionDifficulty},
         workspace::{
             application::dtos::{
-                CreateWorkspaceRequestDto, WorkspaceProgressEventDto, WorkspaceResponseDto,
+                CreateWorkspaceRequestDto, WorkspacePageResponseDto, WorkspaceProgressEventDto,
+                WorkspaceResponseDto,
             },
             domain::{
                 match_analysis::{
@@ -104,17 +103,23 @@ use crate::{
         resume_uploads::delete_resume_upload,
         workspaces::create_workspace,
         workspaces::list_workspaces,
+        workspaces::get_workspace_stats,
         workspaces::get_workspace,
         workspaces::toggle_learning_unit_completed,
         workspaces::learning_handlers::get_workspace_match,
         workspaces::learning_handlers::get_workspace_knowledge,
         workspaces::learning_handlers::get_workspace_learning,
+        workspaces::learning_handlers::get_workspace_learning_unit,
         workspaces::learning_handlers::get_workspace_questions,
+        workspaces::learning_handlers::get_workspace_learning_stats,
+        workspaces::learning_handlers::get_workspace_question_stats,
         workspaces::research_handlers::get_workspace_company,
+        workspaces::learning_handlers::get_workspace_question,
         workspaces::event_handlers::workspace_events,
         workspaces::role_handlers::get_workspace_role,
         workspaces::role_handlers::import_job_description_url,
         workspaces::research_handlers::get_workspace_sources,
+        workspaces::research_handlers::get_workspace_source,
         workspaces::research_handlers::get_workspace_claims,
         workspaces::research_handlers::ask_workspace_knowledge_qa,
         settings::get_profile,
@@ -129,6 +134,8 @@ use crate::{
         settings::get_user_routing,
         settings::update_user_routing,
         settings::discover_models,
+        admin::list_pipelines,
+        admin::get_pipeline_logs,
         admin::list_admin_providers,
         admin::upsert_admin_provider,
         admin::get_admin_settings,
@@ -182,6 +189,7 @@ use crate::{
             applications::ReconcileApplicationRequestDto,
             applications::PreparedFieldsDto,
             applications::JobApplicationResponseDto,
+            applications::JobApplicationPageResponseDto,
             applications::ApplicationSite,
             applications::ApplicationStatus,
             applications::ApplicationOutcome,
@@ -200,22 +208,29 @@ use crate::{
             SeniorityLevel,
             Workspace,
             CreateWorkspaceRequestDto,
+            WorkspacePageResponseDto,
+            crate::contexts::workspace::application::dtos::WorkspaceStatsDto,
             WorkspaceResponseDto,
             WorkspaceProgressEventDto,
-            workspaces::role_handlers::ImportJdUrlRequestDto,
             workspaces::research_handlers::KnowledgeQaRequestDto,
             resume_uploads::CreateResumeUploadRequestDto,
             resume_uploads::CreateResumeUploadResponseDto,
             resume_uploads::CompleteResumeUploadResponseDto,
+            resume_uploads::ResumeUploadItemDto,
+            resume_uploads::ResumeUploadPageResponseDto,
             StrengthEvidence,
             GapEvidence,
             WordingImprovement,
             MatchAnalysis,
-            SourceCitation,
-            CompanyClaim,
-            KnowledgeSkillNode,
+            workspaces::research_handlers::SourceCitationResponseDto,
+            workspaces::research_handlers::ClaimResponseDto,
             KnowledgeEdge,
-            KnowledgeGraphResponse,
+            KnowledgeSkillNode,
+            workspaces::learning_handlers::KnowledgeGraphPageResponseDto,
+            workspaces::research_handlers::SourcePageResponseDto,
+            workspaces::learning_handlers::LearningStatsDto,
+            workspaces::learning_handlers::QuestionStatsDto,
+            workspaces::research_handlers::ClaimPageResponseDto,
             metrics::ServiceMetricsDto,
             metrics::MetricsSummaryResponseDto,
             token_usage::DailyTokenUsageDto,
@@ -224,7 +239,9 @@ use crate::{
             TokenUsageRowDto,
             TokenUsageTotalsDto,
             token_usage::TokenUsageCursorDto,
-            CompanyResearch,
+            workspaces::research_handlers::CompanyDossierResponseDto,
+            workspaces::research_handlers::CompanyTechStackItemDto,
+            workspaces::research_handlers::DossierChapterResponseDto,
             VisualDiagram,
             LearningUnit,
             QuestionCategory,
@@ -282,6 +299,9 @@ crate::contexts::identity::application::oauth_dtos::OAuthExchangeResponseDto,
             workflow_dtos::LogsPageResponse,
             workflow_dtos::EventsHistoryPageResponse,
             workflow_dtos::ToolInvocationsPageResponse,
+            workflow_dtos::AgentExecutionsPageResponse,
+            workflow_dtos::DelegationsPageResponse,
+            workflow_dtos::ArtifactsPageResponse,
             workflow_dtos::ToolOutputResponse,
             workflow_dtos::TaskGraphNodeData,
             workflow_dtos::TaskGraphNode,
@@ -308,6 +328,11 @@ pub struct ApiDoc;
 struct ApiInfoModifier;
 
 impl utoipa::Modify for ApiInfoModifier {
+    /// Enriches the generated OpenAPI document with licensing info and the bearer security scheme
+    /// applied globally to every operation.
+    ///
+    /// # Arguments
+    /// * `openapi` - Mutable OpenAPI document being finalized by utoipa.
     fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
         openapi.info.license = Some(
             utoipa::openapi::info::LicenseBuilder::new()
@@ -332,6 +357,16 @@ impl utoipa::Modify for ApiInfoModifier {
     }
 }
 
+/// Builds the complete HTTP router, mounting all feature routes and shared middleware layers.
+///
+/// CORS origins are taken from configuration (invalid entries are skipped), credential-bearing
+/// requests are allowed, and correlation-id, metrics, and tracing layers wrap every route.
+///
+/// # Arguments
+/// * `state` - Application state cloned into each sub-router and metrics middleware.
+///
+/// # Returns
+/// The fully assembled Axum router ready to serve.
 pub fn create_router(state: AppState) -> Router {
     let origins: Vec<HeaderValue> = state
         .config

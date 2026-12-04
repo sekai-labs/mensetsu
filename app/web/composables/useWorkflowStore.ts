@@ -70,6 +70,16 @@ export interface WorkflowRunInstance {
   patchTaskStatus: (taskId: string, status: TaskStatus, error?: string | null) => void
 }
 
+/**
+ * Creates the reactive store and SSE machinery for a single workflow run.
+ *
+ * State is shared per run id via `activeStores`; every returned ref is
+ * scoped to this instance. The store starts disconnected and must be
+ * primed with `fetchFullSnapshot` and/or `connectSse` by the caller.
+ *
+ * @param runId Backend workflow run identifier (URL-safe string).
+ * @returns Fully wired run instance; not yet subscribed to SSE.
+ */
 function createRunStoreInstance(runId: string): WorkflowRunInstance {
   const service = useWorkflowService()
 
@@ -119,6 +129,11 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
   let logsNextCursor: string | null = null
   let inFlightRecovery: Promise<void> | null = null
   let instance!: WorkflowRunInstance
+  /**
+   * Debounces a run-detail refresh (500 ms) after events that change run-level status.
+   * Also schedules a task-graph fetch when the snapshot reports more tasks than are loaded.
+   * Errors are surfaced on `sectionErrors.run`.
+   */
   const scheduleRunSnapshotFetch = () => {
     if (throttleRunSnapshotTimer) return
     throttleRunSnapshotTimer = setTimeout(async () => {
@@ -137,6 +152,10 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
     }, 500)
   }
 
+  /**
+   * Debounces a task-graph refresh (500 ms) to coalesce bursts of task events.
+   * Bypasses scheduling when a fetch is already queued; failures land in `sectionErrors.taskGraph`.
+   */
   const scheduleTaskGraphFetch = () => {
     if (throttleTaskGraphTimer) return
     throttleTaskGraphTimer = setTimeout(async () => {
@@ -151,6 +170,10 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
     }, 500)
   }
 
+  /**
+   * Debounces a delegation-graph refresh (500 ms) after delegation lifecycle events.
+   * Failures land in `sectionErrors.delegationGraph`.
+   */
   const scheduleDelegationGraphFetch = () => {
     if (throttleDelegationGraphTimer) return
     throttleDelegationGraphTimer = setTimeout(async () => {
@@ -165,6 +188,10 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
     }, 500)
   }
 
+  /**
+   * Debounces an agent-list refresh (500 ms) when an agent event references an
+   * execution that is not yet present locally. Failures land in `sectionErrors.agents`.
+   */
   const scheduleAgentsFetch = () => {
     if (throttleAgentsTimer) return
     throttleAgentsTimer = setTimeout(async () => {
@@ -179,6 +206,10 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
     }, 500)
   }
 
+  /**
+   * Debounces an artifact-list refresh (500 ms) after artifact-created events.
+   * Failures land in `sectionErrors.artifacts`.
+   */
   const scheduleArtifactsFetch = () => {
     if (throttleArtifactsTimer) return
     throttleArtifactsTimer = setTimeout(async () => {
@@ -192,6 +223,13 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
       }
     }, 500)
   }
+  /**
+   * Merges log entries into `logs`, de-duplicating by id (falling back to seq or
+   * `ts_message`) and sorting chronologically by timestamp then id.
+   *
+   * @param newLogs Entries to upsert; existing entries with the same key are replaced.
+   * @param _prepend Reserved ordering hint; currently ignored because results are always sorted.
+   */
   const mergeLogs = (newLogs: LogEntry[], _prepend = false) => {
     const existingMap = new Map<string, LogEntry>()
     for (const l of logs.value) {
@@ -215,6 +253,11 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
     logs.value = merged
   }
 
+  /**
+   * Schedules a trailing-edge log fetch with a 2-second minimum interval between
+   * requests (first call fires immediately). Fetches the latest 50 entries and
+   * merges them; fetch errors are intentionally swallowed.
+   */
   const scheduleLogsFetch = () => {
     const now = Date.now()
     const timeSinceLast = now - lastLogsFetchTs
@@ -234,6 +277,11 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
     }, delay)
   }
 
+  /**
+   * Loads the next page of log entries using `logsNextCursor`.
+   * No-op when no cursor is available; advances or clears the cursor from the
+   * response and swallows fetch errors.
+   */
   const loadMoreLogs = async () => {
     if (!logsNextCursor) return
     try {
@@ -249,6 +297,16 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
     }
   }
 
+  /**
+   * Fetches all run sections in parallel and replaces local state.
+   *
+   * Uses `Promise.allSettled` so one failed section does not block the rest;
+   * each failure is recorded on the matching `sectionErrors` field. Sets
+   * `isLoading` on first load or `isRefreshing` afterwards, then loads recent
+   * timeline events (last 100 seqs) without clearing existing ones.
+   *
+   * @returns Resolves once all section fetches and the timeline fetch settle.
+   */
   const fetchFullSnapshot = async () => {
     if (!isInitialized.value) {
       isLoading.value = true
@@ -353,6 +411,13 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
     }
   }
 
+  /**
+   * Fetches up to 100 events older than the earliest loaded event and merges
+   * them into the timeline. No-op when the earliest known seq is already 1.
+   * De-duplicates via `seenSeqs`; failures land in `sectionErrors.timeline`.
+   *
+   * @returns Resolves when the older page has been merged (or the request failed).
+   */
   const loadOlderEvents = async () => {
     const oldestLoaded = events.value.length > 0 ? events.value[0].seq : lastSeq.value
     if (oldestLoaded <= 1) return
@@ -378,6 +443,14 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
     }
   }
 
+  /**
+   * Loads event history from the backend, applying events in sequence order.
+   *
+   * @param reset When true, clears the timeline and `seenSeqs` and reloads from
+   *   seq 0; otherwise fetches only events after `lastSeq`. Advances `lastSeq`
+   *   to the highest observed seq. Failures land in `sectionErrors.history`.
+   * @returns Resolves once the page has been applied (or the request failed).
+   */
   const loadEventsHistory = async (reset = false) => {
     try {
       let afterSeq = reset ? 0 : lastSeq.value
@@ -406,6 +479,17 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
     }
   }
 
+  /**
+   * Optimistically updates a task node's status in the local task graph.
+   *
+   * Mutates the existing node's `data` in place; no-op when the task id is
+   * unknown. Passing `undefined` for `error` leaves any existing error intact,
+   * while `null` explicitly clears it.
+   *
+   * @param taskId Task/node identifier to patch.
+   * @param status New task status to display.
+   * @param error Optional error message to set (or null to clear).
+   */
   const patchTaskStatus = (taskId: string, status: TaskStatus, error?: string | null) => {
     const existingNode = taskGraph.value.nodes.find((n) => n.id === taskId)
     if (existingNode) {
@@ -417,6 +501,15 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
     }
   }
 
+  /**
+   * Appends an already-ordered event and applies its domain side effects.
+   *
+   * Updates run/task/agent/graph state optimistically and schedules throttled
+   * refetches when local state is missing or needs reconciliation. Assumes the
+   * caller has validated sequence ordering; does not touch `lastSeq`.
+   *
+   * @param ev Workflow event whose seq equals the next expected sequence.
+   */
   const applyOrderedEvent = (ev: WorkflowEvent) => {
     events.value.push(ev)
     if (ev.type && (
@@ -608,6 +701,12 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
     }
   }
 
+  /**
+   * Flushes contiguous buffered events from `outOfOrderBuffer`.
+   *
+   * Sorts the buffer, then applies each event whose seq is exactly `lastSeq + 1`;
+   * drops events already seen and stops at the first remaining gap.
+   */
   const drainBuffer = () => {
     outOfOrderBuffer.sort((a, b) => a.seq - b.seq)
     while (outOfOrderBuffer.length > 0) {
@@ -624,6 +723,20 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
     }
   }
 
+  /**
+   * Recovers missing events when an out-of-order event arrives beyond the next
+   * expected seq.
+   *
+   * De-duplicates concurrent recoveries via `inFlightRecovery`: callers that
+   * arrive during an active recovery share the same promise. Pages backwards-to-
+   * forwards through history until `incomingSeq` is reached, buffers results,
+   * drains contiguous runs, and falls back to a full snapshot plus timeline
+   * reset if a gap remains or the fetch fails.
+   *
+   * @param _expectedSeq Expected next seq; retained for call-site clarity, not used.
+   * @param incomingSeq Seq of the event that exposed the gap.
+   * @returns Shared promise that resolves when recovery finishes.
+   */
   const recoverGapOrJump = async (_expectedSeq: number, incomingSeq: number): Promise<void> => {
     if (inFlightRecovery) {
       return inFlightRecovery
@@ -682,6 +795,18 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
     return inFlightRecovery
   }
 
+  /**
+   * Validates and applies a single incoming workflow event.
+   *
+   * Ignores duplicates and stale seqs. Applies events in order, buffers future
+   * ones, and triggers gap recovery when needed. On terminal event types it
+   * marks the run terminal, disconnects SSE, and schedules final snapshot and
+   * artifact refreshes.
+   *
+   * @param ev Parsed workflow event, expected to carry a monotonic `seq`.
+   * @returns A recovery promise when the event jumped ahead of the expected
+   *   seq; otherwise `undefined`.
+   */
   const processIncomingEvent = (ev: WorkflowEvent): Promise<void> | void => {
     if (seenSeqs.has(ev.seq) || ev.seq <= lastSeq.value) {
       return
@@ -709,6 +834,10 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
     return recoveryPromise
   }
 
+  /**
+   * Closes the active SSE connection, cancels any pending reconnect timer, and
+   * marks the store disconnected. Idempotent.
+   */
   const disconnectSse = () => {
     if (eventSource) {
       eventSource.close()
@@ -721,6 +850,18 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
     isConnected.value = false
   }
 
+  /**
+   * Opens an SSE subscription for this run, resuming after `lastSeq`.
+   *
+   * Client-only and no-op once a terminal event has been seen. Parses every
+   * `WORKFLOW_EVENT_TYPES` named event plus generic messages, and hands them to
+   * `processIncomingEvent`. On error it reconnects with exponential backoff
+   * (1.5x, capped at 10 s); 401 redirects to `/login`, 404 marks the run
+   * terminal and records `sectionErrors.run`.
+   *
+   * @param eventSourceFactory Optional factory override (used by tests/SSR);
+   *   defaults to the global `EventSource`.
+   */
   const connectSse = (eventSourceFactory?: (url: string) => EventSource) => {
     if (isTerminalReached || typeof window === 'undefined') return
     disconnectSse()
@@ -734,6 +875,16 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
       reconnectBackoffMs = 1000
     }
 
+    /**
+     * Normalizes an SSE message payload and dispatches it when parseable.
+     *
+     * Accepts a JSON string or already-decoded object; injects `fallbackType`
+     * for named SSE events whose payload omits `type`. Parse failures are
+     * logged and otherwise ignored.
+     *
+     * @param rawData Raw `MessageEvent.data` or pre-parsed object.
+     * @param fallbackType Event type from the SSE listener registration.
+     */
     const handleRawEventData = (rawData: unknown, fallbackType?: string) => {
       try {
         let payloadToParse: unknown = rawData
@@ -832,13 +983,36 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
 
 const activeStores = new Map<string, { store: WorkflowRunInstance; subscribers: number }>()
 
+/**
+ * Returns the shared store for a workflow run, creating it on first use.
+ *
+ * Stores are cached per run id in `activeStores` and reference-counted by
+ * mounted components: each `onMounted` increments and each `onUnmounted`
+ * decrements the subscriber count; the last unmount disconnects SSE and evicts
+ * the entry. The store is only created during client/test execution.
+ *
+ * @param runId Run id as a plain string or a reactive ref (re-evaluated lazily).
+ * @returns `store` as a shallow ref (null until resolvable on the client) and
+ *   the resolved `runId` ref.
+ */
 export function useWorkflowRunStore(runId: string | Ref<string>): {
   store: ShallowRef<WorkflowRunInstance | null>
   runId: Ref<string>
 } {
+  /**
+   * Normalizes the caller-supplied run id to a plain string.
+   *
+   * @returns The static id, or the ref's current value, re-evaluated reactively.
+   */
   const resolvedRunId = computed(() => (typeof runId === 'string' ? runId : runId.value))
   const storeRef = shallowRef<WorkflowRunInstance | null>(null)
 
+  /**
+   * Looks up the shared store for an id, creating it when absent.
+   *
+   * @param id Resolved workflow run id.
+   * @returns Existing or newly created store instance.
+   */
   const getOrCreateStore = (id: string): WorkflowRunInstance => {
     let entry = activeStores.get(id)
     if (!entry) {

@@ -114,9 +114,11 @@ namespace Mensetsu.Contracts.Api
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="limit"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkflowRunArtifactsApiResponse"/>&gt;</returns>
-        Task<IGetWorkflowRunArtifactsApiResponse> GetWorkflowRunArtifactsAsync(string runId, System.Threading.CancellationToken cancellationToken = default);
+        Task<IGetWorkflowRunArtifactsApiResponse> GetWorkflowRunArtifactsAsync(string runId, Option<string> cursor = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 
@@ -125,9 +127,11 @@ namespace Mensetsu.Contracts.Api
         /// 
         /// </remarks>
         /// <param name="runId"></param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="limit"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkflowRunArtifactsApiResponse"/>?&gt;</returns>
-        Task<IGetWorkflowRunArtifactsApiResponse?> GetWorkflowRunArtifactsOrDefaultAsync(string runId, System.Threading.CancellationToken cancellationToken = default);
+        Task<IGetWorkflowRunArtifactsApiResponse?> GetWorkflowRunArtifactsOrDefaultAsync(string runId, Option<string> cursor = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 
@@ -160,9 +164,11 @@ namespace Mensetsu.Contracts.Api
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="limit"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkflowRunDelegationsApiResponse"/>&gt;</returns>
-        Task<IGetWorkflowRunDelegationsApiResponse> GetWorkflowRunDelegationsAsync(string runId, System.Threading.CancellationToken cancellationToken = default);
+        Task<IGetWorkflowRunDelegationsApiResponse> GetWorkflowRunDelegationsAsync(string runId, Option<string> cursor = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 
@@ -171,9 +177,11 @@ namespace Mensetsu.Contracts.Api
         /// 
         /// </remarks>
         /// <param name="runId"></param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="limit"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkflowRunDelegationsApiResponse"/>?&gt;</returns>
-        Task<IGetWorkflowRunDelegationsApiResponse?> GetWorkflowRunDelegationsOrDefaultAsync(string runId, System.Threading.CancellationToken cancellationToken = default);
+        Task<IGetWorkflowRunDelegationsApiResponse?> GetWorkflowRunDelegationsOrDefaultAsync(string runId, Option<string> cursor = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 
@@ -296,7 +304,7 @@ namespace Mensetsu.Contracts.Api
         /// <param name="limit"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkflowRunToolOutputApiResponse"/>&gt;</returns>
-        Task<IGetWorkflowRunToolOutputApiResponse> GetWorkflowRunToolOutputAsync(string runId, string toolInvocationId, Option<long> offset = default, Option<long> limit = default, System.Threading.CancellationToken cancellationToken = default);
+        Task<IGetWorkflowRunToolOutputApiResponse> GetWorkflowRunToolOutputAsync(string runId, string toolInvocationId, Option<int> offset = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 
@@ -310,7 +318,7 @@ namespace Mensetsu.Contracts.Api
         /// <param name="limit"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkflowRunToolOutputApiResponse"/>?&gt;</returns>
-        Task<IGetWorkflowRunToolOutputApiResponse?> GetWorkflowRunToolOutputOrDefaultAsync(string runId, string toolInvocationId, Option<long> offset = default, Option<long> limit = default, System.Threading.CancellationToken cancellationToken = default);
+        Task<IGetWorkflowRunToolOutputApiResponse?> GetWorkflowRunToolOutputOrDefaultAsync(string runId, string toolInvocationId, Option<int> offset = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 
@@ -349,9 +357,11 @@ namespace Mensetsu.Contracts.Api
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="limit"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IListWorkflowRunAgentsApiResponse"/>&gt;</returns>
-        Task<IListWorkflowRunAgentsApiResponse> ListWorkflowRunAgentsAsync(string runId, System.Threading.CancellationToken cancellationToken = default);
+        Task<IListWorkflowRunAgentsApiResponse> ListWorkflowRunAgentsAsync(string runId, Option<string> cursor = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 
@@ -360,9 +370,11 @@ namespace Mensetsu.Contracts.Api
         /// 
         /// </remarks>
         /// <param name="runId"></param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="limit"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IListWorkflowRunAgentsApiResponse"/>?&gt;</returns>
-        Task<IListWorkflowRunAgentsApiResponse?> ListWorkflowRunAgentsOrDefaultAsync(string runId, System.Threading.CancellationToken cancellationToken = default);
+        Task<IListWorkflowRunAgentsApiResponse?> ListWorkflowRunAgentsOrDefaultAsync(string runId, Option<string> cursor = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 
@@ -544,7 +556,7 @@ namespace Mensetsu.Contracts.Api
     /// <summary>
     /// The <see cref="IGetWorkflowRunArtifactsApiResponse"/>
     /// </summary>
-    public interface IGetWorkflowRunArtifactsApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<List<Artifact>?>
+    public interface IGetWorkflowRunArtifactsApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<Mensetsu.Contracts.Model.ArtifactsPageResponse?>
     {
         /// <summary>
         /// Returns true if the response is 200 Ok
@@ -592,7 +604,7 @@ namespace Mensetsu.Contracts.Api
     /// <summary>
     /// The <see cref="IGetWorkflowRunDelegationsApiResponse"/>
     /// </summary>
-    public interface IGetWorkflowRunDelegationsApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<List<Delegation>?>
+    public interface IGetWorkflowRunDelegationsApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<Mensetsu.Contracts.Model.DelegationsPageResponse?>
     {
         /// <summary>
         /// Returns true if the response is 200 Ok
@@ -760,7 +772,7 @@ namespace Mensetsu.Contracts.Api
     /// <summary>
     /// The <see cref="IListWorkflowRunAgentsApiResponse"/>
     /// </summary>
-    public interface IListWorkflowRunAgentsApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<List<AgentExecution>?>
+    public interface IListWorkflowRunAgentsApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<Mensetsu.Contracts.Model.AgentExecutionsPageResponse?>
     {
         /// <summary>
         /// Returns true if the response is 200 Ok
@@ -2124,17 +2136,21 @@ namespace Mensetsu.Contracts.Api
             partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
         }
 
-        partial void FormatGetWorkflowRunArtifacts(ref string runId);
+        partial void FormatGetWorkflowRunArtifacts(ref string runId, ref Option<string> cursor, ref Option<int> limit);
 
         /// <summary>
         /// Validates the request parameters
         /// </summary>
         /// <param name="runId"></param>
+        /// <param name="cursor"></param>
         /// <returns></returns>
-        private void ValidateGetWorkflowRunArtifacts(string runId)
+        private void ValidateGetWorkflowRunArtifacts(string runId, Option<string> cursor)
         {
             if (runId == null)
                 throw new ArgumentNullException(nameof(runId));
+
+            if (cursor.IsSet && cursor.Value == null)
+                throw new ArgumentNullException(nameof(cursor));
         }
 
         /// <summary>
@@ -2142,10 +2158,12 @@ namespace Mensetsu.Contracts.Api
         /// </summary>
         /// <param name="apiResponseLocalVar"></param>
         /// <param name="runId"></param>
-        private void AfterGetWorkflowRunArtifactsDefaultImplementation(IGetWorkflowRunArtifactsApiResponse apiResponseLocalVar, string runId)
+        /// <param name="cursor"></param>
+        /// <param name="limit"></param>
+        private void AfterGetWorkflowRunArtifactsDefaultImplementation(IGetWorkflowRunArtifactsApiResponse apiResponseLocalVar, string runId, Option<string> cursor, Option<int> limit)
         {
             bool suppressDefaultLog = false;
-            AfterGetWorkflowRunArtifacts(ref suppressDefaultLog, apiResponseLocalVar, runId);
+            AfterGetWorkflowRunArtifacts(ref suppressDefaultLog, apiResponseLocalVar, runId, cursor, limit);
             if (!suppressDefaultLog)
                 Logger.LogInformation("{0,-9} | {1} | {3}", (apiResponseLocalVar.DownloadedAt - apiResponseLocalVar.RequestedAt).TotalSeconds, apiResponseLocalVar.StatusCode, apiResponseLocalVar.Path);
         }
@@ -2156,7 +2174,9 @@ namespace Mensetsu.Contracts.Api
         /// <param name="suppressDefaultLog"></param>
         /// <param name="apiResponseLocalVar"></param>
         /// <param name="runId"></param>
-        partial void AfterGetWorkflowRunArtifacts(ref bool suppressDefaultLog, IGetWorkflowRunArtifactsApiResponse apiResponseLocalVar, string runId);
+        /// <param name="cursor"></param>
+        /// <param name="limit"></param>
+        partial void AfterGetWorkflowRunArtifacts(ref bool suppressDefaultLog, IGetWorkflowRunArtifactsApiResponse apiResponseLocalVar, string runId, Option<string> cursor, Option<int> limit);
 
         /// <summary>
         /// Logs exceptions that occur while retrieving the server response
@@ -2165,10 +2185,12 @@ namespace Mensetsu.Contracts.Api
         /// <param name="pathFormatLocalVar"></param>
         /// <param name="pathLocalVar"></param>
         /// <param name="runId"></param>
-        private void OnErrorGetWorkflowRunArtifactsDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId)
+        /// <param name="cursor"></param>
+        /// <param name="limit"></param>
+        private void OnErrorGetWorkflowRunArtifactsDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId, Option<string> cursor, Option<int> limit)
         {
             bool suppressDefaultLogLocalVar = false;
-            OnErrorGetWorkflowRunArtifacts(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, runId);
+            OnErrorGetWorkflowRunArtifacts(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, runId, cursor, limit);
             if (!suppressDefaultLogLocalVar)
                 Logger.LogError(exceptionLocalVar, "An error occurred while sending the request to the server.");
         }
@@ -2181,19 +2203,23 @@ namespace Mensetsu.Contracts.Api
         /// <param name="pathFormatLocalVar"></param>
         /// <param name="pathLocalVar"></param>
         /// <param name="runId"></param>
-        partial void OnErrorGetWorkflowRunArtifacts(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId);
+        /// <param name="cursor"></param>
+        /// <param name="limit"></param>
+        partial void OnErrorGetWorkflowRunArtifacts(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId, Option<string> cursor, Option<int> limit);
 
         /// <summary>
         ///  
         /// </summary>
         /// <param name="runId"></param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="limit"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkflowRunArtifactsApiResponse"/>&gt;</returns>
-        public async Task<IGetWorkflowRunArtifactsApiResponse?> GetWorkflowRunArtifactsOrDefaultAsync(string runId, System.Threading.CancellationToken cancellationToken = default)
+        public async Task<IGetWorkflowRunArtifactsApiResponse?> GetWorkflowRunArtifactsOrDefaultAsync(string runId, Option<string> cursor = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default)
         {
             try
             {
-                return await GetWorkflowRunArtifactsAsync(runId, cancellationToken).ConfigureAwait(false);
+                return await GetWorkflowRunArtifactsAsync(runId, cursor, limit, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception)
             {
@@ -2206,17 +2232,19 @@ namespace Mensetsu.Contracts.Api
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="limit"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkflowRunArtifactsApiResponse"/>&gt;</returns>
-        public async Task<IGetWorkflowRunArtifactsApiResponse> GetWorkflowRunArtifactsAsync(string runId, System.Threading.CancellationToken cancellationToken = default)
+        public async Task<IGetWorkflowRunArtifactsApiResponse> GetWorkflowRunArtifactsAsync(string runId, Option<string> cursor = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default)
         {
             UriBuilder uriBuilderLocalVar = new UriBuilder();
 
             try
             {
-                ValidateGetWorkflowRunArtifacts(runId);
+                ValidateGetWorkflowRunArtifacts(runId, cursor);
 
-                FormatGetWorkflowRunArtifacts(ref runId);
+                FormatGetWorkflowRunArtifacts(ref runId, ref cursor, ref limit);
 
                 using (HttpRequestMessage httpRequestMessageLocalVar = new HttpRequestMessage())
                 {
@@ -2227,6 +2255,16 @@ namespace Mensetsu.Contracts.Api
                         ? "/api/v1/workflows/runs/{run_id}/artifacts"
                         : string.Concat(HttpClient.BaseAddress.AbsolutePath, "/api/v1/workflows/runs/{run_id}/artifacts");
                     uriBuilderLocalVar.Path = uriBuilderLocalVar.Path.Replace("%7Brun_id%7D", Uri.EscapeDataString(runId.ToString()));
+
+                    System.Collections.Specialized.NameValueCollection parseQueryStringLocalVar = System.Web.HttpUtility.ParseQueryString(string.Empty);
+
+                    if (cursor.IsSet)
+                        parseQueryStringLocalVar["cursor"] = ClientUtils.ParameterToString(cursor.Value);
+
+                    if (limit.IsSet)
+                        parseQueryStringLocalVar["limit"] = ClientUtils.ParameterToString(limit.Value);
+
+                    uriBuilderLocalVar.Query = parseQueryStringLocalVar.ToString();
 
                     List<TokenBase> tokenBaseLocalVars = new List<TokenBase>();
                     httpRequestMessageLocalVar.RequestUri = uriBuilderLocalVar.Uri;
@@ -2264,7 +2302,7 @@ namespace Mensetsu.Contracts.Api
                             }
                         }
 
-                        AfterGetWorkflowRunArtifactsDefaultImplementation(apiResponseLocalVar, runId);
+                        AfterGetWorkflowRunArtifactsDefaultImplementation(apiResponseLocalVar, runId, cursor, limit);
 
                         Events.ExecuteOnGetWorkflowRunArtifacts(apiResponseLocalVar);
 
@@ -2278,7 +2316,7 @@ namespace Mensetsu.Contracts.Api
             }
             catch(Exception e)
             {
-                OnErrorGetWorkflowRunArtifactsDefaultImplementation(e, "/api/v1/workflows/runs/{run_id}/artifacts", uriBuilderLocalVar.Path, runId);
+                OnErrorGetWorkflowRunArtifactsDefaultImplementation(e, "/api/v1/workflows/runs/{run_id}/artifacts", uriBuilderLocalVar.Path, runId, cursor, limit);
                 Events.ExecuteOnErrorGetWorkflowRunArtifacts(e);
                 throw;
             }
@@ -2338,11 +2376,11 @@ namespace Mensetsu.Contracts.Api
             /// Deserializes the response if the response is 200 Ok
             /// </summary>
             /// <returns></returns>
-            public List<Artifact>? Ok()
+            public Mensetsu.Contracts.Model.ArtifactsPageResponse? Ok()
             {
                 // This logic may be modified with the AsModel.mustache template
                 return IsOk
-                    ? System.Text.Json.JsonSerializer.Deserialize<List<Artifact>>(RawContent, _jsonSerializerOptions)
+                    ? System.Text.Json.JsonSerializer.Deserialize<Mensetsu.Contracts.Model.ArtifactsPageResponse>(RawContent, _jsonSerializerOptions)
                     : null;
             }
 
@@ -2351,7 +2389,7 @@ namespace Mensetsu.Contracts.Api
             /// </summary>
             /// <param name="result"></param>
             /// <returns></returns>
-            public bool TryOk([NotNullWhen(true)]out List<Artifact>? result)
+            public bool TryOk([NotNullWhen(true)]out Mensetsu.Contracts.Model.ArtifactsPageResponse? result)
             {
                 result = null;
 
@@ -2654,17 +2692,21 @@ namespace Mensetsu.Contracts.Api
             partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
         }
 
-        partial void FormatGetWorkflowRunDelegations(ref string runId);
+        partial void FormatGetWorkflowRunDelegations(ref string runId, ref Option<string> cursor, ref Option<int> limit);
 
         /// <summary>
         /// Validates the request parameters
         /// </summary>
         /// <param name="runId"></param>
+        /// <param name="cursor"></param>
         /// <returns></returns>
-        private void ValidateGetWorkflowRunDelegations(string runId)
+        private void ValidateGetWorkflowRunDelegations(string runId, Option<string> cursor)
         {
             if (runId == null)
                 throw new ArgumentNullException(nameof(runId));
+
+            if (cursor.IsSet && cursor.Value == null)
+                throw new ArgumentNullException(nameof(cursor));
         }
 
         /// <summary>
@@ -2672,10 +2714,12 @@ namespace Mensetsu.Contracts.Api
         /// </summary>
         /// <param name="apiResponseLocalVar"></param>
         /// <param name="runId"></param>
-        private void AfterGetWorkflowRunDelegationsDefaultImplementation(IGetWorkflowRunDelegationsApiResponse apiResponseLocalVar, string runId)
+        /// <param name="cursor"></param>
+        /// <param name="limit"></param>
+        private void AfterGetWorkflowRunDelegationsDefaultImplementation(IGetWorkflowRunDelegationsApiResponse apiResponseLocalVar, string runId, Option<string> cursor, Option<int> limit)
         {
             bool suppressDefaultLog = false;
-            AfterGetWorkflowRunDelegations(ref suppressDefaultLog, apiResponseLocalVar, runId);
+            AfterGetWorkflowRunDelegations(ref suppressDefaultLog, apiResponseLocalVar, runId, cursor, limit);
             if (!suppressDefaultLog)
                 Logger.LogInformation("{0,-9} | {1} | {3}", (apiResponseLocalVar.DownloadedAt - apiResponseLocalVar.RequestedAt).TotalSeconds, apiResponseLocalVar.StatusCode, apiResponseLocalVar.Path);
         }
@@ -2686,7 +2730,9 @@ namespace Mensetsu.Contracts.Api
         /// <param name="suppressDefaultLog"></param>
         /// <param name="apiResponseLocalVar"></param>
         /// <param name="runId"></param>
-        partial void AfterGetWorkflowRunDelegations(ref bool suppressDefaultLog, IGetWorkflowRunDelegationsApiResponse apiResponseLocalVar, string runId);
+        /// <param name="cursor"></param>
+        /// <param name="limit"></param>
+        partial void AfterGetWorkflowRunDelegations(ref bool suppressDefaultLog, IGetWorkflowRunDelegationsApiResponse apiResponseLocalVar, string runId, Option<string> cursor, Option<int> limit);
 
         /// <summary>
         /// Logs exceptions that occur while retrieving the server response
@@ -2695,10 +2741,12 @@ namespace Mensetsu.Contracts.Api
         /// <param name="pathFormatLocalVar"></param>
         /// <param name="pathLocalVar"></param>
         /// <param name="runId"></param>
-        private void OnErrorGetWorkflowRunDelegationsDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId)
+        /// <param name="cursor"></param>
+        /// <param name="limit"></param>
+        private void OnErrorGetWorkflowRunDelegationsDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId, Option<string> cursor, Option<int> limit)
         {
             bool suppressDefaultLogLocalVar = false;
-            OnErrorGetWorkflowRunDelegations(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, runId);
+            OnErrorGetWorkflowRunDelegations(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, runId, cursor, limit);
             if (!suppressDefaultLogLocalVar)
                 Logger.LogError(exceptionLocalVar, "An error occurred while sending the request to the server.");
         }
@@ -2711,19 +2759,23 @@ namespace Mensetsu.Contracts.Api
         /// <param name="pathFormatLocalVar"></param>
         /// <param name="pathLocalVar"></param>
         /// <param name="runId"></param>
-        partial void OnErrorGetWorkflowRunDelegations(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId);
+        /// <param name="cursor"></param>
+        /// <param name="limit"></param>
+        partial void OnErrorGetWorkflowRunDelegations(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId, Option<string> cursor, Option<int> limit);
 
         /// <summary>
         ///  
         /// </summary>
         /// <param name="runId"></param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="limit"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkflowRunDelegationsApiResponse"/>&gt;</returns>
-        public async Task<IGetWorkflowRunDelegationsApiResponse?> GetWorkflowRunDelegationsOrDefaultAsync(string runId, System.Threading.CancellationToken cancellationToken = default)
+        public async Task<IGetWorkflowRunDelegationsApiResponse?> GetWorkflowRunDelegationsOrDefaultAsync(string runId, Option<string> cursor = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default)
         {
             try
             {
-                return await GetWorkflowRunDelegationsAsync(runId, cancellationToken).ConfigureAwait(false);
+                return await GetWorkflowRunDelegationsAsync(runId, cursor, limit, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception)
             {
@@ -2736,17 +2788,19 @@ namespace Mensetsu.Contracts.Api
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="limit"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkflowRunDelegationsApiResponse"/>&gt;</returns>
-        public async Task<IGetWorkflowRunDelegationsApiResponse> GetWorkflowRunDelegationsAsync(string runId, System.Threading.CancellationToken cancellationToken = default)
+        public async Task<IGetWorkflowRunDelegationsApiResponse> GetWorkflowRunDelegationsAsync(string runId, Option<string> cursor = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default)
         {
             UriBuilder uriBuilderLocalVar = new UriBuilder();
 
             try
             {
-                ValidateGetWorkflowRunDelegations(runId);
+                ValidateGetWorkflowRunDelegations(runId, cursor);
 
-                FormatGetWorkflowRunDelegations(ref runId);
+                FormatGetWorkflowRunDelegations(ref runId, ref cursor, ref limit);
 
                 using (HttpRequestMessage httpRequestMessageLocalVar = new HttpRequestMessage())
                 {
@@ -2757,6 +2811,16 @@ namespace Mensetsu.Contracts.Api
                         ? "/api/v1/workflows/runs/{run_id}/delegations"
                         : string.Concat(HttpClient.BaseAddress.AbsolutePath, "/api/v1/workflows/runs/{run_id}/delegations");
                     uriBuilderLocalVar.Path = uriBuilderLocalVar.Path.Replace("%7Brun_id%7D", Uri.EscapeDataString(runId.ToString()));
+
+                    System.Collections.Specialized.NameValueCollection parseQueryStringLocalVar = System.Web.HttpUtility.ParseQueryString(string.Empty);
+
+                    if (cursor.IsSet)
+                        parseQueryStringLocalVar["cursor"] = ClientUtils.ParameterToString(cursor.Value);
+
+                    if (limit.IsSet)
+                        parseQueryStringLocalVar["limit"] = ClientUtils.ParameterToString(limit.Value);
+
+                    uriBuilderLocalVar.Query = parseQueryStringLocalVar.ToString();
 
                     List<TokenBase> tokenBaseLocalVars = new List<TokenBase>();
                     httpRequestMessageLocalVar.RequestUri = uriBuilderLocalVar.Uri;
@@ -2794,7 +2858,7 @@ namespace Mensetsu.Contracts.Api
                             }
                         }
 
-                        AfterGetWorkflowRunDelegationsDefaultImplementation(apiResponseLocalVar, runId);
+                        AfterGetWorkflowRunDelegationsDefaultImplementation(apiResponseLocalVar, runId, cursor, limit);
 
                         Events.ExecuteOnGetWorkflowRunDelegations(apiResponseLocalVar);
 
@@ -2808,7 +2872,7 @@ namespace Mensetsu.Contracts.Api
             }
             catch(Exception e)
             {
-                OnErrorGetWorkflowRunDelegationsDefaultImplementation(e, "/api/v1/workflows/runs/{run_id}/delegations", uriBuilderLocalVar.Path, runId);
+                OnErrorGetWorkflowRunDelegationsDefaultImplementation(e, "/api/v1/workflows/runs/{run_id}/delegations", uriBuilderLocalVar.Path, runId, cursor, limit);
                 Events.ExecuteOnErrorGetWorkflowRunDelegations(e);
                 throw;
             }
@@ -2868,11 +2932,11 @@ namespace Mensetsu.Contracts.Api
             /// Deserializes the response if the response is 200 Ok
             /// </summary>
             /// <returns></returns>
-            public List<Delegation>? Ok()
+            public Mensetsu.Contracts.Model.DelegationsPageResponse? Ok()
             {
                 // This logic may be modified with the AsModel.mustache template
                 return IsOk
-                    ? System.Text.Json.JsonSerializer.Deserialize<List<Delegation>>(RawContent, _jsonSerializerOptions)
+                    ? System.Text.Json.JsonSerializer.Deserialize<Mensetsu.Contracts.Model.DelegationsPageResponse>(RawContent, _jsonSerializerOptions)
                     : null;
             }
 
@@ -2881,7 +2945,7 @@ namespace Mensetsu.Contracts.Api
             /// </summary>
             /// <param name="result"></param>
             /// <returns></returns>
-            public bool TryOk([NotNullWhen(true)]out List<Delegation>? result)
+            public bool TryOk([NotNullWhen(true)]out Mensetsu.Contracts.Model.DelegationsPageResponse? result)
             {
                 result = null;
 
@@ -4077,7 +4141,7 @@ namespace Mensetsu.Contracts.Api
             partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
         }
 
-        partial void FormatGetWorkflowRunToolOutput(ref string runId, ref string toolInvocationId, ref Option<long> offset, ref Option<long> limit);
+        partial void FormatGetWorkflowRunToolOutput(ref string runId, ref string toolInvocationId, ref Option<int> offset, ref Option<int> limit);
 
         /// <summary>
         /// Validates the request parameters
@@ -4102,7 +4166,7 @@ namespace Mensetsu.Contracts.Api
         /// <param name="toolInvocationId"></param>
         /// <param name="offset"></param>
         /// <param name="limit"></param>
-        private void AfterGetWorkflowRunToolOutputDefaultImplementation(IGetWorkflowRunToolOutputApiResponse apiResponseLocalVar, string runId, string toolInvocationId, Option<long> offset, Option<long> limit)
+        private void AfterGetWorkflowRunToolOutputDefaultImplementation(IGetWorkflowRunToolOutputApiResponse apiResponseLocalVar, string runId, string toolInvocationId, Option<int> offset, Option<int> limit)
         {
             bool suppressDefaultLog = false;
             AfterGetWorkflowRunToolOutput(ref suppressDefaultLog, apiResponseLocalVar, runId, toolInvocationId, offset, limit);
@@ -4119,7 +4183,7 @@ namespace Mensetsu.Contracts.Api
         /// <param name="toolInvocationId"></param>
         /// <param name="offset"></param>
         /// <param name="limit"></param>
-        partial void AfterGetWorkflowRunToolOutput(ref bool suppressDefaultLog, IGetWorkflowRunToolOutputApiResponse apiResponseLocalVar, string runId, string toolInvocationId, Option<long> offset, Option<long> limit);
+        partial void AfterGetWorkflowRunToolOutput(ref bool suppressDefaultLog, IGetWorkflowRunToolOutputApiResponse apiResponseLocalVar, string runId, string toolInvocationId, Option<int> offset, Option<int> limit);
 
         /// <summary>
         /// Logs exceptions that occur while retrieving the server response
@@ -4131,7 +4195,7 @@ namespace Mensetsu.Contracts.Api
         /// <param name="toolInvocationId"></param>
         /// <param name="offset"></param>
         /// <param name="limit"></param>
-        private void OnErrorGetWorkflowRunToolOutputDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId, string toolInvocationId, Option<long> offset, Option<long> limit)
+        private void OnErrorGetWorkflowRunToolOutputDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId, string toolInvocationId, Option<int> offset, Option<int> limit)
         {
             bool suppressDefaultLogLocalVar = false;
             OnErrorGetWorkflowRunToolOutput(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, runId, toolInvocationId, offset, limit);
@@ -4150,7 +4214,7 @@ namespace Mensetsu.Contracts.Api
         /// <param name="toolInvocationId"></param>
         /// <param name="offset"></param>
         /// <param name="limit"></param>
-        partial void OnErrorGetWorkflowRunToolOutput(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId, string toolInvocationId, Option<long> offset, Option<long> limit);
+        partial void OnErrorGetWorkflowRunToolOutput(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId, string toolInvocationId, Option<int> offset, Option<int> limit);
 
         /// <summary>
         ///  
@@ -4161,7 +4225,7 @@ namespace Mensetsu.Contracts.Api
         /// <param name="limit"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkflowRunToolOutputApiResponse"/>&gt;</returns>
-        public async Task<IGetWorkflowRunToolOutputApiResponse?> GetWorkflowRunToolOutputOrDefaultAsync(string runId, string toolInvocationId, Option<long> offset = default, Option<long> limit = default, System.Threading.CancellationToken cancellationToken = default)
+        public async Task<IGetWorkflowRunToolOutputApiResponse?> GetWorkflowRunToolOutputOrDefaultAsync(string runId, string toolInvocationId, Option<int> offset = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default)
         {
             try
             {
@@ -4183,7 +4247,7 @@ namespace Mensetsu.Contracts.Api
         /// <param name="limit"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkflowRunToolOutputApiResponse"/>&gt;</returns>
-        public async Task<IGetWorkflowRunToolOutputApiResponse> GetWorkflowRunToolOutputAsync(string runId, string toolInvocationId, Option<long> offset = default, Option<long> limit = default, System.Threading.CancellationToken cancellationToken = default)
+        public async Task<IGetWorkflowRunToolOutputApiResponse> GetWorkflowRunToolOutputAsync(string runId, string toolInvocationId, Option<int> offset = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default)
         {
             UriBuilder uriBuilderLocalVar = new UriBuilder();
 
@@ -4677,17 +4741,21 @@ namespace Mensetsu.Contracts.Api
             partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
         }
 
-        partial void FormatListWorkflowRunAgents(ref string runId);
+        partial void FormatListWorkflowRunAgents(ref string runId, ref Option<string> cursor, ref Option<int> limit);
 
         /// <summary>
         /// Validates the request parameters
         /// </summary>
         /// <param name="runId"></param>
+        /// <param name="cursor"></param>
         /// <returns></returns>
-        private void ValidateListWorkflowRunAgents(string runId)
+        private void ValidateListWorkflowRunAgents(string runId, Option<string> cursor)
         {
             if (runId == null)
                 throw new ArgumentNullException(nameof(runId));
+
+            if (cursor.IsSet && cursor.Value == null)
+                throw new ArgumentNullException(nameof(cursor));
         }
 
         /// <summary>
@@ -4695,10 +4763,12 @@ namespace Mensetsu.Contracts.Api
         /// </summary>
         /// <param name="apiResponseLocalVar"></param>
         /// <param name="runId"></param>
-        private void AfterListWorkflowRunAgentsDefaultImplementation(IListWorkflowRunAgentsApiResponse apiResponseLocalVar, string runId)
+        /// <param name="cursor"></param>
+        /// <param name="limit"></param>
+        private void AfterListWorkflowRunAgentsDefaultImplementation(IListWorkflowRunAgentsApiResponse apiResponseLocalVar, string runId, Option<string> cursor, Option<int> limit)
         {
             bool suppressDefaultLog = false;
-            AfterListWorkflowRunAgents(ref suppressDefaultLog, apiResponseLocalVar, runId);
+            AfterListWorkflowRunAgents(ref suppressDefaultLog, apiResponseLocalVar, runId, cursor, limit);
             if (!suppressDefaultLog)
                 Logger.LogInformation("{0,-9} | {1} | {3}", (apiResponseLocalVar.DownloadedAt - apiResponseLocalVar.RequestedAt).TotalSeconds, apiResponseLocalVar.StatusCode, apiResponseLocalVar.Path);
         }
@@ -4709,7 +4779,9 @@ namespace Mensetsu.Contracts.Api
         /// <param name="suppressDefaultLog"></param>
         /// <param name="apiResponseLocalVar"></param>
         /// <param name="runId"></param>
-        partial void AfterListWorkflowRunAgents(ref bool suppressDefaultLog, IListWorkflowRunAgentsApiResponse apiResponseLocalVar, string runId);
+        /// <param name="cursor"></param>
+        /// <param name="limit"></param>
+        partial void AfterListWorkflowRunAgents(ref bool suppressDefaultLog, IListWorkflowRunAgentsApiResponse apiResponseLocalVar, string runId, Option<string> cursor, Option<int> limit);
 
         /// <summary>
         /// Logs exceptions that occur while retrieving the server response
@@ -4718,10 +4790,12 @@ namespace Mensetsu.Contracts.Api
         /// <param name="pathFormatLocalVar"></param>
         /// <param name="pathLocalVar"></param>
         /// <param name="runId"></param>
-        private void OnErrorListWorkflowRunAgentsDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId)
+        /// <param name="cursor"></param>
+        /// <param name="limit"></param>
+        private void OnErrorListWorkflowRunAgentsDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId, Option<string> cursor, Option<int> limit)
         {
             bool suppressDefaultLogLocalVar = false;
-            OnErrorListWorkflowRunAgents(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, runId);
+            OnErrorListWorkflowRunAgents(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, runId, cursor, limit);
             if (!suppressDefaultLogLocalVar)
                 Logger.LogError(exceptionLocalVar, "An error occurred while sending the request to the server.");
         }
@@ -4734,19 +4808,23 @@ namespace Mensetsu.Contracts.Api
         /// <param name="pathFormatLocalVar"></param>
         /// <param name="pathLocalVar"></param>
         /// <param name="runId"></param>
-        partial void OnErrorListWorkflowRunAgents(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId);
+        /// <param name="cursor"></param>
+        /// <param name="limit"></param>
+        partial void OnErrorListWorkflowRunAgents(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId, Option<string> cursor, Option<int> limit);
 
         /// <summary>
         ///  
         /// </summary>
         /// <param name="runId"></param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="limit"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IListWorkflowRunAgentsApiResponse"/>&gt;</returns>
-        public async Task<IListWorkflowRunAgentsApiResponse?> ListWorkflowRunAgentsOrDefaultAsync(string runId, System.Threading.CancellationToken cancellationToken = default)
+        public async Task<IListWorkflowRunAgentsApiResponse?> ListWorkflowRunAgentsOrDefaultAsync(string runId, Option<string> cursor = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default)
         {
             try
             {
-                return await ListWorkflowRunAgentsAsync(runId, cancellationToken).ConfigureAwait(false);
+                return await ListWorkflowRunAgentsAsync(runId, cursor, limit, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception)
             {
@@ -4759,17 +4837,19 @@ namespace Mensetsu.Contracts.Api
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="limit"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IListWorkflowRunAgentsApiResponse"/>&gt;</returns>
-        public async Task<IListWorkflowRunAgentsApiResponse> ListWorkflowRunAgentsAsync(string runId, System.Threading.CancellationToken cancellationToken = default)
+        public async Task<IListWorkflowRunAgentsApiResponse> ListWorkflowRunAgentsAsync(string runId, Option<string> cursor = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default)
         {
             UriBuilder uriBuilderLocalVar = new UriBuilder();
 
             try
             {
-                ValidateListWorkflowRunAgents(runId);
+                ValidateListWorkflowRunAgents(runId, cursor);
 
-                FormatListWorkflowRunAgents(ref runId);
+                FormatListWorkflowRunAgents(ref runId, ref cursor, ref limit);
 
                 using (HttpRequestMessage httpRequestMessageLocalVar = new HttpRequestMessage())
                 {
@@ -4780,6 +4860,16 @@ namespace Mensetsu.Contracts.Api
                         ? "/api/v1/workflows/runs/{run_id}/agents"
                         : string.Concat(HttpClient.BaseAddress.AbsolutePath, "/api/v1/workflows/runs/{run_id}/agents");
                     uriBuilderLocalVar.Path = uriBuilderLocalVar.Path.Replace("%7Brun_id%7D", Uri.EscapeDataString(runId.ToString()));
+
+                    System.Collections.Specialized.NameValueCollection parseQueryStringLocalVar = System.Web.HttpUtility.ParseQueryString(string.Empty);
+
+                    if (cursor.IsSet)
+                        parseQueryStringLocalVar["cursor"] = ClientUtils.ParameterToString(cursor.Value);
+
+                    if (limit.IsSet)
+                        parseQueryStringLocalVar["limit"] = ClientUtils.ParameterToString(limit.Value);
+
+                    uriBuilderLocalVar.Query = parseQueryStringLocalVar.ToString();
 
                     List<TokenBase> tokenBaseLocalVars = new List<TokenBase>();
                     httpRequestMessageLocalVar.RequestUri = uriBuilderLocalVar.Uri;
@@ -4817,7 +4907,7 @@ namespace Mensetsu.Contracts.Api
                             }
                         }
 
-                        AfterListWorkflowRunAgentsDefaultImplementation(apiResponseLocalVar, runId);
+                        AfterListWorkflowRunAgentsDefaultImplementation(apiResponseLocalVar, runId, cursor, limit);
 
                         Events.ExecuteOnListWorkflowRunAgents(apiResponseLocalVar);
 
@@ -4831,7 +4921,7 @@ namespace Mensetsu.Contracts.Api
             }
             catch(Exception e)
             {
-                OnErrorListWorkflowRunAgentsDefaultImplementation(e, "/api/v1/workflows/runs/{run_id}/agents", uriBuilderLocalVar.Path, runId);
+                OnErrorListWorkflowRunAgentsDefaultImplementation(e, "/api/v1/workflows/runs/{run_id}/agents", uriBuilderLocalVar.Path, runId, cursor, limit);
                 Events.ExecuteOnErrorListWorkflowRunAgents(e);
                 throw;
             }
@@ -4891,11 +4981,11 @@ namespace Mensetsu.Contracts.Api
             /// Deserializes the response if the response is 200 Ok
             /// </summary>
             /// <returns></returns>
-            public List<AgentExecution>? Ok()
+            public Mensetsu.Contracts.Model.AgentExecutionsPageResponse? Ok()
             {
                 // This logic may be modified with the AsModel.mustache template
                 return IsOk
-                    ? System.Text.Json.JsonSerializer.Deserialize<List<AgentExecution>>(RawContent, _jsonSerializerOptions)
+                    ? System.Text.Json.JsonSerializer.Deserialize<Mensetsu.Contracts.Model.AgentExecutionsPageResponse>(RawContent, _jsonSerializerOptions)
                     : null;
             }
 
@@ -4904,7 +4994,7 @@ namespace Mensetsu.Contracts.Api
             /// </summary>
             /// <param name="result"></param>
             /// <returns></returns>
-            public bool TryOk([NotNullWhen(true)]out List<AgentExecution>? result)
+            public bool TryOk([NotNullWhen(true)]out Mensetsu.Contracts.Model.AgentExecutionsPageResponse? result)
             {
                 result = null;
 

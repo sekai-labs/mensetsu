@@ -51,7 +51,16 @@ watch(
 
 const isSavingConfig = ref(false)
 const configFeedback = ref('')
+const configFeedbackTone = ref<'ok' | 'error'>('ok')
 
+/**
+ * Persists the edited dynamic system settings and refreshes the server copy.
+ *
+ * Toggles `isSavingConfig`, sets feedback text/tone, and re-fetches
+ * `configData` on success.
+ *
+ * @returns Resolves when the save attempt and refresh complete.
+ */
 const handleSaveConfig = async () => {
   isSavingConfig.value = true
   configFeedback.value = ''
@@ -61,9 +70,11 @@ const handleSaveConfig = async () => {
       body: configForm.value,
     })
     configFeedback.value = 'Dynamic system settings successfully updated.'
+    configFeedbackTone.value = 'ok'
     await refreshConfig()
   } catch (err: any) {
     configFeedback.value = err?.data?.error?.message || err?.message || 'Failed to update settings.'
+    configFeedbackTone.value = 'error'
   } finally {
     isSavingConfig.value = false
   }
@@ -90,6 +101,14 @@ const newProviderApiKey = ref('')
 const isAddingProvider = ref(false)
 const providerModalError = ref('')
 
+/**
+ * Creates a new LLM provider from the modal form.
+ *
+ * Requires a provider key. Normalizes the key to lowercase, resets the form
+ * and closes the modal on success, and refreshes the provider list.
+ *
+ * @returns Resolves when the create attempt and refresh finish.
+ */
 const handleAddProvider = async () => {
   if (!newProviderKey.value.trim()) return
   isAddingProvider.value = true
@@ -118,6 +137,14 @@ const handleAddProvider = async () => {
   }
 }
 
+/**
+ * Flips a provider's enabled flag and refreshes the list.
+ *
+ * Errors are logged to the console and otherwise ignored.
+ *
+ * @param p Provider to toggle.
+ * @returns Resolves when the update and refresh finish.
+ */
 const toggleProvider = async (p: AdminProvider) => {
   try {
     await request(`/api/v1/admin/providers/${encodeURIComponent(p.provider_key)}`, {
@@ -137,246 +164,388 @@ const toggleProvider = async (p: AdminProvider) => {
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-9 space-y-8">
-    <div class="border-b border-surface-border pb-5">
-      <div class="flex items-center gap-2 mb-1">
-        <span class="px-2 py-0.5 text-xs font-mono font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded">
-          System Administration
-        </span>
+  <div class="notebook-page">
+    <header class="page-heading">
+      <div>
+        <h1>Platform settings</h1>
+        <p class="page-lede">Worker limits, search settings, model providers, and sign-in providers.</p>
       </div>
-      <h1 class="text-2xl font-semibold tracking-tight text-text-primary">Platform settings</h1>
-      <p class="mt-1 text-sm text-text-muted">
-        Worker capacity, search configuration, model providers, and enterprise OAuth/OIDC identity gateways.
-      </p>
-    </div>
+      <span class="heading-stamp">Admin</span>
+    </header>
 
-    <!-- Section 1: Worker Concurrency & Throttle Controls -->
-    <section class="space-y-5 border-b border-surface-border pb-7">
-      <div class="flex justify-between items-center">
+    <section class="settings-sheet" aria-labelledby="worker-settings-title">
+      <div class="sheet-heading with-action">
         <div>
-          <h2 class="text-sm font-bold text-text-primary">Worker Concurrency & Throttle Controls</h2>
-          <p class="text-xs text-text-muted">Instant in-flight limits applied globally across research worker processes.</p>
+          <h2 id="worker-settings-title">Worker limits</h2>
+          <p>Limits that apply to all research workers.</p>
         </div>
-        <button
-          type="button"
-          @click="handleSaveConfig"
-          :disabled="isSavingConfig"
-          class="px-4 py-1.5 text-xs font-semibold bg-primary text-white rounded-lg hover:bg-primary-hover disabled:opacity-50 transition"
-        >
-          {{ isSavingConfig ? 'Saving...' : 'Apply System Config' }}
+        <button type="button" class="primary-action" :disabled="isSavingConfig" @click="handleSaveConfig">
+          {{ isSavingConfig ? 'Saving…' : 'Save settings' }}
         </button>
       </div>
 
-      <div v-if="configFeedback" class="p-3 rounded-lg text-xs" :class="configFeedback.includes('Failed') ? 'bg-danger/10 text-danger border border-danger/20' : 'bg-success/10 text-success border border-success/20'">
+      <p
+        v-if="configFeedback"
+        class="feedback"
+        :data-state="configFeedbackTone"
+        :role="configFeedbackTone === 'error' ? 'alert' : 'status'"
+      >
         {{ configFeedback }}
-      </div>
+      </p>
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 pt-2">
-        <div>
-          <label class="block text-xs font-semibold text-text-muted mb-1">Max Concurrent Agents (Global)</label>
+      <div class="field-grid three">
+        <div class="field">
+          <label class="field-label" for="max-concurrent-agents">Max concurrent workers (global)</label>
           <input
+            id="max-concurrent-agents"
             v-model.number="configForm.MAX_CONCURRENT_AGENTS"
             type="number"
             min="1"
             max="50"
-            class="w-full bg-surface-base border border-surface-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-primary font-mono"
-          />
+            class="text-input"
+          >
         </div>
 
-        <div>
-          <label class="block text-xs font-semibold text-text-muted mb-1">Max Agents Per Run</label>
+        <div class="field">
+          <label class="field-label" for="max-agents-per-run">Max workers per run</label>
           <input
+            id="max-agents-per-run"
             v-model.number="configForm.MAX_CONCURRENT_AGENTS_PER_RUN"
             type="number"
             min="1"
             max="20"
-            class="w-full bg-surface-base border border-surface-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-primary font-mono"
-          />
+            class="text-input"
+          >
         </div>
 
-        <div>
-          <label class="block text-xs font-semibold text-text-muted mb-1">LLM Max In-Flight Calls</label>
+        <div class="field">
+          <label class="field-label" for="llm-max-inflight">Max in-flight model calls</label>
           <input
+            id="llm-max-inflight"
             v-model.number="configForm.LLM_MAX_INFLIGHT"
             type="number"
             min="1"
             max="100"
-            class="w-full bg-surface-base border border-surface-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-primary font-mono"
-          />
+            class="text-input"
+          >
         </div>
       </div>
 
-      <div class="pt-4 border-t border-surface-border/60 space-y-4">
-        <h3 class="text-xs font-bold uppercase tracking-wider text-text-muted">Active Search Engine Backend</h3>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label class="block text-xs font-medium text-text-muted mb-1">Active Search Provider</label>
+      <div class="search-config">
+        <h3>Search provider</h3>
+        <div class="field-grid three">
+          <div class="field">
+            <label class="field-label" for="active-search-provider">Active search provider</label>
             <select
+              id="active-search-provider"
               v-model="configForm.ACTIVE_SEARCH_PROVIDER"
-              class="w-full bg-surface-base border border-surface-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-primary"
+              class="text-input"
             >
-              <option value="searxng">SearXNG (Self-Hosted Private)</option>
+              <option value="searxng">SearXNG (self-hosted)</option>
               <option value="tavily">Tavily API</option>
               <option value="brave">Brave Search API</option>
             </select>
           </div>
 
-          <div v-if="configForm.ACTIVE_SEARCH_PROVIDER === 'searxng'">
-            <label class="block text-xs font-medium text-text-muted mb-1">SearXNG Base URL</label>
+          <div v-if="configForm.ACTIVE_SEARCH_PROVIDER === 'searxng'" class="field">
+            <label class="field-label" for="searxng-url">SearXNG base URL</label>
             <input
+              id="searxng-url"
               v-model="configForm.SEARXNG_URL"
               type="url"
               placeholder="http://mensetsu-searxng:8080"
-              class="w-full bg-surface-base border border-surface-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-primary"
-            />
+              class="text-input"
+            >
           </div>
 
-          <div v-if="configForm.ACTIVE_SEARCH_PROVIDER === 'tavily'">
-            <label class="block text-xs font-medium text-text-muted mb-1">Tavily API Key</label>
+          <div v-if="configForm.ACTIVE_SEARCH_PROVIDER === 'tavily'" class="field">
+            <label class="field-label" for="tavily-key">Tavily API key</label>
             <input
+              id="tavily-key"
               v-model="configForm.TAVILY_API_KEY"
               type="password"
               placeholder="tvly-..."
-              class="w-full bg-surface-base border border-surface-border rounded-lg px-3 py-2 text-sm text-text-primary font-mono"
-            />
+              class="text-input is-mono"
+            >
           </div>
 
-          <div v-if="configForm.ACTIVE_SEARCH_PROVIDER === 'brave'">
-            <label class="block text-xs font-medium text-text-muted mb-1">Brave Search API Key</label>
+          <div v-if="configForm.ACTIVE_SEARCH_PROVIDER === 'brave'" class="field">
+            <label class="field-label" for="brave-key">Brave Search API key</label>
             <input
+              id="brave-key"
               v-model="configForm.BRAVE_API_KEY"
               type="password"
               placeholder="BSA..."
-              class="w-full bg-surface-base border border-surface-border rounded-lg px-3 py-2 text-sm text-text-primary font-mono"
-            />
+              class="text-input is-mono"
+            >
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Section 2: OAuth & OIDC Authentication Gateways (Admin) -->
-    <AdminOAuthProviders />
+    <section class="settings-sheet shared-oauth" aria-label="Sign-in providers">
+      <AdminOAuthProviders />
+    </section>
 
-    <!-- Section 3: Platform Model Gateways & Shared Credentials -->
-    <section class="space-y-5 border-b border-surface-border pb-7">
-      <div class="flex justify-between items-center">
+    <section class="settings-sheet" aria-labelledby="gateways-title">
+      <div class="sheet-heading with-action">
         <div>
-          <h2 class="text-sm font-bold text-text-primary">Platform Model Gateways & Shared Credentials</h2>
-          <p class="text-xs text-text-muted">Global LLM providers shared by users who do not provide their own keys.</p>
+          <h2 id="gateways-title">Shared credentials</h2>
+          <p>Model providers shared by users who do not add their own keys.</p>
         </div>
-        <button
-          type="button"
-          @click="showNewProviderModal = true"
-          class="px-3.5 py-1.5 text-xs font-medium bg-primary text-white rounded-lg hover:bg-primary-hover transition flex items-center gap-1.5"
-        >
-          <span>+ Add Custom Gateway</span>
-        </button>
+        <button type="button" class="primary-action" @click="showNewProviderModal = true">+ Add provider</button>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pt-2">
-        <div
+      <div class="gateway-grid">
+        <article
           v-for="p in (adminProviders || [])"
           :key="p.provider_key"
-          class="p-4 bg-surface-base border border-surface-border rounded-lg flex flex-col justify-between"
+          class="gateway-card"
+          :data-enabled="p.is_enabled ? 'true' : 'false'"
         >
-          <div>
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-text-primary uppercase">{{ p.name }}</span>
-              <span
-                class="px-1.5 py-0.5 text-[10px] font-mono rounded font-medium"
-                :class="p.is_enabled ? 'bg-success/15 text-success' : 'bg-danger/15 text-danger'"
-              >
-                {{ p.is_enabled ? 'Enabled' : 'Disabled' }}
-              </span>
-            </div>
-            <p class="text-[11px] text-text-muted mt-1 truncate font-mono">{{ p.base_url || 'Default Cloud Endpoint' }}</p>
+          <div class="gateway-top">
+            <h3>{{ p.name }}</h3>
+            <span class="enabled-stamp">{{ p.is_enabled ? 'Enabled' : 'Disabled' }}</span>
           </div>
-
-          <div class="mt-4 pt-2 border-t border-surface-border/50 flex items-center justify-between">
-            <span class="text-[10px] text-text-muted">{{ p.has_key ? '● Key Configured' : '○ No Key' }}</span>
-            <button
-              type="button"
-              @click="toggleProvider(p)"
-              class="text-[11px] font-medium"
-              :class="p.is_enabled ? 'text-danger hover:underline' : 'text-primary hover:underline'"
-            >
+          <p class="gateway-url">{{ p.base_url || 'Default cloud endpoint' }}</p>
+          <div class="gateway-footer">
+            <span class="key-status" :data-has-key="p.has_key ? 'true' : 'false'">
+              {{ p.has_key ? '● Key configured' : '○ No key' }}
+            </span>
+            <button type="button" class="inline-action" :data-danger="p.is_enabled ? 'true' : 'false'" @click="toggleProvider(p)">
               {{ p.is_enabled ? 'Disable' : 'Enable' }}
             </button>
           </div>
-        </div>
+        </article>
       </div>
     </section>
 
-    <!-- Modal for adding custom LLM gateway -->
-    <div v-if="showNewProviderModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-      <div class="w-full max-w-md bg-surface-base border border-surface-border rounded-xl shadow-xl p-5 space-y-4">
-        <div class="flex items-center justify-between border-b border-surface-border pb-3">
-          <h3 class="text-sm font-bold text-text-primary">Add Custom Platform LLM Gateway</h3>
-          <button @click="showNewProviderModal = false" class="text-text-muted hover:text-text-primary text-sm">✕</button>
+    <div
+      v-if="showNewProviderModal"
+      class="modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="gateway-dialog-title"
+      @click.self="showNewProviderModal = false"
+      @keydown.esc="showNewProviderModal = false"
+    >
+      <div class="modal-sheet">
+        <div class="modal-heading">
+          <div>
+            <h2 id="gateway-dialog-title">Add model provider</h2>
+          </div>
+          <button type="button" class="modal-close" aria-label="Close dialog" @click="showNewProviderModal = false">✕</button>
         </div>
 
-        <div v-if="providerModalError" class="p-3 bg-danger/10 text-danger text-xs rounded-lg border border-danger/20">
-          {{ providerModalError }}
-        </div>
+        <p v-if="providerModalError" class="feedback" data-state="error" role="alert">{{ providerModalError }}</p>
 
-        <div class="space-y-3">
-          <div>
-            <label class="block text-xs font-semibold text-text-muted mb-1">Provider Slug Key (e.g. vllm, openrouter)</label>
-            <input
-              v-model="newProviderKey"
-              type="text"
-              placeholder="slug-key"
-              class="w-full bg-surface-elevated border border-surface-border rounded-lg px-3 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-primary"
-            />
+        <div class="modal-fields">
+          <div class="field">
+            <label class="field-label" for="new-provider-key">Provider key (e.g. vllm, openrouter)</label>
+            <input id="new-provider-key" v-model="newProviderKey" type="text" placeholder="slug-key" class="text-input is-mono">
           </div>
-          <div>
-            <label class="block text-xs font-semibold text-text-muted mb-1">Display Name</label>
-            <input
-              v-model="newProviderName"
-              type="text"
-              placeholder="e.g. Local vLLM Cluster"
-              class="w-full bg-surface-elevated border border-surface-border rounded-lg px-3 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-primary"
-            />
+          <div class="field">
+            <label class="field-label" for="new-provider-name">Display name</label>
+            <input id="new-provider-name" v-model="newProviderName" type="text" placeholder="e.g. Local vLLM Cluster" class="text-input">
           </div>
-          <div>
-            <label class="block text-xs font-semibold text-text-muted mb-1">Base URL</label>
-            <input
-              v-model="newProviderBaseUrl"
-              type="url"
-              placeholder="http://vllm-service:8000/v1"
-              class="w-full bg-surface-elevated border border-surface-border rounded-lg px-3 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-primary"
-            />
+          <div class="field">
+            <label class="field-label" for="new-provider-base-url">Base URL</label>
+            <input id="new-provider-base-url" v-model="newProviderBaseUrl" type="url" placeholder="http://vllm-service:8000/v1" class="text-input">
           </div>
-          <div>
-            <label class="block text-xs font-semibold text-text-muted mb-1">Shared Platform API Key</label>
-            <input
-              v-model="newProviderApiKey"
-              type="password"
-              placeholder="sk-..."
-              class="w-full bg-surface-elevated border border-surface-border rounded-lg px-3 py-1.5 text-xs text-text-primary font-mono focus:outline-none focus:ring-1 focus:ring-primary"
-            />
+          <div class="field">
+            <label class="field-label" for="new-provider-api-key">Shared API key</label>
+            <input id="new-provider-api-key" v-model="newProviderApiKey" type="password" placeholder="sk-..." class="text-input is-mono">
           </div>
         </div>
 
-        <div class="flex items-center justify-end gap-2 pt-2 border-t border-surface-border">
+        <div class="modal-actions">
+          <button type="button" class="text-action" @click="showNewProviderModal = false">Cancel</button>
           <button
             type="button"
-            @click="showNewProviderModal = false"
-            class="px-3 py-1.5 text-xs text-text-muted hover:text-text-primary"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            @click="handleAddProvider"
+            class="primary-action"
             :disabled="!newProviderKey.trim() || isAddingProvider"
-            class="px-4 py-1.5 text-xs font-semibold bg-primary text-white rounded-lg hover:bg-primary-hover disabled:opacity-50 transition"
+            @click="handleAddProvider"
           >
-            {{ isAddingProvider ? 'Adding...' : 'Save Provider' }}
+            {{ isAddingProvider ? 'Adding…' : 'Save provider' }}
           </button>
         </div>
       </div>
     </div>
-
   </div>
 </template>
+
+<style scoped>
+.notebook-page {
+  display: grid;
+  gap: 1.15rem;
+  color: var(--ink-primary);
+  max-width: 78rem;
+  margin: 0 auto;
+}
+.page-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem;
+  border-bottom: 1px solid var(--border-hairline);
+  padding-bottom: 1rem;
+}
+.page-heading h1 { font-size: 1.5rem; line-height: 1.2; font-weight: 650; letter-spacing: -0.02em; color: var(--ink-primary); }
+.page-lede { max-width: 68ch; margin-top: 0.35rem; color: var(--ink-secondary); font-size: 0.875rem; line-height: 1.5; }
+.heading-stamp {
+  flex: none;
+  padding: 0.42rem 0.65rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  color: var(--ink-muted);
+  font: 600 0.65rem/1.3 var(--font-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.settings-sheet {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+}
+.sheet-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--border-hairline);
+}
+.sheet-heading.with-action { align-items: center; }
+.sheet-heading h2 { font-size: 1.02rem; line-height: 1.3; font-weight: 600; color: var(--ink-primary); }
+.sheet-heading p { margin-top: 0.2rem; color: var(--ink-muted); font-size: 0.8125rem; line-height: 1.5; }
+.primary-action {
+  min-height: 2.35rem;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--accent-teal);
+  border-radius: var(--radius-sm);
+  background: var(--accent-teal);
+  color: var(--accent-teal-ink);
+  font-size: 0.78rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.primary-action:hover:not(:disabled) { filter: brightness(1.06); }
+.primary-action:disabled { opacity: 0.45; cursor: not-allowed; }
+.feedback {
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  color: var(--ink-secondary);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.feedback[data-state="error"] { border-color: var(--accent-coral-border); background: var(--accent-coral-dim); color: var(--accent-coral); }
+.feedback[data-state="ok"] { border-color: var(--accent-teal-border); background: var(--accent-teal-dim); color: var(--accent-teal); }
+.field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.field-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.field { display: grid; gap: 0.3rem; min-width: 0; }
+.field-label { color: var(--ink-secondary); font: 600 0.6875rem/1.3 var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; }
+.text-input {
+  width: 100%;
+  min-height: 2.45rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-size: 0.84rem;
+}
+.text-input.is-mono { font-family: var(--font-mono); font-size: 0.78rem; }
+.text-input::placeholder { color: var(--ink-muted); }
+select.text-input { appearance: auto; }
+.search-config { display: grid; gap: 0.6rem; padding-top: 0.7rem; border-top: 1px solid var(--border-hairline); }
+.search-config h3 { font: 600 0.72rem/1.3 var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-muted); }
+.shared-oauth { padding: 0.9rem; }
+.gateway-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 0.65rem; }
+.gateway-card {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+}
+.gateway-card[data-enabled="false"] { opacity: 0.72; }
+.gateway-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.gateway-top h3 { font: 650 0.75rem/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: 0.03em; color: var(--ink-primary); overflow-wrap: anywhere; }
+.enabled-stamp {
+  flex: none;
+  padding: 0.1rem 0.35rem;
+  border: 1px solid var(--accent-teal-border);
+  border-radius: var(--radius-xs);
+  background: var(--accent-teal-dim);
+  color: var(--accent-teal);
+  font: 600 0.625rem/1.4 var(--font-mono);
+  text-transform: uppercase;
+}
+.gateway-card[data-enabled="false"] .enabled-stamp { border-color: var(--accent-coral-border); background: var(--accent-coral-dim); color: var(--accent-coral); }
+.gateway-url { margin: 0; color: var(--ink-muted); font: 500 0.6875rem/1.4 var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gateway-footer { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding-top: 0.45rem; border-top: 1px solid var(--border-hairline); flex-wrap: wrap; }
+.key-status { color: var(--ink-muted); font: 500 0.6875rem/1.4 var(--font-mono); }
+.key-status[data-has-key="true"] { color: var(--accent-teal); }
+.inline-action {
+  min-height: 1.9rem;
+  border: 0;
+  background: transparent;
+  color: var(--accent-teal);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.inline-action[data-danger="true"] { color: var(--accent-coral); }
+.modal-overlay { position: fixed; z-index: 60; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgb(15 23 42 / 0.32); }
+.modal-sheet {
+  width: min(100%, 30rem);
+  display: grid;
+  gap: 0.85rem;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  box-shadow: 0 18px 48px rgb(15 23 42 / 0.18);
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+}
+.modal-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.8rem; padding-bottom: 0.55rem; border-bottom: 1px solid var(--border-hairline); }
+.modal-heading h2 { font-size: 1rem; line-height: 1.3; font-weight: 600; color: var(--ink-primary); }
+.modal-close {
+  min-width: 2rem;
+  min-height: 2rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.modal-close:hover { color: var(--ink-primary); border-color: var(--border-strong); }
+.modal-fields { display: grid; gap: 0.65rem; }
+.modal-actions { display: flex; align-items: center; justify-content: flex-end; gap: 0.65rem; padding-top: 0.65rem; border-top: 1px solid var(--border-hairline); }
+.text-action { min-height: 2.2rem; padding: 0.2rem 0.1rem; border: 0; background: transparent; color: var(--accent-teal); font-size: 0.78rem; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.notebook-page :focus-visible { outline: 2px solid var(--accent-teal); outline-offset: 2px; }
+@media (max-width: 820px) {
+  .page-heading { align-items: flex-start; flex-direction: column; }
+  .field-grid, .field-grid.three { grid-template-columns: minmax(0, 1fr); }
+  .sheet-heading.with-action { align-items: flex-start; }
+}
+@media (max-width: 560px) {
+  .page-heading h1 { font-size: 1.35rem; }
+  .primary-action, .text-input, .inline-action, .text-action, .modal-close { min-height: 44px; }
+  .modal-actions { flex-direction: column-reverse; align-items: stretch; }
+  .modal-actions .primary-action { width: 100%; }
+}
+</style>

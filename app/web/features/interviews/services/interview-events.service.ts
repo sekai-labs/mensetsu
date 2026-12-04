@@ -3,6 +3,18 @@ import type { MaybeRefOrGetter } from 'vue'
 import type { PipelinePhase, WorkspaceStatus } from '~/models/common.model'
 import type { ProgressEventPayload } from '../models/interview.model'
 
+/**
+ * Composable that streams workspace pipeline progress over SSE.
+ *
+ * Exposes reactive phase/progress/status/message state and connection helpers.
+ * When called inside a component it auto-connects on mount, disconnects on
+ * unmount, and resets + reconnects when `workspaceId` changes.
+ *
+ * @param workspaceId Workspace id as a ref/getter (tolerates `workspace:` prefix).
+ * @param onPhaseChange Optional callback invoked for every progress payload.
+ * @param eventSourceFactory Optional EventSource factory override (tests/SSR).
+ * @returns Reactive progress state plus `connect`/`disconnect` controls.
+ */
 export const useInterviewEventsService = (
   workspaceId: MaybeRefOrGetter<string>,
   onPhaseChange?: (payload: ProgressEventPayload) => void,
@@ -17,6 +29,15 @@ export const useInterviewEventsService = (
   let eventSource: EventSource | null = null
   let isTerminalReached = false
 
+  /**
+   * Parses and applies a progress event payload.
+   *
+   * Maps `phase` to `status` (ready/failed/processing), stores progress percent
+   * and message, forwards the payload to `onPhaseChange`, and disconnects on
+   * terminal phases. Malformed JSON is ignored.
+   *
+   * @param dataStr Raw SSE `data` string containing JSON.
+   */
   const handleProgressData = (dataStr: string) => {
     try {
       const data = JSON.parse(dataStr) as ProgressEventPayload
@@ -49,6 +70,13 @@ export const useInterviewEventsService = (
     }
   }
 
+  /**
+   * Opens (or reopens) the SSE connection for the current workspace.
+   *
+   * No-op without a workspace id, after a terminal phase, or on the server.
+   * Closes any existing connection first. Registers listeners for the named
+   * `progress` event and generic messages.
+   */
   const connect = () => {
     const id = toValue(workspaceId)
     if (!id || isTerminalReached || typeof window === 'undefined') return
@@ -79,6 +107,10 @@ export const useInterviewEventsService = (
     }
   }
 
+  /**
+   * Closes the active SSE connection and marks the stream disconnected.
+   * No-op when no connection is open.
+   */
   const disconnect = () => {
     if (eventSource) {
       eventSource.close()

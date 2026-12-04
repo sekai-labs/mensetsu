@@ -6,12 +6,16 @@ import '../styles/global.css';
 interface Props {
   title?: string;
   description?: string;
+  noindex?: boolean;
 }
 
 const {
-  title = 'Mensetsu | Evidence-Backed Technical Interview Workspace',
-  description = 'Self-hosted, evidence-backed preparation for technical interviews. Connects claims to verifiable sources, identifies experience gaps, and builds structured learning paths.',
+  title = 'Mensetsu | Interview preparation, with evidence you can inspect',
+  description = 'Prepare for a technical interview by comparing your experience with a target role, reviewing sourced company research, and planning what to study.',
+  noindex = false,
 } = Astro.props;
+const canonicalPath = Astro.url.pathname === '/' ? '/' : `${Astro.url.pathname.replace(/\/+$/, '')}/`;
+const canonicalUrl = new URL(canonicalPath, Astro.site).toString();
 ---
 
 <!doctype html>
@@ -20,19 +24,41 @@ const {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
+    {noindex ? (
+      <meta name="robots" content="noindex" />
+    ) : (
+      <>
+        <link rel="canonical" href={canonicalUrl} />
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="Mensetsu" />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:url" content={canonicalUrl} />
+        <meta name="twitter:card" content="summary" />
+        <meta name="twitter:title" content={title} />
+        <meta name="twitter:description" content={description} />
+      </>
+    )}
+    <meta name="theme-color" content="#f5f1e8" />
     <title>{title}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
-    />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Source+Sans+3:wght@400;500;600;700&family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&display=swap" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/logo.svg" />
   </head>
-  <body class="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 selection:bg-indigo-600 selection:text-white">
+  <body class="site-shell">
+    <!--
+      THESIS: The landing page is a preparation dossier and the docs are a field manual; neither is a chatbot pitch or a developer-only handbook.
+      OWN-WORLD: Warm stock, graphite rules, restrained rust ink, evidence labels; a folded landing folio and a searchable, semantic docs index.
+      STORY: Choose one role, provide your résumé and sources, then inspect research, match findings, learning, and practice.
+      FIRST VIEWPORT: Explain the preparation flow beside the primary workspace action; docs open with candidate tasks before operator and developer paths.
+      FORM: Landing foldout_dossier (assigned, seed ff648b5f); docs semantic_field_manual (assigned, seed 631d5425).
+      FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+    -->
+    <a class="skip-link" href="#main-content">Skip to content</a>
     <Header />
-    <main class="flex-1 w-full" id="main-content">
+    <main class="flex-1 w-full" id="main-content" tabindex="-1">
       <slot />
     </main>
     <Footer />

@@ -275,6 +275,7 @@ class SavedJobsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
      * 
      * @param limit  (optional)
      * @param cursor  (optional)
+     * @param q  (optional)
      * @return SavedJobsPageResponseDto
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -284,8 +285,8 @@ class SavedJobsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun listSavedJobs(limit: kotlin.Int? = null, cursor: kotlin.String? = null) : SavedJobsPageResponseDto {
-        val localVarResponse = listSavedJobsWithHttpInfo(limit = limit, cursor = cursor)
+    fun listSavedJobs(limit: kotlin.Int? = null, cursor: kotlin.String? = null, q: kotlin.String? = null) : SavedJobsPageResponseDto {
+        val localVarResponse = listSavedJobsWithHttpInfo(limit = limit, cursor = cursor, q = q)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as SavedJobsPageResponseDto
@@ -308,14 +309,15 @@ class SavedJobsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
      * 
      * @param limit  (optional)
      * @param cursor  (optional)
+     * @param q  (optional)
      * @return ApiResponse<SavedJobsPageResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun listSavedJobsWithHttpInfo(limit: kotlin.Int?, cursor: kotlin.String?) : ApiResponse<SavedJobsPageResponseDto?> {
-        val localVariableConfig = listSavedJobsRequestConfig(limit = limit, cursor = cursor)
+    fun listSavedJobsWithHttpInfo(limit: kotlin.Int?, cursor: kotlin.String?, q: kotlin.String?) : ApiResponse<SavedJobsPageResponseDto?> {
+        val localVariableConfig = listSavedJobsRequestConfig(limit = limit, cursor = cursor, q = q)
 
         return request<Unit, SavedJobsPageResponseDto>(
             localVariableConfig
@@ -327,9 +329,10 @@ class SavedJobsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
      *
      * @param limit  (optional)
      * @param cursor  (optional)
+     * @param q  (optional)
      * @return RequestConfig
      */
-    fun listSavedJobsRequestConfig(limit: kotlin.Int?, cursor: kotlin.String?) : RequestConfig<Unit> {
+    fun listSavedJobsRequestConfig(limit: kotlin.Int?, cursor: kotlin.String?, q: kotlin.String?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
@@ -338,6 +341,9 @@ class SavedJobsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
                 }
                 if (cursor != null) {
                     put("cursor", listOf(cursor.toString()))
+                }
+                if (q != null) {
+                    put("q", listOf(q.toString()))
                 }
             }
         val localVariableHeaders: MutableMap<String, String> = mutableMapOf()

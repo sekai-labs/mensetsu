@@ -22,7 +22,7 @@ import okhttp3.HttpUrl
 import org.mensetsu.contracts.models.CompleteResumeUploadResponseDto
 import org.mensetsu.contracts.models.CreateResumeUploadRequestDto
 import org.mensetsu.contracts.models.CreateResumeUploadResponseDto
-import org.mensetsu.contracts.models.ResumeUploadItemDto
+import org.mensetsu.contracts.models.ResumeUploadPageResponseDto
 
 import com.squareup.moshi.Json
 
@@ -339,7 +339,10 @@ class ResumeUploadsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      * GET /api/v1/resume-uploads
      * 
      * 
-     * @return kotlin.collections.List<ResumeUploadItemDto>
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
+     * @return ResumeUploadPageResponseDto
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      * @throws UnsupportedOperationException If the API returns an informational or redirection response
@@ -348,11 +351,11 @@ class ResumeUploadsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun listResumeUploads() : kotlin.collections.List<ResumeUploadItemDto> {
-        val localVarResponse = listResumeUploadsWithHttpInfo()
+    fun listResumeUploads(limit: kotlin.Int? = null, cursor: kotlin.String? = null, q: kotlin.String? = null) : ResumeUploadPageResponseDto {
+        val localVarResponse = listResumeUploadsWithHttpInfo(limit = limit, cursor = cursor, q = q)
 
         return when (localVarResponse.responseType) {
-            ResponseType.Success -> (localVarResponse as Success<*>).data as kotlin.collections.List<ResumeUploadItemDto>
+            ResponseType.Success -> (localVarResponse as Success<*>).data as ResumeUploadPageResponseDto
             ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
             ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
             ResponseType.ClientError -> {
@@ -370,16 +373,19 @@ class ResumeUploadsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      * GET /api/v1/resume-uploads
      * 
      * 
-     * @return ApiResponse<kotlin.collections.List<ResumeUploadItemDto>?>
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
+     * @return ApiResponse<ResumeUploadPageResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun listResumeUploadsWithHttpInfo() : ApiResponse<kotlin.collections.List<ResumeUploadItemDto>?> {
-        val localVariableConfig = listResumeUploadsRequestConfig()
+    fun listResumeUploadsWithHttpInfo(limit: kotlin.Int?, cursor: kotlin.String?, q: kotlin.String?) : ApiResponse<ResumeUploadPageResponseDto?> {
+        val localVariableConfig = listResumeUploadsRequestConfig(limit = limit, cursor = cursor, q = q)
 
-        return request<Unit, kotlin.collections.List<ResumeUploadItemDto>>(
+        return request<Unit, ResumeUploadPageResponseDto>(
             localVariableConfig
         )
     }
@@ -387,11 +393,25 @@ class ResumeUploadsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * To obtain the request config of the operation listResumeUploads
      *
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
      * @return RequestConfig
      */
-    fun listResumeUploadsRequestConfig() : RequestConfig<Unit> {
+    fun listResumeUploadsRequestConfig(limit: kotlin.Int?, cursor: kotlin.String?, q: kotlin.String?) : RequestConfig<Unit> {
         val localVariableBody = null
-        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (limit != null) {
+                    put("limit", listOf(limit.toString()))
+                }
+                if (cursor != null) {
+                    put("cursor", listOf(cursor.toString()))
+                }
+                if (q != null) {
+                    put("q", listOf(q.toString()))
+                }
+            }
         val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
         localVariableHeaders["Accept"] = "application/json"
 

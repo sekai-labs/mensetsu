@@ -27,6 +27,8 @@ pub struct WorkflowRun {
     pub duration_ms: Option<Option<f64>>,
     #[serde(rename = "error_message", default, with = "::serde_with::rust::double_option", skip_serializing_if = "Option::is_none")]
     pub error_message: Option<Option<String>>,
+    #[serde(rename = "final_revisions_used", skip_serializing_if = "Option::is_none")]
+    pub final_revisions_used: Option<i64>,
     #[serde(rename = "id")]
     pub id: String,
     #[serde(rename = "last_seq", skip_serializing_if = "Option::is_none")]
@@ -63,6 +65,7 @@ impl WorkflowRun {
             degraded_reasons: None,
             duration_ms: None,
             error_message: None,
+            final_revisions_used: None,
             id,
             last_seq: None,
             plan_revision: None,

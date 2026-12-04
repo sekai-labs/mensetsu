@@ -13,6 +13,21 @@ class PromptInjectionDefense:
     def wrap_untrusted_input(
         cls, untrusted_content: str, label: str = "EXTERNAL_UNTRUSTED_CONTENT"
     ) -> str:
+        """Fence untrusted content and defuse known prompt-injection phrasing.
+
+        Removes adversarial instruction patterns and closing boundary tags,
+        then wraps the payload in XML-like tags with an analyzer notice so
+        the model treats the body as data. Callers must still enforce output
+        schema validation; this is defense in depth, not a guarantee.
+
+        Args:
+            untrusted_content: Raw external text (scraped page, resume, etc.).
+            label: Boundary tag name; also sanitized if it appears as a
+                closing tag inside the payload.
+
+        Returns:
+            The labeled, sanitized block ready to embed in a prompt.
+        """
         cleaned = untrusted_content
         for pattern in cls.ADVERSARIAL_PATTERNS:
             cleaned = pattern.sub("[REDACTED_ATTEMPTED_INJECTION]", cleaned)

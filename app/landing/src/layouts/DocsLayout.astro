@@ -2,6 +2,9 @@
 import Layout from './Layout.astro';
 import DocsSidebar from '../components/docs/DocsSidebar.astro';
 import DocsPager from '../components/docs/DocsPager.astro';
+import DocsToc from '../components/docs/DocsToc.astro';
+import { extractDocHeadings } from '../data/docsToc';
+import { getItemByPath, getSectionByPath } from '../data/docsNavigation';
 
 interface Props {
   title?: string;
@@ -10,17 +13,27 @@ interface Props {
 
 const { title, description } = Astro.props;
 const currentPath = Astro.url.pathname;
+const cleanPath = currentPath.replace(/\/+$/, '') || '/docs';
+
+// Render the page body once so headings can gain stable ids before the table
+// of contents is built. The docs index is already a list of sections.
+const content = await Astro.slots.render('default');
+const { html, headings } = extractDocHeadings(content);
+const showToc = cleanPath !== '/docs' && headings.length > 1;
+const docItem = getItemByPath(currentPath);
+const docSection = getSectionByPath(currentPath);
+const articleLabel = docItem
+  ? `${docSection ? `${docSection.title}: ` : ''}${docItem.title} guide`
+  : 'Guide content';
 ---
 
 <Layout title={title} description={description}>
-  <div class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
-    <div class="flex flex-col lg:flex-row gap-10 items-start">
-      <DocsSidebar currentPath={currentPath} />
-
-      <article class="flex-1 w-full min-w-0 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-10 shadow-xs">
-        <slot />
-        <DocsPager currentPath={currentPath} />
-      </article>
-    </div>
+  <div class:list={['docs-frame', { 'docs-frame-with-toc': showToc }]}>
+    <DocsSidebar currentPath={currentPath} headings={showToc ? headings : []} />
+    <article class="docs-article" aria-label={articleLabel}>
+      <Fragment set:html={html} />
+      <DocsPager currentPath={currentPath} />
+    </article>
+    {showToc && <DocsToc headings={headings} />}
   </div>
 </Layout>

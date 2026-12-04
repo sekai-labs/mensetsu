@@ -307,7 +307,7 @@ export interface ApiClient {
   listResumes(): Promise<ResumeOption[]>;
   downloadResume(uploadId: string): Promise<ResumeDownload>;
   candidateProfile(): Promise<CandidateProfileDto | null>;
-  listSavedJobs(cursor?: string, limit?: number): Promise<SavedJobsPage>;
+  listSavedJobs(cursor?: string, limit?: number, q?: string): Promise<SavedJobsPage>;
   saveJob(payload: CreateSavedJobRequestDto): Promise<SavedJobResponseDto>;
   approveSavedJob(savedJobId: string): Promise<SavedJobResponseDto>;
   dismissSavedJob(savedJobId: string): Promise<SavedJobResponseDto>;
@@ -319,7 +319,7 @@ export interface ApiClient {
   resultApplication(applicationId: string, payload: ResultApplicationRequestDto): Promise<JobApplicationResponseDto>;
   reconcileApplication(applicationId: string, payload: ReconcileApplicationRequestDto): Promise<JobApplicationResponseDto>;
   getApplication(applicationId: string): Promise<JobApplicationResponseDto>;
-  listApplications(): Promise<JobApplicationResponseDto[]>;
+  findApplicationByCanonicalUrl(canonicalUrl: string): Promise<JobApplicationResponseDto | null>;
   refreshTokens(): Promise<StoredTokens>;
 }
 

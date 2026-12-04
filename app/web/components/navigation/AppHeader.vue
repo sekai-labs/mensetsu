@@ -7,6 +7,7 @@ import WorkspaceSwitcher from './WorkspaceSwitcher.vue'
 import ResearchActivityIndicator from './ResearchActivityIndicator.vue'
 import LocaleSwitcher from './LocaleSwitcher.vue'
 import UserMenu from './UserMenu.vue'
+
 interface Props {
   workspaceId?: string
   workspace?: WorkspaceResponse | null
@@ -34,65 +35,82 @@ const emit = defineEmits<{
   (e: 'toggle-mobile-menu'): void
 }>()
 
-const hasWorkspaceContext = computed(() => {
-  return Boolean(props.workspaceId)
-})
+/**
+ * Whether a workspace ID was supplied, which enables workspace-specific header
+ * controls (switcher, activity indicator, navigation).
+ */
+const hasWorkspaceContext = computed(() => Boolean(props.workspaceId))
 </script>
 
 <template>
-  <header data-testid="app-header" class="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-40">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-13 flex items-center justify-between gap-3">
-
-      <div class="flex items-center gap-2 sm:gap-3 min-w-0">
-
+  <header data-testid="app-header" class="app-header">
+    <div class="header-inner">
+      <div class="header-left">
         <button
           v-if="hasWorkspaceContext"
           type="button"
-          class="lg:hidden p-1.5 rounded-md text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 shrink-0"
+          class="icon-button menu-button"
           :aria-expanded="isMobileMenuOpen"
           aria-label="Open Workspace Navigation"
           @click="emit('toggle-mobile-menu')"
         >
-          <Menu class="w-5 h-5" />
+          <Menu class="icon" aria-hidden="true" />
         </button>
 
-
-        <NuxtLink to="/dashboard" class="flex items-center gap-2 shrink-0 group py-1" aria-label="Mensetsu Dashboard">
-          <div class="w-6 h-6 rounded bg-indigo-600 flex items-center justify-center text-white font-bold text-xs tracking-wider group-hover:bg-indigo-500 transition-colors shadow-sm">
-            面
-          </div>
-          <span class="font-semibold text-slate-900 dark:text-white tracking-tight text-sm hidden sm:inline">
-            Mensetsu
-          </span>
+        <NuxtLink to="/dashboard" class="brand" aria-label="Mensetsu Dashboard">
+          <span class="brand-mark" aria-hidden="true">面</span>
+          <span class="brand-word">Mensetsu</span>
         </NuxtLink>
 
-
         <template v-if="hasWorkspaceContext">
-          <span class="text-slate-300 dark:text-slate-700 hidden sm:inline">/</span>
+          <span class="crumb-slash" aria-hidden="true">/</span>
           <WorkspaceSwitcher
             :current-workspace-id="workspaceId"
             :current-workspace="workspace"
           />
         </template>
 
-        <NuxtLink
-          to="/workflows"
-          class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors ml-1"
-          active-class="text-indigo-600 dark:text-indigo-400 font-semibold bg-indigo-50 dark:bg-indigo-950/50"
-        >
-          <span>{{ $t('navigation.workflows') }}</span>
-        </NuxtLink>
-
+        <nav class="header-nav" aria-label="Primary navigation">
+          <NuxtLink
+            v-if="!hasWorkspaceContext"
+            to="/dashboard"
+            class="header-link"
+            active-class="is-active"
+          >
+            {{ $t('navigation.items.overview') }}
+          </NuxtLink>
+          <NuxtLink
+            to="/interviews"
+            class="header-link"
+            active-class="is-active"
+          >
+            {{ $t('dashboard.shortcuts.workspaces') }}
+          </NuxtLink>
+          <NuxtLink
+            to="/workflows"
+            class="header-link"
+            active-class="is-active"
+          >
+            {{ $t('navigation.workflows') }}
+          </NuxtLink>
+          <NuxtLink
+            v-if="!hasWorkspaceContext"
+            to="/cvs"
+            class="header-link"
+            active-class="is-active"
+          >
+            {{ $t('navigation.items.cvLibrary') }}
+          </NuxtLink>
+        </nav>
       </div>
 
-
-      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+      <div class="header-right">
         <NuxtLink
           v-if="activeRunId"
           :to="`/workflows/runs/${encodeURIComponent(activeRunId)}`"
-          class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono font-medium rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors"
+          class="run-link"
         >
-          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span class="run-dot" aria-hidden="true" />
           <span>{{ $t('navigation.activeRun') }}</span>
         </NuxtLink>
 
@@ -108,16 +126,239 @@ const hasWorkspaceContext = computed(() => {
 
         <NuxtLink
           to="/interviews/new"
-          class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md bg-indigo-600 text-white hover:bg-indigo-500 transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          class="new-link"
           aria-label="Create New Workspace"
         >
-          <Plus class="w-3.5 h-3.5" />
-          <span>{{ $t('navigation.new') }}</span>
+          <Plus class="icon" aria-hidden="true" />
+          <span class="new-link-label">{{ $t('navigation.new') }}</span>
         </NuxtLink>
-        <LocaleSwitcher />
 
+        <LocaleSwitcher />
         <UserMenu />
       </div>
     </div>
   </header>
 </template>
+
+<style scoped>
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--bg-chrome, #191c23);
+  border-bottom: 1px solid var(--border-hairline, #252a34);
+  color: var(--ink-primary, #e6edf3);
+}
+
+.header-inner {
+  width: 100%;
+  padding: 0 1rem;
+  height: 3rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.header-left,
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.header-right {
+  flex: none;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 3px;
+  border: 1px solid var(--border-hairline, #252a34);
+  background: transparent;
+  color: var(--ink-muted, #8b949e);
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  background: var(--bg-elevated, #1b1f26);
+  color: var(--ink-primary, #e6edf3);
+}
+
+.icon {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.menu-button {
+  display: none;
+  flex: none;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ink-primary, #e6edf3);
+  text-decoration: none;
+  flex: none;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 3px;
+  border: 1px solid var(--border-strong, #363e4d);
+  background: var(--bg-elevated, #1b1f26);
+  color: var(--accent-teal, #2dd4bf);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.brand-word {
+  font-size: 0.875rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.crumb-slash {
+  color: var(--border-strong, #363e4d);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.85rem;
+}
+
+.header-nav {
+  display: none;
+  align-items: center;
+  gap: 0.2rem;
+  margin-left: 0.35rem;
+}
+
+.header-link {
+  display: inline-flex;
+  align-items: center;
+  height: 3rem;
+  padding: 0 0.55rem;
+  color: var(--ink-muted, #8b949e);
+  text-decoration: none;
+  font-size: 0.78rem;
+  font-weight: 500;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+
+.header-link:hover {
+  color: var(--ink-primary, #e6edf3);
+}
+
+.header-link.is-active {
+  color: var(--accent-teal, #2dd4bf);
+  border-bottom-color: var(--accent-teal, #2dd4bf);
+}
+
+.run-link {
+  display: none;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.28rem 0.55rem;
+  border-radius: 3px;
+  border: 1px solid var(--accent-teal-border, rgba(45, 212, 191, 0.38));
+  background: var(--accent-teal-dim, rgba(45, 212, 191, 0.12));
+  color: var(--accent-teal, #2dd4bf);
+  text-decoration: none;
+  font: 600 0.65rem/1 "JetBrains Mono", ui-monospace, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.run-link:hover {
+  border-color: var(--accent-teal, #2dd4bf);
+}
+
+.run-dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--accent-teal, #2dd4bf);
+  animation: run-pulse 1.8s ease-in-out infinite;
+}
+
+.new-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 3px;
+  background: var(--bg-elevated, #1b1f26);
+  color: var(--ink-primary, #e6edf3);
+  text-decoration: none;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border: 1px solid var(--border-strong, #363e4d);
+  white-space: nowrap;
+}
+
+.new-link:hover {
+  background: var(--bg-active, #202731);
+  border-color: var(--ink-muted, #8b949e);
+}
+
+.new-link-label {
+  display: none;
+}
+
+@keyframes run-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@media (min-width: 640px) {
+  .new-link-label {
+    display: inline;
+  }
+}
+
+@media (min-width: 860px) {
+  .header-nav {
+    display: flex;
+  }
+  .run-link {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 1023px) {
+  .menu-button {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 560px) {
+  .icon-button,
+  .new-link {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0;
+  }
+  .brand-word {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .run-dot {
+    animation: none;
+  }
+}
+</style>

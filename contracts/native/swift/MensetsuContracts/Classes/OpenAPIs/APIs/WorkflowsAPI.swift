@@ -161,12 +161,14 @@ open class WorkflowsAPI {
     /**
 
      - parameter runId: (path)  
+     - parameter cursor: (query)  (optional)
+     - parameter limit: (query)  (optional)
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
     @discardableResult
-    open class func getWorkflowRunArtifacts(runId: String, apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: [Artifact]?, _ error: Error?) -> Void)) -> RequestTask {
-        return getWorkflowRunArtifactsWithRequestBuilder(runId: runId).execute(apiResponseQueue) { result in
+    open class func getWorkflowRunArtifacts(runId: String, cursor: String? = nil, limit: Int? = nil, apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: ArtifactsPageResponse?, _ error: Error?) -> Void)) -> RequestTask {
+        return getWorkflowRunArtifactsWithRequestBuilder(runId: runId, cursor: cursor, limit: limit).execute(apiResponseQueue) { result in
             switch result {
             case let .success(response):
                 completion(response.body, nil)
@@ -182,9 +184,11 @@ open class WorkflowsAPI {
        - type: http
        - name: bearerAuth
      - parameter runId: (path)  
-     - returns: RequestBuilder<[Artifact]> 
+     - parameter cursor: (query)  (optional)
+     - parameter limit: (query)  (optional)
+     - returns: RequestBuilder<ArtifactsPageResponse> 
      */
-    open class func getWorkflowRunArtifactsWithRequestBuilder(runId: String) -> RequestBuilder<[Artifact]> {
+    open class func getWorkflowRunArtifactsWithRequestBuilder(runId: String, cursor: String? = nil, limit: Int? = nil) -> RequestBuilder<ArtifactsPageResponse> {
         var localVariablePath = "/api/v1/workflows/runs/{run_id}/artifacts"
         let runIdPreEscape = "\(APIHelper.mapValueToPathItem(runId))"
         let runIdPostEscape = runIdPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
@@ -192,7 +196,11 @@ open class WorkflowsAPI {
         let localVariableURLString = MensetsuContractsAPI.basePath + localVariablePath
         let localVariableParameters: [String: Any]? = nil
 
-        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
+            "cursor": (wrappedValue: cursor?.encodeToJSON(), isExplode: true),
+            "limit": (wrappedValue: limit?.encodeToJSON(), isExplode: true),
+        ])
 
         let localVariableNillableHeaders: [String: Any?] = [
             :
@@ -200,7 +208,7 @@ open class WorkflowsAPI {
 
         let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
 
-        let localVariableRequestBuilder: RequestBuilder<[Artifact]>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
+        let localVariableRequestBuilder: RequestBuilder<ArtifactsPageResponse>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
 
         return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
     }
@@ -255,12 +263,14 @@ open class WorkflowsAPI {
     /**
 
      - parameter runId: (path)  
+     - parameter cursor: (query)  (optional)
+     - parameter limit: (query)  (optional)
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
     @discardableResult
-    open class func getWorkflowRunDelegations(runId: String, apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: [Delegation]?, _ error: Error?) -> Void)) -> RequestTask {
-        return getWorkflowRunDelegationsWithRequestBuilder(runId: runId).execute(apiResponseQueue) { result in
+    open class func getWorkflowRunDelegations(runId: String, cursor: String? = nil, limit: Int? = nil, apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: DelegationsPageResponse?, _ error: Error?) -> Void)) -> RequestTask {
+        return getWorkflowRunDelegationsWithRequestBuilder(runId: runId, cursor: cursor, limit: limit).execute(apiResponseQueue) { result in
             switch result {
             case let .success(response):
                 completion(response.body, nil)
@@ -276,9 +286,11 @@ open class WorkflowsAPI {
        - type: http
        - name: bearerAuth
      - parameter runId: (path)  
-     - returns: RequestBuilder<[Delegation]> 
+     - parameter cursor: (query)  (optional)
+     - parameter limit: (query)  (optional)
+     - returns: RequestBuilder<DelegationsPageResponse> 
      */
-    open class func getWorkflowRunDelegationsWithRequestBuilder(runId: String) -> RequestBuilder<[Delegation]> {
+    open class func getWorkflowRunDelegationsWithRequestBuilder(runId: String, cursor: String? = nil, limit: Int? = nil) -> RequestBuilder<DelegationsPageResponse> {
         var localVariablePath = "/api/v1/workflows/runs/{run_id}/delegations"
         let runIdPreEscape = "\(APIHelper.mapValueToPathItem(runId))"
         let runIdPostEscape = runIdPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
@@ -286,7 +298,11 @@ open class WorkflowsAPI {
         let localVariableURLString = MensetsuContractsAPI.basePath + localVariablePath
         let localVariableParameters: [String: Any]? = nil
 
-        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
+            "cursor": (wrappedValue: cursor?.encodeToJSON(), isExplode: true),
+            "limit": (wrappedValue: limit?.encodeToJSON(), isExplode: true),
+        ])
 
         let localVariableNillableHeaders: [String: Any?] = [
             :
@@ -294,7 +310,7 @@ open class WorkflowsAPI {
 
         let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
 
-        let localVariableRequestBuilder: RequestBuilder<[Delegation]>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
+        let localVariableRequestBuilder: RequestBuilder<DelegationsPageResponse>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
 
         return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
     }
@@ -527,7 +543,7 @@ open class WorkflowsAPI {
      - parameter completion: completion handler to receive the data and the error objects
      */
     @discardableResult
-    open class func getWorkflowRunToolOutput(runId: String, toolInvocationId: String, offset: Int64? = nil, limit: Int64? = nil, apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: ToolOutputResponse?, _ error: Error?) -> Void)) -> RequestTask {
+    open class func getWorkflowRunToolOutput(runId: String, toolInvocationId: String, offset: Int? = nil, limit: Int? = nil, apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: ToolOutputResponse?, _ error: Error?) -> Void)) -> RequestTask {
         return getWorkflowRunToolOutputWithRequestBuilder(runId: runId, toolInvocationId: toolInvocationId, offset: offset, limit: limit).execute(apiResponseQueue) { result in
             switch result {
             case let .success(response):
@@ -549,7 +565,7 @@ open class WorkflowsAPI {
      - parameter limit: (query)  (optional)
      - returns: RequestBuilder<ToolOutputResponse> 
      */
-    open class func getWorkflowRunToolOutputWithRequestBuilder(runId: String, toolInvocationId: String, offset: Int64? = nil, limit: Int64? = nil) -> RequestBuilder<ToolOutputResponse> {
+    open class func getWorkflowRunToolOutputWithRequestBuilder(runId: String, toolInvocationId: String, offset: Int? = nil, limit: Int? = nil) -> RequestBuilder<ToolOutputResponse> {
         var localVariablePath = "/api/v1/workflows/runs/{run_id}/tools/{tool_invocation_id}/output"
         let runIdPreEscape = "\(APIHelper.mapValueToPathItem(runId))"
         let runIdPostEscape = runIdPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
@@ -640,12 +656,14 @@ open class WorkflowsAPI {
     /**
 
      - parameter runId: (path)  
+     - parameter cursor: (query)  (optional)
+     - parameter limit: (query)  (optional)
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
     @discardableResult
-    open class func listWorkflowRunAgents(runId: String, apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: [AgentExecution]?, _ error: Error?) -> Void)) -> RequestTask {
-        return listWorkflowRunAgentsWithRequestBuilder(runId: runId).execute(apiResponseQueue) { result in
+    open class func listWorkflowRunAgents(runId: String, cursor: String? = nil, limit: Int? = nil, apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: AgentExecutionsPageResponse?, _ error: Error?) -> Void)) -> RequestTask {
+        return listWorkflowRunAgentsWithRequestBuilder(runId: runId, cursor: cursor, limit: limit).execute(apiResponseQueue) { result in
             switch result {
             case let .success(response):
                 completion(response.body, nil)
@@ -661,9 +679,11 @@ open class WorkflowsAPI {
        - type: http
        - name: bearerAuth
      - parameter runId: (path)  
-     - returns: RequestBuilder<[AgentExecution]> 
+     - parameter cursor: (query)  (optional)
+     - parameter limit: (query)  (optional)
+     - returns: RequestBuilder<AgentExecutionsPageResponse> 
      */
-    open class func listWorkflowRunAgentsWithRequestBuilder(runId: String) -> RequestBuilder<[AgentExecution]> {
+    open class func listWorkflowRunAgentsWithRequestBuilder(runId: String, cursor: String? = nil, limit: Int? = nil) -> RequestBuilder<AgentExecutionsPageResponse> {
         var localVariablePath = "/api/v1/workflows/runs/{run_id}/agents"
         let runIdPreEscape = "\(APIHelper.mapValueToPathItem(runId))"
         let runIdPostEscape = runIdPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
@@ -671,7 +691,11 @@ open class WorkflowsAPI {
         let localVariableURLString = MensetsuContractsAPI.basePath + localVariablePath
         let localVariableParameters: [String: Any]? = nil
 
-        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
+            "cursor": (wrappedValue: cursor?.encodeToJSON(), isExplode: true),
+            "limit": (wrappedValue: limit?.encodeToJSON(), isExplode: true),
+        ])
 
         let localVariableNillableHeaders: [String: Any?] = [
             :
@@ -679,7 +703,7 @@ open class WorkflowsAPI {
 
         let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
 
-        let localVariableRequestBuilder: RequestBuilder<[AgentExecution]>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
+        let localVariableRequestBuilder: RequestBuilder<AgentExecutionsPageResponse>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
 
         return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
     }

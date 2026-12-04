@@ -1,0 +1,49 @@
+---
+import DocsLayout from '../../../layouts/DocsLayout.astro';
+import DocsPageHeader from '../../../components/docs/DocsPageHeader.astro';
+import { getWorkspaceLinks } from '../../../data/workspace';
+
+const links = getWorkspaceLinks();
+---
+
+<DocsLayout title="Account and privacy | Mensetsu guides" description="Manage sign-in and résumé files, and understand the data boundaries to confirm with your Mensetsu instance operator.">
+  <div>
+    <DocsPageHeader
+      title="Your account and résumé files."
+      summary="Sign-in options and data retention depend on the Mensetsu instance you use. Ask its operator when you need a deployment-specific answer."
+      crumbs={[{ label: 'For candidates', path: '/docs' }, { label: 'Account and privacy' }]}
+    />
+
+    <section>
+      <h2>Sign in safely</h2>
+      <p>Use the sign-in method shown by your instance. Accounts can require a two-factor code when TOTP is enabled. External sign-in methods appear only when the instance has configured them.</p>
+      <p><a href={links.loginUrl}>Go to sign in →</a></p>
+    </section>
+
+    <section>
+      <h2>Manage résumé files</h2>
+      <p>The résumé library accepts PDF files up to 5 MiB. From the library, you can view stored uploads, download a file, or remove a library item. Check with your operator before assuming that deleting a library item also removes material already used in an existing workspace.</p>
+      <p><a href={`${links.baseUrl}/cvs`}>Open the résumé library →</a></p>
+    </section>
+
+    <section>
+      <h2>Know where your information goes</h2>
+      <ul>
+        <li>In the supplied self-hosted deployment, uploaded résumé objects are stored in a private S3-compatible bucket managed by the instance.</li>
+        <li>Research and preparation may send relevant inputs to the model and search providers configured by the operator. Ask which providers are enabled and review their retention terms.</li>
+        <li>Résumé text can contain personal information. Provide only what the preparation needs; redact details you do not want processed.</li>
+        <li>Mensetsu's input sanitization is not a guarantee that every personal identifier is removed. Do not rely on automatic redaction as a privacy control.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Questions for your operator</h2>
+      <ul>
+        <li>Which model and search providers receive workspace inputs?</li>
+        <li>How long are uploaded résumés, workspace records, and backups retained?</li>
+        <li>Who can administer the instance and access its data?</li>
+        <li>How do I request account or workspace deletion?</li>
+      </ul>
+    </section>
+  </div>
+</DocsLayout>

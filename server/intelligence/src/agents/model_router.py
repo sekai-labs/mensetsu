@@ -8,6 +8,7 @@ ROLE_SLOT_MAP = {
     "router": "router",
     "workflow-router": "router",
     "planner": "planner",
+    "advisor": "planner",
     "company-research": "research",
     "technical-research": "research",
     "job-analysis": "research",
@@ -22,14 +23,21 @@ def resolve_provider_credentials(
     provider_key: str,
     user_providers: dict[str, Any],
     system_providers: dict[str, Any],
-    legacy_cfg: dict[str, Any] | None,
 ) -> tuple[str, str | None]:
-    """
-    Resolves (api_key, base_url) with BYOK precedence:
-    1. User's personal key for provider_key if present and non-empty.
-    2. Admin platform key for provider_key if present and non-empty.
-    3. Legacy config if matches provider_key or as fallback.
-    4. Environment variable fallback (OPENAI_API_KEY, etc).
+    """Resolve credentials with user-BYOKey precedence over platform/env keys.
+
+    Order: the user's non-empty key for the provider, then the platform's,
+    then environment fallbacks (``LLM_OPENAI_API_KEY``/``OPENAI_API_KEY`` and
+    matching base-URL variables). Empty or whitespace keys are skipped.
+
+    Args:
+        provider_key: Provider name; matched case-insensitively.
+        user_providers: Per-user provider configuration by lowercased name.
+        system_providers: Platform provider configuration by lowercased name.
+
+    Returns:
+        ``(api_key, base_url)``; the key may be empty if nothing is configured
+        and the base URL may be ``None`` to let the SDK default apply.
     """
     norm_key = provider_key.lower()
 
@@ -45,10 +53,6 @@ def resolve_provider_credentials(
         if s_key and s_key.strip():
             return s_key.strip(), s_cfg.get("base_url")
 
-    if legacy_cfg:
-        leg_key = legacy_cfg.get("api_key")
-        if leg_key and leg_key.strip():
-            return leg_key.strip(), legacy_cfg.get("base_url")
 
     env_key = os.environ.get("LLM_OPENAI_API_KEY") or os.environ.get("OPENAI_API_KEY", "")
     env_base = os.environ.get("LLM_OPENAI_BASE_URL") or os.environ.get("OPENAI_BASE_URL")
@@ -63,6 +67,24 @@ def create_model_instance(
     base_url: str | None,
     timeout_s: float,
 ) -> BaseChatModel:
+    """Instantiate an OpenAI-compatible chat model for a provider.
+
+    Applies provider default base URLs when none is given (OpenRouter,
+    Ollama), leaves other providers on the SDK default, and disables SDK
+    retries so the orchestration/retry layer owns retry policy. A placeholder
+    key is used when none is configured (local providers often ignore it).
+
+    Args:
+        provider_key: Provider name used to pick a default base URL.
+        model: Model identifier.
+        temperature: Sampling temperature.
+        api_key: Resolved API key (may be empty).
+        base_url: Explicit base URL; environment/default resolution otherwise.
+        timeout_s: Per-request timeout in seconds.
+
+    Returns:
+        A configured ``ChatOpenAI`` client.
+    """
     norm_provider = provider_key.lower()
     norm_base = base_url or os.environ.get("OPENAI_BASE_URL")
     if not norm_base:
@@ -86,16 +108,28 @@ def resolve_chat_model_for_role(
     llm_config_payload: dict[str, Any] | None,
     timeout_s: float = 90.0,
 ) -> BaseChatModel:
-    """
-    Decoupled model resolution with fallback cascade per functional role:
-    router, planner, research, generation.
-    Binds primary.with_fallbacks([fallback_model]) if fallback is defined.
+    """Resolve the chat model for a functional role with optional fallback.
+
+    Maps agent/role names to a routing slot (router, planner, research,
+    generation), reads the slot's primary/fallback definitions, and applies
+    credential resolution per provider. When no slot or model is configured
+    it falls back to ``LLM_DEFAULT_MODEL``/``OPENAI_MODEL`` (``gpt-4o``).
+    A defined fallback is bound via ``with_fallbacks`` so provider failures
+    automatically retry on the secondary model.
+
+    Args:
+        role: Agent id or functional role name.
+        llm_config_payload: Optional ``user_providers``, ``system_providers``,
+            and ``model_routing`` configuration.
+        timeout_s: Per-request model timeout in seconds.
+
+    Returns:
+        The primary model, or a fallback-wrapped model when one is defined.
     """
     cfg = llm_config_payload or {}
     user_providers = cfg.get("user_providers") or {}
     system_providers = cfg.get("system_providers") or {}
     routing = cfg.get("model_routing") or {}
-    legacy = cfg.get("legacy")
 
     slot_name = ROLE_SLOT_MAP.get(role, role)
     slot_config = routing.get(slot_name) or routing.get(role)
@@ -107,28 +141,26 @@ def resolve_chat_model_for_role(
         primary_def = slot_config.get("primary")
         fallback_def = slot_config.get("fallback")
 
-    default_model = os.environ.get("LLM_DEFAULT_MODEL") or os.environ.get("OPENAI_MODEL", "gpt-4o")
+    default_model = os.environ.get("LLM_DEFAULT_MODEL") or os.environ.get(
+        "OPENAI_MODEL", "gpt-4o"
+    )
     if primary_def:
         p_provider = primary_def.get("provider_key", "openai")
         p_model = primary_def.get("model") or default_model
         p_temp = float(primary_def.get("temperature", 0.2))
     else:
-        p_provider = (legacy or {}).get("provider") or "openai"
-        p_model = (legacy or {}).get("model_chat") or default_model
+        p_provider = "openai"
+        p_model = default_model
         p_temp = 0.2
 
-    p_key, p_base = resolve_provider_credentials(
-        p_provider, user_providers, system_providers, legacy
-    )
+    p_key, p_base = resolve_provider_credentials(p_provider, user_providers, system_providers)
     primary_model = create_model_instance(p_provider, p_model, p_temp, p_key, p_base, timeout_s)
 
     if fallback_def and isinstance(fallback_def, dict) and fallback_def.get("model"):
         f_provider = fallback_def.get("provider_key", "openai")
         f_model = fallback_def.get("model")
         f_temp = float(fallback_def.get("temperature", 0.2))
-        f_key, f_base = resolve_provider_credentials(
-            f_provider, user_providers, system_providers, legacy
-        )
+        f_key, f_base = resolve_provider_credentials(f_provider, user_providers, system_providers)
         fallback_model = create_model_instance(
             f_provider, f_model, f_temp, f_key, f_base, timeout_s
         )

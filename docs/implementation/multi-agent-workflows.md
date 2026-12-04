@@ -149,6 +149,11 @@ All API probes for both runs returned 200.
 - Agent task retries now use bounded recovery replanning across static, hybrid, and dynamic workflows. Each existing retry path remains bounded to existing retry limits (max 2 attempts per task/batch/unit) and preserves the original assigned agent, task objective, and structured output schema. The prior failure exception is sanitized and supplied strictly as untrusted diagnostic context (`EXTERNAL_UNTRUSTED_CONTENT`) alongside an agent-specific alternate strategy for all plannable and synthesis agents. The first recovery context attempt ordinal is normalized to 1 across modes, while persisted task attempt numbers in the ledger remain absolute. Regression tests verify recovery replanning and output contract invariants across static, hybrid, and dynamic execution paths.
 - `quality_checks/test_output_quality.py` runs offline in the `intelligence-quality` pull-request workflow. Initial run creation across SurrealDB and Redis and token/cost budget enforcement remain separate gaps.
 
+## Final Advisor Revision (2026-11-15)
+
+- Final review may reserve one targeted stage rerun across static, hybrid, and dynamic workflows. The reservation atomically records its target and increments the run revision. Superseded tasks and approved artifacts remain in history; rerun tasks use revision-scoped IDs. The revised aggregate is reviewed again; invalid targets and a second `revise` fail closed.
+- Evidence: `test_static_question_revision_reruns_stage_then_reviews_again` exercises a local rerun through the second review; `test_final_revision_reservation_is_atomic_and_stage_scoped` verifies the SurrealDB reservation race and replay; dynamic/hybrid tests cover outer routing and revision task preparation.
+
 ## Known Limitations
 
 - **Web search:** SearXNG relies on the bing and yahoo engines (qwant was removed after CAPTCHAs). Result quality and availability depend on how those engines treat this host's IP.

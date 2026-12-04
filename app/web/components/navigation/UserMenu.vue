@@ -24,10 +24,17 @@ const isOpen = ref(false)
 const containerRef = ref<HTMLElement | null>(null)
 const triggerRef = ref<HTMLButtonElement | null>(null)
 
+/**
+ * Toggle the user dropdown open state.
+ */
 const toggleOpen = () => {
   isOpen.value = !isOpen.value
 }
 
+/**
+ * Close the dropdown if open and return focus to its trigger for keyboard
+ * users.
+ */
 const close = () => {
   if (isOpen.value) {
     isOpen.value = false
@@ -36,21 +43,26 @@ const close = () => {
 }
 
 onClickOutside(containerRef, () => {
-  if (isOpen.value) {
-    isOpen.value = false
-  }
+  if (isOpen.value) isOpen.value = false
 })
 
 useEventListener('keydown', (e: KeyboardEvent) => {
-  if (e.key === 'Escape' && isOpen.value) {
-    close()
-  }
+  if (e.key === 'Escape' && isOpen.value) close()
 })
 
+/**
+ * Avatar initials for the signed-in user, derived from their name (preferred)
+ * or email, with a fallback when the user is not loaded.
+ */
 const userInitials = computed(() =>
   getUserInitials(user.value?.name, user.value?.email)
 )
 
+/**
+ * Close the menu, clear the session, and redirect to the login page.
+ *
+ * @returns Promise that resolves after logout and navigation complete.
+ */
 const handleLogout = async () => {
   isOpen.value = false
   await logout()
@@ -59,162 +71,248 @@ const handleLogout = async () => {
 </script>
 
 <template>
-  <div v-if="isAuthenticated && user" ref="containerRef" class="relative inline-block text-left">
-
+  <div v-if="isAuthenticated && user" ref="containerRef" class="user-menu">
     <button
       ref="triggerRef"
       type="button"
-      class="flex items-center gap-2 p-1 pl-1.5 pr-2 rounded-lg border border-transparent hover:border-slate-200 dark:hover:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500"
-      :class="isOpen ? 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700' : ''"
+      class="user-trigger"
+      :class="{ 'is-open': isOpen }"
       :aria-expanded="isOpen"
       aria-haspopup="menu"
       aria-label="User Account Menu"
       @click="toggleOpen"
     >
-
-      <div class="w-6 h-6 rounded bg-indigo-600 text-white font-mono text-[11px] font-semibold flex items-center justify-center shrink-0">
-        {{ userInitials }}
-      </div>
-
-
-      <span class="text-xs font-medium text-slate-700 dark:text-slate-300 hidden md:inline truncate max-w-[120px]">
-        {{ user.name || user.email }}
-      </span>
-
-      <ChevronDown
-        class="w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150"
-        :class="isOpen ? 'rotate-180' : ''"
-      />
+      <span class="user-initials" aria-hidden="true">{{ userInitials }}</span>
+      <span class="user-name">{{ user.name || user.email }}</span>
+      <ChevronDown class="user-caret" :class="{ 'is-rotated': isOpen }" aria-hidden="true" />
     </button>
 
-
-    <div
-      v-if="isOpen"
-      class="absolute right-0 mt-2 w-56 rounded-lg bg-white dark:bg-slate-900 shadow-xl border border-slate-200 dark:border-slate-800 py-1.5 z-50 text-left animate-in fade-in zoom-in-95 duration-100"
-      role="menu"
-      aria-orientation="vertical"
-    >
-
-      <div class="px-3.5 py-2 border-b border-slate-100 dark:border-slate-800 mb-1">
-        <div class="text-xs font-semibold text-slate-900 dark:text-white truncate">
-          {{ user.name || 'Engineer' }}
-        </div>
-        <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
-          {{ user.email }}
-        </div>
-        <div v-if="user.role" class="mt-1">
-          <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-            {{ user.role }}
-          </span>
-        </div>
+    <div v-if="isOpen" class="user-panel" role="menu" aria-orientation="vertical">
+      <div class="user-identity">
+        <div class="user-fullname">{{ user.name || 'Engineer' }}</div>
+        <div class="user-email">{{ user.email }}</div>
+        <div v-if="user.role" class="user-role">{{ user.role }}</div>
       </div>
 
-
-      <NuxtLink
-        to="/dashboard"
-        class="flex items-center gap-2.5 px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition-colors"
-        role="menuitem"
-        @click="isOpen = false"
-      >
-        <LayoutDashboard class="w-4 h-4 text-slate-400" />
+      <NuxtLink to="/dashboard" class="user-item" role="menuitem" @click="isOpen = false">
+        <LayoutDashboard class="user-item-icon" aria-hidden="true" />
         <span>{{ $t('navigation.items.overview') }}</span>
       </NuxtLink>
-      <NuxtLink
-        to="/workflows"
-        class="flex items-center gap-2.5 px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition-colors"
-        role="menuitem"
-        @click="isOpen = false"
-      >
-        <Workflow class="w-4 h-4 text-slate-400" />
+      <NuxtLink to="/workflows" class="user-item" role="menuitem" @click="isOpen = false">
+        <Workflow class="user-item-icon" aria-hidden="true" />
         <span>{{ $t('navigation.workflows') }}</span>
       </NuxtLink>
-      <NuxtLink
-        to="/cvs"
-        class="flex items-center gap-2.5 px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition-colors"
-        role="menuitem"
-        @click="isOpen = false"
-      >
-        <FileText class="w-4 h-4 text-slate-400" />
+      <NuxtLink to="/cvs" class="user-item" role="menuitem" @click="isOpen = false">
+        <FileText class="user-item-icon" aria-hidden="true" />
         <span>{{ $t('navigation.items.cvLibrary') }}</span>
       </NuxtLink>
-      <NuxtLink
-        to="/profile"
-        class="flex items-center gap-2.5 px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition-colors"
-        role="menuitem"
-        @click="isOpen = false"
-      >
-        <User class="w-4 h-4 text-slate-400" />
+      <NuxtLink to="/profile" class="user-item" role="menuitem" @click="isOpen = false">
+        <User class="user-item-icon" aria-hidden="true" />
         <span>{{ $t('navigation.items.profile') }}</span>
       </NuxtLink>
-      <NuxtLink
-        to="/applications"
-        class="flex items-center gap-2.5 px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition-colors"
-        role="menuitem"
-        @click="isOpen = false"
-      >
-        <Briefcase class="w-4 h-4 text-slate-400" />
+      <NuxtLink to="/applications" class="user-item" role="menuitem" @click="isOpen = false">
+        <Briefcase class="user-item-icon" aria-hidden="true" />
         <span>{{ $t('navigation.items.applications') }}</span>
       </NuxtLink>
-      <NuxtLink
-        to="/settings?tab=usage"
-        class="flex items-center gap-2.5 px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition-colors"
-        role="menuitem"
-        @click="isOpen = false"
-      >
-        <Coins class="w-4 h-4 text-slate-400" />
+      <NuxtLink to="/settings?tab=usage" class="user-item" role="menuitem" @click="isOpen = false">
+        <Coins class="user-item-icon" aria-hidden="true" />
         <span>{{ $t('navigation.items.tokenUsage') }}</span>
       </NuxtLink>
-
-      <NuxtLink
-        to="/settings"
-        class="flex items-center gap-2.5 px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition-colors"
-        role="menuitem"
-        @click="isOpen = false"
-      >
-        <Settings class="w-4 h-4 text-slate-400" />
+      <NuxtLink to="/settings" class="user-item" role="menuitem" @click="isOpen = false">
+        <Settings class="user-item-icon" aria-hidden="true" />
         <span>{{ $t('navigation.accountAnd2fa') }}</span>
       </NuxtLink>
-
       <NuxtLink
         v-if="user.role === 'admin'"
         to="/admin/pipelines"
-        class="flex items-center gap-2.5 px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition-colors"
+        class="user-item"
         role="menuitem"
         @click="isOpen = false"
       >
-        <Shield class="w-4 h-4 text-slate-400" />
+        <Shield class="user-item-icon" aria-hidden="true" />
         <span>{{ $t('navigation.pipelineAdmin') }}</span>
       </NuxtLink>
 
+      <div class="user-divider" role="separator" />
 
-      <div class="my-1 border-t border-slate-100 dark:border-slate-800" />
-
-
-      <button
-        type="button"
-        class="w-full flex items-center gap-2.5 px-3 py-1.5 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-        role="menuitem"
-        @click="handleLogout"
-      >
-        <LogOut class="w-4 h-4 text-rose-500" />
+      <button type="button" class="user-item is-danger" role="menuitem" @click="handleLogout">
+        <LogOut class="user-item-icon" aria-hidden="true" />
         <span>{{ $t('navigation.signOut') }}</span>
       </button>
     </div>
   </div>
-
-
-  <div v-else class="flex items-center gap-2">
-    <NuxtLink
-      to="/login"
-      class="text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors px-2.5 py-1"
-    >
-      {{ $t('navigation.signIn') }}
-    </NuxtLink>
-    <NuxtLink
-      to="/register"
-      class="text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-500 transition-colors px-2.5 py-1 rounded-md shadow-sm"
-    >
-      {{ $t('navigation.register') }}
-    </NuxtLink>
-  </div>
 </template>
+
+<style scoped>
+.user-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.user-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.45rem 0.2rem 0.25rem;
+  border-radius: 3px;
+  border: 1px solid var(--border-hairline, #252a34);
+  background: transparent;
+  color: var(--ink-primary, #e6edf3);
+  cursor: pointer;
+}
+
+.user-trigger:hover,
+.user-trigger.is-open {
+  border-color: var(--border-strong, #363e4d);
+  background: var(--bg-elevated, #1b1f26);
+}
+
+.user-initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  border-radius: 2px;
+  background: var(--bg-active, #202731);
+  border: 1px solid var(--border-strong, #363e4d);
+  color: var(--ink-primary, #e6edf3);
+  font: 650 0.64rem/1 "JetBrains Mono", ui-monospace, monospace;
+}
+
+.user-name {
+  display: none;
+  max-width: 8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.76rem;
+  font-weight: 500;
+}
+
+.user-caret {
+  width: 0.8rem;
+  height: 0.8rem;
+  flex: none;
+  color: var(--ink-muted, #8b949e);
+  transition: transform 150ms ease;
+}
+
+.user-caret.is-rotated {
+  transform: rotate(180deg);
+}
+
+.user-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.4rem);
+  z-index: 60;
+  width: 15rem;
+  padding: 0.3rem 0;
+  border-radius: 3px;
+  border: 1px solid var(--border-strong, #363e4d);
+  background: var(--bg-panel, #14171c);
+  box-shadow: 0 12px 28px rgb(15 23 42 / 0.14);
+  text-align: left;
+}
+
+.user-identity {
+  padding: 0.5rem 0.8rem 0.6rem;
+  border-bottom: 1px solid var(--border-hairline, #252a34);
+  margin-bottom: 0.25rem;
+}
+
+.user-fullname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-primary, #e6edf3);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.user-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-muted, #8b949e);
+  font: 500 0.68rem/1.5 "JetBrains Mono", ui-monospace, monospace;
+}
+
+.user-role {
+  display: inline-block;
+  margin-top: 0.3rem;
+  padding: 0.05rem 0.3rem;
+  border-radius: 2px;
+  border: 1px solid var(--border-hairline, #252a34);
+  background: var(--bg-elevated, #1b1f26);
+  color: var(--ink-muted, #8b949e);
+  font: 600 0.58rem/1.5 "JetBrains Mono", ui-monospace, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.user-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.45rem 0.8rem;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: transparent;
+  color: var(--ink-secondary, #b1bac4);
+  font-size: 0.76rem;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.user-item:hover {
+  background: var(--bg-elevated, #1b1f26);
+  border-left-color: var(--accent-teal, #2dd4bf);
+  color: var(--ink-primary, #e6edf3);
+}
+
+.user-item.is-danger {
+  color: var(--accent-coral, #f87171);
+}
+
+.user-item.is-danger:hover {
+  border-left-color: var(--accent-coral, #f87171);
+  background: var(--accent-coral-dim, rgba(239, 68, 68, 0.13));
+}
+
+.user-item-icon {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: none;
+  color: currentColor;
+  opacity: 0.8;
+}
+
+.user-divider {
+  margin: 0.3rem 0;
+  border-top: 1px solid var(--border-hairline, #252a34);
+}
+
+@media (min-width: 768px) {
+  .user-name {
+    display: inline;
+  }
+}
+
+@media (max-width: 560px) {
+  .user-trigger {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+  .user-caret {
+    display: none;
+  }
+}
+</style>

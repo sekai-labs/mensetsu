@@ -3,6 +3,16 @@ use crate::shared::error::{AppError, Result};
 
 pub const SCHEMA: &str = include_str!("../../../schema.surql");
 
+/// Splits a SurrealQL script into individual statements at top-level semicolons.
+///
+/// Semicolons inside single/double/backtick quotes or comments are ignored. Comments
+/// are stripped from each returned statement and blank statements are dropped.
+///
+/// # Arguments
+/// * `sql` - Raw script, typically `schema.surql` or a migration file.
+///
+/// # Returns
+/// Trimmed statement strings without comments, in source order.
 pub fn split_statements(sql: &str) -> Vec<&str> {
     let bytes = sql.as_bytes();
     let mut out = Vec::new();
@@ -65,6 +75,14 @@ pub fn split_statements(sql: &str) -> Vec<&str> {
     out
 }
 
+/// Returns the byte index just past the next newline, or the end of input.
+///
+/// # Arguments
+/// * `bytes` - Script bytes.
+/// * `i` - Index of the comment marker being skipped.
+///
+/// # Returns
+/// The index of the first byte after the line terminator.
 fn skip_line(bytes: &[u8], i: usize) -> usize {
     bytes[i..]
         .iter()
@@ -72,6 +90,13 @@ fn skip_line(bytes: &[u8], i: usize) -> usize {
         .map_or(bytes.len(), |p| i + p + 1)
 }
 
+/// Removes leading `--`, `//`, `#`, and `/* */` comments from a statement.
+///
+/// # Arguments
+/// * `stmt` - Statement slice possibly starting with comments.
+///
+/// # Returns
+/// The statement trimmed of leading comments and trailing whitespace.
 fn strip_comments(stmt: &str) -> &str {
     let mut s = stmt.trim_start();
     loop {
@@ -85,6 +110,22 @@ fn strip_comments(stmt: &str) -> &str {
     }
 }
 
+/// Verifies that a schema script targets exactly the configured namespace/database.
+///
+/// Requires exactly one `USE NS .. DB ..` statement and rejects any `USE` that
+/// switches to a different namespace, preventing accidental writes to the wrong DB.
+///
+/// # Arguments
+/// * `statements` - Parsed statements from [`split_statements`].
+/// * `ns` - Expected namespace.
+/// * `db` - Expected database.
+///
+/// # Returns
+/// `Ok(())` when the script's single target matches `ns`/`db`.
+///
+/// # Errors
+/// Returns `Database` when the target is missing, duplicated, switched mid-file, or
+/// does not match the configured database.
 pub fn check_target(statements: &[&str], ns: &str, db: &str) -> Result<()> {
     let uses: Vec<Vec<&str>> = statements
         .iter()
@@ -124,6 +165,25 @@ pub fn check_target(statements: &[&str], ns: &str, db: &str) -> Result<()> {
 
 const MAX_ATTEMPTS: u32 = 20;
 
+/// Applies a schema script inside a transaction, retrying only on commit races.
+///
+/// The server must parse exactly the expected number of statements (schema statements
+/// plus the transaction control pair). Pure transaction-conflict failures are retried
+/// with jittered backoff up to [`MAX_ATTEMPTS`]; any real error fails closed with a
+/// per-statement description.
+///
+/// # Arguments
+/// * `client` - Connected SurrealDB client.
+/// * `sql` - Schema script to apply.
+/// * `ns` - Expected namespace, checked before execution.
+/// * `db` - Expected database, checked before execution.
+///
+/// # Returns
+/// `Ok(())` once the transaction commits.
+///
+/// # Errors
+/// Returns `Database` for target mismatches, parse-count mismatches, non-retryable
+/// statement errors, or conflicts that outlast the retry budget.
 pub async fn apply(client: &Db, sql: &str, ns: &str, db: &str) -> Result<()> {
     let statements = split_statements(sql);
     check_target(&statements, ns, db)?;
@@ -164,6 +224,14 @@ pub async fn apply(client: &Db, sql: &str, ns: &str, db: &str) -> Result<()> {
     unreachable!("loop returns on success or on the final attempt")
 }
 
+/// Reports whether an error is a cascade from a failed transaction (statement not executed).
+///
+/// # Arguments
+/// * `e` - Query error to inspect.
+///
+/// # Returns
+/// `true` when the error is `NotExecuted` or `Cancelled`, meaning the real cause is
+/// reported elsewhere.
 fn is_cascade(e: &surrealdb::Error) -> bool {
     use surrealdb::types::QueryError;
     matches!(
@@ -172,6 +240,17 @@ fn is_cascade(e: &surrealdb::Error) -> bool {
     )
 }
 
+/// Reports whether every root error is a transaction conflict, making a retry safe.
+///
+/// Cascade errors are ignored. An error map with no root errors is not retryable
+/// because there is no identifiable conflict to resolve.
+///
+/// # Arguments
+/// * `errors` - Statement index → error map from a failed transaction.
+///
+/// # Returns
+/// `true` only when at least one root error exists and all root errors are
+/// `TransactionConflict`.
 fn only_conflicts(errors: &std::collections::HashMap<usize, surrealdb::Error>) -> bool {
     let mut roots = errors.values().filter(|e| !is_cascade(e)).peekable();
     roots.peek().is_some()
@@ -183,6 +262,18 @@ fn only_conflicts(errors: &std::collections::HashMap<usize, surrealdb::Error>) -
         })
 }
 
+/// Builds a human-readable error describing root causes and their statements.
+///
+/// Cascade errors are filtered out, remaining errors are sorted by statement index,
+/// and each is paired with the statement text (or marked as transaction control).
+///
+/// # Arguments
+/// * `statements` - Parsed schema statements for context.
+/// * `errors` - Statement index → error map from the failed transaction.
+/// * `attempts` - Number of attempts made before giving up.
+///
+/// # Returns
+/// A `Database` error summarizing the failed transaction and per-statement details.
 fn describe(
     statements: &[&str],
     errors: std::collections::HashMap<usize, surrealdb::Error>,
@@ -217,6 +308,7 @@ fn describe(
 mod tests {
     use super::*;
 
+    /// Ensures only top-level semicolons split statements, not quoted or commented ones.
     #[test]
     fn splits_on_top_level_semicolons_only() {
         let sql = "-- header; not a statement\nDEFINE TABLE a;\n/* block; comment */\nDEFINE FIELD x ON a TYPE string ASSERT $value != ';';\n# hash; comment\nRETURN \"a;b\"; RETURN `we;ird`\n";
@@ -231,6 +323,7 @@ mod tests {
         );
     }
 
+    /// Ensures escaped quotes are respected and empty statements are discarded.
     #[test]
     fn handles_escaped_quotes_and_empty_statements() {
         assert_eq!(
@@ -239,6 +332,7 @@ mod tests {
         );
     }
 
+    /// Guards that the real schema is target-valid, fully idempotent, and DEFINE/USE-only.
     #[test]
     fn real_schema_is_entirely_idempotent() {
         let statements = split_statements(SCHEMA);
@@ -267,6 +361,7 @@ mod tests {
         );
     }
 
+    /// Ensures target validation fails closed on mismatches, duplicates, or mid-file switches.
     #[test]
     fn target_mismatch_fails_closed() {
         let stmts = split_statements(SCHEMA);
@@ -289,10 +384,18 @@ mod tests {
     use std::collections::HashMap;
     use surrealdb::types::QueryError;
 
+    /// Constructs a synthetic query error for retry-classification tests.
+    ///
+    /// # Arguments
+    /// * `kind` - Query error variant to embed.
+    ///
+    /// # Returns
+    /// A SurrealDB error carrying that query error.
     fn q(kind: QueryError) -> surrealdb::Error {
         surrealdb::Error::query("x".into(), Some(kind))
     }
 
+    /// Ensures only pure transaction-conflict errors are classified as retryable.
     #[test]
     fn retries_a_pure_commit_race_only() {
         let race: HashMap<usize, surrealdb::Error> = [
@@ -332,6 +435,7 @@ mod tests {
         );
     }
 
+    /// Ensures error descriptions name root causes by file index and omit cascade noise.
     #[test]
     fn error_names_only_root_causes_by_file_index() {
         let stmts = [

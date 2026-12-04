@@ -1,6 +1,6 @@
 use axum::{
     body::{Body, Bytes},
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{header, HeaderValue, StatusCode},
     response::Response,
     Json,
@@ -12,7 +12,11 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
-    interfaces::http::{extractors::authenticated_user::AuthenticatedUser, workspaces::AppState},
+    interfaces::http::{
+        extractors::authenticated_user::AuthenticatedUser,
+        pagination::{decode_cursor, encode_cursor, filter_fingerprint, PageCursor, PageQuery},
+        workspaces::AppState,
+    },
     shared::error::AppError,
 };
 
@@ -45,6 +49,24 @@ pub struct ResumeUploadItemDto {
     pub created_at: DateTime<Utc>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct ResumeUploadPageResponseDto {
+    pub items: Vec<ResumeUploadItemDto>,
+    pub next_cursor: Option<String>,
+    pub total_count: u64,
+}
+
+/// Sanitizes a resume basename into a safe storage filename.
+///
+/// Allows Unicode alphanumerics, combining marks, `.`, `-`, and `_`; replaces everything
+/// else with `_`, trims leading/trailing separators, forces a `.pdf` suffix, and falls
+/// back to `resume.pdf` when nothing usable remains.
+///
+/// # Arguments
+/// * `basename` - File name without directory components.
+///
+/// # Returns
+/// A sanitized name ending in `.pdf`.
 fn sanitize_filename(basename: &str) -> String {
     let sanitized: String = basename
         .chars()
@@ -77,6 +99,16 @@ fn sanitize_filename(basename: &str) -> String {
     }
 }
 
+/// Builds an RFC 6266 `Content-Disposition` value for a resume download.
+///
+/// Provides an ASCII-only quoted fallback filename and a percent-encoded UTF-8
+/// `filename*` for non-ASCII names.
+///
+/// # Arguments
+/// * `filename` - Already-sanitized file name.
+///
+/// # Returns
+/// The header value with both fallback and extended filename parameters.
 fn content_disposition_filename(filename: &str) -> String {
     let fallback: String = filename
         .chars()
@@ -102,6 +134,20 @@ fn content_disposition_filename(filename: &str) -> String {
     format!("attachment; filename=\"{fallback}\"; filename*=UTF-8''{encoded}")
 }
 
+/// Validates a user-supplied resume filename and returns its sanitized form.
+///
+/// Requires a `.pdf` extension (case-insensitive), a non-empty stem after trimming
+/// separators, and a usable basename; directory components are discarded.
+///
+/// # Arguments
+/// * `raw` - Original filename from the request.
+///
+/// # Returns
+/// The sanitized `.pdf` filename.
+///
+/// # Errors
+/// Returns [`AppError::Validation`] for empty/path-only names, wrong extensions, or an
+/// empty stem.
 fn validate_and_sanitize_filename(raw: &str) -> Result<String, AppError> {
     let path = std::path::Path::new(raw);
     let basename = path.file_name().and_then(|f| f.to_str()).ok_or_else(|| {
@@ -138,6 +184,25 @@ fn validate_and_sanitize_filename(raw: &str) -> Result<String, AppError> {
     Ok(sanitized)
 }
 
+/// Initiates a resumable resume upload by presigning a staging PUT URL.
+///
+/// Requires authentication. Enforces a 1 byte–5 MiB size and `application/pdf` content
+/// type, validates/sanitizes the filename, and records a `pending` upload with a staging
+/// key. The presigned URL expires after five minutes. 400 for invalid payloads, 401 from
+/// the auth extractor, 502 on storage failures.
+///
+/// # Arguments
+/// * `state` - Application state providing storage and the database.
+/// * `auth_user` - Authenticated caller owning the upload.
+/// * `payload` - Filename, declared size, and content type.
+///
+/// # Returns
+/// `201 Created` with the upload id, presigned upload URL, and expiry.
+///
+/// # Errors
+/// Returns [`AppError::Validation`] for size/content-type/filename violations,
+/// [`AppError::ExternalService`] for presign failures, and [`AppError::Database`] when
+/// recording the upload fails.
 #[utoipa::path(
     post,
     path = "/api/v1/resume-uploads",
@@ -229,6 +294,26 @@ struct StoredUploadRecord {
     status: String,
 }
 
+/// Finalizes a staged resume upload after validating the stored object.
+///
+/// Requires authentication and ownership. Verifies the staging object's size and
+/// content type, copies it to the final key, re-checks the final size/content type and
+/// `%PDF` magic bytes (deleting the final object on any failure), then CAS-updates the
+/// record from `pending` to `completed`. Already-completed uploads return success
+/// idempotently; concurrent completion conflicts yield 409. 400 for validation
+/// failures, 403 for non-owners, 404 for unknown ids, and 502 for storage failures.
+///
+/// # Arguments
+/// * `state` - Application state providing storage and the database.
+/// * `auth_user` - Authenticated caller completing the upload.
+/// * `raw_upload_id` - Upload id from the path.
+///
+/// # Returns
+/// The upload id and its `completed` status.
+///
+/// # Errors
+/// Returns [`AppError`] for not-found, forbidden, conflict, validation, storage, or
+/// database failures as described above.
 #[utoipa::path(
     post,
     path = "/api/v1/resume-uploads/{upload_id}/complete",
@@ -465,31 +550,123 @@ pub async fn complete_resume_upload(
     }))
 }
 
+/// Lists the caller's completed resume uploads with cursor pagination.
+///
+/// Requires authentication. Supports a case-insensitive filename search and a signed
+/// cursor bound to the user scope and search fingerprint; an invalid or mismatched
+/// cursor yields 400. Returns newest-first results plus the total matching count.
+///
+/// # Arguments
+/// * `state` - Application state providing the database and cursor signing secret.
+/// * `auth_user` - Authenticated caller whose uploads are listed.
+/// * `query` - Page limit, cursor, and optional search term.
+///
+/// # Returns
+/// A page of completed uploads with the next cursor and total count.
+///
+/// # Errors
+/// Returns [`AppError::Validation`] for invalid pagination/cursors and
+/// [`AppError::Database`] on query failures.
 #[utoipa::path(
     get,
     path = "/api/v1/resume-uploads",
     operation_id = "list_resume_uploads",
     tag = "resume_uploads",
+    params(PageQuery),
     responses(
-        (status = 200, description = "List completed CV uploads", body = [ResumeUploadItemDto]),
-        (status = 401, description = "Unauthorized")
+        (status = 200, description = "List completed CV uploads", body = ResumeUploadPageResponseDto),
+        (status = 401, description = "Unauthorized"),
+        (status = 400, description = "Invalid pagination query")
     ),
     security(("bearerAuth" = []))
 )]
 pub async fn list_resume_uploads(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,
-) -> Result<Json<Vec<ResumeUploadItemDto>>, AppError> {
+    Query(query): Query<PageQuery>,
+) -> Result<Json<ResumeUploadPageResponseDto>, AppError> {
     let user_id = auth_user.user_id.0.replace("user:", "").replace('`', "");
-    let mut result = state.db.client
-        .query("SELECT id, filename, size_bytes, created_at FROM resume_upload WHERE user_id = type::record('user', $user_id) AND status = 'completed' ORDER BY created_at DESC;")
+    let limit = query.limit()?;
+    let search = query.normalized_q()?;
+    let filter_sha256 = filter_fingerprint(&serde_json::json!({"q": search}));
+    let scope = format!("user:{}", auth_user.user_id.0);
+    let decoded_cursor = query
+        .cursor
+        .as_deref()
+        .map(|token| {
+            decode_cursor(
+                token,
+                state.config.jwt_secret.as_bytes(),
+                "resume_upload",
+                &scope,
+                &filter_sha256,
+            )
+        })
+        .transpose()?;
+    let cursor_id = decoded_cursor.as_ref().map(|cursor| {
+        cursor
+            .id
+            .strip_prefix("resume_upload:")
+            .unwrap_or(&cursor.id)
+            .trim_matches('`')
+            .to_owned()
+    });
+    let cursor_timestamp = decoded_cursor
+        .as_ref()
+        .map(|cursor| cursor.timestamp.as_str());
+    let query = "
+        LET $cur = IF !$cursor_id { NONE } ELSE {
+            (SELECT id, created_at FROM ONLY type::record('resume_upload', $cursor_id)
+             WHERE user_id = type::record('user', $user_id) AND status = 'completed'
+               AND ($q = NONE OR string::lowercase(filename) CONTAINS string::lowercase($q)))
+        };
+        RETURN !$cursor_id OR (
+            $cur != NONE AND $cur.created_at = type::datetime($cursor_timestamp)
+        );
+        SELECT id, filename, size_bytes, created_at FROM resume_upload
+        WHERE user_id = type::record('user', $user_id) AND status = 'completed'
+          AND ($q = NONE OR string::lowercase(filename) CONTAINS string::lowercase($q))
+          AND ($cur = NONE OR created_at < $cur.created_at
+               OR (created_at = $cur.created_at AND id < $cur.id))
+        ORDER BY created_at DESC, id DESC
+        LIMIT $fetch_limit;
+        SELECT count() AS total_count FROM resume_upload
+        WHERE user_id = type::record('user', $user_id) AND status = 'completed'
+          AND ($q = NONE OR string::lowercase(filename) CONTAINS string::lowercase($q))
+        GROUP ALL;
+    ";
+    let mut result = state
+        .db
+        .client
+        .query(query)
         .bind(("user_id", user_id))
+        .bind(("q", search))
+        .bind(("cursor_id", cursor_id))
+        .bind(("cursor_timestamp", cursor_timestamp))
+        .bind(("fetch_limit", limit.saturating_add(1) as i64))
         .await
-        .map_err(|e| AppError::Database(format!("Failed to list resume uploads: {e}")))?;
+        .map_err(|error| AppError::Database(format!("Failed to list resume uploads: {error}")))?;
+    let cursor_valid: Option<bool> = result
+        .take(1)
+        .map_err(|error| AppError::Database(format!("Failed to validate cursor: {error}")))?;
+    if cursor_valid != Some(true) {
+        return Err(AppError::Validation("Invalid cursor".into()));
+    }
     let rows: Vec<serde_json::Value> = result
-        .take(0)
-        .map_err(|e| AppError::Database(format!("Failed to read resume uploads: {e}")))?;
-    rows.into_iter()
+        .take(2)
+        .map_err(|error| AppError::Database(format!("Failed to read resume uploads: {error}")))?;
+    let total_rows: Vec<serde_json::Value> = result
+        .take(3)
+        .map_err(|error| AppError::Database(format!("Failed to count resume uploads: {error}")))?;
+    let total_count = total_rows
+        .first()
+        .and_then(|row| row.get("total_count"))
+        .and_then(serde_json::Value::as_u64)
+        .ok_or_else(|| AppError::Database("Resume upload count query returned no total".into()))?;
+    let has_more = rows.len() > limit;
+    let items = rows
+        .into_iter()
+        .take(limit)
         .map(|row| {
             let record_id = row
                 .get("id")
@@ -520,12 +697,53 @@ pub async fn list_resume_uploads(
                 "size_bytes": row.get("size_bytes").cloned().unwrap_or_default(),
                 "created_at": row.get("created_at").cloned().unwrap_or_default()
             }))
-            .map_err(|e| AppError::Database(format!("Invalid resume upload row: {e}")))
+            .map_err(|error| AppError::Database(format!("Invalid resume upload row: {error}")))
         })
-        .collect::<Result<Vec<_>, _>>()
-        .map(Json)
+        .collect::<Result<Vec<_>, _>>()?;
+    let next_cursor = if has_more {
+        items
+            .last()
+            .map(|last: &ResumeUploadItemDto| {
+                encode_cursor(
+                    &PageCursor {
+                        table: "resume_upload".into(),
+                        scope,
+                        filter_sha256,
+                        timestamp: last.created_at.to_rfc3339(),
+                        id: last.upload_id.clone(),
+                    },
+                    state.config.jwt_secret.as_bytes(),
+                )
+            })
+            .transpose()?
+    } else {
+        None
+    };
+    Ok(Json(ResumeUploadPageResponseDto {
+        items,
+        next_cursor,
+        total_count,
+    }))
 }
 
+/// Streams a completed resume PDF to its owner.
+///
+/// Requires authentication; the query is scoped to the caller's user id and completed
+/// records only, so other users' uploads appear as 404. Only final object keys are
+/// served. The response is `application/pdf` with an attachment filename and `no-store`.
+///
+/// # Arguments
+/// * `state` - Application state providing the database and storage.
+/// * `auth_user` - Authenticated caller requesting the download.
+/// * `raw_upload_id` - Upload id from the path.
+///
+/// # Returns
+/// A streaming PDF response.
+///
+/// # Errors
+/// Returns [`AppError::NotFound`] for unknown/malformed/foreign ids,
+/// [`AppError::Conflict`] when the object key is missing or not final, and storage or
+/// response-building errors.
 #[utoipa::path(
     get,
     path = "/api/v1/resume-uploads/{upload_id}/download",
@@ -596,6 +814,24 @@ pub async fn download_resume_upload(
         .map_err(|e| AppError::Internal(format!("Failed to build resume response: {e}")))
 }
 
+/// Deletes a completed resume upload and its stored object.
+///
+/// Requires authentication and ownership. A transaction marks the record `deleting`
+/// after rejecting records referenced by a resume or job application (409). The object
+/// is then deleted from storage; on storage failure the record is restored to
+/// `completed`. Finally the metadata row is removed. Malformed ids yield 404.
+///
+/// # Arguments
+/// * `state` - Application state providing the database and storage.
+/// * `auth_user` - Authenticated caller deleting the upload.
+/// * `raw_upload_id` - Upload id from the path.
+///
+/// # Returns
+/// `204 No Content` after the object and metadata are removed.
+///
+/// # Errors
+/// Returns [`AppError::NotFound`] for unknown/malformed ids, [`AppError::Conflict`] when
+/// referenced or the object key is unavailable, and [`AppError::Database`] on query failures.
 #[utoipa::path(
     delete,
     path = "/api/v1/resume-uploads/{upload_id}",
@@ -683,6 +919,7 @@ mod filename_sanitization_tests {
     use super::validate_and_sanitize_filename;
 
     #[test]
+    /// Asserts safe Unicode resume names survive sanitization (with spaces becoming `_`).
     fn preserves_safe_unicode_resume_names() {
         assert_eq!(
             validate_and_sanitize_filename("履歴書.pdf").unwrap(),
@@ -699,6 +936,7 @@ mod filename_sanitization_tests {
     }
 
     #[test]
+    /// Asserts decomposed combining marks are preserved by sanitization.
     fn preserves_decomposed_combining_marks() {
         assert_eq!(
             validate_and_sanitize_filename("e\u{301}.pdf").unwrap(),
@@ -711,6 +949,7 @@ mod filename_content_disposition_tests {
     use super::content_disposition_filename;
 
     #[test]
+    /// Asserts the Content-Disposition header includes an ASCII fallback and UTF-8 filename*.
     fn emits_ascii_fallback_and_utf8_extended_filename() {
         assert_eq!(
             content_disposition_filename("résumé.pdf"),

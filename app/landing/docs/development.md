@@ -45,12 +45,15 @@ bun run preview # inspect the built site
    ```astro
    ---
    import DocsLayout from '../../../layouts/DocsLayout.astro';
-   import DocsBreadcrumb from '../../../components/docs/DocsBreadcrumb.astro';
+   import DocsPageHeader from '../../../components/docs/DocsPageHeader.astro';
    ---
 
    <DocsLayout title="Topic | Mensetsu Documentation" description="...">
-     <DocsBreadcrumb crumbs={[{ label: 'Topic' }]} />
-     <h1>Topic</h1>
+     <DocsPageHeader
+       title="Topic"
+       summary="One-sentence purpose for this reader and task."
+       crumbs={[{ label: 'Topic' }]}
+     />
      <!-- content -->
    </DocsLayout>
    ```
@@ -65,8 +68,12 @@ bun run preview # inspect the built site
      tags: ['tag1', 'tag2'],
    }
    ```
-4. Add the page to `guides` in `src/pages/docs/index.astro` and to the footer links if it belongs in global navigation.
-5. Keep claims verifiable. Check the Rust route/DTO, proto, migration, or Python module before documenting behavior.
+4. Section headings (`<h2>`) automatically receive stable ids and appear in the "On this page" navigation.
+   `DocsPageHeader` renders the breadcrumb, the field-manual register (`section` and `badge` from
+   `DOCS_SECTIONS`), and the page `<h1>`; use `<h2>` for sections below it.
+5. Add global links in the footer only when the page belongs there; the sidebar and guide index derive from
+   `DOCS_SECTIONS`.
+6. Keep claims verifiable. Check the Rust route/DTO, proto, migration, or Python module before documenting behavior.
 
 There is no content-collection pipeline. Documentation is Astro-native `.astro` content so it can use the shared
 `Callout`, `CodeBlock`, and table styles without a second rendering path.
@@ -77,9 +84,8 @@ There is no content-collection pipeline. Documentation is Astro-native `.astro` 
 
 Vitest runs in a Node environment from `test/`:
 
-- `content-integrity.test.ts`: verifies landing identity, absence of hype, and required sections.
 - `docs-navigation.test.ts`: verifies section order, unique paths, search, and adjacent links.
-- `oauth-facts.test.ts`: verifies OAuth routes and invariants against the documented contract.
+- `docs-toc.test.ts`: verifies heading ids, deduplication, and table-of-contents extraction.
 - `workspace-url.test.ts`: verifies workspace URL normalization and link generation.
 
 ```bash

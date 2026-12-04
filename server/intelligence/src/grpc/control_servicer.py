@@ -16,8 +16,24 @@ class DataControlServicer(control_pb2_grpc.DataControlServiceServicer):
         request_iterator: AsyncIterator[control_pb2.ControlCommand],
         context: grpc.aio.ServicerContext,
     ) -> AsyncIterator[control_pb2.ControlDataEnvelope]:
-        if hasattr(context, "send_initial_metadata"):
-            await context.send_initial_metadata(())
+        """Serve the bidirectional control stream, one response per command.
+
+        Each inbound command is dispatched by its ``command`` oneof to
+        ``WorkflowService`` and answered with a single terminal envelope.
+        Errors are translated into envelope status codes rather than raised:
+        409 for idempotency conflicts, 404 for missing resources, 400 for
+        invalid input, and 500 for unexpected failures.
+
+        Args:
+            request_iterator: Stream of client commands.
+            context: gRPC servicer context; initial metadata is sent before
+                processing begins.
+
+        Yields:
+            One ``ControlDataEnvelope`` per command, with the command's
+            correlation ID echoed back and ``is_end_of_stream`` set.
+        """
+        await context.send_initial_metadata(())
         async for cmd in request_iterator:
             corr_id = cmd.correlation_id
             cmd_type = cmd.WhichOneof("command")
@@ -143,12 +159,17 @@ class DataControlServicer(control_pb2_grpc.DataControlServiceServicer):
                             payload_json=task.model_dump_json(),
                         )
                 elif cmd_type == "list_agents":
-                    agents = await WorkflowService.list_agents(cmd.list_agents.run_id)
+                    c = cmd.list_agents
+                    agents = await WorkflowService.list_agents(
+                        run_id=c.run_id,
+                        cursor=c.cursor if c.HasField("cursor") else None,
+                        limit=c.limit if c.limit > 0 else 50,
+                    )
                     yield control_pb2.ControlDataEnvelope(
                         correlation_id=corr_id,
                         status_code=200,
                         is_end_of_stream=True,
-                        payload_json=json.dumps([a.model_dump(mode="json") for a in agents]),
+                        payload_json=agents.model_dump_json(),
                     )
                 elif cmd_type == "get_agent":
                     agent = await WorkflowService.get_agent(
@@ -205,22 +226,30 @@ class DataControlServicer(control_pb2_grpc.DataControlServiceServicer):
                             payload_json=output.model_dump_json(),
                         )
                 elif cmd_type == "list_delegations":
+                    c = cmd.list_delegations
                     delegations = await WorkflowService.list_delegations(
-                        cmd.list_delegations.run_id
+                        run_id=c.run_id,
+                        cursor=c.cursor if c.HasField("cursor") else None,
+                        limit=c.limit if c.limit > 0 else 50,
                     )
                     yield control_pb2.ControlDataEnvelope(
                         correlation_id=corr_id,
                         status_code=200,
                         is_end_of_stream=True,
-                        payload_json=json.dumps([d.model_dump(mode="json") for d in delegations]),
+                        payload_json=delegations.model_dump_json(),
                     )
                 elif cmd_type == "list_artifacts":
-                    artifacts = await WorkflowService.list_artifacts(cmd.list_artifacts.run_id)
+                    c = cmd.list_artifacts
+                    artifacts = await WorkflowService.list_artifacts(
+                        run_id=c.run_id,
+                        cursor=c.cursor if c.HasField("cursor") else None,
+                        limit=c.limit if c.limit > 0 else 50,
+                    )
                     yield control_pb2.ControlDataEnvelope(
                         correlation_id=corr_id,
                         status_code=200,
                         is_end_of_stream=True,
-                        payload_json=json.dumps([a.model_dump(mode="json") for a in artifacts]),
+                        payload_json=artifacts.model_dump_json(),
                     )
                 elif cmd_type == "get_logs":
                     c = cmd.get_logs

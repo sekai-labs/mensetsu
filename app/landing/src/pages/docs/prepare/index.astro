@@ -1,0 +1,45 @@
+---
+import DocsLayout from '../../../layouts/DocsLayout.astro';
+import DocsPageHeader from '../../../components/docs/DocsPageHeader.astro';
+import { getWorkspaceLinks } from '../../../data/workspace';
+
+const links = getWorkspaceLinks();
+---
+
+<DocsLayout title="Create a preparation | Mensetsu guides" description="Create a workspace for one target company and role, and provide the material Mensetsu uses for preparation.">
+  <div>
+    <DocsPageHeader
+      title="Create a preparation for one role."
+      summary="Start with the job you are preparing for. The workspace keeps its company, role, inputs, research, and practice material together."
+      crumbs={[{ label: 'For candidates', path: '/docs' }, { label: 'Create a preparation' }]}
+    />
+
+    <section>
+      <h2>Before you begin</h2>
+      <p>Have the company name, role title, and résumé ready. A job description, company URLs, and notes can add useful context; the job description and URLs are optional in the current form.</p>
+    </section>
+
+    <section>
+      <h2>Follow the four-step form</h2>
+      <ol>
+        <li><strong>Set the target.</strong> Enter the company and role, then choose a seniority level.</li>
+        <li><strong>Add context.</strong> Paste public company URLs and optional notes that should shape the preparation.</li>
+        <li><strong>Provide résumé material.</strong> Paste résumé text, upload a PDF, or choose a file from your résumé library. Uploaded PDFs must be non-empty and no larger than 5 MiB.</li>
+        <li><strong>Review and submit.</strong> Add the job description if you have it, check the information, and create the workspace.</li>
+      </ol>
+      <p>After creation, Mensetsu opens the new workspace. Some preparation material may appear as background work progresses; use the workspace status and sections to see what is available.</p>
+      <p><a href={links.registerUrl}>Open the workspace →</a></p>
+    </section>
+
+    <section>
+      <h2>Input quality matters</h2>
+      <p>Use the résumé version and job description relevant to this role. Keep separate roles in separate workspaces so that comparisons and notes remain tied to the right target.</p>
+      <p>Only add URLs you expect to be fetched as public sources. Review generated company findings and open their sources before relying on them.</p>
+    </section>
+
+    <section>
+      <h2>Continue with the results</h2>
+      <p>Once the workspace contains material, follow <a href="/docs/results/">Use your results</a> to review match analysis, company research, learning units, and questions.</p>
+    </section>
+  </div>
+</DocsLayout>

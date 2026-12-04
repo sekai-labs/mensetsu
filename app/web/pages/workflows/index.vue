@@ -15,9 +15,9 @@ import {
   Loader2,
   ChevronLeft,
   ChevronRight,
+  RefreshCw,
 } from 'lucide-vue-next'
 import { useWorkflowService } from '~/services/workflow.service'
-import { useInterviewService } from '~/features/interviews/services/interview.service'
 import type {
   WorkflowType,
   RunStatus,
@@ -31,7 +31,6 @@ definePageMeta({
 
 const router = useRouter()
 const { listWorkflowRuns, createWorkflowRun } = useWorkflowService()
-const { listWorkspaces } = useInterviewService()
 
 const filterType = ref<WorkflowType | 'all'>('all')
 const filterStatus = ref<RunStatus | 'all'>('all')
@@ -43,6 +42,7 @@ const {
   data: runsPage,
   pending,
   error,
+  refresh,
 } = await useAsyncData(
   'workflow-runs',
   () =>
@@ -57,16 +57,30 @@ const {
   }
 )
 
-const { data: workspaces } = await useAsyncData('workspace-options', () => listWorkspaces(), {
-  default: () => [],
-})
-
 const isCreateDialogOpen = ref(false)
 
 
+/**
+ * Current page of workflow runs, defaulting to an empty list.
+ *
+ * @returns The loaded run items.
+ */
 const runs = computed(() => runsPage.value?.items || [])
+/**
+ * Cursor for the following page, or `undefined` when on the last page.
+ *
+ * @returns Opaque pagination cursor.
+ */
 const nextCursor = computed(() => runsPage.value?.next_cursor)
 
+/**
+ * Client-side search filter over the loaded runs.
+ *
+ * Matches case-insensitive substrings in workflow name, run id, and current
+ * phase; returns all runs when the query is blank.
+ *
+ * @returns Runs matching `searchQuery`.
+ */
 const filteredRuns = computed(() => {
   return runs.value.filter((run) => {
     if (searchQuery.value.trim()) {
@@ -80,6 +94,14 @@ const filteredRuns = computed(() => {
   })
 })
 
+/**
+ * Creates a workflow run and navigates to its detail page.
+ *
+ * Closes the create dialog on success; failures are logged.
+ *
+ * @param payload Validated run creation payload from the dialog.
+ * @returns Resolves after creation and navigation settle.
+ */
 const handleCreateRun = async (payload: CreateWorkflowRunPayload) => {
   try {
     const newRun = await createWorkflowRun(payload)
@@ -90,38 +112,34 @@ const handleCreateRun = async (payload: CreateWorkflowRunPayload) => {
   }
 }
 
+/**
+ * Maps a run status to its icon component and CSS class.
+ *
+ * @param status Workflow run status.
+ * @returns Icon and class used by the status badge; `pending` is the fallback.
+ */
 const getStatusConfig = (status: RunStatus) => {
   switch (status) {
     case 'completed':
-      return {
-        badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400 dark:border-emerald-800',
-        icon: CheckCircle2,
-      }
+      return { icon: CheckCircle2, iconClass: '' }
     case 'running':
-      return {
-        badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-400 dark:border-indigo-800',
-        icon: Loader2,
-        iconClass: 'animate-spin',
-      }
+      return { icon: Loader2, iconClass: 'is-spinning' }
     case 'failed':
-      return {
-        badgeClass: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-400 dark:border-rose-800',
-        icon: AlertCircle,
-      }
+      return { icon: AlertCircle, iconClass: '' }
     case 'cancelled':
-      return {
-        badgeClass: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700',
-        icon: Ban,
-      }
+      return { icon: Ban, iconClass: '' }
     case 'pending':
     default:
-      return {
-        badgeClass: 'bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-800',
-        icon: CircleDot,
-      }
+      return { icon: CircleDot, iconClass: '' }
   }
 }
 
+/**
+ * Formats a millisecond duration compactly (`ms`, `s`, or `m s`).
+ *
+ * @param ms Elapsed milliseconds; missing/zero renders `-`.
+ * @returns Display string.
+ */
 const formatDuration = (ms?: number | null) => {
   if (!ms) return '-'
   if (ms < 1000) return `${ms}ms`
@@ -131,6 +149,11 @@ const formatDuration = (ms?: number | null) => {
   return `${min}m ${sec % 60}s`
 }
 
+/**
+ * Advances to the next page, pushing the current cursor onto history.
+ *
+ * No-ops when there is no next cursor.
+ */
 const handleNextPage = () => {
   if (!nextCursor.value) return
   if (currentCursor.value) {
@@ -139,6 +162,11 @@ const handleNextPage = () => {
   currentCursor.value = nextCursor.value
 }
 
+/**
+ * Returns to the previous page by popping cursor history.
+ *
+ * Sets the cursor to `undefined` when history is empty.
+ */
 const handlePrevPage = () => {
   const prev = cursorHistory.value.pop()
   currentCursor.value = prev
@@ -146,38 +174,31 @@ const handlePrevPage = () => {
 </script>
 
 <template>
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+  <div class="notebook-page">
+    <header class="page-heading">
       <div>
-        <h1 class="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-          <Workflow class="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
-          <span>{{ $t('workflows.title') }}</span>
-        </h1>
-        <p class="text-xs text-slate-500 mt-1">
-          {{ $t('workflows.subtitle') }}
-        </p>
+        <h1>{{ $t('workflows.title') }}</h1>
+        <p class="page-lede">{{ $t('workflows.subtitle') }}</p>
       </div>
 
-      <button
-        class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors self-start sm:self-auto"
-        @click="isCreateDialogOpen = true"
-      >
-        <Plus class="w-4 h-4" />
-        <span>{{ $t('workflows.newRun') }}</span>
-      </button>
-    </div>
+      <div class="heading-actions">
+        <div class="heading-stamp">
+          <span>{{ $t('navigation.workflowRuns') }}</span>
+          <strong>{{ $t('workflows.showingRuns', { count: runs.length }) }}</strong>
+        </div>
+        <button type="button" class="primary-action" @click="isCreateDialogOpen = true">
+          <Plus class="action-icon" aria-hidden="true" />
+          <span>{{ $t('workflows.newRun') }}</span>
+        </button>
+      </div>
+    </header>
 
-
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-      <div class="flex flex-wrap items-center gap-3">
-
-        <div class="flex items-center gap-1.5 text-xs text-slate-500">
-          <Filter class="w-3.5 h-3.5" />
-          <select
-            v-model="filterStatus"
-            class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded px-2.5 py-1 text-xs text-slate-700 dark:text-slate-300 font-mono"
-          >
+    <section class="filter-register" aria-label="Workflow run filters">
+      <div class="filter-controls">
+        <div class="filter-field">
+          <Filter class="filter-icon" aria-hidden="true" />
+          <label class="filter-label" for="workflow-status-filter">{{ $t('workflows.table.status') }}</label>
+          <select id="workflow-status-filter" v-model="filterStatus" class="register-select">
             <option value="all">{{ $t('workflows.allStatuses') }}</option>
             <option value="running">Running</option>
             <option value="completed">Completed</option>
@@ -187,12 +208,9 @@ const handlePrevPage = () => {
           </select>
         </div>
 
-
-        <div class="flex items-center gap-1.5 text-xs text-slate-500">
-          <select
-            v-model="filterType"
-            class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded px-2.5 py-1 text-xs text-slate-700 dark:text-slate-300 font-mono"
-          >
+        <div class="filter-field">
+          <label class="filter-label" for="workflow-type-filter">{{ $t('workflows.table.type') }}</label>
+          <select id="workflow-type-filter" v-model="filterType" class="register-select">
             <option value="all">{{ $t('workflows.allTypes') }}</option>
             <option value="static">{{ $t('workflows.staticPipelines') }}</option>
             <option value="dynamic">{{ $t('workflows.dynamicAutonomous') }}</option>
@@ -200,131 +218,140 @@ const handlePrevPage = () => {
         </div>
       </div>
 
-
-      <div class="relative w-full sm:w-64">
+      <div class="filter-search">
+        <Search class="filter-icon" aria-hidden="true" />
+        <label class="sr-only" for="workflow-search">{{ $t('workflows.searchPlaceholder') }}</label>
         <input
+          id="workflow-search"
           v-model="searchQuery"
-          type="text"
+          type="search"
+          autocomplete="off"
           :placeholder="$t('workflows.searchPlaceholder')"
-          class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded pl-8 pr-3 py-1 text-xs text-slate-700 dark:text-slate-300 font-mono placeholder:text-slate-400"
-        />
-        <Search class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+          class="search-input"
+        >
       </div>
-    </div>
+    </section>
 
-
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden shadow-xs">
-      <div v-if="pending" class="p-12 text-center text-xs text-slate-400 flex items-center justify-center gap-2 font-mono">
-        <Loader2 class="w-4 h-4 animate-spin text-indigo-500" />
+    <section v-if="pending" class="notebook-loading" role="status" aria-live="polite">
+      <div class="loading-line w-1/4"></div>
+      <div class="loading-register"></div>
+      <p class="loading-caption">
+        <Loader2 class="is-spinning" aria-hidden="true" />
         <span>{{ $t('workflows.loading') }}</span>
+      </p>
+    </section>
+
+    <section v-else-if="error" class="state-message state-error" role="alert">
+      <div>
+        <h2>Could not load workflow runs</h2>
+        <p class="state-detail">{{ error.message }}</p>
+      </div>
+      <button type="button" class="inline-action" @click="refresh()">
+        <RefreshCw class="action-icon" aria-hidden="true" />
+        <span>{{ $t('common.retry') }}</span>
+      </button>
+    </section>
+
+    <section v-else-if="filteredRuns.length === 0" class="state-message">
+      <Workflow class="state-icon" aria-hidden="true" />
+      <h2>{{ $t('workflows.emptyTitle') }}</h2>
+      <p>{{ $t('workflows.emptyDesc') }}</p>
+    </section>
+
+    <section v-else class="register-section">
+      <div class="register-heading">
+        <p class="margin-label">{{ $t('navigation.workflowRuns') }}</p>
+        <span class="register-count">{{ $t('workflows.showingRuns', { count: filteredRuns.length }) }}</span>
       </div>
 
-      <div v-else-if="error" class="p-8 text-center text-xs text-rose-500 font-mono">
-        Failed to load workflow runs: {{ error.message }}
-      </div>
-
-      <div v-else-if="filteredRuns.length === 0" class="p-12 text-center space-y-3">
-        <Workflow class="w-8 h-8 text-slate-400 mx-auto" />
-        <div class="text-xs text-slate-500 font-medium">{{ $t('workflows.emptyTitle') }}</div>
-        <p class="text-xs text-slate-400 max-w-sm mx-auto">
-          {{ $t('workflows.emptyDesc') }}
-        </p>
-      </div>
-
-      <div v-else class="overflow-x-auto overflow-y-auto overscroll-contain max-h-[min(18rem,calc(100vh_-_24rem))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500" role="region" aria-label="Workflow runs" tabindex="0">
-        <table class="w-full min-w-[880px] text-left border-collapse text-xs">
+      <div
+        class="register-scroll"
+        role="region"
+        aria-label="Workflow runs"
+        tabindex="0"
+      >
+        <table class="run-register">
           <thead>
-            <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/50 text-[11px] font-mono uppercase text-slate-500 sticky top-0">
-              <th class="py-2.5 px-4 font-semibold">{{ $t('workflows.table.workflowId') }}</th>
-              <th class="py-2.5 px-4 font-semibold">{{ $t('workflows.table.type') }}</th>
-              <th class="py-2.5 px-4 font-semibold">{{ $t('workflows.table.status') }}</th>
-              <th class="py-2.5 px-4 font-semibold">{{ $t('workflows.table.progressPhase') }}</th>
-              <th class="py-2.5 px-4 font-semibold">{{ $t('workflows.table.tasks') }}</th>
-              <th class="py-2.5 px-4 font-semibold">{{ $t('workflows.table.started') }}</th>
-              <th class="py-2.5 px-4 font-semibold">{{ $t('workflows.table.duration') }}</th>
-              <th class="py-2.5 px-4 font-semibold text-right">{{ $t('workflows.table.action') }}</th>
+            <tr>
+              <th scope="col" class="cell-index">#</th>
+              <th scope="col">{{ $t('workflows.table.workflowId') }}</th>
+              <th scope="col">{{ $t('workflows.table.type') }}</th>
+              <th scope="col">{{ $t('workflows.table.status') }}</th>
+              <th scope="col">{{ $t('workflows.table.progressPhase') }}</th>
+              <th scope="col">{{ $t('workflows.table.tasks') }}</th>
+              <th scope="col">{{ $t('workflows.table.started') }}</th>
+              <th scope="col">{{ $t('workflows.table.duration') }}</th>
+              <th scope="col" class="cell-action">{{ $t('workflows.table.action') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60 font-mono text-xs">
+          <tbody>
             <tr
-              v-for="run in filteredRuns"
+              v-for="(run, index) in filteredRuns"
               :key="run.id"
-              class="hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
+              class="run-row"
               @click="router.push(`/workflows/runs/${encodeURIComponent(run.id)}`)"
             >
+              <td class="cell-index" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</td>
 
-              <td class="py-3 px-4">
-                <div class="font-sans font-semibold text-slate-900 dark:text-white">{{ run.workflow_name }}</div>
-                <div class="text-[10px] text-slate-400 truncate max-w-[180px]">{{ run.id }}</div>
+              <td>
+                <div class="run-name">{{ run.workflow_name }}</div>
+                <div class="run-id">{{ run.id }}</div>
               </td>
 
-
-              <td class="py-3 px-4">
-                <span
-                  class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider border"
-                  :class="run.type === 'dynamic' ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-400 dark:border-amber-800' : (run.type === 'hybrid' ? 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-400 dark:border-indigo-800' : 'bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700')"
-                >
-                  <Sparkles v-if="run.type === 'dynamic' || run.type === 'hybrid'" class="w-2.5 h-2.5" :class="run.type === 'hybrid' ? 'text-indigo-500' : 'text-amber-500'" />
+              <td>
+                <span class="type-stamp" :data-type="run.type">
+                  <Sparkles v-if="run.type === 'dynamic' || run.type === 'hybrid'" class="type-icon" aria-hidden="true" />
                   <span>{{ run.type }}</span>
                 </span>
               </td>
-              <td class="py-3 px-4">
-                <span
-                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium border"
-                  :class="getStatusConfig(run.status).badgeClass"
-                >
+
+              <td>
+                <span class="status-stamp" :data-status="run.status">
                   <component
                     :is="getStatusConfig(run.status).icon"
-                    class="w-3 h-3 shrink-0"
+                    class="status-icon"
                     :class="getStatusConfig(run.status).iconClass"
+                    aria-hidden="true"
                   />
-                  <span class="capitalize">{{ run.status }}</span>
+                  <span>{{ run.status }}</span>
                 </span>
               </td>
 
-
-              <td class="py-3 px-4">
-                <div class="flex items-center gap-2">
-
-                  <span v-if="run.progress?.percentage !== null && run.progress?.percentage !== undefined" class="font-semibold text-slate-800 dark:text-slate-200">
-                    {{ run.progress.percentage }}%
-                  </span>
-                  <span v-else class="text-[10px] text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-1 py-0.2 rounded border border-amber-200 dark:border-amber-800">
-                    Estimate
-                  </span>
-                  <span class="text-slate-400 text-[11px] truncate max-w-[120px]">
-                    ({{ run.current_phase || 'init' }})
-                  </span>
+              <td>
+                <div class="progress-cell">
+                  <span
+                    v-if="run.progress?.percentage !== null && run.progress?.percentage !== undefined"
+                    class="progress-value"
+                  >{{ run.progress.percentage }}%</span>
+                  <span v-else class="estimate-stamp">{{ $t('workflows.detail.estimate') }}</span>
+                  <span class="phase-note">({{ run.current_phase || 'init' }})</span>
                 </div>
               </td>
 
-
-              <td class="py-3 px-4 text-slate-600 dark:text-slate-300">
+              <td class="tasks-cell">
                 <span>{{ run.progress?.completed || 0 }}</span>
-                <span class="text-slate-400"> / </span>
+                <span class="task-divider" aria-hidden="true">/</span>
                 <span>{{ run.progress?.total_tasks || 0 }}</span>
-                <span v-if="run.progress?.failed && run.progress.failed > 0" class="ml-1 text-rose-500 text-[10px]">
-                  ({{ run.progress.failed }} fail)
+                <span v-if="run.progress?.failed && run.progress.failed > 0" class="task-failed">
+                  ({{ run.progress.failed }} failed)
                 </span>
               </td>
 
-
-              <td class="py-3 px-4 text-slate-500 text-[11px]">
+              <td class="time-cell">
                 {{ run.started_at ? run.started_at.slice(0, 19).replace('T', ' ') : '-' }}
               </td>
 
+              <td class="time-cell">{{ formatDuration(run.duration_ms) }}</td>
 
-              <td class="py-3 px-4 text-slate-500 text-[11px]">
-                {{ formatDuration(run.duration_ms) }}
-              </td>
-
-
-              <td class="py-3 px-4 text-right">
+              <td class="cell-action">
                 <button
-                  class="p-1 rounded text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  type="button"
+                  class="row-action"
+                  :title="$t('workflows.table.action')"
+                  :aria-label="`${$t('workflows.table.action')}: ${run.workflow_name}`"
                   @click.stop="router.push(`/workflows/runs/${encodeURIComponent(run.id)}`)"
                 >
-                  <ArrowRight class="w-4 h-4" />
+                  <ArrowRight class="action-icon" aria-hidden="true" />
                 </button>
               </td>
             </tr>
@@ -332,38 +359,584 @@ const handlePrevPage = () => {
         </table>
       </div>
 
-
-      <div class="p-3 bg-slate-50/50 dark:bg-slate-800/30 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-mono text-slate-500">
-        <div>
-          {{ $t('workflows.showingRuns', { count: filteredRuns.length }) }}
-        </div>
-        <div class="flex items-center gap-2">
+      <div class="register-footer">
+        <span>{{ $t('workflows.showingRuns', { count: filteredRuns.length }) }}</span>
+        <div class="pager">
           <button
-            class="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 disabled:opacity-40 flex items-center gap-1"
+            type="button"
+            class="pager-button"
             :disabled="cursorHistory.length === 0"
             @click="handlePrevPage"
           >
-            <ChevronLeft class="w-3.5 h-3.5" />
+            <ChevronLeft class="action-icon" aria-hidden="true" />
             <span>{{ $t('common.previous') }}</span>
           </button>
           <button
-            class="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 disabled:opacity-40 flex items-center gap-1"
+            type="button"
+            class="pager-button"
             :disabled="!nextCursor"
             @click="handleNextPage"
           >
             <span>{{ $t('common.next') }}</span>
-            <ChevronRight class="w-3.5 h-3.5" />
+            <ChevronRight class="action-icon" aria-hidden="true" />
           </button>
         </div>
       </div>
-    </div>
-
+    </section>
 
     <CreateWorkflowRunDialog
       :is-open="isCreateDialogOpen"
-      :workspaces="workspaces || []"
       @close="isCreateDialogOpen = false"
       @create="handleCreateRun"
     />
   </div>
 </template>
+
+<style scoped>
+.notebook-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.15rem;
+  color: var(--ink-primary);
+  max-width: 78rem;
+  margin: 0 auto;
+}
+.notebook-page > * { min-width: 0; }
+.page-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem;
+  border-bottom: 1px solid var(--border-hairline);
+  padding-bottom: 1rem;
+}
+.page-heading h1 {
+  font-size: 1.5rem;
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--ink-primary);
+}
+.page-lede {
+  max-width: 68ch;
+  margin-top: 0.35rem;
+  color: var(--ink-secondary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.heading-actions {
+  display: flex;
+  align-items: stretch;
+  gap: 0.6rem;
+  flex: none;
+  flex-wrap: wrap;
+}
+.heading-stamp {
+  display: grid;
+  gap: 0.12rem;
+  padding: 0.42rem 0.7rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  text-align: right;
+}
+.heading-stamp span {
+  color: var(--ink-muted);
+  font: 600 0.65rem/1.2 var(--font-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.heading-stamp strong {
+  color: var(--ink-primary);
+  font: 650 0.8125rem/1.3 var(--font-mono);
+  white-space: nowrap;
+}
+.primary-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.35rem;
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--accent-teal);
+  border-radius: var(--radius-sm);
+  background: var(--accent-teal);
+  color: var(--accent-teal-ink);
+  font-size: 0.78rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.primary-action:hover {
+  filter: brightness(1.06);
+}
+.action-icon {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: none;
+}
+.filter-register {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+}
+.filter-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.filter-field {
+  display: grid;
+  gap: 0.25rem;
+}
+.filter-label {
+  color: var(--ink-muted);
+  font: 600 0.6875rem/1.2 var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.register-select {
+  min-height: 2.2rem;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font: 500 0.75rem/1.3 var(--font-mono);
+}
+.filter-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: min(19rem, 100%);
+}
+.filter-icon {
+  width: 0.85rem;
+  height: 0.85rem;
+  color: var(--ink-muted);
+  flex: none;
+}
+.filter-search .filter-icon {
+  position: absolute;
+  left: 0.55rem;
+}
+.filter-field > .filter-icon {
+  margin-right: 0.1rem;
+}
+.search-input {
+  width: 100%;
+  min-height: 2.2rem;
+  padding: 0.25rem 0.6rem 0.25rem 1.8rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-size: 0.78rem;
+}
+.search-input::placeholder {
+  color: var(--ink-muted);
+}
+.loading-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  margin: 0.1rem 0 0;
+  color: var(--ink-muted);
+  font: 500 0.72rem/1.4 var(--font-mono);
+}
+.notebook-loading {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+}
+.loading-line,
+.loading-register {
+  background: linear-gradient(90deg, var(--bg-chrome) 25%, var(--bg-elevated) 50%, var(--bg-chrome) 75%);
+  background-size: 200% 100%;
+  animation: loading-sweep 1.4s ease-in-out infinite;
+  border-radius: var(--radius-sm);
+}
+.loading-line {
+  height: 0.75rem;
+}
+.loading-register {
+  height: 12rem;
+}
+.margin-label {
+  margin: 0;
+  color: var(--accent-teal);
+  font: 600 0.6875rem/1.2 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.state-message {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  padding: 1.15rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  color: var(--ink-secondary);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+.state-message h2 {
+  margin: 0;
+  color: var(--ink-primary);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.state-message p {
+  margin: 0;
+  max-width: 62ch;
+}
+.state-detail {
+  font: 500 0.75rem/1.5 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.state-error {
+  border-color: var(--accent-coral-border);
+  background: var(--accent-coral-dim);
+  color: var(--accent-coral);
+}
+.state-error h2 {
+  color: var(--accent-coral);
+}
+.state-icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  color: var(--ink-muted);
+}
+.inline-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.2rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--accent-coral-border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  color: var(--accent-coral);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.inline-action:hover {
+  background: var(--bg-elevated);
+}
+.register-section {
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  padding: 0.85rem 0.9rem 0.75rem;
+}
+.register-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--border-hairline);
+}
+.register-count {
+  color: var(--ink-muted);
+  font: 500 0.72rem/1.4 var(--font-mono);
+  white-space: nowrap;
+}
+.register-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: min(34rem, calc(100vh - 21rem));
+  outline-offset: 3px;
+}
+.run-register {
+  width: 100%;
+  min-width: 56rem;
+  border-collapse: collapse;
+  text-align: left;
+}
+.run-register thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.55rem 0.55rem;
+  background: var(--bg-chrome);
+  border-bottom: 1px solid var(--border-hairline);
+  color: var(--ink-muted);
+  font: 600 0.6875rem/1.3 var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.run-register tbody td {
+  padding: 0.68rem 0.55rem;
+  border-bottom: 1px solid var(--border-hairline);
+  vertical-align: top;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+.run-register tbody tr:last-child td {
+  border-bottom: 0;
+}
+.run-row {
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+.run-row:hover {
+  background: var(--bg-elevated);
+}
+.cell-index {
+  width: 2.4rem;
+  color: var(--ink-muted);
+  font: 600 0.72rem/1.5 var(--font-mono);
+  text-align: left;
+}
+.cell-action {
+  text-align: right;
+  width: 3rem;
+}
+.run-name {
+  font-weight: 600;
+  font-size: 0.84rem;
+  line-height: 1.3;
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+}
+.run-id {
+  max-width: 18rem;
+  margin-top: 0.15rem;
+  color: var(--ink-muted);
+  font: 500 0.6875rem/1.4 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.type-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.12rem 0.4rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-xs);
+  background: var(--bg-canvas);
+  color: var(--ink-muted);
+  font: 600 0.6875rem/1.4 var(--font-mono);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.type-stamp[data-type="dynamic"] {
+  border-color: var(--accent-amber-border);
+  background: var(--accent-amber-dim);
+  color: var(--accent-amber);
+}
+.type-stamp[data-type="hybrid"] {
+  border-color: var(--accent-teal-border);
+  background: var(--accent-teal-dim);
+  color: var(--accent-teal);
+}
+.type-stamp[data-type="static"] {
+  border-color: var(--border-hairline);
+  background: var(--bg-canvas);
+  color: var(--ink-secondary);
+}
+.type-icon {
+  width: 0.7rem;
+  height: 0.7rem;
+  color: currentColor;
+}
+.status-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.14rem 0.45rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-xs);
+  background: var(--bg-canvas);
+  color: var(--ink-muted);
+  font: 600 0.6875rem/1.4 var(--font-mono);
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+.status-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+  flex: none;
+}
+.status-stamp[data-status="completed"] {
+  border-color: var(--accent-teal-border);
+  background: var(--accent-teal-dim);
+  color: var(--accent-teal);
+}
+.status-stamp[data-status="running"] {
+  border-color: var(--accent-blue-border);
+  background: var(--accent-blue-dim);
+  color: var(--accent-blue);
+}
+.status-stamp[data-status="failed"] {
+  border-color: var(--accent-coral-border);
+  background: var(--accent-coral-dim);
+  color: var(--accent-coral);
+}
+.status-stamp[data-status="cancelled"] {
+  border-color: var(--border-hairline);
+  background: var(--bg-chrome);
+  color: var(--ink-muted);
+}
+.status-stamp[data-status="pending"] {
+  border-color: var(--border-hairline);
+  background: var(--bg-canvas);
+  color: var(--ink-secondary);
+}
+.is-spinning {
+  animation: spin 1s linear infinite;
+}
+.progress-cell {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+.progress-value {
+  font: 650 0.75rem/1.4 var(--font-mono);
+  color: var(--ink-primary);
+}
+.estimate-stamp {
+  padding: 0.05rem 0.3rem;
+  border: 1px solid var(--accent-amber-border);
+  background: var(--accent-amber-dim);
+  color: var(--accent-amber);
+  font: 600 0.625rem/1.4 var(--font-mono);
+  text-transform: uppercase;
+}
+.phase-note {
+  max-width: 9rem;
+  color: var(--ink-muted);
+  font: 500 0.6875rem/1.4 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.tasks-cell {
+  font: 500 0.75rem/1.5 var(--font-mono);
+  color: var(--ink-primary);
+  white-space: nowrap;
+}
+.task-divider {
+  padding: 0 0.2rem;
+  color: var(--ink-muted);
+}
+.task-failed {
+  margin-left: 0.25rem;
+  color: var(--accent-coral);
+  font-size: 0.6875rem;
+}
+.time-cell {
+  color: var(--ink-muted);
+  font: 500 0.6875rem/1.5 var(--font-mono);
+  white-space: nowrap;
+}
+.row-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+.row-action:hover {
+  border-color: var(--accent-teal-border);
+  color: var(--accent-teal);
+  background: var(--accent-teal-dim);
+}
+.register-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border-hairline);
+  color: var(--ink-muted);
+  font: 500 0.72rem/1.4 var(--font-mono);
+}
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.pager-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2.2rem;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pager-button:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--bg-elevated);
+}
+.pager-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.notebook-page :focus-visible {
+  outline: 2px solid var(--accent-teal);
+  outline-offset: 2px;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes loading-sweep {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+@media (max-width: 900px) {
+  .register-scroll { max-height: none; }
+}
+@media (max-width: 760px) {
+  .page-heading { align-items: flex-start; flex-direction: column; }
+  .heading-actions { width: 100%; justify-content: space-between; }
+  .filter-register { align-items: stretch; flex-direction: column; }
+  .filter-search { width: 100%; }
+}
+@media (max-width: 560px) {
+  .page-heading h1 { font-size: 1.35rem; }
+  .primary-action, .inline-action, .pager-button, .row-action { min-height: 44px; }
+  .row-action { min-width: 44px; }
+  .heading-stamp { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-line, .loading-register, .is-spinning { animation: none; }
+}
+</style>

@@ -67,8 +67,8 @@ async def test_e2e_static_workflow_and_fixtures(monkeypatch):
 
     task_graph = await WorkflowService.get_task_graph(run_id)
     del_graph = await WorkflowService.get_delegation_graph(run_id)
-    agents = await WorkflowService.list_agents(run_id)
-    artifacts = await WorkflowService.list_artifacts(run_id)
+    agents = (await WorkflowService.list_agents(run_id)).items
+    artifacts = (await WorkflowService.list_artifacts(run_id)).items
 
     events: list[ExecutionEvent] = []
     curr_after_seq = 0

@@ -1,7 +1,8 @@
 use std::{convert::Infallible, time::Duration};
 
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
+    http::HeaderMap,
     response::sse::{Event, KeepAlive, Sse},
     routing::get,
     Json, Router,
@@ -9,7 +10,11 @@ use axum::{
 use tokio_stream::Stream;
 
 use crate::{
-    interfaces::http::{extractors::authenticated_user::AuthenticatedUser, workspaces::AppState},
+    interfaces::http::{
+        extractors::authenticated_user::AuthenticatedUser,
+        pagination::{decode_cursor, encode_cursor, filter_fingerprint, PageCursor, PageQuery},
+        workspaces::AppState,
+    },
     shared::error::AppError,
 };
 
@@ -33,7 +38,39 @@ pub struct UpsertAdminProviderRequestDto {
     pub is_enabled: Option<bool>,
     pub allowed_models: Option<Vec<String>>,
 }
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+pub struct AdminPipelineItemDto {
+    pub workspace_id: String,
+    pub company_name: String,
+    pub role_title: String,
+    pub status: String,
+    pub current_phase: String,
+    pub progress_percent: u64,
+    pub created_at: String,
+    pub execution: Option<serde_json::Value>,
+}
 
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+pub struct AdminPipelineListResponseDto {
+    pub pipelines: Vec<AdminPipelineItemDto>,
+    pub next_cursor: Option<String>,
+    pub total_count: u64,
+}
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+pub struct AdminPipelineLogsResponseDto {
+    pub workspace_id: String,
+    pub logs: Vec<serde_json::Value>,
+    pub next_cursor: Option<String>,
+    pub total_count: u64,
+}
+
+/// Builds the router for administrator-only pipeline, provider, and settings endpoints.
+///
+/// # Arguments
+/// * `state` - Application state shared with all admin handlers.
+///
+/// # Returns
+/// A router mounting the `/api/v1/admin/*` routes.
 pub fn admin_routes(state: AppState) -> Router {
     Router::new()
         .route("/api/v1/admin/pipelines", get(list_pipelines))
@@ -64,6 +101,19 @@ pub fn admin_routes(state: AppState) -> Router {
         .with_state(state)
 }
 
+/// Confirms the user's persisted role is `admin`, guarding administrative endpoints.
+///
+/// Missing users or missing role fields are treated as non-admin.
+///
+/// # Arguments
+/// * `state` - Application state providing the database client.
+/// * `user_id` - User id whose role is checked.
+///
+/// # Returns
+/// `Ok(())` when the user is an administrator.
+///
+/// # Errors
+/// Returns `Forbidden` for non-admins and a database error when the role query fails.
 pub(crate) async fn verify_admin(state: &AppState, user_id: &str) -> Result<(), AppError> {
     let db = &state.db.client;
     let mut res = db
@@ -87,63 +137,203 @@ pub(crate) async fn verify_admin(state: &AppState, user_id: &str) -> Result<(), 
     Ok(())
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/pipelines",
+    params(PageQuery),
+    responses((status = 200, body = AdminPipelineListResponseDto), (status = 403))
+)]
+/// Lists workspace pipelines for administrators with search and cursor pagination.
+///
+/// Results are ordered by creation time descending. The cursor is bound to the admin scope and a
+/// fingerprint of the search term; a tampered or mismatched cursor is rejected. A one-row lookahead
+/// decides whether a next cursor is emitted, and matching execution records are joined by id.
+///
+/// # Arguments
+/// * `state` - Application state providing the database and JWT signing secret.
+/// * `auth_user` - Authenticated user; must be an admin.
+/// * `query` - Page size, optional cursor, and optional search text.
+///
+/// # Returns
+/// The pipeline page, optional next cursor, and total matching count.
+///
+/// # Errors
+/// Returns `Forbidden` for non-admins, validation errors for bad limits/q/cursors, and database
+/// errors when queries fail or rows are missing required fields.
 pub async fn list_pipelines(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,
-) -> Result<Json<serde_json::Value>, AppError> {
+    Query(query): Query<PageQuery>,
+) -> Result<Json<AdminPipelineListResponseDto>, AppError> {
     verify_admin(&state, &auth_user.user_id.0).await?;
+    let limit = query.limit()?;
+    let search = query.normalized_q()?;
+    let filter_sha256 = filter_fingerprint(&serde_json::json!({"q": search}));
+    let scope = format!("admin:{}", auth_user.user_id.0);
+    let cursor = query
+        .cursor
+        .as_deref()
+        .map(|token| {
+            decode_cursor(
+                token,
+                state.config.jwt_secret.as_bytes(),
+                "workspace",
+                &scope,
+                &filter_sha256,
+            )
+        })
+        .transpose()?;
     let db = &state.db.client;
-
     let query = "
-        SELECT 
-            id,
-            company_name,
-            role_title,
-            status,
-            current_phase,
-            progress_percent,
-            created_at,
-            updated_at
+        LET $cur = IF !$cursor { NONE } ELSE {
+            (SELECT id, created_at FROM ONLY type::record('workspace', $cursor)
+             WHERE ($q = NONE OR string::lowercase(company_name) CONTAINS string::lowercase($q)
+                  OR string::lowercase(role_title) CONTAINS string::lowercase($q)));
+        };
+        RETURN !$cursor OR ($cur != NONE AND $cur.created_at = type::datetime($cursor_timestamp));
+        SELECT id, record::id(id) AS raw_id, company_name, role_title, status,
+            current_phase, progress_percent, <string>created_at AS created_at
         FROM workspace
-        ORDER BY created_at DESC
-        LIMIT 50;
+        WHERE ($q = NONE OR string::lowercase(company_name) CONTAINS string::lowercase($q)
+              OR string::lowercase(role_title) CONTAINS string::lowercase($q))
+          AND ($cur = NONE OR created_at < $cur.created_at OR
+              (created_at = $cur.created_at AND id < $cur.id))
+        ORDER BY created_at DESC, id DESC
+        LIMIT $fetch_limit;
+        SELECT count() AS total_count FROM workspace
+        WHERE ($q = NONE OR string::lowercase(company_name) CONTAINS string::lowercase($q)
+              OR string::lowercase(role_title) CONTAINS string::lowercase($q))
+        GROUP ALL;
     ";
     let mut res = db
         .query(query)
+        .bind(("cursor", cursor.as_ref().map(|cursor| cursor.id.clone())))
+        .bind((
+            "cursor_timestamp",
+            cursor.as_ref().map(|cursor| cursor.timestamp.clone()),
+        ))
+        .bind(("q", search.clone()))
+        .bind(("fetch_limit", limit.saturating_add(1) as i64))
         .await
-        .map_err(|e| AppError::Database(e.to_string()))?;
+        .map_err(|error| AppError::Database(error.to_string()))?;
+    let cursor_valid: Option<bool> = res.take(1).map_err(|error| {
+        AppError::Database(format!("Failed to resolve pipeline cursor: {error}"))
+    })?;
+    if cursor_valid != Some(true) {
+        return Err(AppError::Validation("Invalid cursor".into()));
+    }
+    let mut workspaces: Vec<serde_json::Value> = res
+        .take(2)
+        .map_err(|error| AppError::Database(error.to_string()))?;
+    let total_rows: Vec<serde_json::Value> = res
+        .take(3)
+        .map_err(|error| AppError::Database(error.to_string()))?;
+    let total_count = total_rows
+        .first()
+        .and_then(|row| row.get("total_count"))
+        .and_then(serde_json::Value::as_u64)
+        .ok_or_else(|| AppError::Database("Pipeline count query returned no total".into()))?;
+    let has_more = workspaces.len() > limit;
+    workspaces.truncate(limit);
 
-    let workspaces: Vec<serde_json::Value> = res.take(0).unwrap_or_default();
-
-    let mut pipelines = Vec::new();
-    for ws in workspaces {
-        let ws_id = ws["id"]
-            .as_str()
-            .unwrap_or_default()
-            .replace("workspace:", "")
-            .replace('`', "");
+    let next_cursor = if has_more {
+        workspaces
+            .last()
+            .and_then(|workspace| {
+                Some(PageCursor {
+                    table: "workspace".into(),
+                    scope: scope.clone(),
+                    filter_sha256: filter_sha256.clone(),
+                    timestamp: workspace.get("created_at")?.as_str()?.to_owned(),
+                    id: workspace.get("raw_id")?.as_str()?.to_owned(),
+                })
+            })
+            .map(|cursor| encode_cursor(&cursor, state.config.jwt_secret.as_bytes()))
+            .transpose()?
+    } else {
+        None
+    };
+    let execution_ids: Vec<String> = workspaces
+        .iter()
+        .filter_map(|workspace| workspace.get("raw_id")?.as_str())
+        .map(|workspace_id| format!("exec_{workspace_id}"))
+        .collect();
+    let mut executions_by_id = std::collections::HashMap::new();
+    if !execution_ids.is_empty() {
         let mut exec_res = db
-            .query("SELECT * FROM type::record('pipeline_execution', $eid);")
-            .bind(("eid", format!("exec_{ws_id}")))
+            .query(
+                "SELECT *, record::id(id) AS execution_key FROM pipeline_execution WHERE record::id(id) IN $execution_ids;",
+            )
+            .bind(("execution_ids", execution_ids))
             .await
-            .map_err(|e| AppError::Database(e.to_string()))?;
-        let exec: Option<serde_json::Value> = exec_res.take(0).unwrap_or_default();
-
-        pipelines.push(serde_json::json!({
-            "workspace_id": ws_id,
-            "company_name": ws["company_name"],
-            "role_title": ws["role_title"],
-            "status": ws["status"],
-            "current_phase": ws["current_phase"],
-            "progress_percent": ws["progress_percent"],
-            "created_at": ws["created_at"],
-            "execution": exec,
-        }));
+            .map_err(|error| AppError::Database(error.to_string()))?;
+        let executions: Vec<serde_json::Value> = exec_res.take(0).unwrap_or_default();
+        for execution in executions {
+            if let Some(id) = execution
+                .get("execution_key")
+                .and_then(serde_json::Value::as_str)
+            {
+                executions_by_id.insert(id.to_owned(), execution);
+            }
+        }
     }
 
-    Ok(Json(serde_json::json!({ "pipelines": pipelines })))
+    let pipelines = workspaces
+        .into_iter()
+        .map(|workspace| {
+            let workspace_id = workspace
+                .get("raw_id")
+                .and_then(serde_json::Value::as_str)
+                .ok_or_else(|| AppError::Database("Pipeline row is missing its ID".into()))?
+                .to_owned();
+            let string_field = |key: &str| {
+                workspace
+                    .get(key)
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_owned)
+                    .ok_or_else(|| AppError::Database(format!("Pipeline row is missing {key}")))
+            };
+            let progress_percent = workspace
+                .get("progress_percent")
+                .and_then(serde_json::Value::as_u64)
+                .ok_or_else(|| {
+                    AppError::Database("Pipeline row is missing progress_percent".into())
+                })?;
+            let execution = executions_by_id
+                .get(&format!("exec_{workspace_id}"))
+                .cloned();
+
+            Ok(AdminPipelineItemDto {
+                workspace_id,
+                company_name: string_field("company_name")?,
+                role_title: string_field("role_title")?,
+                status: string_field("status")?,
+                current_phase: string_field("current_phase")?,
+                progress_percent,
+                created_at: string_field("created_at")?,
+                execution,
+            })
+        })
+        .collect::<Result<Vec<_>, AppError>>()?;
+    Ok(Json(AdminPipelineListResponseDto {
+        pipelines,
+        next_cursor,
+        total_count,
+    }))
 }
 
+/// Returns a workspace's full record and its associated pipeline execution for administrators.
+///
+/// # Arguments
+/// * `state` - Application state providing the database client.
+/// * `auth_user` - Authenticated user; must be an admin.
+/// * `workspace_id` - Workspace id, optionally `workspace:`-prefixed.
+///
+/// # Returns
+/// JSON containing the cleaned workspace id, the workspace (or null), and the execution (or null).
+///
+/// # Errors
+/// Returns `Forbidden` for non-admins and database errors when either lookup fails.
 pub async fn get_pipeline_detail(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,
@@ -174,61 +364,325 @@ pub async fn get_pipeline_detail(
     })))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/pipelines/{workspace_id}/logs",
+    params(PageQuery),
+    responses((status = 200, body = AdminPipelineLogsResponseDto), (status = 403))
+)]
+/// Returns a workspace's pipeline logs in ascending time order with cursor pagination.
+///
+/// The cursor is bound to the admin scope and a fingerprint of the workspace id. A one-row
+/// lookahead produces the next cursor, and helper `cursor_*` fields are stripped from the output.
+///
+/// # Arguments
+/// * `state` - Application state providing the database and JWT signing secret.
+/// * `auth_user` - Authenticated user; must be an admin.
+/// * `workspace_id` - Workspace whose logs are requested.
+/// * `query` - Page size and optional cursor.
+///
+/// # Returns
+/// The log page, optional next cursor, total count, and cleaned workspace id.
+///
+/// # Errors
+/// Returns `Forbidden` for non-admins, validation errors for bad limits/cursors, and database
+/// errors for failed queries or malformed rows.
 pub async fn get_pipeline_logs(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,
     Path(workspace_id): Path<String>,
-) -> Result<Json<serde_json::Value>, AppError> {
+    Query(query): Query<PageQuery>,
+) -> Result<Json<AdminPipelineLogsResponseDto>, AppError> {
     verify_admin(&state, &auth_user.user_id.0).await?;
-    let db = &state.db.client;
     let clean_id = workspace_id.replace("workspace:", "").replace('`', "");
-
-    let query = "
-        SELECT * FROM pipeline_log
-        WHERE workspace_id = type::record('workspace', $wid) OR workspace_id = $wid
-        ORDER BY timestamp ASC
-        LIMIT 200;
-    ";
-    let mut res = db
-        .query(query)
+    let limit = query.limit()?;
+    let filter_sha256 = filter_fingerprint(&serde_json::json!({"workspace_id": clean_id}));
+    let scope = format!("admin:{}", auth_user.user_id.0);
+    let cursor = query
+        .cursor
+        .as_deref()
+        .map(|token| {
+            decode_cursor(
+                token,
+                state.config.jwt_secret.as_bytes(),
+                "pipeline_log",
+                &scope,
+                &filter_sha256,
+            )
+        })
+        .transpose()?;
+    let mut res = state
+        .db
+        .client
+        .query(
+            "LET $cur = IF !$cursor { NONE } ELSE {
+                (SELECT id, timestamp FROM ONLY type::record('pipeline_log', $cursor)
+                 WHERE workspace_id = type::record('workspace', $wid));
+             };
+             RETURN !$cursor OR ($cur != NONE AND $cur.timestamp = type::datetime($cursor_timestamp));
+             SELECT *, record::id(id) AS cursor_id, <string>timestamp AS cursor_timestamp
+             FROM pipeline_log
+             WHERE workspace_id = type::record('workspace', $wid)
+               AND ($cur = NONE OR timestamp > $cur.timestamp OR
+                   (timestamp = $cur.timestamp AND id > $cur.id))
+             ORDER BY timestamp ASC, id ASC
+             LIMIT $fetch_limit;
+             SELECT count() AS total_count FROM pipeline_log
+             WHERE workspace_id = type::record('workspace', $wid)
+             GROUP ALL;",
+        )
         .bind(("wid", clean_id.clone()))
+        .bind(("cursor", cursor.as_ref().map(|cursor| cursor.id.clone())))
+        .bind((
+            "cursor_timestamp",
+            cursor.as_ref().map(|cursor| cursor.timestamp.clone()),
+        ))
+        .bind(("fetch_limit", limit.saturating_add(1) as i64))
         .await
-        .map_err(|e| AppError::Database(e.to_string()))?;
-
-    let logs: Vec<serde_json::Value> = res.take(0).unwrap_or_default();
-
-    Ok(Json(serde_json::json!({
-        "workspace_id": clean_id,
-        "logs": logs
-    })))
+        .map_err(|error| AppError::Database(error.to_string()))?;
+    let cursor_valid: Option<bool> = res.take(1).map_err(|error| {
+        AppError::Database(format!("Failed to resolve pipeline log cursor: {error}"))
+    })?;
+    if cursor_valid != Some(true) {
+        return Err(AppError::Validation("Invalid cursor".into()));
+    }
+    let mut logs: Vec<serde_json::Value> = res
+        .take(2)
+        .map_err(|error| AppError::Database(error.to_string()))?;
+    let total_rows: Vec<serde_json::Value> = res
+        .take(3)
+        .map_err(|error| AppError::Database(error.to_string()))?;
+    let total_count = total_rows
+        .first()
+        .and_then(|row| row.get("total_count"))
+        .and_then(serde_json::Value::as_u64)
+        .ok_or_else(|| AppError::Database("Pipeline log count query returned no total".into()))?;
+    let has_more = logs.len() > limit;
+    logs.truncate(limit);
+    let next_cursor = if has_more {
+        logs.last()
+            .map(|log| {
+                let timestamp = log
+                    .get("cursor_timestamp")
+                    .and_then(serde_json::Value::as_str)
+                    .ok_or_else(|| {
+                        AppError::Database("Pipeline log is missing its timestamp".into())
+                    })?;
+                let id = log
+                    .get("cursor_id")
+                    .and_then(serde_json::Value::as_str)
+                    .ok_or_else(|| AppError::Database("Pipeline log is missing its ID".into()))?;
+                encode_cursor(
+                    &PageCursor {
+                        table: "pipeline_log".into(),
+                        scope: scope.clone(),
+                        filter_sha256: filter_sha256.clone(),
+                        timestamp: timestamp.to_owned(),
+                        id: id.to_owned(),
+                    },
+                    state.config.jwt_secret.as_bytes(),
+                )
+            })
+            .transpose()?
+    } else {
+        None
+    };
+    for log in &mut logs {
+        if let Some(fields) = log.as_object_mut() {
+            fields.remove("cursor_timestamp");
+            fields.remove("cursor_id");
+        }
+    }
+    Ok(Json(AdminPipelineLogsResponseDto {
+        workspace_id: clean_id,
+        logs,
+        next_cursor,
+        total_count,
+    }))
 }
 
+/// Streams a workspace's pipeline logs and status changes as server-sent events.
+///
+/// Resumes from the `Last-Event-ID` cursor when supplied; otherwise starts at the current tail and
+/// replays existing history up to that boundary. Each log event carries an encoded cursor as its
+/// SSE id. Status events are emitted only on change, and the stream ends when the workspace reaches
+/// `ready` or `failed`. Keep-alives are sent every five seconds.
+///
+/// # Arguments
+/// * `state` - Application state providing the database and JWT signing secret.
+/// * `auth_user` - Authenticated user; must be an admin.
+/// * `workspace_id` - Workspace whose events are streamed.
+/// * `headers` - Request headers, optionally containing `Last-Event-ID`.
+///
+/// # Returns
+/// An SSE stream of `log` and `status` events for the workspace.
+///
+/// # Errors
+/// Returns `Forbidden` for non-admins, `Validation` for an unreadable or invalid cursor, and
+/// database errors while resolving the initial boundary.
 pub async fn stream_pipeline_events(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,
     Path(workspace_id): Path<String>,
+    headers: HeaderMap,
 ) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, AppError> {
     verify_admin(&state, &auth_user.user_id.0).await?;
     let clean_id = workspace_id.replace("workspace:", "").replace('`', "");
     let db = state.db.client.clone();
-
+    let scope = format!("admin:{}", auth_user.user_id.0);
+    let filter_sha256 = filter_fingerprint(&serde_json::json!({"workspace_id": clean_id}));
+    let cursor = headers
+        .get("last-event-id")
+        .map(|header| {
+            header
+                .to_str()
+                .map_err(|_| AppError::Validation("Invalid cursor".into()))
+        })
+        .transpose()?
+        .map(|token| {
+            decode_cursor(
+                token,
+                state.config.jwt_secret.as_bytes(),
+                "pipeline_log",
+                &scope,
+                &filter_sha256,
+            )
+        })
+        .transpose()?;
+    let boundary = if cursor.is_none() {
+        let mut result = db
+            .query(
+                "SELECT id, timestamp, record::id(id) AS cursor_id, <string>timestamp AS cursor_timestamp \
+                 FROM pipeline_log WHERE workspace_id = type::record('workspace', $wid) \
+                 ORDER BY timestamp DESC, id DESC LIMIT 1;",
+            )
+            .bind(("wid", clean_id.clone()))
+            .await
+            .map_err(|error| AppError::Database(error.to_string()))?;
+        let rows: Vec<serde_json::Value> = result
+            .take(0)
+            .map_err(|error| AppError::Database(error.to_string()))?;
+        rows.first()
+            .map(|row| {
+                let timestamp = row
+                    .get("cursor_timestamp")
+                    .and_then(serde_json::Value::as_str)
+                    .ok_or_else(|| {
+                        AppError::Database("Pipeline boundary is missing its timestamp".into())
+                    })?
+                    .to_owned();
+                let id = row
+                    .get("cursor_id")
+                    .and_then(serde_json::Value::as_str)
+                    .ok_or_else(|| {
+                        AppError::Database("Pipeline boundary is missing its ID".into())
+                    })?
+                    .to_owned();
+                Ok::<_, AppError>((timestamp, id))
+            })
+            .transpose()?
+    } else {
+        None
+    };
+    let last_timestamp = cursor.as_ref().map(|cursor| cursor.timestamp.clone());
+    let last_id = cursor.as_ref().map(|cursor| cursor.id.clone());
+    let initial_history = cursor.is_none() && boundary.is_some();
+    let cursor_secret = state.config.jwt_secret.as_bytes().to_vec();
     let stream = async_stream::stream! {
-        let mut last_seen_count = 0;
-        loop {
-            let query = "
-                SELECT * FROM pipeline_log
-                WHERE workspace_id = type::record('workspace', $wid) OR workspace_id = $wid
-                ORDER BY timestamp ASC;
-            ";
-            if let Ok(mut res) = db.query(query).bind(("wid", clean_id.clone())).await {
-                let logs: Vec<serde_json::Value> = res.take(0).unwrap_or_default();
-                if logs.len() > last_seen_count {
-                    for log in &logs[last_seen_count..] {
-                        let payload = serde_json::to_string(log).unwrap_or_default();
-                        yield Ok(Event::default().event("log").data(payload));
-                    }
-                    last_seen_count = logs.len();
+        let mut last_timestamp = last_timestamp;
+        let mut last_id = last_id;
+        let mut initial_history = initial_history;
+        let mut last_status: Option<serde_json::Value> = None;
+        'events: loop {
+            let mut conditions = vec![
+                "workspace_id = type::record('workspace', $wid)".to_string(),
+            ];
+            if last_timestamp.is_some() {
+                conditions.push(
+                    "(timestamp > type::datetime($last_timestamp) OR \
+                     (timestamp = type::datetime($last_timestamp) AND \
+                      id > type::record('pipeline_log', $last_id)))"
+                        .to_string(),
+                );
+            }
+            if initial_history {
+                conditions.push(
+                    "(timestamp < type::datetime($upper_timestamp) OR \
+                     (timestamp = type::datetime($upper_timestamp) AND \
+                      id <= type::record('pipeline_log', $upper_id)))"
+                        .to_string(),
+                );
+            }
+            let query = format!(
+                "SELECT *, record::id(id) AS cursor_id, <string>timestamp AS cursor_timestamp \
+                 FROM pipeline_log WHERE {} ORDER BY timestamp ASC, id ASC LIMIT 100;",
+                conditions.join(" AND ")
+            );
+            let mut logs_query = db.query(&query).bind(("wid", clean_id.clone()));
+            if let (Some(timestamp), Some(id)) = (&last_timestamp, &last_id) {
+                logs_query = logs_query
+                    .bind(("last_timestamp", timestamp.clone()))
+                    .bind(("last_id", id.clone()));
+            }
+            if initial_history {
+                if let Some((timestamp, id)) = &boundary {
+                    logs_query = logs_query
+                        .bind(("upper_timestamp", timestamp.clone()))
+                        .bind(("upper_id", id.clone()));
                 }
+            }
+            match logs_query.await {
+                Ok(mut res) => match res.take::<Vec<serde_json::Value>>(0) {
+                    Ok(logs) => {
+                        let batch_is_full = logs.len() == 100;
+                        for mut log in logs {
+                            let Some(timestamp) = log
+                                .get("cursor_timestamp")
+                                .and_then(serde_json::Value::as_str)
+                                .map(str::to_owned)
+                            else {
+                                tracing::error!(workspace_id = %clean_id, "pipeline log is missing its cursor timestamp");
+                                break 'events;
+                            };
+                            let Some(id) = log
+                                .get("cursor_id")
+                                .and_then(serde_json::Value::as_str)
+                                .map(str::to_owned)
+                            else {
+                                tracing::error!(workspace_id = %clean_id, "pipeline log is missing its cursor ID");
+                                break 'events;
+                            };
+                            let event_cursor = PageCursor {
+                                table: "pipeline_log".into(),
+                                scope: scope.clone(),
+                                filter_sha256: filter_sha256.clone(),
+                                timestamp: timestamp.clone(),
+                                id: id.clone(),
+                            };
+                            let event_id = match encode_cursor(&event_cursor, &cursor_secret) {
+                                Ok(event_id) => event_id,
+                                Err(error) => {
+                                    tracing::error!(workspace_id = %clean_id, %error, "failed to encode pipeline event cursor");
+                                    break 'events;
+                                }
+                            };
+                            last_timestamp = Some(timestamp);
+                            last_id = Some(id);
+                            if let Some(fields) = log.as_object_mut() {
+                                fields.remove("cursor_timestamp");
+                                fields.remove("cursor_id");
+                            }
+                            let payload = serde_json::to_string(&log).unwrap_or_default();
+                            yield Ok(Event::default().event("log").id(event_id).data(payload));
+                        }
+                        if batch_is_full {
+                            continue;
+                        }
+                        initial_history = false;
+                    }
+                    Err(error) => tracing::warn!(workspace_id = %clean_id, %error, "failed to decode pipeline log batch"),
+                },
+                Err(error) => tracing::warn!(workspace_id = %clean_id, %error, "failed to query pipeline log batch"),
             }
 
             let ws_res = db
@@ -238,8 +692,11 @@ pub async fn stream_pipeline_events(
             if let Ok(mut r) = ws_res {
                 let ws: Option<serde_json::Value> = r.take(0).unwrap_or_default();
                 if let Some(w) = ws {
-                    let payload = serde_json::to_string(&w).unwrap_or_default();
-                    yield Ok(Event::default().event("status").data(payload));
+                    if last_status.as_ref() != Some(&w) {
+                        last_status = Some(w.clone());
+                        let payload = serde_json::to_string(&w).unwrap_or_default();
+                        yield Ok(Event::default().event("status").data(payload));
+                    }
                     if w["status"] == "ready" || w["status"] == "failed" {
                         break;
                     }
@@ -261,6 +718,21 @@ pub async fn stream_pipeline_events(
         (status = 403, description = "Forbidden")
     )
 )]
+/// Lists configured platform LLM providers for administrators.
+///
+/// Encrypted keys are never returned; only a `has_key` flag indicates whether one is stored. When
+/// no providers are configured, a built-in default list (OpenAI, Anthropic, Gemini, OpenRouter,
+/// Ollama) is returned with keys disabled.
+///
+/// # Arguments
+/// * `state` - Application state providing the database client.
+/// * `auth_user` - Authenticated user; must be an admin.
+///
+/// # Returns
+/// Provider descriptors safe for administrative display.
+///
+/// # Errors
+/// Returns `Forbidden` for non-admins and a database error when the provider query fails.
 pub async fn list_admin_providers(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,
@@ -337,6 +809,23 @@ pub async fn list_admin_providers(
         (status = 403, description = "Forbidden")
     )
 )]
+/// Creates or updates a platform LLM provider for administrators.
+///
+/// Fields absent from the payload inherit the existing record's values (or defaults). A supplied
+/// non-blank base URL is SSRF-validated, and a supplied non-blank API key is encrypted before
+/// storage; omitting the key preserves the existing one. The provider key is lowercased.
+///
+/// # Arguments
+/// * `state` - Application state providing the database, encryption service, and SSRF allowlist.
+/// * `auth_user` - Authenticated user; must be an admin.
+/// * `payload` - Provider key plus optional name, base URL, API key, enabled flag, and models.
+///
+/// # Returns
+/// `200 OK` after the upsert succeeds.
+///
+/// # Errors
+/// Returns `Forbidden` for non-admins, an SSRF/encryption error for unsafe inputs, and a database
+/// error when reading or writing the provider fails.
 pub async fn upsert_admin_provider(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,
@@ -452,6 +941,17 @@ pub async fn upsert_admin_provider(
         (status = 403, description = "Forbidden")
     )
 )]
+/// Returns all dynamic system configuration entries as a key/value object for administrators.
+///
+/// # Arguments
+/// * `state` - Application state providing the database client.
+/// * `auth_user` - Authenticated user; must be an admin.
+///
+/// # Returns
+/// A JSON object mapping each `system_config` key to its stored value.
+///
+/// # Errors
+/// Returns `Forbidden` for non-admins and a database error when the config query fails.
 pub async fn get_admin_settings(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,
@@ -484,6 +984,22 @@ pub async fn get_admin_settings(
         (status = 403, description = "Forbidden")
     )
 )]
+/// Upserts each key/value pair in the JSON payload into `system_config` for administrators.
+///
+/// Non-object payloads are accepted but perform no writes. Entries are written sequentially and
+/// marked non-secret with the acting admin as `updated_by`; the operation is not transactional.
+///
+/// # Arguments
+/// * `state` - Application state providing the database client.
+/// * `auth_user` - Authenticated user; must be an admin and is recorded as the updater.
+/// * `payload` - JSON object of configuration keys to new values.
+///
+/// # Returns
+/// `200 OK` after processing all entries.
+///
+/// # Errors
+/// Returns `Forbidden` for non-admins and a database error for the first failed upsert, including
+/// the offending key.
 pub async fn update_admin_settings(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,

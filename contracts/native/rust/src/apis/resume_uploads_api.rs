@@ -60,6 +60,7 @@ pub enum DownloadResumeUploadError {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum ListResumeUploadsError {
+    Status400(),
     Status401(),
     UnknownValue(serde_json::Value),
 }
@@ -200,11 +201,24 @@ pub async fn download_resume_upload(configuration: &configuration::Configuration
     }
 }
 
-pub async fn list_resume_uploads(configuration: &configuration::Configuration, ) -> Result<Vec<models::ResumeUploadItemDto>, Error<ListResumeUploadsError>> {
+pub async fn list_resume_uploads(configuration: &configuration::Configuration, limit: Option<i32>, cursor: Option<&str>, q: Option<&str>) -> Result<models::ResumeUploadPageResponseDto, Error<ListResumeUploadsError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_query_limit = limit;
+    let p_query_cursor = cursor;
+    let p_query_q = q;
 
     let uri_str = format!("{}/api/v1/resume-uploads", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
+    if let Some(ref param_value) = p_query_limit {
+        req_builder = req_builder.query(&[("limit", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_cursor {
+        req_builder = req_builder.query(&[("cursor", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_q {
+        req_builder = req_builder.query(&[("q", &param_value.to_string())]);
+    }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
@@ -227,8 +241,8 @@ pub async fn list_resume_uploads(configuration: &configuration::Configuration, )
         let content = resp.text().await?;
         match content_type {
             ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
-            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::ResumeUploadItemDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ResumeUploadItemDto&gt;`")))),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ResumeUploadPageResponseDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ResumeUploadPageResponseDto`")))),
         }
     } else {
         let content = resp.text().await?;

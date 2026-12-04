@@ -1,3 +1,4 @@
+import type { Schemas } from '@mensetsu/contracts'
 import type { WorkspaceStatus, PipelinePhase } from '~/models/common.model'
 
 export type LogLevel = 'info' | 'warn' | 'error' | 'debug'
@@ -16,16 +17,7 @@ export interface AdminPipelineExecution {
   completed_at?: string | null
 }
 
-export interface AdminPipelineItem {
-  workspace_id: string
-  company_name: string
-  role_title: string
-  status: WorkspaceStatus
-  current_phase: PipelinePhase
-  progress_percent: number
-  created_at: string
-  execution?: AdminPipelineExecution | null
-}
+export type AdminPipelineItem = Schemas['AdminPipelineItemDto']
 
 export interface AdminWorkspaceDetail {
   id: string
@@ -57,15 +49,12 @@ export interface AdminPipelineLog {
   timestamp: string
 }
 
-export interface AdminPipelineListResponse {
-  pipelines: AdminPipelineItem[]
-}
+export type AdminPipelineListResponse = Schemas['AdminPipelineListResponseDto']
 
-export interface AdminPipelineLogsResponse {
-  workspace_id: string
+export type AdminPipelineLogsDto = Schemas['AdminPipelineLogsResponseDto']
+export interface AdminPipelineLogsResponse extends Omit<AdminPipelineLogsDto, 'logs'> {
   logs: AdminPipelineLog[]
 }
-
 export interface AdminPipelinePhaseStep {
   id: string
   name: string

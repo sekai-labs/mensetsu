@@ -11,6 +11,20 @@ logger = logging.getLogger("mensetsu.orchestration.ledger")
 
 class TaskMixin:
     async def save_task(self, task: WorkflowTask) -> None:
+        """Create or update a workflow task, respecting terminal states.
+
+        The stored record id is scoped to the run. Updates are refused once a
+        task is terminal, so a late write cannot regress a finished task; a
+        create is attempted when no row exists, with a conflict retry.
+
+        Args:
+            task: Task to persist; its run_id must be a valid identifier.
+
+        Raises:
+            ValueError: If ``task.run_id`` is not a valid identifier.
+            Exception: Re-raised from the create query when the retried update
+                still matches no row.
+        """
         clean_id = task.id.replace("workflow_task:", "")
         clean_run_id = validate_id(task.run_id, "run_id")
         scoped_id = f"{clean_run_id}__{clean_id}"
@@ -22,9 +36,9 @@ class TaskMixin:
             "assigned_agent = $assigned_agent",
             "dependencies = $dependencies",
             "status = $status",
-            "attempt = $attempt",
             "required = $required",
             "added_in_revision = $added_in_revision",
+            "superseded_in_revision = $superseded_in_revision",
             "execution_ids = $execution_ids",
             "input_data = $input_data",
             "output_data = $output_data",
@@ -42,6 +56,7 @@ class TaskMixin:
             "attempt": task.attempt,
             "required": task.required,
             "added_in_revision": task.added_in_revision,
+            "superseded_in_revision": task.superseded_in_revision,
             "execution_ids": task.execution_ids,
             "input_data": task.input_data,
             "output_data": task.output_data,
@@ -81,10 +96,28 @@ class TaskMixin:
             logger.warning(f"Failed to refresh run progress for {clean_run_id}: {pe}")
 
     async def next_task_attempt(self, run_id: str, task_id: str) -> int:
+        """Return the attempt number a retried task should use.
+
+        Args:
+            run_id: Id of the workflow run owning the task.
+            task_id: Id of the task to inspect.
+
+        Returns:
+            The existing attempt count plus one, or 1 for a new task.
+        """
         existing = await self.get_task(run_id, task_id)
         return existing.attempt + 1 if existing is not None else 1
 
     async def get_task(self, run_id: str, task_id: str) -> WorkflowTask | None:
+        """Fetch a single task scoped to its run.
+
+        Args:
+            run_id: Id of the workflow run owning the task.
+            task_id: Task id, optionally prefixed with ``workflow_task:``.
+
+        Returns:
+            The task, or None when it does not exist in that run.
+        """
         clean_run_id = validate_id(run_id, "run_id")
         clean_task_id = task_id.replace("workflow_task:", "")
         scoped_id = f"{clean_run_id}__{clean_task_id}"
@@ -103,6 +136,15 @@ class TaskMixin:
         return None
 
     async def list_tasks_for_run(self, run_id: str) -> list[WorkflowTask]:
+        """Return every task belonging to a run.
+
+        Args:
+            run_id: Id of the workflow run to query.
+
+        Returns:
+            Validated tasks with run-scoped id prefixes stripped; an empty list
+            when none exist.
+        """
         clean_run_id = validate_id(run_id, "run_id")
         query = "SELECT * FROM workflow_task WHERE run_id = type::record('workflow_run', $run_id);"
         res = await self.db.execute_query(query, vars={"run_id": clean_run_id})

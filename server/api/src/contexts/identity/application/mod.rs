@@ -26,6 +26,18 @@ pub struct IdentityService {
 }
 
 impl IdentityService {
+    /// Builds the identity service from its repository, hashing, and token
+    /// collaborators. The service stores only the injected handles and performs
+    /// no I/O here.
+    ///
+    /// # Arguments
+    /// * `user_repo` - Persistence for user aggregates.
+    /// * `session_repo` - Persistence for refresh-token sessions.
+    /// * `hasher` - Password hashing/verification strategy.
+    /// * `token_service` - JWT issuance and refresh-token helper.
+    ///
+    /// # Returns
+    /// A service ready to handle registration, login, token refresh, and 2FA.
     pub fn new(
         user_repo: Arc<dyn UserRepository>,
         session_repo: Arc<dyn AuthSessionRepository>,
@@ -40,6 +52,20 @@ impl IdentityService {
         }
     }
 
+    /// Registers a new member account, hashes the password, opens a session,
+    /// and issues an access/refresh token pair.
+    ///
+    /// # Arguments
+    /// * `dto` - Validated registration payload (email, password, name).
+    /// * `user_agent` - Optional client user agent recorded on the session.
+    /// * `ip_address` - Optional client IP recorded on the session.
+    ///
+    /// # Returns
+    /// The created user plus a fresh access token and raw refresh token.
+    ///
+    /// # Errors
+    /// Returns a validation error for malformed input, a conflict when the
+    /// email is already registered, or a repository/hashing failure.
     pub async fn register(
         &self,
         dto: RegisterRequestDto,
@@ -90,6 +116,21 @@ impl IdentityService {
         })
     }
 
+    /// Authenticates an email/password pair. If the account has 2FA enabled the
+    /// response carries only a short-lived temp token; otherwise a session and
+    /// token pair are created.
+    ///
+    /// # Arguments
+    /// * `dto` - Login credentials.
+    /// * `user_agent` - Optional client user agent recorded on any new session.
+    /// * `ip_address` - Optional client IP recorded on any new session.
+    ///
+    /// # Returns
+    /// A login response containing either tokens or a 2FA challenge flag.
+    ///
+    /// # Errors
+    /// Returns unauthorized for unknown/suspended accounts or bad passwords, and
+    /// propagates token-generation and repository failures.
     pub async fn login(
         &self,
         dto: LoginRequestDto,
@@ -153,6 +194,20 @@ impl IdentityService {
         })
     }
 
+    /// Completes a 2FA login by validating the temp token and the submitted TOTP
+    /// code, then opening a new session.
+    ///
+    /// # Arguments
+    /// * `dto` - Temp token plus the current TOTP code.
+    /// * `user_agent` - Optional client user agent recorded on the session.
+    /// * `ip_address` - Optional client IP recorded on the session.
+    ///
+    /// # Returns
+    /// The authenticated user and a fresh access/refresh token pair.
+    ///
+    /// # Errors
+    /// Returns unauthorized for invalid/expired temp tokens, missing 2FA setup,
+    /// or an incorrect code, and propagates repository failures.
     pub async fn login_2fa(
         &self,
         dto: Login2faRequestDto,
@@ -210,6 +265,18 @@ impl IdentityService {
         })
     }
 
+    /// Generates a new TOTP secret, persists it on the user (disabled until
+    /// verified), and returns provisioning material for the authenticator app.
+    ///
+    /// # Arguments
+    /// * `user_id` - User initiating 2FA enrollment.
+    ///
+    /// # Returns
+    /// The base32 secret, a QR-code data URL, and the `otpauth://` URL.
+    ///
+    /// # Errors
+    /// Returns not-found when the user is absent, or an internal error if TOTP
+    /// or QR generation fails.
     pub async fn setup_totp(&self, user_id: &UserId) -> Result<TotpSetupResponseDto> {
         let mut user = self
             .user_repo
@@ -245,6 +312,19 @@ impl IdentityService {
         })
     }
 
+    /// Verifies a TOTP code against the user's stored secret and, on success,
+    /// flips the account's 2FA flag on.
+    ///
+    /// # Arguments
+    /// * `user_id` - User completing enrollment.
+    /// * `code` - Current TOTP code from the authenticator app.
+    ///
+    /// # Returns
+    /// The updated user representation with `totp_enabled` set.
+    ///
+    /// # Errors
+    /// Returns not-found when the user is absent, validation when setup was not
+    /// started, unauthorized for a wrong code, or internal errors for bad secrets.
     pub async fn verify_and_enable_totp(
         &self,
         user_id: &UserId,
@@ -281,6 +361,19 @@ impl IdentityService {
         Ok(user.into())
     }
 
+    /// Disables 2FA after confirming a current TOTP code. If 2FA is already
+    /// disabled the call is a no-op returning the user unchanged.
+    ///
+    /// # Arguments
+    /// * `user_id` - User opting out of 2FA.
+    /// * `code` - Current TOTP code proving ownership of the device.
+    ///
+    /// # Returns
+    /// The user representation after clearing the TOTP secret and flag.
+    ///
+    /// # Errors
+    /// Returns not-found for a missing user, unauthorized for a wrong code, and
+    /// internal errors for a malformed stored secret.
     pub async fn disable_totp(&self, user_id: &UserId, code: &str) -> Result<UserResponseDto> {
         let mut user = self
             .user_repo
@@ -320,6 +413,19 @@ impl IdentityService {
         Ok(user.into())
     }
 
+    /// Rotates a refresh token: the presented token must match an active
+    /// session, which is then re-keyed to a new refresh hash and expiry.
+    ///
+    /// # Arguments
+    /// * `raw_refresh_token` - Opaque refresh token previously issued to the
+    ///   client; only its hash is stored.
+    ///
+    /// # Returns
+    /// A newly minted access token and the replacement refresh token.
+    ///
+    /// # Errors
+    /// Returns unauthorized for unknown, expired, or revoked tokens and for
+    /// suspended users; propagates repository failures.
     pub async fn refresh(&self, raw_refresh_token: &str) -> Result<TokenResponseDto> {
         let token_hash = TokenService::hash_refresh_token(raw_refresh_token);
         let session = self
@@ -361,14 +467,44 @@ impl IdentityService {
         })
     }
 
+    /// Revokes a single session, invalidating its refresh token.
+    ///
+    /// # Arguments
+    /// * `session_id` - Session to mark revoked.
+    ///
+    /// # Returns
+    /// Nothing on success; the session record is flagged revoked.
+    ///
+    /// # Errors
+    /// Propagates repository failures.
     pub async fn logout(&self, session_id: &SessionId) -> Result<()> {
         self.session_repo.revoke(session_id).await
     }
 
+    /// Revokes every session belonging to a user, e.g. after a password reset.
+    ///
+    /// # Arguments
+    /// * `user_id` - Owner whose sessions are all revoked.
+    ///
+    /// # Returns
+    /// Nothing on success; matching session records are flagged revoked.
+    ///
+    /// # Errors
+    /// Propagates repository failures.
     pub async fn logout_all(&self, user_id: &UserId) -> Result<()> {
         self.session_repo.revoke_all_for_user(user_id).await
     }
 
+    /// Loads a user by id and maps it to the public response DTO.
+    ///
+    /// # Arguments
+    /// * `user_id` - Identifier of the user to fetch.
+    ///
+    /// # Returns
+    /// The user representation suitable for API responses.
+    ///
+    /// # Errors
+    /// Returns not-found when no user has that id, or a repository error.
     pub async fn get_user_by_id(&self, user_id: &UserId) -> Result<UserResponseDto> {
         let user = self
             .user_repo
@@ -379,10 +515,20 @@ impl IdentityService {
         Ok(user.into())
     }
 
+    /// Exposes the token service so callers (e.g. auth middleware) can verify
+    /// access tokens with the same keys and TTLs used at issuance.
+    ///
+    /// # Returns
+    /// A borrowed reference to the configured token service.
     pub fn token_service(&self) -> &TokenService {
         &self.token_service
     }
 
+    /// Exposes the session repository, used by higher layers that need session
+    /// lookups without going through the service methods.
+    ///
+    /// # Returns
+    /// A reference to the shared session repository handle.
     pub fn session_repo(&self) -> &Arc<dyn AuthSessionRepository> {
         &self.session_repo
     }

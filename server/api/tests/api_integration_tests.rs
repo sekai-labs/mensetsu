@@ -4,6 +4,7 @@ use axum::{
     body::Body,
     http::{Request, StatusCode},
 };
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use mensetsu_api::{
     contexts::{
         identity::{
@@ -451,6 +452,36 @@ async fn test_workspace_cross_user_isolation() {
     );
     let ws_json: serde_json::Value = serde_json::from_str(&ws_body_str).unwrap();
     let ws_id = ws_json["id"].as_str().unwrap();
+    let second_ws_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/workspaces")
+                .header("authorization", format!("Bearer {token_a}"))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::json!({
+                        "company_name": "Second Company",
+                        "role_title": "Platform Engineer",
+                        "company_urls": ["https://example.org"],
+                        "seniority": "mid",
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(second_ws_resp.status(), StatusCode::CREATED);
+    let second_ws_json: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(second_ws_resp.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    let second_ws_id = second_ws_json["id"].as_str().unwrap();
+
     let mut target_date_response = db
         .client
         .query(
@@ -482,31 +513,180 @@ async fn test_workspace_cross_user_isolation() {
                 content_markdown = '',
                 completed = false;",
         )
-        .bind(("lesson_id", owned_lesson_id))
+        .bind(("lesson_id", owned_lesson_id.clone()))
         .bind(("workspace_id", ws_id.to_string()))
         .await
         .unwrap();
-    let qualified_learning = app
+    let second_owned_lesson_id = uuid::Uuid::new_v4().to_string();
+    db.client
+        .query(
+            "CREATE type::record('learning_unit', $lesson_id) SET
+                workspace_id = type::record('workspace', $workspace_id),
+                skill = 'Rust',
+                title = 'Owned lesson two',
+                prerequisites = [],
+                estimated_minutes = 5,
+                summary = '',
+                content_markdown = '',
+                completed = false;",
+        )
+        .bind(("lesson_id", second_owned_lesson_id))
+        .bind(("workspace_id", ws_id.to_string()))
+        .await
+        .unwrap();
+    let first_page_response = app
         .clone()
         .oneshot(
             Request::builder()
-                .uri(format!("/api/v1/workspaces/workspace:{ws_id}/learning"))
+                .uri(format!(
+                    "/api/v1/workspaces/workspace:{ws_id}/learning?limit=1&q=owned"
+                ))
                 .header("authorization", format!("Bearer {token_a}"))
                 .body(Body::empty())
                 .unwrap(),
         )
         .await
         .unwrap();
-    assert_eq!(qualified_learning.status(), StatusCode::OK);
-    let qualified_lessons: Vec<serde_json::Value> = serde_json::from_slice(
-        &axum::body::to_bytes(qualified_learning.into_body(), usize::MAX)
+    assert_eq!(first_page_response.status(), StatusCode::OK);
+    let first_page: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(first_page_response.into_body(), usize::MAX)
             .await
             .unwrap(),
     )
     .unwrap();
-    assert!(qualified_lessons
-        .iter()
-        .any(|lesson| lesson["title"] == "Owned lesson"));
+    assert_eq!(first_page["total_count"], 2);
+    assert_eq!(first_page["items"].as_array().unwrap().len(), 1);
+    let first_lesson_id = first_page["items"][0]["id"].as_str().unwrap();
+    let cursor = first_page["next_cursor"].as_str().unwrap();
+
+    let second_page_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!(
+                    "/api/v1/workspaces/workspace:{ws_id}/learning?limit=1&q=owned&cursor={cursor}"
+                ))
+                .header("authorization", format!("Bearer {token_a}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(second_page_response.status(), StatusCode::OK);
+    let second_page: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(second_page_response.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(second_page["total_count"], 2);
+    assert_eq!(second_page["items"].as_array().unwrap().len(), 1);
+    assert_ne!(second_page["items"][0]["id"], first_lesson_id);
+    assert!(second_page["next_cursor"].is_null());
+    let learning_stats_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/v1/workspaces/{ws_id}/learning/stats"))
+                .header("authorization", format!("Bearer {token_a}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(learning_stats_response.status(), StatusCode::OK);
+    let learning_stats: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(learning_stats_response.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(learning_stats["total"], 2);
+    assert_eq!(learning_stats["completed"], 0);
+
+    let detail_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!(
+                    "/api/v1/workspaces/{ws_id}/learning/{first_lesson_id}"
+                ))
+                .header("authorization", format!("Bearer {token_a}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(detail_response.status(), StatusCode::OK);
+    for question in [
+        "What is async scheduling?",
+        "How does async cancellation work?",
+    ] {
+        db.client
+            .query(
+                "CREATE type::record('interview_question', $question_id) SET
+                    workspace_id = type::record('workspace', $workspace_id),
+                    category = 'technical_fundamentals',
+                    question = $question,
+                    difficulty = 'medium',
+                    skills_tested = ['Rust'],
+                    interviewer_intent = 'Assess fundamentals',
+                    answer_outline = [],
+                    strong_answer_rubric = [],
+                    common_weaknesses = [],
+                    follow_up_questions = [];",
+            )
+            .bind(("question_id", uuid::Uuid::new_v4().to_string()))
+            .bind(("workspace_id", ws_id.to_string()))
+            .bind(("question", question.to_string()))
+            .await
+            .unwrap();
+    }
+
+    let question_page_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!(
+                    "/api/v1/workspaces/{ws_id}/questions?limit=1&q=async"
+                ))
+                .header("authorization", format!("Bearer {token_a}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(question_page_response.status(), StatusCode::OK);
+    let question_page: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(question_page_response.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(question_page["total_count"], 2);
+    assert_eq!(question_page["items"].as_array().unwrap().len(), 1);
+    assert!(question_page["next_cursor"].is_string());
+    let question_stats_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/v1/workspaces/{ws_id}/questions/stats"))
+                .header("authorization", format!("Bearer {token_a}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(question_stats_response.status(), StatusCode::OK);
+    let question_stats: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(question_stats_response.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(question_stats["total"], 2);
+    assert_eq!(question_stats["by_category"]["technical_fundamentals"], 2);
+    assert_eq!(question_stats["by_difficulty"]["medium"], 2);
 
     let foreign_workspace_id = uuid::Uuid::new_v4().to_string();
     let foreign_lesson_id = uuid::Uuid::new_v4().to_string();
@@ -542,7 +722,7 @@ async fn test_workspace_cross_user_isolation() {
                 completed = false;",
         )
         .bind(("lesson_id", foreign_lesson_id.clone()))
-        .bind(("workspace_id", foreign_workspace_id))
+        .bind(("workspace_id", foreign_workspace_id.clone()))
         .await
         .unwrap();
 
@@ -620,13 +800,1104 @@ async fn test_workspace_cross_user_isolation() {
         .await
         .unwrap();
     assert_eq!(list_b_resp.status(), StatusCode::OK);
-    let list_b_json: Vec<serde_json::Value> = serde_json::from_slice(
+    let list_b_json: serde_json::Value = serde_json::from_slice(
         &axum::body::to_bytes(list_b_resp.into_body(), usize::MAX)
             .await
             .unwrap(),
     )
     .unwrap();
-    assert!(!list_b_json.iter().any(|w| w["id"] == ws_id));
+    assert_eq!(list_b_json["items"].as_array().unwrap().len(), 1);
+    assert_eq!(list_b_json["total_count"], 1);
+    assert_eq!(list_b_json["items"][0]["id"], foreign_workspace_id);
+    assert_eq!(list_b_json["next_cursor"], serde_json::Value::Null);
+    let stats_a_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/workspaces/stats")
+                .header("authorization", format!("Bearer {token_a}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(stats_a_resp.status(), StatusCode::OK);
+    let stats_a: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(stats_a_resp.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(stats_a["total"], 2);
+    let stats_b_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/workspaces/stats")
+                .header("authorization", format!("Bearer {token_b}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(stats_b_resp.status(), StatusCode::OK);
+    let stats_b: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(stats_b_resp.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(stats_b["total"], 1);
+    assert_eq!(stats_b["by_status"]["ready"], 1);
+    let filtered_workspaces = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/workspaces?status=ready")
+                .header("authorization", format!("Bearer {token_b}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(filtered_workspaces.status(), StatusCode::OK);
+    let filtered_json: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(filtered_workspaces.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(filtered_json["total_count"], 1);
+    assert_eq!(filtered_json["items"].as_array().unwrap().len(), 1);
+    let missing_dossier = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/v1/workspaces/{ws_id}/company"))
+                .header("authorization", format!("Bearer {token_a}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(missing_dossier.status(), StatusCode::NOT_FOUND);
+    db.client
+        .query(
+            "CREATE type::record('company_research', $research_id) SET
+                workspace_id = type::record('workspace', $workspace_id),
+                company_name = 'Anthropic AI',
+                dossier = $dossier;",
+        )
+        .bind(("research_id", format!("res_{ws_id}")))
+        .bind(("workspace_id", ws_id.to_string()))
+        .bind((
+            "dossier",
+            serde_json::json!({
+                "overview": "Stored overview",
+                "sources": [{"url": "https://legacy.example.com"}],
+                "claims": [{"statement": "legacy embedded claim"}],
+                "technology_stack": [{"name": "Rust", "verified": true}],
+                "architecture_topology": {"nodes": []}
+            }),
+        ))
+        .await
+        .unwrap();
+    let company_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/v1/workspaces/{ws_id}/company"))
+                .header("authorization", format!("Bearer {token_a}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(company_response.status(), StatusCode::OK);
+    let company: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(company_response.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(company["overview"], "Stored overview");
+    assert!(company["sources"].is_null());
+    assert!(company["claims"].is_null());
+    assert!(company["technology_stack"].is_null());
+    assert!(company["architecture_topology"].is_null());
+
+    let graph_skill_ids = [
+        uuid::Uuid::new_v4().to_string(),
+        uuid::Uuid::new_v4().to_string(),
+        uuid::Uuid::new_v4().to_string(),
+    ];
+    let graph_skill_slugs = [
+        format!("graph-skill-a-{ws_id}"),
+        format!("graph-skill-b-{ws_id}"),
+        format!("graph-skill-c-{ws_id}"),
+    ];
+    for index in 0..graph_skill_ids.len() {
+        db.client
+            .query(
+                "CREATE type::record('skill', $skill_id) SET
+                    workspace_id = type::record('workspace', $workspace_id),
+                    name = $name,
+                    slug = $slug,
+                    category = 'systems',
+                    candidate_status = 'verified',
+                    importance = 'mandatory';",
+            )
+            .bind(("skill_id", graph_skill_ids[index].clone()))
+            .bind(("workspace_id", ws_id.to_string()))
+            .bind(("name", format!("Graph skill {index}")))
+            .bind(("slug", graph_skill_slugs[index].clone()))
+            .await
+            .unwrap();
+    }
+    let graph_edge_ids = [
+        uuid::Uuid::new_v4().to_string(),
+        uuid::Uuid::new_v4().to_string(),
+    ];
+    for index in 0..graph_edge_ids.len() {
+        db.client
+            .query(
+                "CREATE type::record('skill_relation', $edge_id) SET
+                    workspace_id = type::record('workspace', $workspace_id),
+                    source = $source,
+                    target = $target,
+                    relation = 'prerequisite';",
+            )
+            .bind(("edge_id", graph_edge_ids[index].clone()))
+            .bind(("workspace_id", ws_id.to_string()))
+            .bind(("source", graph_skill_slugs[index].clone()))
+            .bind(("target", graph_skill_slugs[index + 1].clone()))
+            .await
+            .unwrap();
+    }
+    let graph_first_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/v1/workspaces/{ws_id}/knowledge?limit=1"))
+                .header("authorization", format!("Bearer {token_a}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(graph_first_response.status(), StatusCode::OK);
+    let graph_first: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(graph_first_response.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(graph_first["nodes"].as_array().unwrap().len(), 1);
+    assert_eq!(graph_first["edges"].as_array().unwrap().len(), 1);
+    assert_eq!(graph_first["nodes_done"], false);
+    assert_eq!(graph_first["edges_done"], false);
+    assert!(graph_first["nodes"][0]["label"].is_null());
+    assert!(graph_first["nodes"][0]["is_matched"].is_null());
+    assert!(graph_first["edges"][0]["relationship"].is_null());
+    let graph_node_cursor = graph_first["next_nodes_cursor"].as_str().unwrap();
+    let graph_edge_cursor = graph_first["next_edges_cursor"].as_str().unwrap();
+
+    let graph_second_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!(
+                    "/api/v1/workspaces/{ws_id}/knowledge?limit=1&nodes_cursor={graph_node_cursor}&edges_cursor={graph_edge_cursor}"
+                ))
+                .header("authorization", format!("Bearer {token_a}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(graph_second_response.status(), StatusCode::OK);
+    let graph_second: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(graph_second_response.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(graph_second["nodes"].as_array().unwrap().len(), 1);
+    assert_eq!(graph_second["edges"].as_array().unwrap().len(), 1);
+    assert_eq!(graph_second["nodes_done"], false);
+    assert_eq!(graph_second["edges_done"], true);
+    assert_ne!(
+        graph_first["nodes"][0]["id"],
+        graph_second["nodes"][0]["id"]
+    );
+    assert_ne!(graph_first["edges"][0], graph_second["edges"][0]);
+    let graph_final_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!(
+                    "/api/v1/workspaces/{ws_id}/knowledge?limit=1&nodes_cursor={}&edges_done=true",
+                    graph_second["next_nodes_cursor"].as_str().unwrap()
+                ))
+                .header("authorization", format!("Bearer {token_a}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(graph_final_response.status(), StatusCode::OK);
+    let graph_final: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(graph_final_response.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(graph_final["nodes"].as_array().unwrap().len(), 1);
+    assert_eq!(graph_final["edges"].as_array().unwrap().len(), 0);
+    assert_eq!(graph_final["nodes_done"], true);
+    assert_eq!(graph_final["edges_done"], true);
+    assert_ne!(
+        graph_second["nodes"][0]["id"],
+        graph_final["nodes"][0]["id"]
+    );
+    let graph_forbidden = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/v1/workspaces/{ws_id}/knowledge?limit=1"))
+                .header("authorization", format!("Bearer {token_b}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(graph_forbidden.status(), StatusCode::FORBIDDEN);
+    let source_ids = [
+        uuid::Uuid::new_v4().to_string(),
+        uuid::Uuid::new_v4().to_string(),
+    ];
+    for (index, source_id) in source_ids.iter().enumerate() {
+        db.client
+            .query(
+                "CREATE type::record('source', $source_id) SET
+                    workspace_id = type::record('workspace', $workspace_id),
+                    url = $url,
+                    title = $title,
+                    domain = 'example.com',
+                    snippet = 'target research evidence',
+                    source_type = 'web',
+                    confidence = 0.9,
+                    retrieved_at = <datetime>'2024-01-01T00:00:00Z';",
+            )
+            .bind(("source_id", source_id.clone()))
+            .bind(("workspace_id", ws_id.to_string()))
+            .bind(("url", format!("https://example.com/target-{index}")))
+            .bind(("title", format!("Target source {index}")))
+            .await
+            .unwrap();
+    }
+    let source_first_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!(
+                    "/api/v1/workspaces/{ws_id}/sources?limit=1&q=target"
+                ))
+                .header("authorization", format!("Bearer {token_a}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(source_first_resp.status(), StatusCode::OK);
+    let source_first: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(source_first_resp.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(source_first["items"].as_array().unwrap().len(), 1);
+    assert_eq!(source_first["total_count"], 2);
+    assert!(source_first["items"][0]["source_url"]
+        .as_str()
+        .unwrap()
+        .starts_with("https://example.com/target-"));
+    assert!(source_first["items"][0]["url"].is_null());
+    let source_cursor = source_first["next_cursor"].as_str().unwrap();
+    let source_second_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!(
+                    "/api/v1/workspaces/{ws_id}/sources?limit=1&q=target&cursor={source_cursor}"
+                ))
+                .header("authorization", format!("Bearer {token_a}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(source_second_resp.status(), StatusCode::OK);
+    let source_second: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(source_second_resp.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(source_second["items"].as_array().unwrap().len(), 1);
+    assert_eq!(source_second["total_count"], 2);
+    assert_eq!(source_second["next_cursor"], serde_json::Value::Null);
+    assert_ne!(
+        source_first["items"][0]["id"],
+        source_second["items"][0]["id"]
+    );
+    let source_id = source_first["items"][0]["id"].as_str().unwrap();
+    let source_detail = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/v1/workspaces/{ws_id}/sources/{source_id}"))
+                .header("authorization", format!("Bearer {token_a}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(source_detail.status(), StatusCode::OK);
+    let source_detail: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(source_detail.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        source_detail["source_url"],
+        source_first["items"][0]["source_url"]
+    );
+    let source_detail_forbidden = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/v1/workspaces/{ws_id}/sources/{source_id}"))
+                .header("authorization", format!("Bearer {token_b}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(source_detail_forbidden.status(), StatusCode::FORBIDDEN);
+
+    let claim_ids = [
+        uuid::Uuid::new_v4().to_string(),
+        uuid::Uuid::new_v4().to_string(),
+    ];
+    for (index, claim_id) in claim_ids.iter().enumerate() {
+        db.client
+            .query(
+                "CREATE type::record('claim', $claim_id) SET
+                    workspace_id = type::record('workspace', $workspace_id),
+                    statement = $statement,
+                    claim_type = 'company',
+                    confidence = 0.9,
+                    source_id = type::record('source', $source_id),
+                    created_at = <datetime>'2024-01-01T00:00:00Z';",
+            )
+            .bind(("claim_id", claim_id.clone()))
+            .bind(("workspace_id", ws_id.to_string()))
+            .bind(("source_id", source_ids[index].clone()))
+            .bind(("statement", format!("Target claim {index}")))
+            .await
+            .unwrap();
+    }
+    let claim_first_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!(
+                    "/api/v1/workspaces/{ws_id}/claims?limit=1&q=target"
+                ))
+                .header("authorization", format!("Bearer {token_a}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(claim_first_resp.status(), StatusCode::OK);
+    let claim_first: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(claim_first_resp.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(claim_first["items"].as_array().unwrap().len(), 1);
+    assert_eq!(claim_first["total_count"], 2);
+    assert_eq!(claim_first["items"][0]["claim_type"], "company");
+    assert!(claim_first["items"][0]["source_id"].is_string());
+    let claim_cursor = claim_first["next_cursor"].as_str().unwrap();
+    let claim_second_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!(
+                    "/api/v1/workspaces/{ws_id}/claims?limit=1&q=target&cursor={claim_cursor}"
+                ))
+                .header("authorization", format!("Bearer {token_a}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(claim_second_resp.status(), StatusCode::OK);
+    let claim_second: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(claim_second_resp.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(claim_second["items"].as_array().unwrap().len(), 1);
+    assert_eq!(claim_second["total_count"], 2);
+    assert_eq!(claim_second["next_cursor"], serde_json::Value::Null);
+    assert_ne!(
+        claim_first["items"][0]["id"],
+        claim_second["items"][0]["id"]
+    );
+
+    let source_forbidden = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/v1/workspaces/{ws_id}/sources"))
+                .header("authorization", format!("Bearer {token_b}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(source_forbidden.status(), StatusCode::FORBIDDEN);
+    let claim_forbidden = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/v1/workspaces/{ws_id}/claims"))
+                .header("authorization", format!("Bearer {token_b}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(claim_forbidden.status(), StatusCode::FORBIDDEN);
+    let first_page_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/workspaces?limit=1")
+                .header("authorization", format!("Bearer {token_a}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(first_page_resp.status(), StatusCode::OK);
+    let first_page: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(first_page_resp.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    let cursor = first_page["next_cursor"]
+        .as_str()
+        .expect("second page cursor");
+    let jwt_claims: serde_json::Value = serde_json::from_slice(
+        &URL_SAFE_NO_PAD
+            .decode(token_a.split('.').nth(1).expect("JWT payload"))
+            .unwrap(),
+    )
+    .unwrap();
+    let cursor_scope = format!("user:{}", jwt_claims["sub"].as_str().unwrap());
+    let filter_sha256 = mensetsu_api::interfaces::http::pagination::filter_fingerprint(
+        &serde_json::json!({"q": None::<String>, "status": None::<String>}),
+    );
+    let decoded = mensetsu_api::interfaces::http::pagination::decode_cursor(
+        cursor,
+        b"integration_test_jwt_secret_distinct_from_default",
+        "workspace",
+        &cursor_scope,
+        &filter_sha256,
+    );
+    assert!(decoded.is_ok(), "cursor decode: {decoded:?}");
+    assert_eq!(first_page["items"].as_array().unwrap().len(), 1);
+    assert_eq!(first_page["total_count"], 2);
+
+    let second_page_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/v1/workspaces?limit=1&cursor={cursor}"))
+                .header("authorization", format!("Bearer {token_a}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let second_page_status = second_page_resp.status();
+    let second_page_bytes = axum::body::to_bytes(second_page_resp.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert_eq!(
+        second_page_status,
+        StatusCode::OK,
+        "response: {}",
+        String::from_utf8_lossy(&second_page_bytes)
+    );
+    let second_page: serde_json::Value = serde_json::from_slice(&second_page_bytes).unwrap();
+    assert_eq!(second_page["items"].as_array().unwrap().len(), 1);
+    assert_eq!(second_page["total_count"], 2);
+    assert_eq!(second_page["next_cursor"], serde_json::Value::Null);
+    let first_page_id = first_page["items"][0]["id"].as_str().unwrap();
+    let second_page_id = second_page["items"][0]["id"].as_str().unwrap();
+    assert_eq!(
+        [first_page_id, second_page_id]
+            .into_iter()
+            .collect::<std::collections::HashSet<_>>(),
+        [ws_id, second_ws_id]
+            .into_iter()
+            .collect::<std::collections::HashSet<_>>()
+    );
+
+    let foreign_cursor_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/v1/workspaces?cursor={ws_id}"))
+                .header("authorization", format!("Bearer {token_b}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(foreign_cursor_resp.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn test_resume_upload_pages_keep_owner_filter_and_total_count() {
+    let (app, _, db) = setup_test_app().await;
+    let email = format!("resume_page_{}@example.com", uuid::Uuid::new_v4());
+    let registration = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/register")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::json!({
+                        "email": email,
+                        "password": "Password123!",
+                        "name": "Resume Page User"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(registration.status(), StatusCode::CREATED);
+    let registration: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(registration.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    let token = registration["access_token"].as_str().unwrap();
+    let user_id = registration["user"]["id"]
+        .as_str()
+        .unwrap()
+        .strip_prefix("user:")
+        .unwrap_or(registration["user"]["id"].as_str().unwrap())
+        .trim_matches('`')
+        .to_owned();
+
+    for (filename, created_at) in [
+        ("first-resume.pdf", "2026-01-01T00:00:00Z"),
+        ("second-resume.pdf", "2026-01-02T00:00:00Z"),
+    ] {
+        let upload_id = uuid::Uuid::new_v4().to_string();
+        db.client
+            .query(
+                "CREATE type::record('resume_upload', $id) SET \
+                 user_id = type::record('user', $user_id), object_key = $object_key, \
+                 staging_key = NONE, filename = $filename, size_bytes = 1024, \
+                 content_type = 'application/pdf', status = 'completed', \
+                 created_at = type::datetime($created_at), updated_at = time::now();",
+            )
+            .bind(("id", upload_id.clone()))
+            .bind(("user_id", user_id.clone()))
+            .bind(("object_key", format!("resumes/{upload_id}.pdf")))
+            .bind(("filename", filename))
+            .bind(("created_at", created_at))
+            .await
+            .unwrap()
+            .check()
+            .unwrap();
+    }
+
+    let first_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/resume-uploads?limit=1")
+                .header("authorization", format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let first_status = first_response.status();
+    let first_body = axum::body::to_bytes(first_response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert_eq!(
+        first_status,
+        StatusCode::OK,
+        "response body: {}",
+        String::from_utf8_lossy(&first_body)
+    );
+    let first_page: serde_json::Value = serde_json::from_slice(&first_body).unwrap();
+    assert_eq!(first_page["total_count"], 2);
+    assert_eq!(first_page["items"][0]["filename"], "second-resume.pdf");
+    let cursor = first_page["next_cursor"].as_str().unwrap();
+
+    let second_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/v1/resume-uploads?limit=1&cursor={cursor}"))
+                .header("authorization", format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(second_response.status(), StatusCode::OK);
+    let second_page: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(second_response.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(second_page["total_count"], 2);
+    assert_eq!(second_page["items"][0]["filename"], "first-resume.pdf");
+    assert!(second_page["next_cursor"].is_null());
+
+    let filtered_response = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/resume-uploads?limit=1&q=first")
+                .header("authorization", format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(filtered_response.status(), StatusCode::OK);
+    let filtered_page: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(filtered_response.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(filtered_page["total_count"], 1);
+    assert_eq!(filtered_page["items"][0]["filename"], "first-resume.pdf");
+}
+
+#[tokio::test]
+async fn test_application_pages_keep_filter_and_total_count() {
+    let (app, _, db) = setup_test_app().await;
+    let user =
+        setup_application_user_and_resume(&app, &db, "Application Paginator", "app_page").await;
+
+    let mut canonical_urls = Vec::new();
+    for (company, created_at) in [
+        ("Application First", "2026-01-01T00:00:00Z"),
+        ("Application Second", "2026-01-02T00:00:00Z"),
+    ] {
+        let id = uuid::Uuid::new_v4().to_string();
+        let url = format!("https://linkedin.com/jobs/view/{id}");
+        canonical_urls.push(url.clone());
+        db.client
+            .query(
+                "CREATE type::record('job_application', $id) SET \
+                 user_id = type::record('user', $user_id), \
+                 resume_upload_id = type::record('resume_upload', $upload_id), \
+                 site = 'linkedin', canonical_url = $url, source_url = $url, \
+                 company_name = $company, role_title = 'Platform Engineer', \
+                 job_description = 'Build platform services.', \
+                 source_title = 'Platform Engineer', retrieved_at = time::now(), \
+                 revision = 'page-revision', status = 'prepared', \
+                 application_method = 'web', \
+                 prepared_fields = { first_name: 'Page', last_name: 'Candidate', email: 'page@example.com' }, \
+                 created_at = type::datetime($created_at), updated_at = time::now();",
+            )
+            .bind(("id", id))
+            .bind(("user_id", user.user_id.clone()))
+            .bind(("upload_id", user.upload_id.clone()))
+            .bind(("url", url))
+            .bind(("company", company))
+            .bind(("created_at", created_at))
+            .await
+            .unwrap()
+            .check()
+            .unwrap();
+    }
+
+    let first_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/applications?limit=1")
+                .header("authorization", format!("Bearer {}", user.token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let first_status = first_response.status();
+    let first_body = axum::body::to_bytes(first_response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert_eq!(
+        first_status,
+        StatusCode::OK,
+        "response body: {}",
+        String::from_utf8_lossy(&first_body)
+    );
+    let first_page: serde_json::Value = serde_json::from_slice(&first_body).unwrap();
+    assert_eq!(first_page["total_count"], 2);
+    assert_eq!(first_page["items"][0]["company_name"], "Application Second");
+    let cursor = first_page["next_cursor"].as_str().unwrap();
+
+    let second_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/v1/applications?limit=1&cursor={cursor}"))
+                .header("authorization", format!("Bearer {}", user.token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(second_response.status(), StatusCode::OK);
+    let second_page: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(second_response.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(second_page["total_count"], 2);
+    assert_eq!(second_page["items"][0]["company_name"], "Application First");
+    assert!(second_page["next_cursor"].is_null());
+
+    let filtered_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/applications?limit=1&q=first")
+                .header("authorization", format!("Bearer {}", user.token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(filtered_response.status(), StatusCode::OK);
+    let filtered_page: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(filtered_response.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(filtered_page["total_count"], 1);
+    assert_eq!(
+        filtered_page["items"][0]["company_name"],
+        "Application First"
+    );
+    let exact_response = app
+        .oneshot(
+            Request::builder()
+                .uri(format!(
+                    "/api/v1/applications?canonical_url={}",
+                    canonical_urls[0]
+                ))
+                .header("authorization", format!("Bearer {}", user.token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(exact_response.status(), StatusCode::OK);
+    let exact_page: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(exact_response.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(exact_page["total_count"], 1);
+    assert_eq!(exact_page["items"][0]["canonical_url"], canonical_urls[0]);
+}
+
+#[tokio::test]
+async fn test_admin_pipeline_event_stream_delivers_bounded_log_batches() {
+    let (app, _, db) = setup_test_app().await;
+    let email = format!("pipeline_stream_{}@example.com", uuid::Uuid::new_v4());
+    let register = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/register")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::json!({
+                        "email": email,
+                        "password": "Password123!",
+                        "name": "Pipeline Admin"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(register.status(), StatusCode::CREATED);
+    let body = axum::body::to_bytes(register.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let auth: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    let admin_token = auth["access_token"].as_str().unwrap().to_string();
+    let admin_user_id = auth["user"]["id"]
+        .as_str()
+        .unwrap()
+        .replace("user:", "")
+        .replace('`', "");
+    db.client
+        .query("UPDATE type::record('user', $uid) SET role = 'admin';")
+        .bind(("uid", admin_user_id.clone()))
+        .await
+        .unwrap()
+        .check()
+        .unwrap();
+    let workspace_id = uuid::Uuid::new_v4().to_string();
+    db.client
+        .query(
+            "CREATE type::record('workspace', $wid) SET \
+             user_id = type::record('user', $uid), company_name = 'Stream Co', \
+             role_title = 'Engineer', status = 'ready', current_phase = 'ready', \
+             progress_percent = 100, workflow_mode = 'static', \
+             created_at = type::datetime('2026-01-01T00:00:00Z');",
+        )
+        .bind(("wid", workspace_id.clone()))
+        .bind(("uid", admin_user_id.clone()))
+        .await
+        .unwrap()
+        .check()
+        .unwrap();
+    let second_workspace_id = uuid::Uuid::new_v4().to_string();
+    db.client
+        .query(
+            "CREATE type::record('workspace', $wid) SET \
+             user_id = type::record('user', $uid), company_name = 'Stream Co Two', \
+             role_title = 'Engineer', status = 'ready', current_phase = 'ready', \
+             progress_percent = 100, workflow_mode = 'static', \
+             created_at = type::datetime('2026-01-02T00:00:00Z');",
+        )
+        .bind(("wid", second_workspace_id))
+        .bind(("uid", admin_user_id.clone()))
+        .await
+        .unwrap()
+        .check()
+        .unwrap();
+
+    let first_page = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/admin/pipelines?limit=1")
+                .header("authorization", format!("Bearer {}", admin_token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(first_page.status(), StatusCode::OK);
+    let first_page_body = axum::body::to_bytes(first_page.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let first_page_json: serde_json::Value = serde_json::from_slice(&first_page_body).unwrap();
+    assert_eq!(first_page_json["pipelines"].as_array().unwrap().len(), 1);
+    assert_eq!(first_page_json["total_count"], 2);
+    let cursor = first_page_json["next_cursor"].as_str().unwrap();
+    let second_page = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/v1/admin/pipelines?limit=1&cursor={cursor}"))
+                .header("authorization", format!("Bearer {}", admin_token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(second_page.status(), StatusCode::OK);
+    let second_page_body = axum::body::to_bytes(second_page.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let second_page_json: serde_json::Value = serde_json::from_slice(&second_page_body).unwrap();
+    assert_eq!(second_page_json["pipelines"].as_array().unwrap().len(), 1);
+    assert!(second_page_json["next_cursor"].is_null());
+
+    for index in 0..101 {
+        db.client
+            .query(
+                "CREATE type::record('pipeline_log', $log_id) SET \
+                 workspace_id = type::record('workspace', $wid), execution_id = 'exec_stream', \
+                 step = 'research', level = 'info', message = $message, \
+                 timestamp = type::datetime('2026-01-01T00:00:00Z');",
+            )
+            .bind(("log_id", uuid::Uuid::new_v4().to_string()))
+            .bind(("wid", workspace_id.clone()))
+            .bind(("message", format!("log-{index:03}")))
+            .await
+            .unwrap()
+            .check()
+            .unwrap();
+    }
+    let first_logs_page = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!(
+                    "/api/v1/admin/pipelines/{workspace_id}/logs?limit=100"
+                ))
+                .header("authorization", format!("Bearer {}", admin_token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(first_logs_page.status(), StatusCode::OK);
+    let first_logs_body = axum::body::to_bytes(first_logs_page.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let first_logs_json: serde_json::Value = serde_json::from_slice(&first_logs_body).unwrap();
+    assert_eq!(first_logs_json["logs"].as_array().unwrap().len(), 100);
+    assert_eq!(first_logs_json["total_count"], 101);
+    let logs_cursor = first_logs_json["next_cursor"].as_str().unwrap();
+    let second_logs_page = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!(
+                    "/api/v1/admin/pipelines/{workspace_id}/logs?limit=100&cursor={logs_cursor}"
+                ))
+                .header("authorization", format!("Bearer {}", admin_token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(second_logs_page.status(), StatusCode::OK);
+    let second_logs_body = axum::body::to_bytes(second_logs_page.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let second_logs_json: serde_json::Value = serde_json::from_slice(&second_logs_body).unwrap();
+    assert_eq!(second_logs_json["logs"].as_array().unwrap().len(), 1);
+    assert!(second_logs_json["next_cursor"].is_null());
+
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/v1/admin/pipelines/{workspace_id}/events"))
+                .header("authorization", format!("Bearer {}", admin_token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    if response.status() != StatusCode::OK {
+        let status = response.status();
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        panic!(
+            "pipeline event stream returned {status}: {}",
+            String::from_utf8_lossy(&body)
+        );
+    }
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let stream = String::from_utf8(body.to_vec()).unwrap();
+    let logs = stream
+        .lines()
+        .filter_map(|line| line.strip_prefix("data: "))
+        .filter_map(|data| serde_json::from_str::<serde_json::Value>(data).ok())
+        .filter(|event| event.get("message").is_some())
+        .collect::<Vec<_>>();
+    assert_eq!(logs.len(), 101);
+    assert!(logs
+        .iter()
+        .all(|log| { log.get("cursor_id").is_none() && log.get("cursor_timestamp").is_none() }));
+    let messages = logs
+        .iter()
+        .filter_map(|log| log["message"].as_str())
+        .collect::<std::collections::HashSet<_>>();
+    assert_eq!(messages.len(), 101);
+    let last_event_id = stream
+        .lines()
+        .filter_map(|line| line.strip_prefix("id: "))
+        .last()
+        .unwrap()
+        .to_owned();
+
+    let resumed_event_id = uuid::Uuid::new_v4().to_string();
+    db.client
+        .query(
+            "CREATE type::record('pipeline_log', $log_id) SET \
+             workspace_id = type::record('workspace', $wid), execution_id = 'exec_stream', \
+             step = 'research', level = 'info', message = 'after reconnect', \
+             timestamp = type::datetime('2026-01-03T00:00:00Z');",
+        )
+        .bind(("log_id", resumed_event_id))
+        .bind(("wid", workspace_id.clone()))
+        .await
+        .unwrap()
+        .check()
+        .unwrap();
+    let resumed = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/v1/admin/pipelines/{workspace_id}/events"))
+                .header("authorization", format!("Bearer {}", admin_token))
+                .header("last-event-id", last_event_id)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let resumed_body = axum::body::to_bytes(resumed.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let resumed_stream = String::from_utf8(resumed_body.to_vec()).unwrap();
+    let resumed_logs = resumed_stream
+        .lines()
+        .filter_map(|line| line.strip_prefix("data: "))
+        .filter_map(|data| serde_json::from_str::<serde_json::Value>(data).ok())
+        .filter(|event| event.get("message").is_some())
+        .collect::<Vec<_>>();
+    assert_eq!(resumed_logs.len(), 1);
+    assert_eq!(resumed_logs[0]["message"], "after reconnect");
 }
 
 #[tokio::test]
@@ -3628,9 +4899,11 @@ async fn test_saved_job_keyset_pages_include_linked_application_lifecycle() {
     )
     .await;
     assert_eq!(first_status, StatusCode::OK);
+    assert_eq!(first_body["total_count"], 3);
     let first_items = first_body["items"].as_array().unwrap();
     assert_eq!(first_items.len(), 2);
     let cursor = first_body["next_cursor"].as_str().unwrap();
+    assert_ne!(cursor, first_items[1]["id"].as_str().unwrap());
 
     let (second_status, second_body) = send_app_request(
         &app,
@@ -3642,6 +4915,7 @@ async fn test_saved_job_keyset_pages_include_linked_application_lifecycle() {
     )
     .await;
     assert_eq!(second_status, StatusCode::OK);
+    assert_eq!(second_body["total_count"], 3);
     let second_items = second_body["items"].as_array().unwrap();
     assert_eq!(second_items.len(), 1);
     assert!(second_body["next_cursor"].is_null());
@@ -3654,7 +4928,7 @@ async fn test_saved_job_keyset_pages_include_linked_application_lifecycle() {
         .collect();
     page_ids.sort();
     page_ids.dedup();
-    let mut expected_ids = vec![linked_job_id.clone(), second_job_id, third_job_id];
+    let mut expected_ids = vec![linked_job_id.clone(), second_job_id.clone(), third_job_id];
     expected_ids.sort();
     assert_eq!(
         page_ids, expected_ids,
@@ -3670,6 +4944,29 @@ async fn test_saved_job_keyset_pages_include_linked_application_lifecycle() {
         .unwrap();
     assert_eq!(linked_job["application_status"], "submitted");
     assert_eq!(linked_job["workspace_status"], "pending");
+    let (filtered_status, filtered_body) = send_app_request(
+        &app,
+        Request::builder()
+            .uri("/api/v1/saved-jobs?limit=1&q=7102")
+            .header("authorization", format!("Bearer {}", user.token))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(filtered_status, StatusCode::OK, "{filtered_body}");
+    assert_eq!(filtered_body["total_count"], 1);
+    assert_eq!(filtered_body["items"][0]["id"], second_job_id);
+
+    let (cross_user_status, _) = send_app_request(
+        &app,
+        Request::builder()
+            .uri(format!("/api/v1/saved-jobs?cursor={cursor}"))
+            .header("authorization", format!("Bearer {}", foreign_user.token))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(cross_user_status, StatusCode::BAD_REQUEST);
 
     let (invalid_cursor_status, _) = send_app_request(
         &app,

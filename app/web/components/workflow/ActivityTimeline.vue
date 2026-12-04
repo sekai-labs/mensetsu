@@ -27,6 +27,10 @@ const selectedTypeFilter = ref<string>('all')
 const selectedAgentFilter = ref<string>('all')
 const searchQuery = ref<string>('')
 
+/**
+ * Sorted, unique event types present in the timeline, used to populate the type
+ * filter.
+ */
 const availableTypes = computed(() => {
   const set = new Set<string>()
   for (const ev of props.events) {
@@ -35,6 +39,10 @@ const availableTypes = computed(() => {
   return Array.from(set).sort()
 })
 
+/**
+ * Sorted, unique agent identifiers found in event payloads (`assigned_agent`,
+ * falling back to `agent_id`), used to populate the agent filter.
+ */
 const availableAgents = computed(() => {
   const set = new Set<string>()
   for (const ev of props.events) {
@@ -48,6 +56,11 @@ const availableAgents = computed(() => {
   return Array.from(set).sort()
 })
 
+/**
+ * Events matching the selected type and agent filters and the free-text search
+ * across type, task ID, execution ID, and serialized payload. Preserves input
+ * order.
+ */
 const filteredEvents = computed(() => {
   return props.events.filter((ev) => {
     if (selectedTypeFilter.value !== 'all' && ev.type !== selectedTypeFilter.value) {
@@ -75,6 +88,12 @@ const filteredEvents = computed(() => {
   })
 })
 
+/**
+ * Choose the icon component for an event based on its type prefix.
+ *
+ * @param type Event type such as `workflow.started` or `tool.completed`.
+ * @returns The matching Lucide icon component, defaulting to a clock.
+ */
 const getEventIcon = (type: string) => {
   if (type.startsWith('workflow.')) return Play
   if (type.startsWith('task.')) return CheckCircle2
@@ -85,13 +104,34 @@ const getEventIcon = (type: string) => {
   return Clock
 }
 
-const getEventColorClass = (type: string) => {
-  if (type.includes('failed')) return 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800'
-  if (type.includes('completed')) return 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800'
-  if (type.includes('retrying') || type.includes('blocked')) return 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800'
-  return 'text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-800'
+/**
+ * Tone class reflecting the outcome encoded in an event type.
+ *
+ * @param type Event type string; `failed`, `completed`, and
+ *   `retrying`/`blocked` substrings map to rust, teal, and amber tones.
+ * @returns The CSS tone class, defaulting to ink.
+ */
+const getEventTone = (type: string) => {
+  if (type.includes('failed')) return 'np-tone-rust'
+  if (type.includes('completed')) return 'np-tone-teal'
+  if (type.includes('retrying') || type.includes('blocked')) return 'np-tone-amber'
+  return 'np-tone-ink'
 }
 
+/**
+ * Whether an event can navigate to a task or execution detail.
+ *
+ * @param ev Event to inspect.
+ * @returns `true` when the event carries a task or execution ID.
+ */
+const hasSelectableTarget = (ev: WorkflowEvent): boolean => Boolean(ev.task_id || ev.execution_id)
+
+/**
+ * Emit a task or execution selection for a clicked event, preferring the task
+ * when both IDs are present.
+ *
+ * @param ev Clicked event.
+ */
 const handleEventClick = (ev: WorkflowEvent) => {
   if (ev.task_id) {
     emit('select-task', ev.task_id)
@@ -102,84 +142,250 @@ const handleEventClick = (ev: WorkflowEvent) => {
 </script>
 
 <template>
-  <div class="space-y-4">
-
-    <div class="flex flex-wrap items-center justify-between gap-3 p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
-      <div class="flex flex-wrap items-center gap-3">
-
-        <div class="flex items-center gap-1.5 text-xs text-slate-500">
-          <Filter class="w-3.5 h-3.5" />
-          <select
-            v-model="selectedTypeFilter"
-            class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-700 dark:text-slate-300 font-mono"
-          >
-            <option value="all">All Types ({{ events.length }})</option>
+  <div class="timeline">
+    <div class="timeline-toolbar">
+      <div class="timeline-filters">
+        <label class="filter-field">
+          <Filter class="filter-icon" aria-hidden="true" />
+          <span class="sr-only">Filter by event type</span>
+          <select v-model="selectedTypeFilter" class="filter-control">
+            <option value="all">All types ({{ events.length }})</option>
             <option v-for="t in availableTypes" :key="t" :value="t">{{ t }}</option>
           </select>
-        </div>
+        </label>
 
-
-        <div v-if="availableAgents.length > 0" class="flex items-center gap-1.5 text-xs text-slate-500">
-          <Bot class="w-3.5 h-3.5" />
-          <select
-            v-model="selectedAgentFilter"
-            class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-700 dark:text-slate-300 font-mono"
-          >
-            <option value="all">All Agents</option>
+        <label v-if="availableAgents.length > 0" class="filter-field">
+          <Bot class="filter-icon" aria-hidden="true" />
+          <span class="sr-only">Filter by agent</span>
+          <select v-model="selectedAgentFilter" class="filter-control">
+            <option value="all">All agents</option>
             <option v-for="a in availableAgents" :key="a" :value="a">{{ a }}</option>
           </select>
-        </div>
+        </label>
       </div>
 
-
-      <div class="w-full sm:w-64 relative">
+      <div class="timeline-search">
         <input
           v-model="searchQuery"
           type="text"
           placeholder="Filter activity..."
-          class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded pl-8 pr-3 py-1 text-xs text-slate-700 dark:text-slate-300 font-mono placeholder:text-slate-400"
+          class="search-input"
+          aria-label="Filter activity"
         />
-        <Search class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+        <Search class="search-icon" aria-hidden="true" />
       </div>
     </div>
 
-
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden divide-y divide-slate-100 dark:divide-slate-800/80">
-      <div v-if="filteredEvents.length === 0" class="p-8 text-center text-xs text-slate-400 font-mono">
-        No execution activity recorded matching criteria.
+    <div class="timeline-register">
+      <div v-if="filteredEvents.length === 0" class="timeline-empty">
+        No activity matches your filters.
       </div>
 
       <div
         v-for="ev in filteredEvents"
         :key="ev.event_id || ev.seq"
-        class="p-3 flex items-start gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors cursor-pointer text-xs"
+        class="timeline-row"
+        :class="hasSelectableTarget(ev) ? 'is-selectable' : ''"
         :data-seq="ev.seq"
         data-testid="timeline-event"
+        :role="hasSelectableTarget(ev) ? 'button' : undefined"
+        :tabindex="hasSelectableTarget(ev) ? 0 : undefined"
+        :aria-label="hasSelectableTarget(ev) ? `View event ${ev.seq}: ${ev.type}` : undefined"
         @click="handleEventClick(ev)"
+        @keydown.enter.prevent="handleEventClick(ev)"
+        @keydown.space.prevent="handleEventClick(ev)"
       >
-        <div class="shrink-0 flex flex-col items-end w-12 font-mono text-[10px] text-slate-400">
+        <div class="timeline-seq">
           <span>#{{ ev.seq }}</span>
-          <span class="text-[9px]">{{ ev.ts ? ev.ts.slice(11, 19) : '' }}</span>
-        </div>
-        <div
-          class="w-6 h-6 rounded flex items-center justify-center shrink-0 border"
-          :class="getEventColorClass(ev.type || '')"
-        >
-          <component :is="getEventIcon(ev.type || '')" class="w-3.5 h-3.5" />
+          <span class="timeline-time">{{ ev.ts ? ev.ts.slice(11, 19) : '' }}</span>
         </div>
 
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-2">
-            <span class="font-mono font-semibold text-slate-900 dark:text-white">{{ ev.type }}</span>
-            <span v-if="ev.task_id" class="text-[10px] font-mono text-slate-500">task: {{ ev.task_id }}</span>
-            <span v-if="ev.execution_id" class="text-[10px] font-mono text-slate-500">exec: {{ ev.execution_id }}</span>
-          </div>
+        <div class="timeline-mark" :class="getEventTone(ev.type || '')">
+          <component :is="getEventIcon(ev.type || '')" class="timeline-mark-icon" aria-hidden="true" />
+        </div>
 
-          <div class="text-[11px] text-slate-600 dark:text-slate-400 font-mono mt-0.5 truncate">
-            {{ JSON.stringify(ev.payload) }}
+        <div class="timeline-main">
+          <div class="timeline-head">
+            <span class="timeline-type">{{ ev.type }}</span>
+            <span v-if="ev.task_id" class="timeline-ref">task: {{ ev.task_id }}</span>
+            <span v-if="ev.execution_id" class="timeline-ref">exec: {{ ev.execution_id }}</span>
           </div>
+          <div class="timeline-payload">{{ JSON.stringify(ev.payload) }}</div>
         </div>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.timeline-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+}
+.timeline-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.filter-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--ink-muted);
+}
+.filter-icon {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+.filter-control,
+.search-input {
+  min-height: 2rem;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font: 500 0.75rem/1.4 var(--font-mono);
+}
+.search-input::placeholder {
+  color: var(--ink-muted);
+}
+.timeline-search {
+  position: relative;
+  width: 100%;
+  max-width: 16rem;
+}
+.search-input {
+  width: 100%;
+  padding-left: 1.9rem;
+}
+.search-icon {
+  position: absolute;
+  left: 0.55rem;
+  top: 50%;
+  width: 0.75rem;
+  height: 0.75rem;
+  transform: translateY(-50%);
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+.timeline-register {
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  overflow: hidden;
+}
+.timeline-empty {
+  padding: 2rem 1rem;
+  text-align: center;
+  color: var(--ink-muted);
+  font: 500 0.75rem/1.5 var(--font-mono);
+}
+.timeline-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.65rem 0.75rem;
+  border-top: 1px solid var(--border-hairline);
+}
+.timeline-row:first-child {
+  border-top: 0;
+}
+.timeline-row.is-selectable {
+  cursor: pointer;
+}
+.timeline-row.is-selectable:hover {
+  background: var(--bg-elevated);
+}
+.timeline-row:focus-visible {
+  outline: 2px solid var(--accent-teal);
+  outline-offset: -2px;
+}
+.timeline-seq {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex: none;
+  width: 3.5rem;
+  color: var(--ink-muted);
+  font: 500 0.6875rem/1.4 var(--font-mono);
+}
+.timeline-time {
+  font-size: 0.65rem;
+}
+.timeline-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.55rem;
+  height: 1.55rem;
+  flex: none;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-xs);
+  background: var(--bg-canvas);
+  color: var(--ink-muted);
+}
+.np-tone-rust { border-color: var(--accent-coral-border); color: var(--accent-coral); }
+.np-tone-teal { border-color: var(--accent-teal-border); color: var(--accent-teal); }
+.np-tone-amber { border-color: var(--accent-amber-border); color: var(--accent-amber); }
+.np-tone-ink { border-color: var(--border-strong); color: var(--ink-primary); }
+.timeline-mark-icon {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+.timeline-main {
+  flex: 1;
+  min-width: 0;
+}
+.timeline-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.timeline-type {
+  color: var(--ink-primary);
+  font: 600 0.75rem/1.4 var(--font-mono);
+}
+.timeline-ref {
+  color: var(--ink-secondary);
+  font: 500 0.6875rem/1.4 var(--font-mono);
+}
+.timeline-payload {
+  margin-top: 0.2rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-muted);
+  font: 500 0.6875rem/1.5 var(--font-mono);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+@media (min-width: 640px) {
+  .timeline-search {
+    width: 16rem;
+  }
+}
+</style>

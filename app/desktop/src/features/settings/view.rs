@@ -52,7 +52,11 @@ pub fn SettingsView(props: SettingsProps) -> Element {
     let mut new_provider = use_signal(String::new);
     let mut new_api_key = use_signal(String::new);
     let mut llm_error = use_signal(|| Option::<String>::None);
+    let mut llm_load_error = use_signal(|| Option::<String>::None);
+    let mut llm_success = use_signal(|| Option::<String>::None);
+    let mut is_loading_llm = use_signal(|| true);
     let mut is_saving_llm = use_signal(|| false);
+    let mut server_success = use_signal(|| Option::<String>::None);
     let mut token_usage = use_signal(|| Option::<TokenUsageResponseDto>::None);
     let mut token_rows = use_signal(Vec::<TokenUsageRowDto>::new);
     let mut token_cursor = use_signal(|| Option::<TokenUsageCursorDto>::None);
@@ -96,9 +100,18 @@ pub fn SettingsView(props: SettingsProps) -> Element {
         move || {
             let api = api.clone();
             spawn(async move {
-                if let Ok(settings) = api.get_llm_settings().await {
-                    llm_settings.set(settings);
+                is_loading_llm.set(true);
+                llm_load_error.set(None);
+                match api.get_llm_settings().await {
+                    Ok(settings) => {
+                        llm_settings.set(settings);
+                        llm_load_error.set(None);
+                    }
+                    Err(error) => {
+                        llm_load_error.set(Some(error.to_string()));
+                    }
                 }
+                is_loading_llm.set(false);
             });
         }
     };
@@ -121,6 +134,7 @@ pub fn SettingsView(props: SettingsProps) -> Element {
                 }
                 Ok(normalized) => {
                     server_error.set(None);
+                    server_success.set(None);
                     is_saving_server.set(true);
                     let api = api.clone();
 
@@ -136,6 +150,7 @@ pub fn SettingsView(props: SettingsProps) -> Element {
                             return;
                         }
                         is_saving_server.set(false);
+                        server_success.set(Some(format!("Server saved: {normalized}")));
                         on_server_changed.call(());
                     });
                 }
@@ -143,6 +158,7 @@ pub fn SettingsView(props: SettingsProps) -> Element {
         }
     };
 
+    let load_llm_for_save = load_llm.clone();
     let handle_save_llm = {
         let api = api.clone();
         move |_| {
@@ -159,9 +175,10 @@ pub fn SettingsView(props: SettingsProps) -> Element {
             }
 
             llm_error.set(None);
+            llm_success.set(None);
             is_saving_llm.set(true);
             let api = api.clone();
-            let load_fn = load_llm.clone();
+            let load_fn = load_llm_for_save.clone();
 
             spawn(async move {
                 let mut req = UpsertLlmConfigRequestDto::new(provider);
@@ -170,6 +187,7 @@ pub fn SettingsView(props: SettingsProps) -> Element {
                     Ok(_) => {
                         new_provider.set(String::new());
                         new_api_key.set(String::new());
+                        llm_success.set(Some("Provider key saved.".to_string()));
                         load_fn();
                     }
                     Err(e) => {
@@ -203,6 +221,23 @@ pub fn SettingsView(props: SettingsProps) -> Element {
         }
     };
 
+    let retry_usage = {
+        let mut load = load_usage.clone();
+        move |_| load()
+    };
+    let retry_older_usage = {
+        let mut load = load_older_usage.clone();
+        move |event| load(event)
+    };
+    let retry_llm = {
+        let load = load_llm.clone();
+        move |_| load()
+    };
+    let is_busy = *is_saving_server.read()
+        || *is_saving_llm.read()
+        || *token_loading.read()
+        || *token_loading_older.read();
+
     rsx! {
         div {
             class: "app-layout",
@@ -212,6 +247,7 @@ pub fn SettingsView(props: SettingsProps) -> Element {
             header { class: "app-header",
                 div { class: "settings-header-left",
                     button {
+                        r#type: "button",
                         class: "secondary",
                         id: "{test_ids::SETTINGS_BACK_BUTTON}",
                         "data-testid": "{test_ids::SETTINGS_BACK_BUTTON}",
@@ -219,19 +255,22 @@ pub fn SettingsView(props: SettingsProps) -> Element {
                         "← Back"
                     }
                     div { class: "settings-header-title",
+                        p { class: "eyebrow", "Field notebook · settings register" }
                         h1 { class: "title-2 settings-page-title", "Account settings" }
                         p { class: "dim-label", "Connection, provider credentials, and token usage" }
                     }
                 }
             }
 
-            main { class: "app-content",
+            main {
+                class: "app-content",
+                "aria-busy": if is_busy { "true" } else { "false" },
                 div { class: "settings-shell",
                     nav { class: "settings-nav", "aria-label": "Settings sections",
-                        span { class: "settings-nav-label", "Settings" }
-                        a { class: "settings-nav-link", href: "#settings-providers", "Providers" }
-                        a { class: "settings-nav-link", href: "#settings-usage", "Token usage" }
-                        a { class: "settings-nav-link", href: "#settings-server", "Server" }
+                        span { class: "settings-nav-label", "Settings register" }
+                        a { class: "settings-nav-link", href: "#settings-providers", "01 · Providers" }
+                        a { class: "settings-nav-link", href: "#settings-usage", "02 · Token usage" }
+                        a { class: "settings-nav-link", href: "#settings-server", "03 · Server" }
                     }
 
                     div { class: "settings-sections",
@@ -242,13 +281,20 @@ pub fn SettingsView(props: SettingsProps) -> Element {
 
                             div { class: "settings-card-head",
                                 div {
+                                    p { class: "eyebrow", "Register 01 · provider credentials" }
                                     h2 { id: "settings-provider-title", class: "settings-title", "Provider credentials" }
                                     p { class: "settings-copy", "Add a provider key for model requests. Saved keys are never shown here." }
+                                }
+                                if !*is_loading_llm.read() {
+                                    span { class: "badge badge-neutral", "{llm_settings.read().len()} saved" }
                                 }
                             }
 
                             if let Some(err) = llm_error.read().as_ref() {
-                                div { class: "error-banner", role: "alert", "{err}" }
+                                div { class: "error-banner", role: "alert", "aria-live": "assertive", "{err}" }
+                            }
+                            if let Some(message) = llm_success.read().as_ref() {
+                                p { class: "field-help", role: "status", "aria-live": "polite", "{message}" }
                             }
 
                             div { class: "settings-form-grid",
@@ -257,9 +303,15 @@ pub fn SettingsView(props: SettingsProps) -> Element {
                                     input {
                                         id: "{test_ids::SETTINGS_PROVIDER_INPUT}",
                                         "data-testid": "{test_ids::SETTINGS_PROVIDER_INPUT}",
+                                        autocomplete: "off",
+                                        disabled: *is_saving_llm.read(),
+                                        "aria-required": "true",
                                         placeholder: "e.g. openai, anthropic",
                                         value: "{new_provider}",
-                                        oninput: move |evt| new_provider.set(evt.value().clone()),
+                                        oninput: move |evt| {
+                                            new_provider.set(evt.value().clone());
+                                            llm_success.set(None);
+                                        },
                                     }
                                 }
                                 div {
@@ -269,9 +321,14 @@ pub fn SettingsView(props: SettingsProps) -> Element {
                                         "data-testid": "{test_ids::SETTINGS_KEY_INPUT}",
                                         r#type: "password",
                                         autocomplete: "new-password",
+                                        disabled: *is_saving_llm.read(),
+                                        "aria-required": "true",
                                         placeholder: "Enter provider key",
                                         value: "{new_api_key}",
-                                        oninput: move |evt| new_api_key.set(evt.value().clone()),
+                                        oninput: move |evt| {
+                                            new_api_key.set(evt.value().clone());
+                                            llm_success.set(None);
+                                        },
                                     }
                                 }
                             }
@@ -279,6 +336,7 @@ pub fn SettingsView(props: SettingsProps) -> Element {
 
                             div { class: "settings-actions",
                                 button {
+                                    r#type: "button",
                                     class: "primary",
                                     id: "{test_ids::SETTINGS_SAVE_BUTTON}",
                                     "data-testid": "{test_ids::SETTINGS_SAVE_BUTTON}",
@@ -293,33 +351,52 @@ pub fn SettingsView(props: SettingsProps) -> Element {
                                     h3 { class: "settings-subsection-title", "Configured providers" }
                                     p { class: "settings-subsection-copy", "Saved keys are masked and cannot be revealed from this screen." }
                                 }
-                                div {
-                                    id: "{test_ids::SETTINGS_LIST}",
-                                    "data-testid": "{test_ids::SETTINGS_LIST}",
-                                    class: "provider-list",
-                                    if llm_settings.read().is_empty() {
-                                        div { class: "empty-state", "No provider keys configured yet." }
-                                    } else {
-                                        for item in llm_settings.read().iter() {
-                                            div { class: "provider-row", key: "{item.provider}",
-                                                div { class: "provider-identity",
-                                                    span { class: "provider-name", "{item.provider}" }
-                                                    if let Some(url) = item.base_url.as_ref().and_then(|value| value.as_ref()) {
-                                                        span { class: "provider-endpoint", title: "{url}", "{url}" }
+                                if *is_loading_llm.read() && llm_settings.read().is_empty() {
+                                    div { class: "register-state", role: "status", "aria-label": "Loading provider credentials",
+                                        div { class: "skeleton skeleton-line", style: "width: 46%;", "aria-hidden": "true" }
+                                        div { class: "skeleton skeleton-line", style: "width: 72%;", "aria-hidden": "true" }
+                                        span { class: "visually-hidden", "Loading provider credentials…" }
+                                    }
+                                } else if let Some(err) = llm_load_error.read().as_ref() {
+                                    div { class: "error-banner", role: "alert", "aria-live": "assertive",
+                                        span { "{err}" }
+                                        button {
+                                            r#type: "button",
+                                            class: "secondary button-compact",
+                                            style: "margin-left: 10px;",
+                                            onclick: retry_llm,
+                                            "Retry"
+                                        }
+                                    }
+                                } else {
+                                    div {
+                                        id: "{test_ids::SETTINGS_LIST}",
+                                        "data-testid": "{test_ids::SETTINGS_LIST}",
+                                        class: "provider-list",
+                                        if llm_settings.read().is_empty() {
+                                            div { class: "empty-state", "No provider keys configured yet." }
+                                        } else {
+                                            for item in llm_settings.read().iter() {
+                                                div { class: "provider-row", key: "{item.provider}",
+                                                    div { class: "provider-identity",
+                                                        span { class: "provider-name", "{item.provider}" }
+                                                        if let Some(url) = item.base_url.as_ref().and_then(|value| value.as_ref()) {
+                                                            span { class: "provider-endpoint", title: "{url}", "{url}" }
+                                                        }
+                                                        span { class: "provider-meta",
+                                                            if item.has_key { "API key saved · masked" } else { "No API key saved" }
+                                                        }
                                                     }
-                                                    span { class: "provider-meta",
-                                                        if item.has_key { "API key saved · masked" } else { "No API key saved" }
-                                                    }
-                                                }
-                                                div { class: "provider-badges",
-                                                    if item.is_inherited {
-                                                        span { class: "badge badge-neutral", "Inherited" }
-                                                    } else if item.is_shared {
-                                                        span { class: "badge badge-neutral", "Shared" }
-                                                    } else if item.has_key {
-                                                        span { class: "badge badge-success", "Configured" }
-                                                    } else {
-                                                        span { class: "badge badge-neutral", "No key" }
+                                                    div { class: "provider-badges",
+                                                        if item.is_inherited {
+                                                            span { class: "badge badge-neutral", "Inherited" }
+                                                        } else if item.is_shared {
+                                                            span { class: "badge badge-neutral", "Shared" }
+                                                        } else if item.has_key {
+                                                            span { class: "badge badge-success", "Configured" }
+                                                        } else {
+                                                            span { class: "badge badge-neutral", "No key" }
+                                                        }
                                                     }
                                                 }
                                             }
@@ -333,9 +410,11 @@ pub fn SettingsView(props: SettingsProps) -> Element {
                             id: "settings-usage",
                             class: "settings-card",
                             "aria-labelledby": "settings-usage-title",
+                            "aria-busy": if *token_loading.read() { "true" } else { "false" },
 
                             div { class: "settings-card-head",
                                 div {
+                                    p { class: "eyebrow", "Register 02 · token usage" }
                                     h2 { id: "settings-usage-title", class: "settings-title", "Token usage" }
                                     p { class: "settings-copy", "Per-request totals from recorded provider responses for this account." }
                                 }
@@ -362,7 +441,17 @@ pub fn SettingsView(props: SettingsProps) -> Element {
                                     span { class: "visually-hidden", "Loading token usage…" }
                                 }
                             } else if let Some(err) = token_error.read().as_ref() {
-                                div { class: "error-banner", role: "alert", "{err}" }
+                                div { class: "error-banner", role: "alert", "aria-live": "assertive",
+                                    span { "{err}" }
+                                    button {
+                                        r#type: "button",
+                                        class: "secondary button-compact",
+                                        style: "margin-left: 10px;",
+                                        disabled: *token_loading.read(),
+                                        onclick: retry_usage,
+                                        "Retry"
+                                    }
+                                }
                             } else if let Some(usage) = token_usage.read().as_ref() {
                                 dl { class: "usage-metrics",
                                     div { class: "usage-metric",
@@ -393,6 +482,9 @@ pub fn SettingsView(props: SettingsProps) -> Element {
                                     div { class: "usage-empty", "No model request usage has been recorded yet." }
                                 } else {
                                     div { class: "usage-table-scroll",
+                                        tabindex: "0",
+                                        role: "region",
+                                        "aria-label": "Token usage history table, scrollable",
                                         table { class: "usage-table", "aria-label": "Token usage history",
                                             thead { tr {
                                                 th { scope: "col", "Time" }
@@ -421,7 +513,17 @@ pub fn SettingsView(props: SettingsProps) -> Element {
                                     }
 
                                     if *token_older_error.read() {
-                                        p { class: "inline-error", role: "alert", "Older requests could not be loaded." }
+                                        div { class: "inline-error", role: "alert",
+                                            span { "Older requests could not be loaded." }
+                                            button {
+                                                r#type: "button",
+                                                class: "secondary button-compact",
+                                                style: "margin-left: 8px;",
+                                                disabled: *token_loading_older.read(),
+                                                onclick: retry_older_usage,
+                                                "Retry"
+                                            }
+                                        }
                                     }
 
                                     div { class: "usage-footer",
@@ -444,9 +546,11 @@ pub fn SettingsView(props: SettingsProps) -> Element {
                             id: "settings-server",
                             class: "settings-card",
                             "aria-labelledby": "settings-server-title",
+                            "aria-busy": if *is_saving_server.read() { "true" } else { "false" },
 
                             div { class: "settings-card-head",
                                 div {
+                                    p { class: "eyebrow", "Register 03 · server connection" }
                                     h2 { id: "settings-server-title", class: "settings-title", "Server connection" }
                                     p { class: "settings-copy", "Changing the server clears the active session and saved credentials." }
                                 }
@@ -456,25 +560,38 @@ pub fn SettingsView(props: SettingsProps) -> Element {
                                 div {
                                     class: "error-banner",
                                     role: "alert",
+                                    "aria-live": "assertive",
                                     id: "{test_ids::SETTINGS_SERVER_URL_ERROR_MESSAGE}",
                                     "data-testid": "{test_ids::SETTINGS_SERVER_URL_ERROR_MESSAGE}",
                                     "{err}"
                                 }
+                            }
+                            if let Some(message) = server_success.read().as_ref() {
+                                p { class: "field-help", role: "status", "aria-live": "polite", "{message}" }
                             }
 
                             label { class: "field-label", r#for: "{test_ids::SETTINGS_INPUT_SERVER_URL}", "API base URL" }
                             input {
                                 id: "{test_ids::SETTINGS_INPUT_SERVER_URL}",
                                 "data-testid": "{test_ids::SETTINGS_INPUT_SERVER_URL}",
+                                r#type: "url",
+                                autocomplete: "url",
+                                inputmode: "url",
+                                disabled: *is_saving_server.read(),
+                                "aria-required": "true",
                                 "aria-describedby": "server-url-help",
                                 placeholder: "https://api.example.com",
                                 value: "{server_url_input}",
                                 oninput: move |evt| server_url_input.set(evt.value().clone()),
                             }
-                            p { id: "server-url-help", class: "field-help", "Use the base URL for your Mensetsu API." }
+                            p { id: "server-url-help", class: "field-help", "Use the base URL for your Mensetsu API. The current session ends after a successful change." }
+                            if *is_saving_server.read() {
+                                p { class: "field-help", role: "status", "aria-live": "polite", "Saving the server address and ending this session…" }
+                            }
 
                             div { class: "settings-actions",
                                 button {
+                                    r#type: "button",
                                     class: "primary",
                                     id: "{test_ids::SETTINGS_BUTTON_SAVE_SERVER_URL}",
                                     "data-testid": "{test_ids::SETTINGS_BUTTON_SAVE_SERVER_URL}",

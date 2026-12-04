@@ -21,6 +21,7 @@ import okhttp3.HttpUrl
 
 import org.mensetsu.contracts.models.ApproveApplicationRequestDto
 import org.mensetsu.contracts.models.BlockApplicationRequestDto
+import org.mensetsu.contracts.models.JobApplicationPageResponseDto
 import org.mensetsu.contracts.models.JobApplicationResponseDto
 import org.mensetsu.contracts.models.PrepareApplicationRequestDto
 import org.mensetsu.contracts.models.ReconcileApplicationRequestDto
@@ -281,7 +282,11 @@ class ApplicationsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
      * GET /api/v1/applications
      * 
      * 
-     * @return kotlin.collections.List<JobApplicationResponseDto>
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
+     * @param canonicalUrl Exact canonical URL filter used for duplicate lookup. (optional)
+     * @return JobApplicationPageResponseDto
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      * @throws UnsupportedOperationException If the API returns an informational or redirection response
@@ -290,11 +295,11 @@ class ApplicationsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun listApplications() : kotlin.collections.List<JobApplicationResponseDto> {
-        val localVarResponse = listApplicationsWithHttpInfo()
+    fun listApplications(limit: kotlin.Int? = null, cursor: kotlin.String? = null, q: kotlin.String? = null, canonicalUrl: kotlin.String? = null) : JobApplicationPageResponseDto {
+        val localVarResponse = listApplicationsWithHttpInfo(limit = limit, cursor = cursor, q = q, canonicalUrl = canonicalUrl)
 
         return when (localVarResponse.responseType) {
-            ResponseType.Success -> (localVarResponse as Success<*>).data as kotlin.collections.List<JobApplicationResponseDto>
+            ResponseType.Success -> (localVarResponse as Success<*>).data as JobApplicationPageResponseDto
             ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
             ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
             ResponseType.ClientError -> {
@@ -312,16 +317,20 @@ class ApplicationsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
      * GET /api/v1/applications
      * 
      * 
-     * @return ApiResponse<kotlin.collections.List<JobApplicationResponseDto>?>
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
+     * @param canonicalUrl Exact canonical URL filter used for duplicate lookup. (optional)
+     * @return ApiResponse<JobApplicationPageResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun listApplicationsWithHttpInfo() : ApiResponse<kotlin.collections.List<JobApplicationResponseDto>?> {
-        val localVariableConfig = listApplicationsRequestConfig()
+    fun listApplicationsWithHttpInfo(limit: kotlin.Int?, cursor: kotlin.String?, q: kotlin.String?, canonicalUrl: kotlin.String?) : ApiResponse<JobApplicationPageResponseDto?> {
+        val localVariableConfig = listApplicationsRequestConfig(limit = limit, cursor = cursor, q = q, canonicalUrl = canonicalUrl)
 
-        return request<Unit, kotlin.collections.List<JobApplicationResponseDto>>(
+        return request<Unit, JobApplicationPageResponseDto>(
             localVariableConfig
         )
     }
@@ -329,11 +338,29 @@ class ApplicationsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
     /**
      * To obtain the request config of the operation listApplications
      *
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
+     * @param canonicalUrl Exact canonical URL filter used for duplicate lookup. (optional)
      * @return RequestConfig
      */
-    fun listApplicationsRequestConfig() : RequestConfig<Unit> {
+    fun listApplicationsRequestConfig(limit: kotlin.Int?, cursor: kotlin.String?, q: kotlin.String?, canonicalUrl: kotlin.String?) : RequestConfig<Unit> {
         val localVariableBody = null
-        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (limit != null) {
+                    put("limit", listOf(limit.toString()))
+                }
+                if (cursor != null) {
+                    put("cursor", listOf(cursor.toString()))
+                }
+                if (q != null) {
+                    put("q", listOf(q.toString()))
+                }
+                if (canonicalUrl != null) {
+                    put("canonical_url", listOf(canonicalUrl.toString()))
+                }
+            }
         val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
         localVariableHeaders["Accept"] = "application/json"
 

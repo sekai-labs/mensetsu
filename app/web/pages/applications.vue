@@ -3,11 +3,7 @@ import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { safeExternalHttpUrl } from '~/utils/safe-external-url'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
-import type {
-  JobApplicationResponseDto,
-  ApplicationStatus,
-} from '~/features/interviews/models/interview.model'
-import AppButton from '~/components/ui/AppButton.vue'
+import type { JobApplicationResponseDto } from '~/features/interviews/models/interview.model'
 import {
   Briefcase,
   ExternalLink,
@@ -19,6 +15,7 @@ import {
   ArrowRight,
   RefreshCw,
   Sparkles,
+  Loader2,
 } from 'lucide-vue-next'
 
 definePageMeta({
@@ -38,6 +35,14 @@ const fetchError = ref<string>('')
 const reconcilingIds = ref<Record<string, boolean>>({})
 const reconcileError = ref<Record<string, string>>({})
 
+/**
+ * Loads all job applications for the current user.
+ *
+ * Toggles `isLoading`, clears `fetchError`, and maps 401 responses to a
+ * session-expired message; any failure leaves `applications` unchanged.
+ *
+ * @returns Resolves when the request settles.
+ */
 const loadApplications = async () => {
   isLoading.value = true
   fetchError.value = ''
@@ -59,6 +64,17 @@ const loadApplications = async () => {
   }
 }
 
+/**
+ * Submits a reconcile result for one application and updates local state.
+ *
+ * Marks the row busy in `reconcilingIds`, clears its prior error, replaces the
+ * matching entry with the server response (or reloads the list if it is
+ * missing), and records a per-application error on failure.
+ *
+ * @param appId Application id to reconcile.
+ * @param submitted Whether the user reports the application as submitted.
+ * @returns Resolves when the update or reload completes.
+ */
 const handleReconcile = async (appId: string, submitted: boolean) => {
   reconcilingIds.value[appId] = true
   delete reconcileError.value[appId]
@@ -83,6 +99,12 @@ const handleReconcile = async (appId: string, submitted: boolean) => {
   }
 }
 
+/**
+ * Formats an ISO date string as a localized date/time for display.
+ *
+ * @param dateStr Raw date string from the API.
+ * @returns Localized date/time text, or the input on parse failure.
+ */
 const formatDate = (dateStr: string): string => {
   try {
     return new Date(dateStr).toLocaleDateString(undefined, {
@@ -97,256 +119,368 @@ const formatDate = (dateStr: string): string => {
   }
 }
 
-const getStatusBadgeClass = (status: ApplicationStatus): string => {
-  switch (status) {
-    case 'submitted':
-      return 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-    case 'submitting':
-      return 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 animate-pulse'
-    case 'approved':
-      return 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
-    case 'prepared':
-      return 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-    case 'unknown':
-      return 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
-    case 'needs_review':
-      return 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-    default:
-      return 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-  }
-}
-
-const getSiteBadgeClass = (site: string): string => {
-  switch (site.toLowerCase()) {
-    case 'greenhouse':
-      return 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200'
-    case 'linkedin':
-      return 'bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-200'
-    case 'topcv':
-      return 'bg-orange-100 dark:bg-orange-900/40 text-orange-800 dark:text-orange-200'
-    default:
-      return 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-  }
-}
-
-
 onMounted(() => {
   loadApplications()
 })
 </script>
 
 <template>
-  <div class="max-w-5xl mx-auto py-8 px-4 sm:px-6 space-y-8">
-    <!-- Header -->
-    <div class="border-b border-slate-200 dark:border-slate-800 pb-5">
-      <div class="flex items-center gap-2 mb-2">
-        <span class="px-2.5 py-0.5 text-xs font-mono font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 rounded">
-          {{ $t('applications.badge') }}
-        </span>
+  <div class="notebook-page">
+    <header class="page-heading">
+      <div>
+        <h1>{{ $t('applications.title') }}</h1>
+        <p class="page-lede">{{ $t('applications.description') }}</p>
       </div>
-      <div class="flex items-center justify-between">
-        <div>
-          <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-            {{ $t('applications.title') }}
-          </h1>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-            {{ $t('applications.description') }}
-          </p>
-        </div>
-        <button
-          type="button"
-          @click="loadApplications"
-          :disabled="isLoading"
-          class="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition"
-          :aria-label="$t('common.refresh')"
-        >
-          <RefreshCw class="w-4 h-4" :class="isLoading ? 'animate-spin' : ''" />
-        </button>
-      </div>
-    </div>
-
-    <!-- Loading State -->
-    <div
-      v-if="isLoading"
-      class="p-12 border border-slate-200 dark:border-slate-800 rounded-lg flex flex-col items-center justify-center text-slate-500 gap-2 bg-white dark:bg-slate-900"
-    >
-      <div class="animate-spin rounded-full h-5 w-5 border-2 border-indigo-600 border-t-transparent" />
-      <span class="text-xs">{{ $t('applications.loading') }}</span>
-    </div>
-
-    <!-- Load Error State -->
-    <div
-      v-else-if="fetchError"
-      role="alert"
-      class="p-4 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between"
-    >
-      <span>{{ fetchError }}</span>
       <button
         type="button"
+        class="icon-button"
+        :disabled="isLoading"
+        :aria-label="$t('common.refresh')"
         @click="loadApplications"
-        class="ml-3 px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white font-medium transition"
       >
-        {{ $t('common.retry') }}
+        <RefreshCw class="action-icon" :class="{ 'is-spinning': isLoading }" aria-hidden="true" />
       </button>
-    </div>
+    </header>
 
-    <!-- Empty State -->
-    <div
-      v-else-if="applications.length === 0"
-      class="p-12 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-lg text-center space-y-2"
-    >
-      <Briefcase class="w-10 h-10 mx-auto text-slate-400" />
-      <p class="text-xs font-medium text-slate-700 dark:text-slate-300">
-        {{ $t('applications.noApplications') }}
-      </p>
-      <p class="text-[11px] text-slate-400 max-w-sm mx-auto">
-        {{ $t('applications.noApplicationsHint') }}
-      </p>
-    </div>
-
-    <!-- Applications List -->
-    <div v-else class="space-y-4">
-      <div
-        v-for="app in applications"
-        :key="app.id"
-        class="border border-slate-200 dark:border-slate-800 rounded-lg p-5 bg-white dark:bg-slate-900 shadow-xs space-y-4"
-      >
-        <!-- Top Row: Role, Company, Site Badge, Status Badge -->
-        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-          <div class="space-y-1 min-w-0">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span
-                class="px-2 py-0.5 text-[10px] font-mono font-semibold uppercase rounded"
-                :class="getSiteBadgeClass(app.site)"
-              >
-                {{ app.site }}
-              </span>
-              <span
-                class="px-2 py-0.5 text-[10px] font-mono font-semibold uppercase rounded border"
-                :class="getStatusBadgeClass(app.status)"
-              >
-                {{ $t(`applications.status.${app.status}`) }}
-              </span>
-            </div>
-            <h2 class="text-sm font-bold text-slate-900 dark:text-white truncate">
-              {{ app.role_title }}
-            </h2>
-            <div class="text-xs font-medium text-slate-600 dark:text-slate-400">
-              {{ app.company_name }}
-            </div>
-          </div>
-
-          <div class="flex items-center gap-2 shrink-0">
-            <a
-              v-if="app.source_url && safeExternalHttpUrl(app.source_url)"
-              :href="safeExternalHttpUrl(app.source_url)"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
-              :aria-label="`${$t('applications.viewPosting')} on ${app.site}`"
-            >
-              <span>{{ $t('applications.viewPosting') }}</span>
-              <ExternalLink class="w-3.5 h-3.5" />
-            </a>
-          </div>
+    <section class="application-register" aria-labelledby="applications-title">
+      <div class="section-heading">
+        <div>
+          <h2 id="applications-title">{{ $t('applications.title') }}</h2>
         </div>
+        <span v-if="!isLoading" class="register-count">{{ applications.length }}</span>
+      </div>
 
-        <!-- Details & Metadata -->
-        <div class="flex flex-wrap items-center gap-4 text-[11px] font-mono text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800">
-          <div v-if="app.resume_filename" class="flex items-center gap-1 truncate max-w-xs">
-            <span class="text-slate-400">{{ $t('applications.resume') }}:</span>
-            <span class="text-slate-700 dark:text-slate-300 truncate">{{ app.resume_filename }}</span>
-          </div>
-          <div>
-            <span class="text-slate-400">{{ $t('applications.recorded') }}:</span>
-            <span>{{ formatDate(app.created_at) }}</span>
-          </div>
-        </div>
-
-        <!-- Needs Review Banner -->
-        <div
-          v-if="app.status === 'needs_review'"
-          role="alert"
-          class="p-3.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs space-y-1"
-        >
-          <div class="flex items-center gap-2 font-semibold text-rose-800 dark:text-rose-200">
-            <AlertTriangle class="w-4 h-4 shrink-0" />
-            <span>{{ $t('applications.needsReviewTitle') }}</span>
-          </div>
-          <p class="text-rose-700 dark:text-rose-300 text-[11px]">
-            {{ $t('applications.needsReviewDesc') }}
-          </p>
-        </div>
-
-        <!-- Reconciliation Action Card for 'unknown' status -->
-        <div
-          v-if="app.status === 'unknown'"
-          class="p-4 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-3"
-        >
-          <div class="flex items-start gap-2.5">
-            <HelpCircle class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-            <div class="space-y-1">
-              <h3 class="text-xs font-bold text-amber-900 dark:text-amber-200">
-                {{ $t('applications.reconcileTitle') }}
-              </h3>
-              <p class="text-[11px] text-amber-800 dark:text-amber-300">
-                {{ $t('applications.reconcileDesc') }}
-              </p>
-            </div>
-          </div>
-
-          <div
-            v-if="reconcileError[app.id]"
-            role="alert"
-            class="text-[11px] text-rose-600 dark:text-rose-400 font-medium"
-          >
-            {{ reconcileError[app.id] }}
-          </div>
-
-          <div class="flex items-center gap-2 pt-1">
-            <AppButton
-              variant="primary"
-              size="xs"
-              @click="handleReconcile(app.id, true)"
-              :loading="reconcilingIds[app.id]"
-              :disabled="reconcilingIds[app.id]"
-            >
-              <CheckCircle2 class="w-3.5 h-3.5 mr-1" />
-              <span>{{ $t('applications.reconcileConfirmed') }}</span>
-            </AppButton>
-            <AppButton
-              variant="outline"
-              size="xs"
-              @click="handleReconcile(app.id, false)"
-              :loading="reconcilingIds[app.id]"
-              :disabled="reconcilingIds[app.id]"
-            >
-              <XCircle class="w-3.5 h-3.5 mr-1" />
-              <span>{{ $t('applications.reconcileNotSubmitted') }}</span>
-            </AppButton>
-          </div>
-        </div>
-
-        <!-- Linked Workspace: ONLY visible when status is 'submitted' AND workspace_id exists -->
-        <div
-          v-if="app.status === 'submitted' && app.workspace_id"
-          class="p-3.5 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between text-xs"
-        >
-          <div class="flex items-center gap-2 text-emerald-800 dark:text-emerald-200">
-            <Sparkles class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span class="font-medium">
-              {{ $t('applications.workspaceReady') }}
-            </span>
-          </div>
-          <NuxtLink
-            :to="`/interviews/${encodeURIComponent(cleanWorkspaceId(app.workspace_id))}/overview`"
-            class="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-300 hover:text-emerald-800 dark:hover:text-emerald-200 transition"
-          >
-            <span>{{ $t('applications.startPrep') }}</span>
-            <ArrowRight class="w-3.5 h-3.5" />
-          </NuxtLink>
+      <div v-if="isLoading" class="loading-register" role="status" aria-busy="true">
+        <span class="sr-only">{{ $t('applications.loading') }}</span>
+        <div v-for="n in 3" :key="n" class="loading-row">
+          <span class="loading-line loading-index"></span>
+          <span class="loading-line loading-main"></span>
+          <span class="loading-line loading-side"></span>
         </div>
       </div>
-    </div>
+
+      <div v-else-if="fetchError" class="state-message state-error" role="alert">
+        <p>{{ fetchError }}</p>
+        <button type="button" class="text-button" @click="loadApplications">
+          {{ $t('common.retry') }}
+        </button>
+      </div>
+
+      <div v-else-if="applications.length === 0" class="state-message state-empty">
+        <Briefcase class="empty-icon" aria-hidden="true" />
+        <p class="empty-title">{{ $t('applications.noApplications') }}</p>
+        <p class="empty-hint">{{ $t('applications.noApplicationsHint') }}</p>
+      </div>
+
+      <ol v-else class="application-rows">
+        <li v-for="(app, index) in applications" :key="app.id" class="application-row">
+          <span class="row-index">{{ String(index + 1).padStart(2, '0') }}</span>
+          <div class="row-main">
+            <div class="app-top">
+              <div class="app-identity">
+                <div class="app-stamps">
+                  <span class="site-stamp">{{ app.site }}</span>
+                  <span class="status-stamp" :data-status="app.status">
+                    <span class="status-mark" aria-hidden="true"></span>
+                    {{ $t(`applications.status.${app.status}`) }}
+                  </span>
+                </div>
+                <h3 class="app-role">{{ app.role_title }}</h3>
+                <p class="app-company">{{ app.company_name }}</p>
+              </div>
+
+              <a
+                v-if="app.source_url && safeExternalHttpUrl(app.source_url)"
+                :href="safeExternalHttpUrl(app.source_url)"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="source-link"
+                :aria-label="`${$t('applications.viewPosting')} on ${app.site}`"
+              >
+                <span>{{ $t('applications.viewPosting') }}</span>
+                <ExternalLink class="action-icon" aria-hidden="true" />
+              </a>
+            </div>
+
+            <div class="app-meta">
+              <span v-if="app.resume_filename" class="meta-cell">
+                <span>{{ $t('applications.resume') }}:</span>
+                <b>{{ app.resume_filename }}</b>
+              </span>
+              <span class="meta-cell">
+                <Clock class="meta-icon" aria-hidden="true" />
+                <span>{{ $t('applications.recorded') }}:</span>
+                <time :datetime="app.created_at">{{ formatDate(app.created_at) }}</time>
+              </span>
+            </div>
+
+            <div v-if="app.status === 'needs_review'" class="notice notice-rust" role="alert">
+              <div class="notice-head">
+                <AlertTriangle class="notice-icon" aria-hidden="true" />
+                <strong>{{ $t('applications.needsReviewTitle') }}</strong>
+              </div>
+              <p>{{ $t('applications.needsReviewDesc') }}</p>
+            </div>
+
+            <div v-if="app.status === 'unknown'" class="notice notice-amber">
+              <div class="notice-head">
+                <HelpCircle class="notice-icon" aria-hidden="true" />
+                <strong>{{ $t('applications.reconcileTitle') }}</strong>
+              </div>
+              <p>{{ $t('applications.reconcileDesc') }}</p>
+
+              <p v-if="reconcileError[app.id]" class="notice-error" role="alert">
+                {{ reconcileError[app.id] }}
+              </p>
+
+              <div class="reconcile-actions">
+                <button
+                  type="button"
+                  class="reconcile-button is-primary"
+                  :disabled="reconcilingIds[app.id]"
+                  :aria-busy="reconcilingIds[app.id]"
+                  @click="handleReconcile(app.id, true)"
+                >
+                  <Loader2 v-if="reconcilingIds[app.id]" class="action-icon is-spinning" aria-hidden="true" />
+                  <CheckCircle2 v-else class="action-icon" aria-hidden="true" />
+                  <span>{{ $t('applications.reconcileConfirmed') }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="reconcile-button"
+                  :disabled="reconcilingIds[app.id]"
+                  :aria-busy="reconcilingIds[app.id]"
+                  @click="handleReconcile(app.id, false)"
+                >
+                  <Loader2 v-if="reconcilingIds[app.id]" class="action-icon is-spinning" aria-hidden="true" />
+                  <XCircle v-else class="action-icon" aria-hidden="true" />
+                  <span>{{ $t('applications.reconcileNotSubmitted') }}</span>
+                </button>
+              </div>
+            </div>
+
+            <div
+              v-if="app.status === 'submitted' && app.workspace_id"
+              class="workspace-ready"
+            >
+              <span class="ready-label">
+                <Sparkles class="notice-icon" aria-hidden="true" />
+                {{ $t('applications.workspaceReady') }}
+              </span>
+              <NuxtLink
+                :to="`/interviews/${encodeURIComponent(cleanWorkspaceId(app.workspace_id))}/overview`"
+                class="start-link"
+              >
+                <span>{{ $t('applications.startPrep') }}</span>
+                <ArrowRight class="action-icon" aria-hidden="true" />
+              </NuxtLink>
+            </div>
+          </div>
+        </li>
+      </ol>
+    </section>
   </div>
 </template>
+
+<style scoped>
+.notebook-page {
+  display: grid;
+  gap: 1.15rem;
+  color: var(--ink-primary);
+  max-width: 78rem;
+  margin: 0 auto;
+}
+.page-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem;
+  border-bottom: 1px solid var(--border-hairline);
+  padding-bottom: 1rem;
+}
+.page-heading h1 { font-size: 1.5rem; line-height: 1.2; font-weight: 650; letter-spacing: -0.02em; color: var(--ink-primary); }
+.page-lede { max-width: 62ch; margin-top: 0.35rem; color: var(--ink-secondary); font-size: 0.875rem; }
+.action-icon { width: 0.9rem; height: 0.9rem; flex: none; }
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 2.35rem;
+  min-height: 2.35rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+.icon-button:hover:not(:disabled) { border-color: var(--border-strong); color: var(--ink-primary); background: var(--bg-elevated); }
+.icon-button:disabled { opacity: 0.45; cursor: not-allowed; }
+.is-spinning { animation: spin 1s linear infinite; }
+.application-register {
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  padding: 0.85rem 1rem 0;
+}
+.section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid var(--border-hairline);
+}
+.section-heading h2 { font-size: 1rem; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; color: var(--ink-primary); }
+.register-count { color: var(--ink-muted); font: 500 0.75rem/1.4 var(--font-mono); }
+.application-rows { margin: 0; padding: 0; list-style: none; }
+.application-row {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+  padding: 0.95rem 0.25rem;
+  border-bottom: 1px solid var(--border-hairline);
+}
+.application-row:last-child { border-bottom: 0; }
+.application-row:hover { background: var(--bg-elevated); }
+.row-index {
+  color: var(--ink-muted);
+  font: 600 0.72rem/1.4 var(--font-mono);
+  align-self: start;
+  padding-top: 0.15rem;
+  font-variant-numeric: tabular-nums;
+}
+.row-main { display: grid; gap: 0.65rem; min-width: 0; }
+.app-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.app-identity { display: grid; gap: 0.25rem; min-width: 0; }
+.app-stamps { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+.site-stamp {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.4rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-xs);
+  background: var(--bg-canvas);
+  color: var(--ink-secondary);
+  font: 600 0.65rem/1.4 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.status-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.12rem 0.4rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-xs);
+  background: var(--bg-canvas);
+  color: var(--ink-muted);
+  font: 600 0.65rem/1.4 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.status-mark { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: currentColor; }
+.status-stamp[data-status="submitted"],
+.status-stamp[data-status="approved"] { border-color: var(--accent-teal-border); color: var(--accent-teal); background: var(--accent-teal-dim); }
+.status-stamp[data-status="submitting"],
+.status-stamp[data-status="unknown"] { border-color: var(--accent-amber-border); color: var(--accent-amber); background: var(--accent-amber-dim); }
+.status-stamp[data-status="needs_review"] { border-color: var(--accent-coral-border); color: var(--accent-coral); background: var(--accent-coral-dim); }
+.app-role { font-size: 1rem; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; color: var(--ink-primary); overflow-wrap: anywhere; }
+.app-company { color: var(--ink-secondary); font-size: 0.84rem; }
+.source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex: none;
+  min-height: 2rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--accent-teal);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.source-link:hover { border-color: var(--accent-teal-border); background: var(--accent-teal-dim); text-decoration: underline; text-underline-offset: 3px; }
+.app-meta { display: flex; align-items: center; gap: 0.5rem 1.1rem; flex-wrap: wrap; color: var(--ink-muted); font-size: 0.75rem; border-top: 1px solid var(--border-hairline); padding-top: 0.55rem; }
+.meta-cell { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; max-width: 100%; }
+.meta-cell b { font-weight: 600; color: var(--ink-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 22rem; }
+.meta-cell time { font-family: var(--font-mono); font-size: 0.6875rem; font-variant-numeric: tabular-nums; }
+.meta-icon { width: 0.85rem; height: 0.85rem; flex: none; }
+.notice { display: grid; gap: 0.45rem; padding: 0.75rem 0.85rem; border: 1px solid var(--border-hairline); border-radius: var(--radius-sm); font-size: 0.8125rem; line-height: 1.5; }
+.notice-rust { border-color: var(--accent-coral-border); background: var(--accent-coral-dim); color: var(--accent-coral); }
+.notice-amber { border-color: var(--accent-amber-border); background: var(--accent-amber-dim); color: var(--ink-primary); }
+.notice-head { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8125rem; color: var(--ink-primary); }
+.notice-rust .notice-head { color: var(--accent-coral); }
+.notice-icon { width: 0.9rem; height: 0.9rem; flex: none; color: currentColor; }
+.notice-error { color: var(--accent-coral); font-weight: 600; }
+.reconcile-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; padding-top: 0.2rem; }
+.reconcile-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 2.3rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  color: var(--ink-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.reconcile-button:hover:not(:disabled) { border-color: var(--border-strong); background: var(--bg-elevated); }
+.reconcile-button.is-primary { border-color: var(--accent-teal); background: var(--accent-teal); color: var(--accent-teal-ink); font-weight: 650; }
+.reconcile-button.is-primary:hover:not(:disabled) { filter: brightness(1.06); }
+.reconcile-button:disabled { opacity: 0.55; cursor: not-allowed; }
+.workspace-ready {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--accent-teal-border);
+  border-radius: var(--radius-sm);
+  background: var(--accent-teal-dim);
+  color: var(--accent-teal);
+  font-size: 0.8rem;
+}
+.ready-label { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; }
+.start-link { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--accent-teal); font-weight: 650; text-decoration: none; white-space: nowrap; }
+.start-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.loading-register { padding-top: 0.1rem; }
+.loading-row { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr) 6rem; gap: 0.85rem; align-items: center; padding: 0.95rem 0.1rem; border-bottom: 1px solid var(--border-hairline); }
+.loading-line { height: 0.75rem; border-radius: var(--radius-sm); background: linear-gradient(90deg, var(--bg-chrome) 25%, var(--bg-elevated) 50%, var(--bg-chrome) 75%); background-size: 200% 100%; animation: loading-sweep 1.4s ease-in-out infinite; }
+.loading-index { width: 1.4rem; }
+.loading-main { width: min(100%, 26rem); }
+.loading-side { width: 5rem; justify-self: end; }
+.state-message { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; margin: 0.75rem 0; padding: 0.9rem 1rem; border: 1px solid var(--border-hairline); border-radius: var(--radius-md); background: var(--bg-canvas); color: var(--ink-secondary); font-size: 0.84rem; line-height: 1.5; }
+.state-error { border-color: var(--accent-coral-border); background: var(--accent-coral-dim); color: var(--accent-coral); }
+.state-empty { display: grid; justify-items: center; text-align: center; padding: 1.8rem 1rem; gap: 0.35rem; }
+.empty-icon { width: 1.4rem; height: 1.4rem; color: var(--ink-muted); }
+.empty-title { color: var(--ink-primary); font-weight: 600; font-size: 0.875rem; }
+.empty-hint { max-width: 34rem; font-size: 0.78rem; color: var(--ink-muted); }
+.text-button { border: 0; background: none; padding: 0; color: var(--accent-teal); font-size: 0.78rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.notebook-page :focus-visible { outline: 2px solid var(--accent-teal); outline-offset: 2px; }
+@keyframes loading-sweep { to { background-position: -200% 0; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 700px) {
+  .application-row { grid-template-columns: 2rem minmax(0, 1fr); gap: 0.55rem; }
+  .app-top { flex-direction: column; gap: 0.5rem; }
+  .source-link { padding-left: 0; }
+}
+@media (max-width: 560px) {
+  .page-heading { align-items: flex-start; flex-direction: column; }
+  .page-heading h1 { font-size: 1.35rem; }
+  .icon-button { min-width: 44px; min-height: 44px; }
+  .reconcile-button, .start-link { min-height: 44px; }
+  .reconcile-button { width: 100%; }
+  .meta-cell b { max-width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .loading-line, .is-spinning { animation: none; } }
+</style>

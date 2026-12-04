@@ -1,69 +1,16 @@
 import { describe, it, expect } from 'vitest'
 import {
-  filterWorkspaces,
-  calculateWorkspaceStatistics,
   groupQuestionsByCategory,
   filterQuestions,
   calculateLearningProgress,
 } from '../features/interviews/utils/interview.util'
 import type {
-  WorkspaceResponse,
   InterviewQuestionResponse,
   LearningUnitResponse,
 } from '../features/interviews/models/interview.model'
 
 describe('Interview Feature Utilities', () => {
-  const sampleWorkspaces: WorkspaceResponse[] = [
-    {
-      id: 'ws_1',
-      user_id: 'user_1',
-      company_name: 'Stripe',
-      role_title: 'Staff Infrastructure Engineer',
-      status: 'ready',
-      current_phase: 'ready',
-      progress_percent: 100,
-      created_at: '2026-01-01T00:00:00Z',
-      updated_at: '2026-01-01T00:00:00Z',
-    },
-    {
-      id: 'ws_2',
-      user_id: 'user_1',
-      company_name: 'Anthropic',
-      role_title: 'Systems Research Engineer',
-      status: 'processing',
-      current_phase: 'researching_company',
-      progress_percent: 45,
-      created_at: '2026-01-02T00:00:00Z',
-      updated_at: '2026-01-02T00:00:00Z',
-    },
-    {
-      id: 'ws_3',
-      user_id: 'user_1',
-      company_name: 'OpenAI',
-      role_title: 'Distributed Systems Tech Lead',
-      status: 'failed',
-      current_phase: 'failed',
-      progress_percent: 30,
-      created_at: '2026-01-03T00:00:00Z',
-      updated_at: '2026-01-03T00:00:00Z',
-    },
-  ]
 
-  it('filters workspaces by query and status correctly', () => {
-    expect(filterWorkspaces(sampleWorkspaces, 'Stripe', 'all')).toHaveLength(1)
-    expect(filterWorkspaces(sampleWorkspaces, 'systems', 'all')).toHaveLength(2)
-    expect(filterWorkspaces(sampleWorkspaces, '', 'ready')).toHaveLength(1)
-    expect(filterWorkspaces(sampleWorkspaces, '', 'processing')).toHaveLength(1)
-    expect(filterWorkspaces(sampleWorkspaces, 'NonExistent', 'all')).toHaveLength(0)
-  })
-
-  it('calculates workspace summary statistics accurately', () => {
-    const stats = calculateWorkspaceStatistics(sampleWorkspaces)
-    expect(stats.total).toBe(3)
-    expect(stats.ready).toBe(1)
-    expect(stats.active).toBe(1)
-    expect(stats.failed).toBe(1)
-  })
 
   const sampleQuestions: InterviewQuestionResponse[] = [
     {

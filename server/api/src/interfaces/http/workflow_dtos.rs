@@ -99,48 +99,125 @@ pub enum ArtifactType {
     RoutingDecision,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ArtifactReviewStatus {
+    Pending,
+    Approved,
+    Rejected,
+    Superseded,
+}
+
+/// Supplies the serde default for [`Artifact::review_status`].
+///
+/// # Returns
+/// [`ArtifactReviewStatus::Approved`].
+fn default_review_status() -> ArtifactReviewStatus {
+    ArtifactReviewStatus::Approved
+}
+
+/// Supplies the serde default of `1` for revision/attempt/version counters.
+///
+/// # Returns
+/// `1`.
 fn default_one() -> i64 {
     1
 }
+/// Supplies the serde default [`TaskStatus::Pending`] for tasks.
+///
+/// # Returns
+/// [`TaskStatus::Pending`].
 fn default_task_status() -> TaskStatus {
     TaskStatus::Pending
 }
+/// Supplies the serde default [`ExecutionStatus::Pending`] for agent executions.
+///
+/// # Returns
+/// [`ExecutionStatus::Pending`].
 fn default_execution_status() -> ExecutionStatus {
     ExecutionStatus::Pending
 }
+/// Supplies the serde default [`ToolStatus::Pending`] for tool invocations.
+///
+/// # Returns
+/// [`ToolStatus::Pending`].
 fn default_tool_status() -> ToolStatus {
     ToolStatus::Pending
 }
+/// Supplies the serde default [`DelegationStatus::Requested`] for delegations.
+///
+/// # Returns
+/// [`DelegationStatus::Requested`].
 fn default_delegation_status() -> DelegationStatus {
     DelegationStatus::Requested
 }
+/// Supplies the serde default [`LogSeverity::Info`] for log entries.
+///
+/// # Returns
+/// [`LogSeverity::Info`].
 fn default_severity() -> LogSeverity {
     LogSeverity::Info
 }
+/// Supplies the serde default `true` for boolean flags that default to enabled.
+///
+/// # Returns
+/// `true`.
 fn default_true() -> bool {
     true
 }
+/// Supplies the serde default workflow definition version.
+///
+/// # Returns
+/// `"1.0.0"`.
 fn default_version() -> String {
     "1.0.0".into()
 }
+/// Supplies the serde default execution-event schema version.
+///
+/// # Returns
+/// `"1.0"`.
 fn default_schema_version() -> String {
     "1.0".into()
 }
+/// Supplies the serde default log component name.
+///
+/// # Returns
+/// `"orchestration"`.
 fn default_component() -> String {
     "orchestration".into()
 }
+/// Supplies the serde default run phase before any plan is produced.
+///
+/// # Returns
+/// `"initialization"`.
 fn default_current_phase() -> String {
     "initialization".into()
 }
+/// Supplies the serde default task-graph node group.
+///
+/// # Returns
+/// `"default"`.
 fn default_group() -> String {
     "default".into()
 }
+/// Supplies the serde default task-graph node type.
+///
+/// # Returns
+/// `"task"`.
 fn default_task_kind() -> String {
     "task".into()
 }
+/// Supplies the serde default delegation-graph node type.
+///
+/// # Returns
+/// `"agent"`.
 fn default_agent_kind() -> String {
     "agent".into()
 }
+/// Supplies the serde default maximum retry count for workflow definitions.
+///
+/// # Returns
+/// `3`.
 fn default_max_retries() -> i64 {
     3
 }
@@ -196,6 +273,10 @@ pub struct WorkflowRun {
     #[serde(default = "default_one")]
     pub plan_revision: i64,
     #[serde(default)]
+    pub final_revision_target: Option<String>,
+    #[serde(default)]
+    pub final_revisions_used: i64,
+    #[serde(default)]
     pub progress: WorkflowProgress,
     #[serde(default)]
     pub last_seq: i64,
@@ -216,16 +297,31 @@ pub struct WorkflowRun {
 }
 
 impl WorkflowRun {
+    /// Returns the run's bare id without the `workflow_run:` prefix or backticks.
+    ///
+    /// # Returns
+    /// The normalized run id, borrowed from [`WorkflowRun::id`].
     pub fn bare_id(&self) -> &str {
         bare_run_id(&self.id)
     }
 
+    /// Normalizes the run's SurrealDB record ids in place.
+    ///
+    /// Strips record-type prefixes and backticks from `id` and `workspace_id` so
+    /// responses expose bare ids to API clients.
     pub fn normalize_record_ids(&mut self) {
         self.id = clean_record_id(&self.id);
         self.workspace_id = clean_record_id(&self.workspace_id);
     }
 }
 
+/// Strips the optional `workflow_run:` prefix and surrounding backticks from a run id.
+///
+/// # Arguments
+/// * `id` - Raw record id from intelligence or the database.
+///
+/// # Returns
+/// The bare run id, borrowed from the input.
 pub fn bare_run_id(id: &str) -> &str {
     let id = id.strip_prefix("workflow_run:").unwrap_or(id);
     id.trim_matches('`')
@@ -249,6 +345,8 @@ pub struct WorkflowTask {
     pub required: bool,
     #[serde(default = "default_one")]
     pub added_in_revision: i64,
+    #[serde(default)]
+    pub superseded_in_revision: Option<i64>,
     #[serde(default)]
     pub execution_ids: Vec<String>,
     #[serde(default)]
@@ -282,6 +380,11 @@ pub struct ExecutionBudgets {
 }
 
 impl Default for ExecutionBudgets {
+    /// Returns the default per-execution budget limits.
+    ///
+    /// # Returns
+    /// Budgets of 10 model calls, 20 tool calls, 50k/10k input/output tokens, 120s wall
+    /// time, and 25 external requests.
     fn default() -> Self {
         Self {
             model_calls: 10,
@@ -427,6 +530,10 @@ pub enum ArtifactContent {
 }
 
 impl Default for ArtifactContent {
+    /// Returns the default artifact content, an empty JSON object.
+    ///
+    /// # Returns
+    /// [`ArtifactContent::Object`] wrapping an empty map.
     fn default() -> Self {
         Self::Object(JsonObject::new())
     }
@@ -456,6 +563,8 @@ pub struct Artifact {
     pub evidence: Option<EvidenceProvenance>,
     #[serde(default)]
     pub content: ArtifactContent,
+    #[serde(default = "default_review_status")]
+    pub review_status: ArtifactReviewStatus,
     pub created_at: String,
 }
 
@@ -491,6 +600,10 @@ pub struct LogEntry {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
 pub enum ExecutionEventType {
+    #[serde(rename = "advisor.replan_requested")]
+    AdvisorReplanRequested,
+    #[serde(rename = "advisor.reviewed")]
+    AdvisorReviewed,
     #[serde(rename = "agent.activity")]
     AgentActivity,
     #[serde(rename = "agent.completed")]
@@ -635,6 +748,30 @@ pub struct ToolInvocationsPageResponse {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
+pub struct AgentExecutionsPageResponse {
+    pub items: Vec<AgentExecution>,
+    #[serde(default)]
+    pub next_cursor: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DelegationsPageResponse {
+    pub items: Vec<Delegation>,
+    #[serde(default)]
+    pub next_cursor: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ArtifactsPageResponse {
+    pub items: Vec<Artifact>,
+    #[serde(default)]
+    pub next_cursor: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ToolOutputResponse {
     pub tool_invocation_id: String,
     pub offset: i64,
@@ -653,6 +790,8 @@ pub struct TaskGraphNodeData {
     pub task_type: String,
     pub required: bool,
     pub added_in_revision: i64,
+    #[serde(default)]
+    pub superseded_in_revision: Option<i64>,
     #[serde(default)]
     pub execution_ids: Vec<String>,
     #[serde(default = "default_group")]
@@ -685,6 +824,10 @@ pub struct TaskGraphEdge {
     pub kind: DependencyEdgeKind,
 }
 
+/// Supplies the serde default [`DependencyEdgeKind::Dependency`] for task graph edges.
+///
+/// # Returns
+/// The dependency edge kind.
 fn dependency_kind() -> DependencyEdgeKind {
     DependencyEdgeKind::Dependency
 }
@@ -742,6 +885,10 @@ pub struct DelegationGraphEdge {
     pub data: DelegationGraphEdgeData,
 }
 
+/// Supplies the serde default [`DelegationEdgeKind::Delegation`] for delegation graph edges.
+///
+/// # Returns
+/// The delegation edge kind.
 fn delegation_kind() -> DelegationEdgeKind {
     DelegationEdgeKind::Delegation
 }
@@ -758,6 +905,16 @@ mod tests {
     use super::*;
     use std::path::Path;
 
+    /// Reads a contract fixture by file name from the workflows v1 fixture directory.
+    ///
+    /// # Arguments
+    /// * `name` - Fixture file name, e.g. `run.json`.
+    ///
+    /// # Returns
+    /// The fixture contents as UTF-8 text.
+    ///
+    /// # Errors
+    /// Panics when the file cannot be read; this is test-only code.
     fn fixture(name: &str) -> String {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../contracts/rest/fixtures/workflows.v1")
@@ -765,11 +922,26 @@ mod tests {
         std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()))
     }
 
+    /// Deserializes a fixture using the DTO's strict (deny-unknown-fields) rules.
+    ///
+    /// # Arguments
+    /// * `name` - Fixture file name.
+    ///
+    /// # Type Parameters
+    /// * `T` - DTO type to deserialize.
+    ///
+    /// # Returns
+    /// The parsed DTO.
+    ///
+    /// # Errors
+    /// Panics when the fixture is missing or violates the DTO contract (test-only).
     fn strict<T: serde::de::DeserializeOwned>(name: &str) -> T {
         serde_json::from_str(&fixture(name)).unwrap_or_else(|e| panic!("{name} violates DTO: {e}"))
     }
 
     #[test]
+    /// Verifies every REST workflow fixture deserializes, that event sequences are
+    /// monotonic and belong to the run, and that SSE framing matches the NDJSON events.
     fn every_fixture_deserializes_into_its_dto() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../contracts/rest/fixtures/workflows.v1");
@@ -841,6 +1013,7 @@ mod tests {
     }
 
     #[test]
+    /// Verifies DTOs reject unknown fields so contract drift fails loudly.
     fn unknown_fields_are_rejected() {
         let mut run: serde_json::Value = serde_json::from_str(&fixture("run.json")).unwrap();
         run["surprise"] = serde_json::json!(1);
@@ -848,6 +1021,32 @@ mod tests {
     }
 
     #[test]
+    /// Verifies Python-runtime optional fields (`final_revision_target`, review status,
+    /// superseded revisions) deserialize with their expected values.
+    fn python_runtime_fields_deserialize() {
+        let mut run: serde_json::Value = serde_json::from_str(&fixture("run.json")).unwrap();
+        run["final_revision_target"] = serde_json::json!("curriculum");
+        let run: WorkflowRun = serde_json::from_value(run).unwrap();
+        assert_eq!(run.final_revision_target.as_deref(), Some("curriculum"));
+
+        let mut artifacts: serde_json::Value =
+            serde_json::from_str(&fixture("artifacts.json")).unwrap();
+        artifacts[0]["review_status"] = serde_json::json!("superseded");
+        let artifacts: Vec<Artifact> = serde_json::from_value(artifacts).unwrap();
+        assert_eq!(artifacts[0].review_status, ArtifactReviewStatus::Superseded);
+        assert_eq!(
+            artifacts[0].source_links[0].url,
+            "https://www.python.org/about/"
+        );
+
+        let mut graph: serde_json::Value = serde_json::from_str(&fixture("graph.json")).unwrap();
+        graph["nodes"][0]["data"]["superseded_in_revision"] = serde_json::json!(2);
+        let graph: TaskGraphResponse = serde_json::from_value(graph).unwrap();
+        assert_eq!(graph.nodes[0].data.superseded_in_revision, Some(2));
+    }
+
+    #[test]
+    /// Verifies event payloads must be JSON objects, not arbitrary values.
     fn event_payload_must_be_an_object() {
         let line = fixture("events.ndjson").lines().next().unwrap().to_string();
         let mut ev: serde_json::Value = serde_json::from_str(&line).unwrap();
@@ -856,6 +1055,8 @@ mod tests {
     }
 
     #[test]
+    /// Verifies every event type declared in the JSON schema is accepted by
+    /// [`ExecutionEventType`] and that the Rust enum exposes no extra variants.
     fn event_types_match_schema() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../contracts/rest/schema/workflows.v1.json");
@@ -907,6 +1108,8 @@ mod tests {
     }
 
     #[test]
+    /// Round-trips a `workflow.retrying` event, checks its typed payload, and verifies
+    /// unknown payload fields and event types are rejected.
     fn workflow_retrying_event_round_trips() {
         let raw = serde_json::json!({
             "schema_version": "1.0", "event_id": "evt_1", "run_id": "run_x", "seq": 7,

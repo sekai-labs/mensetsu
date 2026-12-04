@@ -579,14 +579,18 @@ async fn token_usage_is_user_scoped_and_admin_only_for_global_reports() {
         30,
     )
     .await;
-    seed_token_usage(
+    seed_token_usage_full(
         &db,
         &format!("run_usage_b_{}", uuid::Uuid::new_v4()),
         &workspace_b,
         &user_b,
         &event_b,
+        "technical-research",
+        "anthropic",
+        "example/model",
         80,
         20,
+        None,
     )
     .await;
 
@@ -667,6 +671,21 @@ async fn token_usage_is_user_scoped_and_admin_only_for_global_reports() {
     assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
     let report: Value = serde_json::from_slice(&body).unwrap();
     assert!(report["totals"]["request_count"].as_u64().unwrap() >= 2);
+    let (status, body) = send(
+        &app,
+        authed(
+            "GET",
+            "/api/v1/admin/usage/tokens?provider=openrouter",
+            &token_a,
+        )
+        .body(Body::empty())
+        .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let filtered_report: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(filtered_report["totals"]["request_count"], 1);
+    assert_eq!(filtered_report["totals"]["total_tokens"], 150);
     let items = report["items"].as_array().unwrap();
     assert!(items.iter().any(|item| item["id"] == event_a));
     assert!(items.iter().any(|item| item["id"] == event_b));
@@ -921,10 +940,10 @@ async fn test_daily_token_analytics_user_scoped_and_admin_wide() {
     )
     .await;
 
-    // User A: GET /api/v1/usage/tokens/daily
+    // User A: GET /api/v1/analytics/tokens/daily
     let (status, body) = send(
         &app,
-        authed("GET", "/api/v1/usage/tokens/daily", &token_a)
+        authed("GET", "/api/v1/analytics/tokens/daily", &token_a)
             .body(Body::empty())
             .unwrap(),
     )
@@ -938,7 +957,7 @@ async fn test_daily_token_analytics_user_scoped_and_admin_wide() {
     // User A calls admin daily endpoint -> 403 Forbidden
     let (status, _) = send(
         &app,
-        authed("GET", "/api/v1/admin/usage/tokens/daily", &token_a)
+        authed("GET", "/api/v1/admin/analytics/tokens/daily", &token_a)
             .body(Body::empty())
             .unwrap(),
     )
@@ -957,7 +976,7 @@ async fn test_daily_token_analytics_user_scoped_and_admin_wide() {
     // User B calls admin daily endpoint -> 200 OK
     let (status, body) = send(
         &app,
-        authed("GET", "/api/v1/admin/usage/tokens/daily", &token_b)
+        authed("GET", "/api/v1/admin/analytics/tokens/daily", &token_b)
             .body(Body::empty())
             .unwrap(),
     )

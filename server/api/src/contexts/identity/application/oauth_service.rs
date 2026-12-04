@@ -48,6 +48,11 @@ pub enum CallbackErrorCode {
 }
 
 impl CallbackErrorCode {
+    /// Returns the stable query-string token for the error, safe to expose to
+    /// the browser.
+    ///
+    /// # Returns
+    /// A short snake_case error code.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Denied => "oauth_denied",
@@ -76,6 +81,25 @@ pub struct OAuthService {
 }
 
 impl OAuthService {
+    /// Assembles the OAuth orchestration service from its stores, crypto, HTTP
+    /// client, and TTL/redirect configuration. Performs no I/O.
+    ///
+    /// # Arguments
+    /// * `provider_repo` - Configured provider storage.
+    /// * `identity_repo` - User-provider link storage.
+    /// * `flow_repo` - Pending authorization flow storage.
+    /// * `handoff_repo` - One-use exchange handoff storage.
+    /// * `user_repo` - Local user storage.
+    /// * `session_repo` - Auth session storage.
+    /// * `token_service` - JWT and refresh-token helper.
+    /// * `crypto` - Symmetric encryption for secrets and payloads.
+    /// * `provider_client` - Outbound provider HTTP surface.
+    /// * `state_ttl_seconds` - Authorization flow lifetime.
+    /// * `handoff_ttl_seconds` - Exchange handoff lifetime.
+    /// * `web_callback_url` - BFF URL receiving browser callbacks.
+    ///
+    /// # Returns
+    /// A configured OAuth service.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         provider_repo: Arc<dyn OAuthProviderRepository>,
@@ -107,6 +131,13 @@ impl OAuthService {
         }
     }
 
+    /// Lists enabled providers in the minimal shape shown on the login page.
+    ///
+    /// # Returns
+    /// Summary DTOs for each enabled provider.
+    ///
+    /// # Errors
+    /// Propagates repository failures.
     pub async fn list_public_providers(&self) -> Result<Vec<OAuthProviderSummaryDto>> {
         Ok(self
             .provider_repo
@@ -121,11 +152,35 @@ impl OAuthService {
             .collect())
     }
 
+    /// Starts an OAuth login flow by building the provider authorization URL
+    /// and persisting the pending state.
+    ///
+    /// # Arguments
+    /// * `provider_key` - Key of the provider to authenticate with.
+    ///
+    /// # Returns
+    /// The authorization URL, state token, and its lifetime.
+    ///
+    /// # Errors
+    /// Returns not-found for unknown/disabled providers and validation or
+    /// external errors if endpoints cannot be resolved.
     pub async fn begin_login(&self, provider_key: &str) -> Result<AuthorizationStart> {
         self.begin_flow(provider_key, OAuthIntent::Login, None)
             .await
     }
 
+    /// Starts an OAuth link flow for an already-authenticated user.
+    ///
+    /// # Arguments
+    /// * `provider_key` - Provider to link.
+    /// * `user_id` - Authenticated user the identity will be attached to.
+    ///
+    /// # Returns
+    /// The authorization URL, state token, and its lifetime.
+    ///
+    /// # Errors
+    /// Returns not-found for unknown/disabled providers, unauthorized if no
+    /// user id is supplied, and endpoint/validation failures.
     pub async fn begin_link(
         &self,
         provider_key: &str,
@@ -135,6 +190,21 @@ impl OAuthService {
             .await
     }
 
+    /// Shared implementation for login and link starts: resolves endpoints,
+    /// generates PKCE/nonce material, persists the flow, and assembles the
+    /// authorization URL with its query parameters.
+    ///
+    /// # Arguments
+    /// * `provider_key` - Provider to authorize against.
+    /// * `intent` - Whether this is a login or link flow.
+    /// * `link_user_id` - User being linked for link flows.
+    ///
+    /// # Returns
+    /// The authorization URL, state token, and state TTL.
+    ///
+    /// # Errors
+    /// Returns not-found/unauthorized for invalid preconditions, validation
+    /// errors for bad redirects, and external errors from discovery.
     async fn begin_flow(
         &self,
         provider_key: &str,
@@ -198,6 +268,22 @@ impl OAuthService {
     /// Handles the provider's browser callback. Returns a redirect to the web
     /// BFF carrying either a single-use exchange code or a stable error code.
     /// Access tokens and API JWTs are never placed in the URL.
+    ///
+    /// # Arguments
+    /// * `code` - Authorization code returned by the provider.
+    /// * `state` - State token echoed by the provider.
+    /// * `provider_error` - Provider-reported error such as `access_denied`.
+    /// * `state_cookie` - State previously stored in the browser cookie, bound
+    ///   and compared in constant time for login flows.
+    /// * `user_agent` - Optional client user agent for any new session.
+    /// * `ip_address` - Optional client IP for any new session.
+    ///
+    /// # Returns
+    /// A redirect location to the web BFF, never containing tokens.
+    ///
+    /// # Errors
+    /// Returns internal errors for unserializable payloads or infrastructure
+    /// failures; user-facing rejections become error redirects instead.
     pub async fn handle_callback(
         &self,
         code: Option<&str>,
@@ -292,6 +378,22 @@ impl OAuthService {
         })
     }
 
+    /// Exchanges the authorization code for tokens, resolves the external
+    /// identity, and then either links it or logs the user in.
+    ///
+    /// # Arguments
+    /// * `provider` - Provider configuration used for the exchange.
+    /// * `flow` - Consumed flow state holding redirect URI and nonce.
+    /// * `code` - Provider authorization code.
+    /// * `user_agent` - Optional client user agent for new sessions.
+    /// * `ip_address` - Optional client IP for new sessions.
+    ///
+    /// # Returns
+    /// The exchange payload plus the resolved user id.
+    ///
+    /// # Errors
+    /// Returns external/unauthorized errors for token or identity failures and
+    /// propagates repository errors.
     async fn complete_callback(
         &self,
         provider: &OAuthProviderConfig,
@@ -347,6 +449,22 @@ impl OAuthService {
         }
     }
 
+    /// Extracts a normalized external identity from provider responses,
+    /// branching by OIDC, GitHub, Facebook, and generic OAuth2 claim shapes.
+    /// Validates that OIDC userinfo and ID-token subjects agree.
+    ///
+    /// # Arguments
+    /// * `provider` - Provider configuration and claim mappings.
+    /// * `endpoints` - Resolved endpoints for userinfo calls.
+    /// * `token_response` - Token exchange result, including any ID token.
+    /// * `nonce` - Expected nonce for OIDC ID-token validation.
+    ///
+    /// # Returns
+    /// The subject, email, verification flag, and sanitized display name.
+    ///
+    /// # Errors
+    /// Returns external or unauthorized errors when required claims are missing,
+    /// ID-token validation fails, or subjects disagree.
     async fn external_identity(
         &self,
         provider: &OAuthProviderConfig,
@@ -510,6 +628,20 @@ impl OAuthService {
         }
     }
 
+    /// Links an external identity to an active user, reusing an existing link
+    /// to the same user and rejecting links owned by other users.
+    ///
+    /// # Arguments
+    /// * `user_id` - User initiating the link.
+    /// * `provider_key` - Provider being linked.
+    /// * `external` - Identity resolved from the provider.
+    ///
+    /// # Returns
+    /// The created or refreshed link DTO.
+    ///
+    /// # Errors
+    /// Returns unauthorized for missing/suspended users, conflict when the
+    /// provider account belongs to someone else, and repository failures.
     async fn finish_link(
         &self,
         user_id: &UserId,
@@ -553,6 +685,22 @@ impl OAuthService {
         Ok(identity.into())
     }
 
+    /// Resolves or provisions the local user for an external identity, then
+    /// opens a session (or returns a 2FA challenge for 2FA-enabled users).
+    ///
+    /// # Arguments
+    /// * `provider_key` - Provider that authenticated the user.
+    /// * `external` - Identity resolved from the provider.
+    /// * `user_agent` - Optional client user agent for the session.
+    /// * `ip_address` - Optional client IP for the session.
+    ///
+    /// # Returns
+    /// The exchange response and the local user id.
+    ///
+    /// # Errors
+    /// Returns unauthorized for suspended users or invalid subjects, forbidden
+    /// for unverified/missing emails, conflict when the email already exists,
+    /// and repository or token failures.
     async fn finish_login(
         &self,
         provider_key: &str,
@@ -671,6 +819,19 @@ impl OAuthService {
         ))
     }
 
+    /// Redeems a one-use handoff code for the encrypted exchange payload, which
+    /// contains either tokens or a 2FA challenge.
+    ///
+    /// # Arguments
+    /// * `code` - Handoff code previously redirected to the BFF.
+    ///
+    /// # Returns
+    /// The decrypted exchange response.
+    ///
+    /// # Errors
+    /// Returns unauthorized for missing, unknown, expired, or already-used
+    /// codes, and internal errors if the stored payload cannot be decrypted or
+    /// parsed.
     pub async fn exchange(&self, code: &str) -> Result<OAuthExchangeResponseDto> {
         if code.trim().is_empty() {
             return Err(AppError::Unauthorized("Exchange code is missing".into()));
@@ -687,6 +848,16 @@ impl OAuthService {
             .map_err(|_| AppError::Internal("Stored auth handoff payload is invalid".into()))
     }
 
+    /// Lists the provider links owned by a user.
+    ///
+    /// # Arguments
+    /// * `user_id` - User whose links are requested.
+    ///
+    /// # Returns
+    /// The user's linked identities as DTOs.
+    ///
+    /// # Errors
+    /// Propagates repository failures.
     pub async fn list_identities(&self, user_id: &UserId) -> Result<Vec<OAuthIdentityDto>> {
         Ok(self
             .identity_repo
@@ -697,6 +868,19 @@ impl OAuthService {
             .collect())
     }
 
+    /// Removes a provider link, refusing when it is the user's last usable
+    /// sign-in method (no password and no other link).
+    ///
+    /// # Arguments
+    /// * `user_id` - Authenticated owner of the link.
+    /// * `identity_id` - Link to remove.
+    ///
+    /// # Returns
+    /// Nothing on success; the link is deleted.
+    ///
+    /// # Errors
+    /// Returns not-found when the link is missing or owned by another user,
+    /// conflict for the last sign-in method, and repository failures.
     pub async fn unlink_identity(&self, user_id: &UserId, identity_id: &str) -> Result<()> {
         let identity = self
             .identity_repo
@@ -728,6 +912,14 @@ impl OAuthService {
         Ok(())
     }
 
+    /// Lists every provider configuration in admin form, including disabled
+    /// ones and secret-presence flags (never the secret itself).
+    ///
+    /// # Returns
+    /// Admin DTOs for all configured providers.
+    ///
+    /// # Errors
+    /// Propagates repository failures.
     pub async fn list_admin_providers(&self) -> Result<Vec<OAuthProviderAdminDto>> {
         Ok(self
             .provider_repo
@@ -738,6 +930,21 @@ impl OAuthService {
             .collect())
     }
 
+    /// Creates or partially updates a provider configuration. Omitted optional
+    /// fields keep their stored values, empty strings clear optional fields,
+    /// and defaults are inferred from the provider type where possible.
+    ///
+    /// # Arguments
+    /// * `provider_key` - Path key, normalized and validated.
+    /// * `request` - Sparse update fields; unset entries preserve stored data.
+    ///
+    /// # Returns
+    /// The persisted provider in admin form.
+    ///
+    /// # Errors
+    /// Returns validation errors for bad keys, missing required fields, or
+    /// invalid redirect URLs, plus crypto, endpoint-validation, and repository
+    /// failures.
     pub async fn upsert_admin_provider(
         &self,
         provider_key: &str,
@@ -882,6 +1089,19 @@ impl OAuthService {
         Ok(admin_dto(provider))
     }
 
+    /// Validates a provider configuration before persistence: required issuer
+    /// for OIDC, required endpoints for manual OAuth2, SSRF-safe endpoint URLs,
+    /// and resolvable metadata.
+    ///
+    /// # Arguments
+    /// * `provider` - Candidate configuration to validate.
+    ///
+    /// # Returns
+    /// `Ok(())` when the configuration is usable.
+    ///
+    /// # Errors
+    /// Returns validation errors for missing prerequisites or unsafe endpoints,
+    /// and external errors if discovery/resolution fails.
     async fn validate_provider_config(&self, provider: &OAuthProviderConfig) -> Result<()> {
         if provider.provider_type.is_oidc() && provider.issuer.as_deref().is_none() {
             return Err(AppError::Validation(
@@ -931,6 +1151,17 @@ impl OAuthService {
         Ok(())
     }
 
+    /// Deletes a configured provider by key.
+    ///
+    /// # Arguments
+    /// * `provider_key` - Key to delete, normalized before use.
+    ///
+    /// # Returns
+    /// Nothing on success.
+    ///
+    /// # Errors
+    /// Returns validation for a malformed key, not-found when no provider
+    /// matches, and repository failures.
     pub async fn delete_admin_provider(&self, provider_key: &str) -> Result<()> {
         let provider_key = normalize_provider_key(provider_key)?;
         if !self.provider_repo.delete(&provider_key).await? {
@@ -939,6 +1170,17 @@ impl OAuthService {
         Ok(())
     }
 
+    /// Loads a provider by key and requires that it is currently enabled.
+    ///
+    /// # Arguments
+    /// * `provider_key` - Provider key to normalize and look up.
+    ///
+    /// # Returns
+    /// The enabled provider configuration.
+    ///
+    /// # Errors
+    /// Returns validation for a malformed key, not-found for missing or
+    /// disabled providers, and repository failures.
     async fn require_enabled_provider(&self, provider_key: &str) -> Result<OAuthProviderConfig> {
         let provider_key = normalize_provider_key(provider_key)?;
         match self.provider_repo.find_by_key(&provider_key).await? {
@@ -947,6 +1189,14 @@ impl OAuthService {
         }
     }
 
+    /// Parses and validates the configured web BFF callback URL.
+    ///
+    /// # Returns
+    /// A parsed http(s) URL with a host and no embedded credentials.
+    ///
+    /// # Errors
+    /// Returns service-unavailable when the URL is missing, unparseable, or
+    /// violates the scheme/host/credential rules.
     fn web_callback_url(&self) -> Result<reqwest::Url> {
         let raw = self
             .web_callback_url
@@ -970,6 +1220,17 @@ impl OAuthService {
         Ok(url)
     }
 
+    /// Builds a browser redirect to the web BFF carrying a stable error code.
+    ///
+    /// # Arguments
+    /// * `code` - Error code to surface.
+    ///
+    /// # Returns
+    /// A redirect whose location is the BFF URL plus `?error=...`.
+    ///
+    /// # Errors
+    /// Returns service-unavailable when the callback URL is not configured or
+    /// invalid.
     fn error_redirect(&self, code: CallbackErrorCode) -> Result<CallbackRedirect> {
         let mut url = self.web_callback_url()?;
         url.query_pairs_mut().append_pair("error", code.as_str());
@@ -979,6 +1240,14 @@ impl OAuthService {
     }
 }
 
+/// Maps a provider config to its admin DTO, reporting secret presence instead
+/// of exposing the encrypted secret.
+///
+/// # Arguments
+/// * `provider` - Provider configuration to expose.
+///
+/// # Returns
+/// The admin-facing representation.
 fn admin_dto(provider: OAuthProviderConfig) -> OAuthProviderAdminDto {
     OAuthProviderAdminDto {
         provider_key: provider.provider_key,
@@ -1004,6 +1273,16 @@ fn admin_dto(provider: OAuthProviderConfig) -> OAuthProviderAdminDto {
     }
 }
 
+/// Merges an optional update into an optional stored value: `None` preserves
+/// the old value, an empty/whitespace string clears it, and anything else
+/// replaces it trimmed.
+///
+/// # Arguments
+/// * `existing` - Currently stored value.
+/// * `update` - Incoming update value.
+///
+/// # Returns
+/// The merged optional value.
 fn merge_optional(existing: Option<String>, update: Option<String>) -> Option<String> {
     match update {
         None => existing,
@@ -1012,6 +1291,18 @@ fn merge_optional(existing: Option<String>, update: Option<String>) -> Option<St
     }
 }
 
+/// Normalizes and validates a provider key: trimmed lowercase, 2-64 characters
+/// of ASCII alphanumerics, underscore, or hyphen.
+///
+/// # Arguments
+/// * `raw` - Raw path key from the API.
+///
+/// # Returns
+/// The normalized key.
+///
+/// # Errors
+/// Returns [`AppError::Validation`] when the key violates the charset or length
+/// rules.
 fn normalize_provider_key(raw: &str) -> Result<String> {
     let key = raw.trim().to_ascii_lowercase();
     if key.len() < 2
@@ -1027,6 +1318,13 @@ fn normalize_provider_key(raw: &str) -> Result<String> {
     Ok(key)
 }
 
+/// Infers a provider type from a well-known key, defaulting to generic OAuth2.
+///
+/// # Arguments
+/// * `provider_key` - Normalized provider key.
+///
+/// # Returns
+/// The matching built-in provider type or [`OAuthProviderType::OAuth2`].
 fn infer_provider_type(provider_key: &str) -> OAuthProviderType {
     match provider_key {
         "google" => OAuthProviderType::Google,
@@ -1036,10 +1334,28 @@ fn infer_provider_type(provider_key: &str) -> OAuthProviderType {
     }
 }
 
+/// Compares two strings for equality in constant time to avoid leaking state
+/// token contents through timing.
+///
+/// # Arguments
+/// * `left` - First string (e.g. cookie value).
+/// * `right` - Second string (e.g. state token).
+///
+/// # Returns
+/// `true` only when lengths match and bytes are equal.
 fn constant_time_eq(left: &str, right: &str) -> bool {
     left.len() == right.len() && left.as_bytes().ct_eq(right.as_bytes()).into()
 }
 
+/// Maps an application error raised during callback completion to a stable
+/// browser-facing error code, or `None` when the error is infrastructure-level
+/// and should surface as a server error instead.
+///
+/// # Arguments
+/// * `error` - Error from the callback completion path.
+///
+/// # Returns
+/// The redirect error code, or `None` for internal/database failures.
 fn callback_error_code(error: &AppError) -> Option<CallbackErrorCode> {
     match error {
         AppError::Unauthorized(_) => Some(CallbackErrorCode::OAuthFailed),

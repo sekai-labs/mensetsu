@@ -1,61 +1,41 @@
+import type { MatchAnalysisResponse } from '../models/interview.model'
 import type {
-  WorkspaceResponse,
   InterviewQuestionResponse,
   LearningUnitResponse,
   KnowledgeSkillNode,
 } from '../models/interview.model'
 
+/**
+ * Returns the display label for a knowledge-graph skill node.
+ *
+ * @param node Skill node.
+ * @returns The node's `name`.
+ */
 export const getSkillNodeLabel = (node: KnowledgeSkillNode): string => {
-  return node.label || node.name || node.slug || node.id || 'Unnamed Skill'
+  return node.name
 }
 
-export const isSkillNodeMatched = (node: KnowledgeSkillNode): boolean => {
-  if (typeof node.is_matched === 'boolean') {
-    return node.is_matched
-  }
-  const status = (node.candidate_status || '').toLowerCase()
-  return status === 'verified' || status === 'matched' || status === 'strength'
-}
-
+/**
+ * Buckets a skill node's candidate status into the three UI categories.
+ *
+ * @param node Skill node with `candidate_status`.
+ * @returns `matched` for verified, `in_progress` while learning, otherwise `gap`.
+ */
 export const getSkillNodeStatusCategory = (node: KnowledgeSkillNode): 'matched' | 'in_progress' | 'gap' => {
-  const status = (node.candidate_status || '').toLowerCase()
-  if (status === 'gap' || status === 'missing') return 'gap'
-  if (status === 'in_progress' || status === 'learning') return 'in_progress'
-  if (status === 'verified' || status === 'matched' || status === 'strength' || node.is_matched) return 'matched'
+  const status = node.candidate_status
+  if (status === 'gap') return 'gap'
+  if (status === 'in_progress') return 'in_progress'
+  if (status === 'verified') return 'matched'
   return 'gap'
 }
 
-export const filterWorkspaces = (
-  workspaces: WorkspaceResponse[],
-  query: string,
-  statusFilter: string
-): WorkspaceResponse[] => {
-  return workspaces.filter((ws) => {
-    const matchesStatus = !statusFilter || statusFilter === 'all' || ws.status === statusFilter
-    const matchesQuery =
-      !query ||
-      ws.company_name.toLowerCase().includes(query.toLowerCase()) ||
-      ws.role_title.toLowerCase().includes(query.toLowerCase())
-    return matchesStatus && matchesQuery
-  })
-}
 
-export const calculateWorkspaceStatistics = (
-  workspaces: WorkspaceResponse[]
-): {
-  total: number
-  ready: number
-  active: number
-  failed: number
-} => {
-  return {
-    total: workspaces.length,
-    ready: workspaces.filter((w) => w.status === 'ready').length,
-    active: workspaces.filter((w) => w.status === 'processing' || w.status === 'pending').length,
-    failed: workspaces.filter((w) => w.status === 'failed').length,
-  }
-}
-
+/**
+ * Groups interview questions by their category.
+ *
+ * @param questions Questions to group.
+ * @returns Map keyed by category; insertion order within each group is preserved.
+ */
 export const groupQuestionsByCategory = (
   questions: InterviewQuestionResponse[]
 ): Record<string, InterviewQuestionResponse[]> => {
@@ -75,6 +55,16 @@ export interface QuestionFilterCriteria {
   category?: string
 }
 
+/**
+ * Filters questions by category, difficulty, and free-text search.
+ *
+ * Search is case-insensitive and matches question text, skills tested, trigger,
+ * and interviewer intent. Empty/`all` filter values are treated as no filter.
+ *
+ * @param questions Questions to filter.
+ * @param criteria Search and exact-match filters.
+ * @returns Matching questions in input order.
+ */
 export const filterQuestions = (
   questions: InterviewQuestionResponse[],
   criteria: QuestionFilterCriteria
@@ -103,6 +93,15 @@ export const filterQuestions = (
   })
 }
 
+/**
+ * Aggregates learning-unit completion and duration.
+ *
+ * Completion counts units where either `completed` or `is_completed` is set;
+ * percentage is rounded to the nearest whole number and is 0 for empty input.
+ *
+ * @param units Learning units for the plan.
+ * @returns Counts, integer completion percentage, and total estimated minutes.
+ */
 export const calculateLearningProgress = (
   units: LearningUnitResponse[]
 ): {
@@ -125,3 +124,41 @@ export const calculateLearningProgress = (
     totalMinutes,
   }
 }
+
+export interface RoleFitLedgerRow {
+  id: string
+  label: string
+  state: 'supported' | 'gap'
+  requirement: string
+  candidateEvidence: string | null
+  assessment: string | null
+}
+
+/**
+ * Flattens a match analysis into ledger rows for the role-fit table.
+ *
+ * Strengths become `supported` rows (evidence quote populated, assessment null);
+ * gaps become `gap` rows (no candidate evidence, assessment = recommended focus).
+ * Row ids are positional (`match-N` / `gap-N`).
+ *
+ * @param match Match analysis containing strengths and gaps.
+ * @returns Supported rows followed by gap rows.
+ */
+export const buildRoleFitLedgerRows = (match: MatchAnalysisResponse): RoleFitLedgerRow[] => [
+  ...match.strengths.map((item, index) => ({
+    id: `match-${index}`,
+    label: item.skill,
+    state: 'supported' as const,
+    requirement: item.relevance,
+    candidateEvidence: item.evidence_quote,
+    assessment: null,
+  })),
+  ...match.gaps.map((item, index) => ({
+    id: `gap-${index}`,
+    label: item.skill,
+    state: 'gap' as const,
+    requirement: item.requirement_quote,
+    candidateEvidence: null,
+    assessment: item.recommended_focus,
+  })),
+]

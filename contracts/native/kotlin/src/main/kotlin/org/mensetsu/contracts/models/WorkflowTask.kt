@@ -39,6 +39,7 @@ import com.squareup.moshi.JsonClass
  * @param outputData 
  * @param required 
  * @param status 
+ * @param supersededInRevision 
  */
 
 
@@ -90,7 +91,10 @@ data class WorkflowTask (
     val required: kotlin.Boolean? = null,
 
     @Json(name = "status")
-    val status: TaskStatus? = null
+    val status: TaskStatus? = null,
+
+    @Json(name = "superseded_in_revision")
+    val supersededInRevision: kotlin.Long? = null
 
 ) {
 

@@ -41,6 +41,26 @@ def final_output() -> AIMessage:
     )
 
 
+def approved_review() -> AIMessage:
+    return AIMessage(
+        content="",
+        tool_calls=[
+            {
+                "name": "AdvisorReview",
+                "args": {"verdict": "approve", "issue": "none", "reason": "Aligned."},
+                "id": f"tc_review_{uuid.uuid4().hex[:6]}",
+                "type": "tool_call",
+            }
+        ],
+    )
+def final_for_current_agent() -> AIMessage:
+    if current_agent_id_var.get() == "advisor":
+        return approved_review()
+    return final_output()
+
+
+
+
 def tool_call(name: str, args: dict) -> AIMessage:
     return AIMessage(
         content="",
@@ -69,7 +89,9 @@ class LifecycleModel(BaseChatModel):
     async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
         agent = current_agent_id_var.get()
         tool_msgs = [m for m in messages if isinstance(m, ToolMessage)]
-        if agent == CHILD:
+        if agent == "advisor":
+            msg = approved_review()
+        elif agent == CHILD:
             await asyncio.sleep(self.child_sleep_s)
             msg = final_output()
         elif not tool_msgs:
@@ -149,7 +171,10 @@ async def all_events(ledger: SurrealLedgerRepository, run_id: str):
 
 class ChildBlocksForeverModel(LifecycleModel):
     async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
-        if current_agent_id_var.get() == CHILD:
+        agent_id = current_agent_id_var.get()
+        if agent_id == "advisor":
+            return ChatResult(generations=[ChatGeneration(message=approved_review())])
+        if agent_id == CHILD:
             await asyncio.sleep(self.child_sleep_s)
             return ChatResult(generations=[ChatGeneration(message=final_output())])
         if not [m for m in messages if isinstance(m, ToolMessage)]:
@@ -312,6 +337,8 @@ async def test_llm_retry_backoff_does_not_consume_wall_budget(lifecycle, monkeyp
 
         async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
             nonlocal attempts
+            if current_agent_id_var.get() == "advisor":
+                return ChatResult(generations=[ChatGeneration(message=approved_review())])
             attempts += 1
             if attempts == 1:
                 raise TimeoutError("Simulated LLM call timeout")
@@ -362,7 +389,9 @@ async def test_execution_slot_wait_does_not_consume_wall_budget(lifecycle):
             raise NotImplementedError
 
         async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
-            return ChatResult(generations=[ChatGeneration(message=final_output())])
+            return ChatResult(
+                generations=[ChatGeneration(message=final_for_current_agent())]
+            )
 
     started = asyncio.get_running_loop().time()
     exec_rec, _ = await AutonomousAgentRuntime(ledger=ledger).execute_agent_loop(
@@ -401,7 +430,9 @@ async def test_provider_slot_wait_does_not_consume_wall_budget(lifecycle, monkey
             raise NotImplementedError
 
         async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
-            return ChatResult(generations=[ChatGeneration(message=final_output())])
+            return ChatResult(
+                generations=[ChatGeneration(message=final_for_current_agent())]
+            )
 
     model = FastModel()
     provider_sem = asyncio.Semaphore(1)

@@ -26,10 +26,11 @@ public struct WorkflowTask: Codable, JSONEncodable, Hashable {
     public var _required: Bool?
     public var runId: String
     public var status: TaskStatus?
+    public var supersededInRevision: Int64?
     public var taskType: String
     public var updatedAt: String
 
-    public init(addedInRevision: Int64? = nil, assignedAgent: String, attempt: Int64? = nil, createdAt: String, dependencies: [String]? = nil, error: String? = nil, executionIds: [String]? = nil, id: String, inputData: AnyCodable? = nil, name: String, outputData: AnyCodable? = nil, _required: Bool? = nil, runId: String, status: TaskStatus? = nil, taskType: String, updatedAt: String) {
+    public init(addedInRevision: Int64? = nil, assignedAgent: String, attempt: Int64? = nil, createdAt: String, dependencies: [String]? = nil, error: String? = nil, executionIds: [String]? = nil, id: String, inputData: AnyCodable? = nil, name: String, outputData: AnyCodable? = nil, _required: Bool? = nil, runId: String, status: TaskStatus? = nil, supersededInRevision: Int64? = nil, taskType: String, updatedAt: String) {
         self.addedInRevision = addedInRevision
         self.assignedAgent = assignedAgent
         self.attempt = attempt
@@ -44,6 +45,7 @@ public struct WorkflowTask: Codable, JSONEncodable, Hashable {
         self._required = _required
         self.runId = runId
         self.status = status
+        self.supersededInRevision = supersededInRevision
         self.taskType = taskType
         self.updatedAt = updatedAt
     }
@@ -63,6 +65,7 @@ public struct WorkflowTask: Codable, JSONEncodable, Hashable {
         case _required = "required"
         case runId = "run_id"
         case status
+        case supersededInRevision = "superseded_in_revision"
         case taskType = "task_type"
         case updatedAt = "updated_at"
     }
@@ -85,6 +88,7 @@ public struct WorkflowTask: Codable, JSONEncodable, Hashable {
         try container.encodeIfPresent(_required, forKey: ._required)
         try container.encode(runId, forKey: .runId)
         try container.encodeIfPresent(status, forKey: .status)
+        try container.encodeIfPresent(supersededInRevision, forKey: .supersededInRevision)
         try container.encode(taskType, forKey: .taskType)
         try container.encode(updatedAt, forKey: .updatedAt)
     }

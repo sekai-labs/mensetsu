@@ -70,6 +70,7 @@ export type ArtifactType =
   | 'question_set'
   | 'recommendation'
   | 'validation_result'
+  | 'routing_decision'
 
 export type WorkflowEventType =
 ${eventTypeLiterals}

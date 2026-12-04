@@ -13,5 +13,4 @@ delegation_permissions:
   - evidence-evaluator
 tool_calls_budget: 40
 model_calls_budget: 40
-max_budget: 1.0
 wall_time_seconds: 480

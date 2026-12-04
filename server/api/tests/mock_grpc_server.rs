@@ -141,15 +141,27 @@ impl DataControlService for DynamicMockControlService {
                     }
                     control_command::Command::ListDelegations(_) => {
                         rec.lock().push("list_delegations".into());
-                        (200, "[]".into(), String::new())
+                        (
+                            200,
+                            "{\"items\":[],\"next_cursor\":null}".into(),
+                            String::new(),
+                        )
                     }
                     control_command::Command::ListArtifacts(_) => {
                         rec.lock().push("list_artifacts".into());
-                        (200, "[]".into(), String::new())
+                        (
+                            200,
+                            "{\"items\":[],\"next_cursor\":null}".into(),
+                            String::new(),
+                        )
                     }
                     control_command::Command::ListAgents(_) => {
                         rec.lock().push("list_agents".into());
-                        (200, "[]".into(), String::new())
+                        (
+                            200,
+                            "{\"items\":[],\"next_cursor\":null}".into(),
+                            String::new(),
+                        )
                     }
                     control_command::Command::GetEventsHistory(_) => {
                         rec.lock().push("get_events_history".into());

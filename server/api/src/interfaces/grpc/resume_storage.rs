@@ -18,6 +18,16 @@ pub struct ResumeStorageGrpcService {
 }
 
 impl ResumeStorageGrpcService {
+    /// Builds the internal gRPC service from its database, object storage, and shared secret.
+    ///
+    /// # Arguments
+    /// - `db`: SurrealDB pool used to verify workspace ownership and resume linkage.
+    /// - `storage`: object store used to presign private resume downloads.
+    /// - `service_token`: plaintext service token; it is stored as `Bearer <token>` and
+    ///   compared in constant time against incoming `authorization` metadata.
+    ///
+    /// # Returns
+    /// A new service instance with the bearer credential precomputed.
     pub fn new(db: DatabasePool, storage: Arc<ResumeObjectStore>, service_token: &str) -> Self {
         Self {
             db,
@@ -27,6 +37,19 @@ impl ResumeStorageGrpcService {
     }
 }
 
+/// Strips an optional `table:` prefix and surrounding backticks from a record ID,
+/// accepting both bare and table-qualified forms.
+///
+/// # Arguments
+/// - `raw`: identifier as received in the gRPC request.
+/// - `table`: table name the qualifier must match, if present.
+///
+/// # Returns
+/// The bare identifier with backticks trimmed.
+///
+/// # Errors
+/// Returns `Status::invalid_argument` when the qualifier names a different table
+/// or the remaining identifier is empty or still contains a colon.
 fn unqualified_record_id<'a>(raw: &'a str, table: &str) -> Result<&'a str, Status> {
     let raw = raw.trim().trim_matches('`');
     let id = match raw.split_once(':') {
@@ -40,6 +63,18 @@ fn unqualified_record_id<'a>(raw: &'a str, table: &str) -> Result<&'a str, Statu
     Ok(id)
 }
 
+/// Parses a table-qualified record ID and normalizes it to canonical UUID text.
+///
+/// # Arguments
+/// - `raw`: identifier that must be the given table's record and contain a UUID.
+/// - `table`: expected table name of the record.
+///
+/// # Returns
+/// The canonical hyphenated UUID string.
+///
+/// # Errors
+/// Returns `Status::invalid_argument` if the qualifier or format is wrong, or the
+/// key is not a valid UUID.
 fn parse_record_uuid(raw: &str, table: &str) -> Result<String, Status> {
     let id = unqualified_record_id(raw, table)?;
     Uuid::parse_str(id)
@@ -47,6 +82,17 @@ fn parse_record_uuid(raw: &str, table: &str) -> Result<String, Status> {
         .map_err(|_| Status::invalid_argument("Invalid record ID"))
 }
 
+/// Parses a user record ID, accepting both UUID and named (`[A-Za-z0-9_-]+`) keys.
+///
+/// # Arguments
+/// - `raw`: identifier expected to be the `user` table's record.
+///
+/// # Returns
+/// The owned bare user key.
+///
+/// # Errors
+/// Returns `Status::invalid_argument` if the qualifier is not `user` or the key
+/// contains characters outside the allowed alphanumeric/underscore/hyphen set.
 fn parse_user_record_id(raw: &str) -> Result<String, Status> {
     let id = unqualified_record_id(raw, "user")?;
     if !id
@@ -64,6 +110,8 @@ mod tests {
 
     const ID: &str = "550e8400-e29b-41d4-a716-446655440000";
 
+    /// Verifies that bare, table-qualified, and backtick-quoted record IDs parse
+    /// to the same canonical UUID.
     #[test]
     fn accepts_bare_and_table_qualified_record_ids() {
         assert_eq!(parse_record_uuid(ID, "workspace").unwrap(), ID);
@@ -77,6 +125,7 @@ mod tests {
         );
     }
 
+    /// Verifies user IDs accept both UUID keys and named keys across record-ID forms.
     #[test]
     fn accepts_uuid_and_named_user_record_ids() {
         assert_eq!(parse_user_record_id(ID).unwrap(), ID);
@@ -90,6 +139,8 @@ mod tests {
         );
     }
 
+    /// Verifies wrong-table qualifiers, malformed UUIDs, and invalid user key
+    /// characters are rejected.
     #[test]
     fn rejects_wrong_table_and_malformed_record_ids() {
         assert!(parse_record_uuid(&format!("user:{ID}"), "workspace").is_err());
@@ -101,6 +152,27 @@ mod tests {
 
 #[tonic::async_trait]
 impl ResumeStorageService for ResumeStorageGrpcService {
+    /// Serves a presigned download URL for a completed resume upload after
+    /// authenticating the calling service and verifying ownership and linkage.
+    ///
+    /// The presented `authorization` metadata must equal the configured bearer
+    /// token in constant time. The request must reference a workspace owned by
+    /// the given user, a completed upload owned by that user, and a linked resume
+    /// whose object key starts with `resumes/final/` and whose size is 1 byte to
+    /// 5 MiB. Only then is a short-lived presigned URL generated.
+    ///
+    /// # Arguments
+    /// - `request`: gRPC request carrying the auth metadata and the workspace, user,
+    ///   and resume-upload record IDs.
+    ///
+    /// # Returns
+    /// A response containing the presigned URL, original filename, and size in bytes.
+    ///
+    /// # Errors
+    /// Returns `unauthenticated` for bad credentials, `invalid_argument` for malformed
+    /// record IDs, `not_found` when ownership or linkage is missing, `failed_precondition`
+    /// for an unavailable/invalid object or size, `internal` on database errors, and
+    /// `unavailable` when presigning fails.
     async fn get_resume_download_url(
         &self,
         request: Request<GetResumeDownloadUrlRequest>,

@@ -93,6 +93,17 @@ pub struct TokenUsageQuery {
 pub type TokenUsageCursorQuery = TokenUsageQuery;
 
 impl TokenUsageQuery {
+    /// Validates and normalizes the cursor pair into a typed cursor.
+    ///
+    /// Both `before_timestamp` and `before_event_id` must be supplied together; the
+    /// timestamp is parsed as RFC 3339 and normalized to UTC with nanosecond precision.
+    ///
+    /// # Returns
+    /// `Ok(None)` when no cursor is supplied, otherwise the normalized cursor.
+    ///
+    /// # Errors
+    /// Returns [`AppError::Validation`] when only one cursor field is supplied, the event
+    /// id is empty, or the timestamp is not RFC 3339.
     fn into_cursor(&self) -> Result<Option<TokenUsageCursorDto>, AppError> {
         match (&self.before_timestamp, &self.before_event_id) {
             (None, None) => Ok(None),
@@ -114,6 +125,20 @@ impl TokenUsageQuery {
     }
 }
 
+/// Parses a date filter into a normalized RFC 3339 UTC timestamp.
+///
+/// Accepts either an RFC 3339 timestamp or a `YYYY-MM-DD` date. Plain dates expand to
+/// the start of the day, or the final nanosecond of the day when `is_end_of_day` is set.
+///
+/// # Arguments
+/// * `val` - Raw filter value; blank or missing yields no bound.
+/// * `is_end_of_day` - Whether a plain date should expand to end-of-day.
+///
+/// # Returns
+/// `Ok(None)` when absent/blank, otherwise the normalized timestamp.
+///
+/// # Errors
+/// Returns [`AppError::Validation`] when the value matches neither accepted format.
 fn parse_date_filter(val: Option<&str>, is_end_of_day: bool) -> Result<Option<String>, AppError> {
     let val = match val {
         Some(v) if !v.trim().is_empty() => v.trim(),
@@ -150,15 +175,17 @@ pub struct TokenUsageResponseDto {
     pub next_cursor: Option<TokenUsageCursorDto>,
 }
 
+/// Builds the token-usage and analytics router for user and admin endpoints.
+///
+/// # Arguments
+/// * `state` - Application state shared by the handlers.
+///
+/// # Returns
+/// A [`Router`] with the usage/analytics routes attached and state applied.
 pub fn token_usage_routes(state: AppState) -> Router {
     Router::new()
         .route("/api/v1/usage/tokens", get(user_token_usage))
         .route("/api/v1/admin/usage/tokens", get(admin_token_usage))
-        .route("/api/v1/usage/tokens/daily", get(user_daily_token_usage))
-        .route(
-            "/api/v1/admin/usage/tokens/daily",
-            get(admin_daily_token_usage),
-        )
         .route(
             "/api/v1/analytics/tokens/daily",
             get(user_daily_token_usage),
@@ -170,6 +197,24 @@ pub fn token_usage_routes(state: AppState) -> Router {
         .with_state(state)
 }
 
+/// Returns paginated token-usage records for the authenticated user.
+///
+/// Requires authentication. Filter aliases (`q`/`search`, `provider`/`model_provider`,
+/// `agent`/`agent_id`, and the date aliases) are resolved, dates normalized, and the
+/// limit clamped to `1..=100` (default 25). Results are ordered newest-first with a
+/// keyset cursor; totals cover the whole user scope independently of page and cursor.
+///
+/// # Arguments
+/// * `state` - Application state providing the database.
+/// * `auth_user` - Authenticated caller whose usage is returned.
+/// * `query` - Pagination, search, and filter parameters.
+///
+/// # Returns
+/// A page of usage rows with scope-wide totals and the next cursor.
+///
+/// # Errors
+/// Returns [`AppError::Validation`] for malformed cursors/dates and
+/// [`AppError::Database`] on query failures.
 #[utoipa::path(
     get,
     path = "/api/v1/usage/tokens",
@@ -238,6 +283,23 @@ pub async fn user_token_usage(
     .await
 }
 
+/// Returns paginated token-usage records across all users.
+///
+/// Requires authentication and re-checks the admin role from the database, returning
+/// 403 for non-admins. Filter aliases and dates are resolved like the user endpoint,
+/// with an optional `user_id` filter; totals cover the platform scope.
+///
+/// # Arguments
+/// * `state` - Application state providing the database.
+/// * `auth_user` - Authenticated caller whose admin role is verified.
+/// * `query` - Pagination, search, and filter parameters.
+///
+/// # Returns
+/// A page of usage rows with platform-wide totals and the next cursor.
+///
+/// # Errors
+/// Returns [`AppError::Forbidden`] for non-admins, [`AppError::Validation`] for bad
+/// cursors/dates, and [`AppError::Database`] on query failures.
 #[utoipa::path(
     get,
     path = "/api/v1/admin/usage/tokens",
@@ -330,9 +392,23 @@ pub async fn admin_token_usage(
     .await
 }
 
+/// Returns per-day token usage for the authenticated user over the last 30 days.
+///
+/// Requires authentication. Items are ordered chronologically and include aggregate
+/// totals over the period.
+///
+/// # Arguments
+/// * `state` - Application state providing the database.
+/// * `auth_user` - Authenticated caller whose daily usage is returned.
+///
+/// # Returns
+/// Daily usage items plus period totals.
+///
+/// # Errors
+/// Returns [`AppError::Database`] on query failures or malformed aggregate rows.
 #[utoipa::path(
     get,
-    path = "/api/v1/usage/tokens/daily",
+    path = "/api/v1/analytics/tokens/daily",
     responses(
         (status = 200, description = "Daily token usage analytics for the last 30 days for authenticated user", body = DailyTokenUsageResponseDto),
         (status = 401, description = "Unauthenticated")
@@ -346,9 +422,23 @@ pub async fn user_daily_token_usage(
     load_daily_token_usage(&state, Some(&auth_user.user_id.0)).await
 }
 
+/// Returns per-day token usage across all users over the last 30 days.
+///
+/// Requires authentication and re-checks the admin role from the database, returning
+/// 403 for non-admins.
+///
+/// # Arguments
+/// * `state` - Application state providing the database.
+/// * `auth_user` - Authenticated caller whose admin role is verified.
+///
+/// # Returns
+/// Daily usage items plus platform-wide period totals.
+///
+/// # Errors
+/// Returns [`AppError::Forbidden`] for non-admins and [`AppError::Database`] on failures.
 #[utoipa::path(
     get,
-    path = "/api/v1/admin/usage/tokens/daily",
+    path = "/api/v1/admin/analytics/tokens/daily",
     responses(
         (status = 200, description = "Daily token usage analytics for the last 30 days across all users", body = DailyTokenUsageResponseDto),
         (status = 403, description = "Administrator privileges required")
@@ -380,24 +470,96 @@ pub async fn admin_daily_token_usage(
     load_daily_token_usage(&state, None).await
 }
 
+/// Computes scope-wide token totals matching the supplied filters.
+///
+/// Builds a `GROUP ALL` aggregate over `execution_event`; user scoping and an explicit
+/// user filter are mutually exclusive, with the scope taking precedence. Totals are
+/// independent of pagination.
+///
+/// # Arguments
+/// * `db` - Database pool to query.
+/// * `user_id` - Scope user id, restricting to that user's runs.
+/// * `include_user` - Whether search may match user ids (platform scope).
+/// * `search` - Case-insensitive search term across ids, agent, and model fields.
+/// * `provider` - Optional model-provider filter.
+/// * `agent` - Optional agent-id filter.
+/// * `from_date` - Optional inclusive lower timestamp bound.
+/// * `to_date` - Optional inclusive upper timestamp bound.
+/// * `filter_user_id` - Optional explicit user filter for platform scope.
+///
+/// # Returns
+/// Aggregated request and token counts; missing values default to zero.
+///
+/// # Errors
+/// Returns [`AppError::Database`] when the aggregate query fails.
 pub async fn load_scope_totals(
     db: &DatabasePool,
     user_id: Option<&str>,
+    include_user: bool,
+    search: Option<&str>,
+    provider: Option<&str>,
+    agent: Option<&str>,
+    from_date: Option<&str>,
+    to_date: Option<&str>,
+    filter_user_id: Option<&str>,
 ) -> Result<TokenUsageTotalsDto, AppError> {
-    let totals_query = if user_id.is_some() {
-        "SELECT count() AS request_count, math::sum(payload.input_tokens) AS input_tokens, math::sum(payload.output_tokens) AS output_tokens, math::sum(payload.total_tokens) AS total_tokens FROM execution_event WHERE type = $event_type AND run_id.user_id = $scoped_user_id GROUP ALL;"
-    } else {
-        "SELECT count() AS request_count, math::sum(payload.input_tokens) AS input_tokens, math::sum(payload.output_tokens) AS output_tokens, math::sum(payload.total_tokens) AS total_tokens FROM execution_event WHERE type = $event_type GROUP ALL;"
-    };
-
+    let mut conditions = vec!["type = $event_type".to_string()];
+    if user_id.is_some() {
+        conditions.push("run_id.user_id = $scoped_user_id".to_string());
+    } else if filter_user_id.is_some() {
+        conditions.push("run_id.user_id = $filter_user_id".to_string());
+    }
+    if provider.is_some() {
+        conditions.push("payload.model_provider = $filter_provider".to_string());
+    }
+    if agent.is_some() {
+        conditions.push("payload.agent_id = $filter_agent".to_string());
+    }
+    if from_date.is_some() {
+        conditions.push("ts >= <datetime>$from_date".to_string());
+    }
+    if to_date.is_some() {
+        conditions.push("ts <= <datetime>$to_date".to_string());
+    }
+    if search.is_some() {
+        let user_search = if include_user {
+            " OR (run_id.user_id != NONE AND string::lowercase(type::string(run_id.user_id)) CONTAINS $search_lower)"
+        } else {
+            ""
+        };
+        conditions.push(format!(
+            "(string::lowercase(type::string(event_id)) CONTAINS $search_lower OR string::lowercase(type::string(run_id.id)) CONTAINS $search_lower OR (execution_id != NONE AND string::lowercase(type::string(execution_id)) CONTAINS $search_lower) OR string::lowercase(type::string(payload.agent_id)) CONTAINS $search_lower OR string::lowercase(type::string(payload.model_provider)) CONTAINS $search_lower OR string::lowercase(type::string(payload.model_name)) CONTAINS $search_lower{user_search})"
+        ));
+    }
+    let totals_query = format!(
+        "SELECT count() AS request_count, math::sum(payload.input_tokens) AS input_tokens, math::sum(payload.output_tokens) AS output_tokens, math::sum(payload.total_tokens) AS total_tokens FROM execution_event WHERE {} GROUP ALL;",
+        conditions.join(" AND ")
+    );
     let mut q = db
         .client
-        .query(totals_query)
+        .query(&totals_query)
         .bind(("event_type", TOKEN_USAGE_EVENT));
     if let Some(uid) = user_id {
         q = q.bind(("scoped_user_id", uid.to_string()));
     }
-
+    if let Some(uid) = filter_user_id {
+        q = q.bind(("filter_user_id", uid.to_string()));
+    }
+    if let Some(provider) = provider {
+        q = q.bind(("filter_provider", provider.to_string()));
+    }
+    if let Some(agent) = agent {
+        q = q.bind(("filter_agent", agent.to_string()));
+    }
+    if let Some(from_date) = from_date {
+        q = q.bind(("from_date", from_date.to_string()));
+    }
+    if let Some(to_date) = to_date {
+        q = q.bind(("to_date", to_date.to_string()));
+    }
+    if let Some(search) = search {
+        q = q.bind(("search_lower", search.to_lowercase()));
+    }
     let mut totals_result = q
         .await
         .map_err(|error| AppError::Database(error.to_string()))?;
@@ -418,6 +580,29 @@ pub async fn load_scope_totals(
     })
 }
 
+/// Loads one keyset-paginated page of token-usage rows plus scope totals.
+///
+/// Queries one extra row to detect a next page, truncates to the requested limit, and
+/// derives the next cursor from the last returned row. Rows missing an id are skipped.
+///
+/// # Arguments
+/// * `state` - Application state providing the database.
+/// * `user_id` - Scope user id; `None` means platform scope.
+/// * `include_user` - Whether to include and search the owning user id.
+/// * `cursor` - Keyset cursor marking where the previous page ended.
+/// * `limit` - Maximum rows to return.
+/// * `search` - Optional case-insensitive search term.
+/// * `provider` - Optional model-provider filter.
+/// * `agent` - Optional agent-id filter.
+/// * `from_date` - Optional inclusive lower timestamp bound.
+/// * `to_date` - Optional inclusive upper timestamp bound.
+/// * `filter_user_id` - Optional explicit user filter for admin queries.
+///
+/// # Returns
+/// A JSON page of rows, scope-wide totals, and the next cursor if more rows exist.
+///
+/// # Errors
+/// Returns [`AppError::Database`] when the row or totals queries fail.
 async fn load_token_usage(
     state: &AppState,
     user_id: Option<&str>,
@@ -566,7 +751,18 @@ async fn load_token_usage(
     };
 
     // Scope-wide totals across user or platform scope
-    let totals = load_scope_totals(db, user_id).await?;
+    let totals = load_scope_totals(
+        db,
+        user_id,
+        include_user,
+        search,
+        provider,
+        agent,
+        from_date,
+        to_date,
+        filter_user_id,
+    )
+    .await?;
 
     Ok(Json(TokenUsageResponseDto {
         items,
@@ -575,13 +771,21 @@ async fn load_token_usage(
     }))
 }
 
-fn daily_usage_date(timestamp: &str) -> Option<String> {
-    DateTime::parse_from_rfc3339(timestamp)
-        .ok()
-        .map(|value| value.format("%Y-%m-%d").to_string())
-        .or_else(|| timestamp.get(..10).map(str::to_owned))
-}
-
+/// Aggregates token usage per day for the last 30 days.
+///
+/// Groups `execution_event` rows by UTC day, ordered ascending, and folds the items into
+/// period totals. When `user_id` is supplied the query is restricted to that user's runs.
+///
+/// # Arguments
+/// * `state` - Application state providing the database.
+/// * `user_id` - Scope user id; `None` aggregates across all users.
+///
+/// # Returns
+/// Daily usage items with period totals.
+///
+/// # Errors
+/// Returns [`AppError::Database`] when the query fails or a row has an invalid
+/// date/count field.
 async fn load_daily_token_usage(
     state: &AppState,
     user_id: Option<&str>,
@@ -589,90 +793,69 @@ async fn load_daily_token_usage(
     let db = &state.db.client;
     let since = Utc::now() - chrono::Duration::days(30);
     let since_str = since.to_rfc3339_opts(SecondsFormat::Nanos, true);
-
-    let query_str = if user_id.is_some() {
-        "SELECT <string>ts AS timestamp, payload.input_tokens AS input_tokens, payload.output_tokens AS output_tokens, payload.total_tokens AS total_tokens FROM execution_event WHERE type = $event_type AND run_id.user_id = $scoped_user_id AND ts >= <datetime>$since;"
+    let user_filter = if user_id.is_some() {
+        " AND run_id.user_id = $scoped_user_id"
     } else {
-        "SELECT <string>ts AS timestamp, payload.input_tokens AS input_tokens, payload.output_tokens AS output_tokens, payload.total_tokens AS total_tokens FROM execution_event WHERE type = $event_type AND ts >= <datetime>$since;"
+        ""
     };
+    let query_str = format!(
+        "SELECT date, math::sum(input_tokens) AS input_tokens, math::sum(output_tokens) AS output_tokens, math::sum(total_tokens) AS total_tokens, count() AS request_count FROM (SELECT time::group(ts, \"day\") AS date, payload.input_tokens AS input_tokens, payload.output_tokens AS output_tokens, payload.total_tokens AS total_tokens FROM execution_event WHERE type = $event_type AND ts >= <datetime>$since{}) GROUP BY date ORDER BY date ASC;",
+        user_filter
+    );
 
     let mut q = db
-        .query(query_str)
+        .query(&query_str)
         .bind(("event_type", TOKEN_USAGE_EVENT))
         .bind(("since", since_str));
     if let Some(uid) = user_id {
         q = q.bind(("scoped_user_id", uid.to_string()));
     }
-
-    let mut res = q.await.map_err(|e| AppError::Database(e.to_string()))?;
-    let rows: Vec<serde_json::Value> = res.take(0).unwrap_or_default();
-
-    let mut daily_map: std::collections::BTreeMap<String, DailyTokenUsageDto> =
-        std::collections::BTreeMap::new();
-    let mut agg_requests = 0u64;
-    let mut agg_input = 0u64;
-    let mut agg_output = 0u64;
-    let mut agg_total = 0u64;
-
-    for row in rows {
-        let timestamp_str = row.get("timestamp").and_then(|v| v.as_str()).unwrap_or("");
-        let date = daily_usage_date(timestamp_str)
-            .unwrap_or_else(|| Utc::now().format("%Y-%m-%d").to_string());
-
-        let input = row
-            .get("input_tokens")
-            .and_then(|v| v.as_u64())
-            .unwrap_or(0);
-        let output = row
-            .get("output_tokens")
-            .and_then(|v| v.as_u64())
-            .unwrap_or(0);
-        let total = row
-            .get("total_tokens")
-            .and_then(|v| v.as_u64())
-            .unwrap_or(input + output);
-
-        let entry = daily_map
-            .entry(date.clone())
-            .or_insert_with(|| DailyTokenUsageDto {
+    let mut res = q
+        .await
+        .map_err(|error| AppError::Database(error.to_string()))?;
+    let rows: Vec<serde_json::Value> = res
+        .take(0)
+        .map_err(|error| AppError::Database(error.to_string()))?;
+    let items: Vec<DailyTokenUsageDto> = rows
+        .into_iter()
+        .map(|row| {
+            let number = |field: &str| {
+                row.get(field)
+                    .and_then(serde_json::Value::as_u64)
+                    .ok_or_else(|| {
+                        AppError::Database(format!("Invalid daily token field: {field}"))
+                    })
+            };
+            let date = row
+                .get("date")
+                .and_then(serde_json::Value::as_str)
+                .and_then(|date| date.get(..10))
+                .map(str::to_owned)
+                .ok_or_else(|| AppError::Database("Invalid daily token date".into()))?;
+            Ok(DailyTokenUsageDto {
                 date,
-                input_tokens: 0,
-                output_tokens: 0,
-                total_tokens: 0,
-                request_count: 0,
-            });
-        entry.input_tokens += input;
-        entry.output_tokens += output;
-        entry.total_tokens += total;
-        entry.request_count += 1;
-
-        agg_requests += 1;
-        agg_input += input;
-        agg_output += output;
-        agg_total += total;
-    }
-
-    let items: Vec<DailyTokenUsageDto> = daily_map.into_values().collect();
-    let totals = TokenUsageTotalsDto {
-        request_count: agg_requests,
-        input_tokens: agg_input,
-        output_tokens: agg_output,
-        total_tokens: agg_total,
-    };
+                input_tokens: number("input_tokens")?,
+                output_tokens: number("output_tokens")?,
+                total_tokens: number("total_tokens")?,
+                request_count: number("request_count")?,
+            })
+        })
+        .collect::<Result<_, AppError>>()?;
+    let totals = items.iter().fold(
+        TokenUsageTotalsDto {
+            request_count: 0,
+            input_tokens: 0,
+            output_tokens: 0,
+            total_tokens: 0,
+        },
+        |mut totals, item| {
+            totals.request_count += item.request_count;
+            totals.input_tokens += item.input_tokens;
+            totals.output_tokens += item.output_tokens;
+            totals.total_tokens += item.total_tokens;
+            totals
+        },
+    );
 
     Ok(Json(DailyTokenUsageResponseDto { items, totals }))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::daily_usage_date;
-
-    #[test]
-    fn malformed_unicode_timestamp_does_not_panic_when_slicing_date() {
-        assert_eq!(
-            daily_usage_date("2026-01-15T10:00:00Z"),
-            Some("2026-01-15".into())
-        );
-        assert_eq!(daily_usage_date("123456789é"), None);
-    }
 }

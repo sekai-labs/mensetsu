@@ -6,12 +6,12 @@ import pytest
 
 from src.agents.runtime import agent_runtime
 from src.evals import OutputQualityError
+from src.orchestration.final_revision import revision_descendants
 from src.orchestration.static_curriculum import build_curriculum_nodes
-from src.orchestration.static_outputs import build_output_nodes
 from src.orchestration.static_questions import build_question_nodes
 from src.orchestration.static_research import build_research_nodes
-from src.orchestration.static_synthesis import build_synthesis_nodes
 from src.orchestration.static_support import StaticWorkflowState
+from src.orchestration.static_synthesis import build_synthesis_nodes
 
 
 class FakeLedger:
@@ -296,10 +296,12 @@ async def test_synthesis_second_attempt_replans_with_prior_error(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_static_outputs_enforce_output_contract_invariants():
+async def test_static_final_review_passes_deterministic_failures(monkeypatch):
+    from src.orchestration.static_outputs import build_final_review_node
+
     ledger = FakeLedger()
     support = build_support(ledger)
-    persist_node = build_output_nodes(support, AsyncMock(return_value={"questions": []}))
+    review_node = build_final_review_node(support, mode="full")
     state = StaticWorkflowState(
         run_id="run_static_contract_check",
         workspace_id="ws_static_contract_check",
@@ -322,8 +324,295 @@ async def test_static_outputs_enforce_output_contract_invariants():
         },
     )
 
+    async def reject_failed_output(**kwargs):
+        assert kwargs["deterministic_validation_failures"] == [
+            {
+                "metric": "citation_provenance",
+                "reason": "claim 1 cites unknown evidence ev_nonexistent_artifact",
+            }
+        ]
+        assert kwargs["final_revision"] == 0
+        raise OutputQualityError("citation_provenance: unknown evidence")
+
+    monkeypatch.setattr(agent_runtime, "review_final_output", reject_failed_output)
+
     with pytest.raises(OutputQualityError) as exc_info:
-        await persist_node(state)
+        await review_node(state)
 
     assert "citation_provenance" in str(exc_info.value)
-    assert "ev_nonexistent_artifact" in str(exc_info.value)
+
+
+@pytest.mark.asyncio
+async def test_static_final_review_routes_questions_revision_to_fresh_bank(monkeypatch):
+    from src.agents.schemas import AdvisorReview
+    from src.orchestration.static_outputs import build_final_review_node
+
+    class RevisionLedger(FakeLedger):
+        async def get_workflow_run(self, run_id):
+            return SimpleNamespace(plan_revision=2)
+
+    ledger = RevisionLedger()
+    support = build_support(ledger)
+    review_node = build_final_review_node(support, mode="full")
+    state = StaticWorkflowState(
+        run_id="run_static_questions_revision",
+        workspace_id="ws_static_questions_revision",
+        company_name="Acme Systems",
+        role_title="Staff Engineer",
+        questions=[{"question": "Old question?", "skills_tested": []}],
+        curriculum={"skills": [{"name": "Rust"}]},
+        research_results={"company": {"claims": []}},
+    )
+
+    async def request_questions_revision(**kwargs):
+        assert kwargs["final_revision"] == 0
+        return AdvisorReview(
+            verdict="revise",
+            issue="incomplete",
+            target_stage="questions",
+            reason="The question bank is incomplete.",
+            recovery_strategy="Generate the full bank with all categories.",
+        )
+
+    monkeypatch.setattr(agent_runtime, "review_final_output", request_questions_revision)
+
+    result = await review_node(state)
+
+    assert result["final_revision"] == 1
+    assert result["revision_target"] == "questions"
+    assert result["revision_plan_revision"] == 2
+    assert result["revision_recovery_strategy"] == (
+        "Generate the full bank with all categories."
+    )
+    assert result["questions"] == []
+    assert "curriculum" not in result
+    assert result["revision_returned_to_outer"] is False
+
+
+@pytest.mark.asyncio
+async def test_static_final_review_returns_research_revision_to_dynamic_outer(monkeypatch):
+    from src.agents.schemas import AdvisorReview
+    from src.orchestration.static_outputs import build_final_review_node
+
+    class RevisionLedger(FakeLedger):
+        async def get_workflow_run(self, run_id):
+            return SimpleNamespace(plan_revision=2)
+
+    ledger = RevisionLedger()
+    support = build_support(ledger)
+    review_node = build_final_review_node(support, mode="outputs_only")
+    state = StaticWorkflowState(
+        run_id="run_dynamic_research_revision",
+        workspace_id="ws_dynamic_research_revision",
+        company_name="Acme Systems",
+        role_title="Staff Engineer",
+        workflow_mode="dynamic",
+        research_results={"company": {"claims": []}},
+    )
+
+    async def request_research_revision(**kwargs):
+        return AdvisorReview(
+            verdict="revise",
+            issue="unsupported_claim",
+            target_stage="research",
+            reason="Company claims are unsupported.",
+            recovery_strategy="Refetch sources for the company dossier.",
+        )
+
+    monkeypatch.setattr(agent_runtime, "review_final_output", request_research_revision)
+
+    result = await review_node(state)
+
+    assert result["revision_target"] == "research"
+    assert result["revision_returned_to_outer"] is True
+    assert "final_revision" not in result
+
+
+@pytest.mark.asyncio
+async def test_static_research_revision_uses_versioned_task_ids(monkeypatch):
+    ledger = FakeLedger()
+    calls: list[dict] = []
+
+    async def fake_execute_agent_loop(**kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace(id=f"exec_{len(calls)}", public_summary={}), {
+            "overview": "Revised company research"
+        }
+
+    monkeypatch.setattr(agent_runtime, "execute_agent_loop", fake_execute_agent_loop)
+    company_node, _, _ = build_research_nodes(build_support(ledger))
+    state = StaticWorkflowState(
+        run_id="run_static_research_revision",
+        workspace_id="ws_static_research_revision",
+        company_name="Acme Systems",
+        company_urls=["https://acme.example.com"],
+        role_title="Staff Engineer",
+        job_description="Build distributed services.",
+        final_revision=1,
+        revision_plan_revision=2,
+        revision_recovery_strategy="Refetch company sources.",
+    )
+
+    await company_node(state)
+
+    task_id = f"task_company_{state.run_id[:8]}_final_r1"
+    assert calls[0]["task_id"] == task_id
+    assert calls[0]["input_data"]["review_recovery_strategy"] == (
+        "Refetch company sources."
+    )
+    assert ledger.tasks[task_id].added_in_revision == 2
+
+
+def test_revision_descendants_follow_finite_dag_branches():
+    tasks = [
+        SimpleNamespace(id="task_company_research_r0", task_type="research", name="Company research"),
+        SimpleNamespace(id="task_technical_research_r0", task_type="research", name="Technical research"),
+        SimpleNamespace(id="task_job_analysis_r0", task_type="analysis", name="Job analysis"),
+        SimpleNamespace(id="task_synthesis_r0", task_type="synthesis", name="Synthesis"),
+        SimpleNamespace(id="task_curriculum_r0", task_type="curriculum", name="Curriculum"),
+        SimpleNamespace(id="task_qgen_r0", task_type="questions", name="Question generation"),
+        SimpleNamespace(id="task_persist_r0", task_type="persistence", name="Persist outputs"),
+    ]
+    research = revision_descendants("static", "research", tasks)
+    assert "task_company_research_r0" in research
+    assert "task_technical_research_r0" in research
+    assert "task_job_analysis_r0" not in research
+    assert {"task_synthesis_r0", "task_curriculum_r0", "task_qgen_r0", "task_persist_r0"} <= research
+
+
+def test_final_revision_rejects_planning_outside_dynamic_mode():
+    planner = [SimpleNamespace(id="task_planner_r0", task_type="planner", name="Dynamic planner")]
+    assert revision_descendants("dynamic", "plan", planner) == {"task_planner_r0"}
+    with pytest.raises(ValueError, match="no revisable planner"):
+        revision_descendants("static", "plan", planner)
+
+
+def test_static_graph_exposes_revision_routes():
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    from src.orchestration.static_workflow import build_static_workflow
+
+    ledger = FakeLedger()
+    full = build_static_workflow(checkpointer=InMemorySaver(), ledger=ledger, db_client=None)
+    full_nodes = set(full.get_graph().nodes)
+    assert {
+        "final_review",
+        "revision_requested",
+        "revise_research",
+        "persist_outputs",
+        "synthesize",
+        "curriculum",
+        "generate_questions",
+    } <= full_nodes
+
+    outputs_only = build_static_workflow(
+        checkpointer=InMemorySaver(), ledger=ledger, db_client=None, mode="outputs_only"
+    )
+    outputs_nodes = set(outputs_only.get_graph().nodes)
+    assert "final_review" in outputs_nodes
+    assert "normalize" not in outputs_nodes
+    assert "company_research" not in outputs_nodes
+@pytest.mark.asyncio
+async def test_static_question_revision_reruns_stage_then_reviews_again(monkeypatch):
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    from src.agents.schemas import AdvisorReview
+    from src.contracts.v1 import WorkflowTask
+    from src.orchestration import static_outputs, static_workflow
+    from src.orchestration.static_support import stage_task_id
+
+    ledger = FakeLedger()
+    calls = {"questions": 0, "reviews": [], "persist": 0}
+
+    async def get_workflow_run(_run_id):
+        return SimpleNamespace(plan_revision=2)
+
+    ledger.get_workflow_run = get_workflow_run
+    support = SimpleNamespace(ledger=ledger, db=None, check_lease=lambda: None)
+
+    async def noop(_state):
+        return {}
+
+    async def generate_questions(state):
+        calls["questions"] += 1
+        questions = [{"question": "Original question"}]
+        if state.final_revision:
+            questions = [{"question": "Revised question"}]
+            task_id = stage_task_id("task_qgen", state.run_id, state)
+            ledger.tasks[task_id] = WorkflowTask(
+                id=task_id,
+                run_id=state.run_id,
+                task_type="question_generation",
+                name="Revised question generation",
+                assigned_agent="question-generator",
+                status="completed",
+                added_in_revision=state.revision_plan_revision,
+            )
+        return {"questions": questions}
+
+    async def persist_outputs(_state):
+        calls["persist"] += 1
+        return {}
+
+    async def resolve_aggregate(_support, state):
+        return SimpleNamespace(candidate={"questions": state.questions}, failures=[])
+
+    async def review_final_output(**kwargs):
+        calls["reviews"].append(
+            (kwargs["final_revision"], kwargs["candidate"]["questions"][0]["question"])
+        )
+        if kwargs["final_revision"] == 0:
+            return AdvisorReview(
+                verdict="revise",
+                issue="incomplete",
+                reason="The question bank needs another pass.",
+                target_stage="questions",
+                recovery_strategy="Replace the question bank.",
+            )
+        return AdvisorReview(
+            verdict="approve",
+            issue="none",
+            reason="The revised question bank is complete.",
+        )
+
+    monkeypatch.setattr(static_workflow, "build_support", lambda *_args: support)
+    monkeypatch.setattr(static_workflow, "build_input_nodes", lambda *_args: noop)
+    monkeypatch.setattr(static_workflow, "build_research_nodes", lambda *_args: (noop, noop, noop))
+    monkeypatch.setattr(static_workflow, "build_synthesis_nodes", lambda *_args: noop)
+    monkeypatch.setattr(static_workflow, "build_curriculum_nodes", lambda *_args: noop)
+    monkeypatch.setattr(
+        static_workflow,
+        "build_question_nodes",
+        lambda *_args: (generate_questions, noop, lambda _state: "final_review"),
+    )
+    monkeypatch.setattr(
+        static_workflow,
+        "build_output_nodes",
+        lambda *_args: persist_outputs,
+    )
+    monkeypatch.setattr(static_outputs, "resolve_final_aggregate", resolve_aggregate)
+    monkeypatch.setattr(agent_runtime, "review_final_output", review_final_output)
+
+    graph = static_workflow.build_static_workflow(
+        checkpointer=InMemorySaver(),
+        ledger=ledger,
+        mode="outputs_only",
+    )
+    result = await graph.ainvoke(
+        StaticWorkflowState(
+            run_id="run_static_final_revision",
+            workspace_id="ws_static_final_revision",
+            company_name="Acme",
+            role_title="Staff Engineer",
+        ),
+        config={"configurable": {"thread_id": "static-final-revision"}},
+    )
+
+    assert calls["questions"] == 2
+    assert calls["reviews"] == [
+        (0, "Original question"),
+        (1, "Revised question"),
+    ]
+    assert calls["persist"] == 1
+    assert result["final_revision"] == 1
+    assert result["questions"] == [{"question": "Revised question"}]

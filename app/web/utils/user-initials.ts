@@ -1,3 +1,14 @@
+/**
+ * Derives compact uppercase initials for an avatar fallback.
+ *
+ * Uses the first letters of the first two whitespace-separated name parts; a
+ * single name part yields its first two characters, and a missing name falls
+ * back to the first two characters of the email.
+ *
+ * @param name Display name; blank or missing values are ignored.
+ * @param email Optional fallback source when no usable name is present.
+ * @returns One or two uppercase characters, or `"U"` when no input is usable.
+ */
 export function getUserInitials(
   name?: string | null,
   email?: string | null

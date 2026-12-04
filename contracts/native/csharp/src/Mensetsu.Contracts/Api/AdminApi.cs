@@ -63,6 +63,35 @@ namespace Mensetsu.Contracts.Api
         /// 
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="workspaceId"></param>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetPipelineLogsApiResponse"/>&gt;</returns>
+        Task<IGetPipelineLogsApiResponse> GetPipelineLogsAsync(string workspaceId, Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <remarks>
+        /// 
+        /// </remarks>
+        /// <param name="workspaceId"></param>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetPipelineLogsApiResponse"/>?&gt;</returns>
+        Task<IGetPipelineLogsApiResponse?> GetPipelineLogsOrDefaultAsync(string workspaceId, Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <remarks>
+        /// 
+        /// </remarks>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IListAdminProvidersApiResponse"/>&gt;</returns>
         Task<IListAdminProvidersApiResponse> ListAdminProvidersAsync(System.Threading.CancellationToken cancellationToken = default);
@@ -76,6 +105,33 @@ namespace Mensetsu.Contracts.Api
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IListAdminProvidersApiResponse"/>?&gt;</returns>
         Task<IListAdminProvidersApiResponse?> ListAdminProvidersOrDefaultAsync(System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <remarks>
+        /// 
+        /// </remarks>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IListPipelinesApiResponse"/>&gt;</returns>
+        Task<IListPipelinesApiResponse> ListPipelinesAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <remarks>
+        /// 
+        /// </remarks>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IListPipelinesApiResponse"/>?&gt;</returns>
+        Task<IListPipelinesApiResponse?> ListPipelinesOrDefaultAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 
@@ -143,9 +199,45 @@ namespace Mensetsu.Contracts.Api
     }
 
     /// <summary>
+    /// The <see cref="IGetPipelineLogsApiResponse"/>
+    /// </summary>
+    public interface IGetPipelineLogsApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<Mensetsu.Contracts.Model.AdminPipelineLogsResponseDto?>
+    {
+        /// <summary>
+        /// Returns true if the response is 200 Ok
+        /// </summary>
+        /// <returns></returns>
+        bool IsOk { get; }
+
+        /// <summary>
+        /// Returns true if the response is 403 Forbidden
+        /// </summary>
+        /// <returns></returns>
+        bool IsForbidden { get; }
+    }
+
+    /// <summary>
     /// The <see cref="IListAdminProvidersApiResponse"/>
     /// </summary>
     public interface IListAdminProvidersApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<List<AdminProviderDto>?>
+    {
+        /// <summary>
+        /// Returns true if the response is 200 Ok
+        /// </summary>
+        /// <returns></returns>
+        bool IsOk { get; }
+
+        /// <summary>
+        /// Returns true if the response is 403 Forbidden
+        /// </summary>
+        /// <returns></returns>
+        bool IsForbidden { get; }
+    }
+
+    /// <summary>
+    /// The <see cref="IListPipelinesApiResponse"/>
+    /// </summary>
+    public interface IListPipelinesApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<Mensetsu.Contracts.Model.AdminPipelineListResponseDto?>
     {
         /// <summary>
         /// Returns true if the response is 200 Ok
@@ -224,6 +316,26 @@ namespace Mensetsu.Contracts.Api
         /// <summary>
         /// The event raised after the server response
         /// </summary>
+        public event EventHandler<ApiResponseEventArgs>? OnGetPipelineLogs;
+
+        /// <summary>
+        /// The event raised after an error querying the server
+        /// </summary>
+        public event EventHandler<ExceptionEventArgs>? OnErrorGetPipelineLogs;
+
+        internal void ExecuteOnGetPipelineLogs(AdminApi.GetPipelineLogsApiResponse apiResponse)
+        {
+            OnGetPipelineLogs?.Invoke(this, new ApiResponseEventArgs(apiResponse));
+        }
+
+        internal void ExecuteOnErrorGetPipelineLogs(Exception exception)
+        {
+            OnErrorGetPipelineLogs?.Invoke(this, new ExceptionEventArgs(exception));
+        }
+
+        /// <summary>
+        /// The event raised after the server response
+        /// </summary>
         public event EventHandler<ApiResponseEventArgs>? OnListAdminProviders;
 
         /// <summary>
@@ -239,6 +351,26 @@ namespace Mensetsu.Contracts.Api
         internal void ExecuteOnErrorListAdminProviders(Exception exception)
         {
             OnErrorListAdminProviders?.Invoke(this, new ExceptionEventArgs(exception));
+        }
+
+        /// <summary>
+        /// The event raised after the server response
+        /// </summary>
+        public event EventHandler<ApiResponseEventArgs>? OnListPipelines;
+
+        /// <summary>
+        /// The event raised after an error querying the server
+        /// </summary>
+        public event EventHandler<ExceptionEventArgs>? OnErrorListPipelines;
+
+        internal void ExecuteOnListPipelines(AdminApi.ListPipelinesApiResponse apiResponse)
+        {
+            OnListPipelines?.Invoke(this, new ApiResponseEventArgs(apiResponse));
+        }
+
+        internal void ExecuteOnErrorListPipelines(Exception exception)
+        {
+            OnErrorListPipelines?.Invoke(this, new ExceptionEventArgs(exception));
         }
 
         /// <summary>
@@ -564,6 +696,304 @@ namespace Mensetsu.Contracts.Api
             partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
         }
 
+        partial void FormatGetPipelineLogs(ref string workspaceId, ref Option<int> limit, ref Option<string> cursor, ref Option<string> q);
+
+        /// <summary>
+        /// Validates the request parameters
+        /// </summary>
+        /// <param name="workspaceId"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        /// <returns></returns>
+        private void ValidateGetPipelineLogs(string workspaceId, Option<string> cursor, Option<string> q)
+        {
+            if (workspaceId == null)
+                throw new ArgumentNullException(nameof(workspaceId));
+
+            if (cursor.IsSet && cursor.Value == null)
+                throw new ArgumentNullException(nameof(cursor));
+
+            if (q.IsSet && q.Value == null)
+                throw new ArgumentNullException(nameof(q));
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="apiResponseLocalVar"></param>
+        /// <param name="workspaceId"></param>
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        private void AfterGetPipelineLogsDefaultImplementation(IGetPipelineLogsApiResponse apiResponseLocalVar, string workspaceId, Option<int> limit, Option<string> cursor, Option<string> q)
+        {
+            bool suppressDefaultLog = false;
+            AfterGetPipelineLogs(ref suppressDefaultLog, apiResponseLocalVar, workspaceId, limit, cursor, q);
+            if (!suppressDefaultLog)
+                Logger.LogInformation("{0,-9} | {1} | {3}", (apiResponseLocalVar.DownloadedAt - apiResponseLocalVar.RequestedAt).TotalSeconds, apiResponseLocalVar.StatusCode, apiResponseLocalVar.Path);
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="suppressDefaultLog"></param>
+        /// <param name="apiResponseLocalVar"></param>
+        /// <param name="workspaceId"></param>
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        partial void AfterGetPipelineLogs(ref bool suppressDefaultLog, IGetPipelineLogsApiResponse apiResponseLocalVar, string workspaceId, Option<int> limit, Option<string> cursor, Option<string> q);
+
+        /// <summary>
+        /// Logs exceptions that occur while retrieving the server response
+        /// </summary>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        /// <param name="workspaceId"></param>
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        private void OnErrorGetPipelineLogsDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string workspaceId, Option<int> limit, Option<string> cursor, Option<string> q)
+        {
+            bool suppressDefaultLogLocalVar = false;
+            OnErrorGetPipelineLogs(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, workspaceId, limit, cursor, q);
+            if (!suppressDefaultLogLocalVar)
+                Logger.LogError(exceptionLocalVar, "An error occurred while sending the request to the server.");
+        }
+
+        /// <summary>
+        /// A partial method that gives developers a way to provide customized exception handling
+        /// </summary>
+        /// <param name="suppressDefaultLogLocalVar"></param>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        /// <param name="workspaceId"></param>
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        partial void OnErrorGetPipelineLogs(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string workspaceId, Option<int> limit, Option<string> cursor, Option<string> q);
+
+        /// <summary>
+        ///  
+        /// </summary>
+        /// <param name="workspaceId"></param>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetPipelineLogsApiResponse"/>&gt;</returns>
+        public async Task<IGetPipelineLogsApiResponse?> GetPipelineLogsOrDefaultAsync(string workspaceId, Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                return await GetPipelineLogsAsync(workspaceId, limit, cursor, q, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        ///  
+        /// </summary>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="workspaceId"></param>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetPipelineLogsApiResponse"/>&gt;</returns>
+        public async Task<IGetPipelineLogsApiResponse> GetPipelineLogsAsync(string workspaceId, Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default)
+        {
+            UriBuilder uriBuilderLocalVar = new UriBuilder();
+
+            try
+            {
+                ValidateGetPipelineLogs(workspaceId, cursor, q);
+
+                FormatGetPipelineLogs(ref workspaceId, ref limit, ref cursor, ref q);
+
+                using (HttpRequestMessage httpRequestMessageLocalVar = new HttpRequestMessage())
+                {
+                    uriBuilderLocalVar.Host = HttpClient.BaseAddress!.Host;
+                    uriBuilderLocalVar.Port = HttpClient.BaseAddress.Port;
+                    uriBuilderLocalVar.Scheme = HttpClient.BaseAddress.Scheme;
+                    uriBuilderLocalVar.Path = HttpClient.BaseAddress.AbsolutePath == "/"
+                        ? "/api/v1/admin/pipelines/{workspace_id}/logs"
+                        : string.Concat(HttpClient.BaseAddress.AbsolutePath, "/api/v1/admin/pipelines/{workspace_id}/logs");
+                    uriBuilderLocalVar.Path = uriBuilderLocalVar.Path.Replace("%7Bworkspace_id%7D", Uri.EscapeDataString(workspaceId.ToString()));
+
+                    System.Collections.Specialized.NameValueCollection parseQueryStringLocalVar = System.Web.HttpUtility.ParseQueryString(string.Empty);
+
+                    if (limit.IsSet)
+                        parseQueryStringLocalVar["limit"] = ClientUtils.ParameterToString(limit.Value);
+
+                    if (cursor.IsSet)
+                        parseQueryStringLocalVar["cursor"] = ClientUtils.ParameterToString(cursor.Value);
+
+                    if (q.IsSet)
+                        parseQueryStringLocalVar["q"] = ClientUtils.ParameterToString(q.Value);
+
+                    uriBuilderLocalVar.Query = parseQueryStringLocalVar.ToString();
+
+                    List<TokenBase> tokenBaseLocalVars = new List<TokenBase>();
+                    httpRequestMessageLocalVar.RequestUri = uriBuilderLocalVar.Uri;
+
+                    BearerToken bearerTokenLocalVar1 = (BearerToken) await BearerTokenProvider.GetAsync(cancellation: cancellationToken).ConfigureAwait(false);
+
+                    tokenBaseLocalVars.Add(bearerTokenLocalVar1);
+
+                    bearerTokenLocalVar1.UseInHeader(httpRequestMessageLocalVar, "");
+
+                    string[] acceptLocalVars = new string[] {
+                        "application/json"
+                    };
+
+                    string? acceptLocalVar = ClientUtils.SelectHeaderAccept(acceptLocalVars);
+
+                    if (acceptLocalVar != null)
+                        httpRequestMessageLocalVar.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(acceptLocalVar));
+
+                    httpRequestMessageLocalVar.Method = HttpMethod.Get;
+
+                    DateTime requestedAtLocalVar = DateTime.UtcNow;
+
+                    using (HttpResponseMessage httpResponseMessageLocalVar = await HttpClient.SendAsync(httpRequestMessageLocalVar, cancellationToken).ConfigureAwait(false))
+                    {
+                        ILogger<GetPipelineLogsApiResponse> apiResponseLoggerLocalVar = LoggerFactory.CreateLogger<GetPipelineLogsApiResponse>();
+                        GetPipelineLogsApiResponse apiResponseLocalVar;
+
+                        switch ((int)httpResponseMessageLocalVar.StatusCode) {
+                            default: {
+                                string responseContentLocalVar = await httpResponseMessageLocalVar.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                                apiResponseLocalVar = new(apiResponseLoggerLocalVar, httpRequestMessageLocalVar, httpResponseMessageLocalVar, responseContentLocalVar, "/api/v1/admin/pipelines/{workspace_id}/logs", requestedAtLocalVar, _jsonSerializerOptions);
+
+                                break;
+                            }
+                        }
+
+                        AfterGetPipelineLogsDefaultImplementation(apiResponseLocalVar, workspaceId, limit, cursor, q);
+
+                        Events.ExecuteOnGetPipelineLogs(apiResponseLocalVar);
+
+                        if (apiResponseLocalVar.StatusCode == (HttpStatusCode) 429)
+                            foreach(TokenBase tokenBaseLocalVar in tokenBaseLocalVars)
+                                tokenBaseLocalVar.BeginRateLimit();
+
+                        return apiResponseLocalVar;
+                    }
+                }
+            }
+            catch(Exception e)
+            {
+                OnErrorGetPipelineLogsDefaultImplementation(e, "/api/v1/admin/pipelines/{workspace_id}/logs", uriBuilderLocalVar.Path, workspaceId, limit, cursor, q);
+                Events.ExecuteOnErrorGetPipelineLogs(e);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// The <see cref="GetPipelineLogsApiResponse"/>
+        /// </summary>
+        public partial class GetPipelineLogsApiResponse : Mensetsu.Contracts.Client.ApiResponse, IGetPipelineLogsApiResponse
+        {
+            /// <summary>
+            /// The logger
+            /// </summary>
+            public ILogger<GetPipelineLogsApiResponse> Logger { get; }
+
+            /// <summary>
+            /// The <see cref="GetPipelineLogsApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="rawContent"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public GetPipelineLogsApiResponse(ILogger<GetPipelineLogsApiResponse> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, string rawContent, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, rawContent, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            /// <summary>
+            /// The <see cref="GetPipelineLogsApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="contentStream"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public GetPipelineLogsApiResponse(ILogger<GetPipelineLogsApiResponse> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, System.IO.Stream contentStream, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, contentStream, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            partial void OnCreated(global::System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage);
+
+            /// <summary>
+            /// Returns true if the response is 200 Ok
+            /// </summary>
+            /// <returns></returns>
+            public bool IsOk => 200 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 200 Ok
+            /// </summary>
+            /// <returns></returns>
+            public Mensetsu.Contracts.Model.AdminPipelineLogsResponseDto? Ok()
+            {
+                // This logic may be modified with the AsModel.mustache template
+                return IsOk
+                    ? System.Text.Json.JsonSerializer.Deserialize<Mensetsu.Contracts.Model.AdminPipelineLogsResponseDto>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 200 Ok and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryOk([NotNullWhen(true)]out Mensetsu.Contracts.Model.AdminPipelineLogsResponseDto? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = Ok();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)200);
+                }
+
+                return result != null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 403 Forbidden
+            /// </summary>
+            /// <returns></returns>
+            public bool IsForbidden => 403 == (int)StatusCode;
+
+            private void OnDeserializationErrorDefaultImplementation(Exception exception, HttpStatusCode httpStatusCode)
+            {
+                bool suppressDefaultLog = false;
+                OnDeserializationError(ref suppressDefaultLog, exception, httpStatusCode);
+                if (!suppressDefaultLog)
+                    Logger.LogError(exception, "An error occurred while deserializing the {code} response.", httpStatusCode);
+            }
+
+            partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
+        }
+
         /// <summary>
         /// Processes the server response
         /// </summary>
@@ -768,6 +1198,293 @@ namespace Mensetsu.Contracts.Api
             /// <param name="result"></param>
             /// <returns></returns>
             public bool TryOk([NotNullWhen(true)]out List<AdminProviderDto>? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = Ok();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)200);
+                }
+
+                return result != null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 403 Forbidden
+            /// </summary>
+            /// <returns></returns>
+            public bool IsForbidden => 403 == (int)StatusCode;
+
+            private void OnDeserializationErrorDefaultImplementation(Exception exception, HttpStatusCode httpStatusCode)
+            {
+                bool suppressDefaultLog = false;
+                OnDeserializationError(ref suppressDefaultLog, exception, httpStatusCode);
+                if (!suppressDefaultLog)
+                    Logger.LogError(exception, "An error occurred while deserializing the {code} response.", httpStatusCode);
+            }
+
+            partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
+        }
+
+        partial void FormatListPipelines(ref Option<int> limit, ref Option<string> cursor, ref Option<string> q);
+
+        /// <summary>
+        /// Validates the request parameters
+        /// </summary>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        /// <returns></returns>
+        private void ValidateListPipelines(Option<string> cursor, Option<string> q)
+        {
+            if (cursor.IsSet && cursor.Value == null)
+                throw new ArgumentNullException(nameof(cursor));
+
+            if (q.IsSet && q.Value == null)
+                throw new ArgumentNullException(nameof(q));
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="apiResponseLocalVar"></param>
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        private void AfterListPipelinesDefaultImplementation(IListPipelinesApiResponse apiResponseLocalVar, Option<int> limit, Option<string> cursor, Option<string> q)
+        {
+            bool suppressDefaultLog = false;
+            AfterListPipelines(ref suppressDefaultLog, apiResponseLocalVar, limit, cursor, q);
+            if (!suppressDefaultLog)
+                Logger.LogInformation("{0,-9} | {1} | {3}", (apiResponseLocalVar.DownloadedAt - apiResponseLocalVar.RequestedAt).TotalSeconds, apiResponseLocalVar.StatusCode, apiResponseLocalVar.Path);
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="suppressDefaultLog"></param>
+        /// <param name="apiResponseLocalVar"></param>
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        partial void AfterListPipelines(ref bool suppressDefaultLog, IListPipelinesApiResponse apiResponseLocalVar, Option<int> limit, Option<string> cursor, Option<string> q);
+
+        /// <summary>
+        /// Logs exceptions that occur while retrieving the server response
+        /// </summary>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        private void OnErrorListPipelinesDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, Option<int> limit, Option<string> cursor, Option<string> q)
+        {
+            bool suppressDefaultLogLocalVar = false;
+            OnErrorListPipelines(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, limit, cursor, q);
+            if (!suppressDefaultLogLocalVar)
+                Logger.LogError(exceptionLocalVar, "An error occurred while sending the request to the server.");
+        }
+
+        /// <summary>
+        /// A partial method that gives developers a way to provide customized exception handling
+        /// </summary>
+        /// <param name="suppressDefaultLogLocalVar"></param>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        partial void OnErrorListPipelines(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, Option<int> limit, Option<string> cursor, Option<string> q);
+
+        /// <summary>
+        ///  
+        /// </summary>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IListPipelinesApiResponse"/>&gt;</returns>
+        public async Task<IListPipelinesApiResponse?> ListPipelinesOrDefaultAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                return await ListPipelinesAsync(limit, cursor, q, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        ///  
+        /// </summary>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IListPipelinesApiResponse"/>&gt;</returns>
+        public async Task<IListPipelinesApiResponse> ListPipelinesAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default)
+        {
+            UriBuilder uriBuilderLocalVar = new UriBuilder();
+
+            try
+            {
+                ValidateListPipelines(cursor, q);
+
+                FormatListPipelines(ref limit, ref cursor, ref q);
+
+                using (HttpRequestMessage httpRequestMessageLocalVar = new HttpRequestMessage())
+                {
+                    uriBuilderLocalVar.Host = HttpClient.BaseAddress!.Host;
+                    uriBuilderLocalVar.Port = HttpClient.BaseAddress.Port;
+                    uriBuilderLocalVar.Scheme = HttpClient.BaseAddress.Scheme;
+                    uriBuilderLocalVar.Path = HttpClient.BaseAddress.AbsolutePath == "/"
+                        ? "/api/v1/admin/pipelines"
+                        : string.Concat(HttpClient.BaseAddress.AbsolutePath, "/api/v1/admin/pipelines");
+
+                    System.Collections.Specialized.NameValueCollection parseQueryStringLocalVar = System.Web.HttpUtility.ParseQueryString(string.Empty);
+
+                    if (limit.IsSet)
+                        parseQueryStringLocalVar["limit"] = ClientUtils.ParameterToString(limit.Value);
+
+                    if (cursor.IsSet)
+                        parseQueryStringLocalVar["cursor"] = ClientUtils.ParameterToString(cursor.Value);
+
+                    if (q.IsSet)
+                        parseQueryStringLocalVar["q"] = ClientUtils.ParameterToString(q.Value);
+
+                    uriBuilderLocalVar.Query = parseQueryStringLocalVar.ToString();
+
+                    List<TokenBase> tokenBaseLocalVars = new List<TokenBase>();
+                    httpRequestMessageLocalVar.RequestUri = uriBuilderLocalVar.Uri;
+
+                    BearerToken bearerTokenLocalVar1 = (BearerToken) await BearerTokenProvider.GetAsync(cancellation: cancellationToken).ConfigureAwait(false);
+
+                    tokenBaseLocalVars.Add(bearerTokenLocalVar1);
+
+                    bearerTokenLocalVar1.UseInHeader(httpRequestMessageLocalVar, "");
+
+                    string[] acceptLocalVars = new string[] {
+                        "application/json"
+                    };
+
+                    string? acceptLocalVar = ClientUtils.SelectHeaderAccept(acceptLocalVars);
+
+                    if (acceptLocalVar != null)
+                        httpRequestMessageLocalVar.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(acceptLocalVar));
+
+                    httpRequestMessageLocalVar.Method = HttpMethod.Get;
+
+                    DateTime requestedAtLocalVar = DateTime.UtcNow;
+
+                    using (HttpResponseMessage httpResponseMessageLocalVar = await HttpClient.SendAsync(httpRequestMessageLocalVar, cancellationToken).ConfigureAwait(false))
+                    {
+                        ILogger<ListPipelinesApiResponse> apiResponseLoggerLocalVar = LoggerFactory.CreateLogger<ListPipelinesApiResponse>();
+                        ListPipelinesApiResponse apiResponseLocalVar;
+
+                        switch ((int)httpResponseMessageLocalVar.StatusCode) {
+                            default: {
+                                string responseContentLocalVar = await httpResponseMessageLocalVar.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                                apiResponseLocalVar = new(apiResponseLoggerLocalVar, httpRequestMessageLocalVar, httpResponseMessageLocalVar, responseContentLocalVar, "/api/v1/admin/pipelines", requestedAtLocalVar, _jsonSerializerOptions);
+
+                                break;
+                            }
+                        }
+
+                        AfterListPipelinesDefaultImplementation(apiResponseLocalVar, limit, cursor, q);
+
+                        Events.ExecuteOnListPipelines(apiResponseLocalVar);
+
+                        if (apiResponseLocalVar.StatusCode == (HttpStatusCode) 429)
+                            foreach(TokenBase tokenBaseLocalVar in tokenBaseLocalVars)
+                                tokenBaseLocalVar.BeginRateLimit();
+
+                        return apiResponseLocalVar;
+                    }
+                }
+            }
+            catch(Exception e)
+            {
+                OnErrorListPipelinesDefaultImplementation(e, "/api/v1/admin/pipelines", uriBuilderLocalVar.Path, limit, cursor, q);
+                Events.ExecuteOnErrorListPipelines(e);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// The <see cref="ListPipelinesApiResponse"/>
+        /// </summary>
+        public partial class ListPipelinesApiResponse : Mensetsu.Contracts.Client.ApiResponse, IListPipelinesApiResponse
+        {
+            /// <summary>
+            /// The logger
+            /// </summary>
+            public ILogger<ListPipelinesApiResponse> Logger { get; }
+
+            /// <summary>
+            /// The <see cref="ListPipelinesApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="rawContent"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public ListPipelinesApiResponse(ILogger<ListPipelinesApiResponse> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, string rawContent, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, rawContent, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            /// <summary>
+            /// The <see cref="ListPipelinesApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="contentStream"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public ListPipelinesApiResponse(ILogger<ListPipelinesApiResponse> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, System.IO.Stream contentStream, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, contentStream, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            partial void OnCreated(global::System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage);
+
+            /// <summary>
+            /// Returns true if the response is 200 Ok
+            /// </summary>
+            /// <returns></returns>
+            public bool IsOk => 200 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 200 Ok
+            /// </summary>
+            /// <returns></returns>
+            public Mensetsu.Contracts.Model.AdminPipelineListResponseDto? Ok()
+            {
+                // This logic may be modified with the AsModel.mustache template
+                return IsOk
+                    ? System.Text.Json.JsonSerializer.Deserialize<Mensetsu.Contracts.Model.AdminPipelineListResponseDto>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 200 Ok and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryOk([NotNullWhen(true)]out Mensetsu.Contracts.Model.AdminPipelineListResponseDto? result)
             {
                 result = null;
 

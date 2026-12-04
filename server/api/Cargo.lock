@@ -2489,6 +2489,7 @@ dependencies = [
  "chrono",
  "dashmap",
  "hex",
+ "hmac 0.12.1",
  "jsonwebtoken",
  "parking_lot",
  "prost",

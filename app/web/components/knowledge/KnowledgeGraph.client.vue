@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, markRaw, ref } from 'vue'
 import { VueFlow, useVueFlow } from '@vue-flow/core'
+import type { NodeTypesObject } from '@vue-flow/core'
 import '@vue-flow/core/dist/style.css'
 import '@vue-flow/core/dist/theme-default.css'
 import dagre from '@dagrejs/dagre'
@@ -23,10 +24,24 @@ const props = defineProps<{
 const selectedNode = ref<KnowledgeSkillNode | null>(null)
 const nodeTypes = {
   knowledge: markRaw(KnowledgeNode),
-}
+} as unknown as NodeTypesObject
 
 const { fitView, zoomIn, zoomOut } = useVueFlow()
 
+/**
+ * Lay out knowledge-graph nodes with Dagre and convert its center-based
+ * positions to top-left coordinates expected by Vue Flow.
+ *
+ * @param nodes Nodes to place; each needs a unique `id`.
+ * @param edges Directed edges used for ranking.
+ * @param direction Dagre rank direction (`'TB'`, `'LR'`, etc.).
+ * @param nodeWidth Node width in pixels, used to offset x.
+ * @param nodeHeight Node height in pixels, used to offset y.
+ * @param nodesep Horizontal separation between nodes at the same rank, in pixels.
+ * @param ranksep Separation between ranks, in pixels.
+ * @returns A new array of nodes with `position` set; nodes with no computed
+ *   Dagre position are placed at the origin.
+ */
 const layoutDagre = (
   nodes: Array<{ id: string; type: string; data: KnowledgeSkillNode; position: { x: number; y: number } }>,
   edges: Array<{ id: string; source: string; target: string; label?: string }>,
@@ -43,7 +58,6 @@ const layoutDagre = (
   for (const node of nodes) {
     dagreGraph.setNode(node.id, { width: nodeWidth, height: nodeHeight })
   }
-
   for (const edge of edges) {
     dagreGraph.setEdge(edge.source, edge.target)
   }
@@ -65,6 +79,12 @@ const layoutDagre = (
   })
 }
 
+/**
+ * Normalize the raw graph payload into Vue Flow elements: canonical node IDs
+ * (falling back from `id` to `slug` to `name`), de-duplicated self-loop-free
+ * edges resolved through the ID alias map, and Dagre-computed positions.
+ * Empty/invalid graph data yields empty `nodes` and `edges` arrays.
+ */
 const flowElements = computed(() => {
   if (!props.graphData || !props.graphData.nodes?.length) {
     return { nodes: [], edges: [] }
@@ -97,6 +117,8 @@ const flowElements = computed(() => {
     label?: string
     animated: boolean
     style: { stroke: string; strokeWidth: number }
+    labelStyle: Record<string, string | number>
+    labelBgStyle: Record<string, string | number>
   }> = []
 
   rawEdges.forEach((e, idx) => {
@@ -110,9 +132,11 @@ const flowElements = computed(() => {
         id: `edge-${idx}-${resolvedSrc}-${resolvedTgt}`,
         source: resolvedSrc,
         target: resolvedTgt,
-        label: e.relation || e.relationship || 'prerequisite',
-        animated: true,
-        style: { stroke: '#6366f1', strokeWidth: 1.5 },
+        label: e.relation,
+        animated: false,
+        style: { stroke: 'var(--ink-muted)', strokeWidth: 1.5 },
+        labelStyle: { fill: 'var(--ink-muted)', fontFamily: 'JetBrains Mono, monospace', fontSize: 10 },
+        labelBgStyle: { fill: 'var(--bg-panel)', fillOpacity: 0.92 },
       })
     }
   })
@@ -121,13 +145,18 @@ const flowElements = computed(() => {
   return { nodes: layoutedNodes, edges: validEdges }
 })
 
+/**
+ * Select the clicked knowledge node for the detail panel.
+ *
+ * @param event Vue Flow node-click payload carrying the node's `data`.
+ */
 const onNodeClick = (event: { node: { data: KnowledgeSkillNode } }) => {
   selectedNode.value = event.node.data
 }
 </script>
 
 <template>
-  <div class="relative h-full w-full">
+  <div class="kg-wrap">
     <VueFlow
       :nodes="flowElements.nodes"
       :edges="flowElements.edges"
@@ -136,87 +165,159 @@ const onNodeClick = (event: { node: { data: KnowledgeSkillNode } }) => {
       :min-zoom="0.2"
       :max-zoom="2"
       fit-view-on-init
-      class="h-full w-full"
+      class="kg-flow"
       @node-click="onNodeClick"
     />
 
-    <div class="absolute top-4 right-4 flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-1 shadow-sm">
-      <button
-        type="button"
-        class="p-1.5 rounded text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors"
-        :title="$t('knowledge.zoomIn')"
-        :aria-label="$t('knowledge.zoomIn')"
-        @click="zoomIn"
-      >
-        <ZoomIn class="w-4 h-4" />
+    <div class="kg-controls">
+      <button type="button" class="kg-ctrl-btn" :title="$t('knowledge.zoomIn')" :aria-label="$t('knowledge.zoomIn')" @click="zoomIn()">
+        <ZoomIn class="kg-ctrl-icon" aria-hidden="true" />
       </button>
-      <button
-        type="button"
-        class="p-1.5 rounded text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors"
-        :title="$t('knowledge.zoomOut')"
-        :aria-label="$t('knowledge.zoomOut')"
-        @click="zoomOut"
-      >
-        <ZoomOut class="w-4 h-4" />
+      <button type="button" class="kg-ctrl-btn" :title="$t('knowledge.zoomOut')" :aria-label="$t('knowledge.zoomOut')" @click="zoomOut()">
+        <ZoomOut class="kg-ctrl-icon" aria-hidden="true" />
       </button>
-      <button
-        type="button"
-        class="p-1.5 rounded text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors"
-        :title="$t('knowledge.fitView')"
-        :aria-label="$t('knowledge.fitView')"
-        @click="fitView"
-      >
-        <Maximize2 class="w-4 h-4" />
+      <button type="button" class="kg-ctrl-btn" :title="$t('knowledge.fitView')" :aria-label="$t('knowledge.fitView')" @click="fitView()">
+        <Maximize2 class="kg-ctrl-icon" aria-hidden="true" />
       </button>
     </div>
 
-    <div
-      v-if="selectedNode"
-      class="absolute bottom-4 right-4 w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 shadow-xl space-y-3 text-xs"
-    >
-      <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-        <span class="font-mono font-bold text-slate-900 dark:text-white truncate">
-          {{ getSkillNodeLabel(selectedNode) }}
-        </span>
-        <button
-          type="button"
-          class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 ml-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded"
-          aria-label="Close skill details"
-          @click="selectedNode = null"
-        >
+    <div v-if="selectedNode" class="kg-inspector">
+      <div class="kg-insp-head">
+        <span class="kg-insp-title">{{ getSkillNodeLabel(selectedNode) }}</span>
+        <button type="button" class="kg-insp-close" aria-label="Close skill details" @click="selectedNode = null">
           ✕
         </button>
       </div>
 
-      <div class="space-y-1.5 text-slate-600 dark:text-slate-300 font-mono text-[11px]">
-        <div class="flex justify-between">
-          <span class="text-slate-400">Category:</span>
-          <span class="capitalize text-slate-900 dark:text-white font-medium">{{ (selectedNode.category || 'general').replace(/_/g, ' ') }}</span>
+      <dl class="kg-insp-meta">
+        <div>
+          <dt>Category</dt>
+          <dd>{{ (selectedNode.category || 'general').replace(/_/g, ' ') }}</dd>
         </div>
-        <div class="flex justify-between">
-          <span class="text-slate-400">Importance:</span>
-          <span class="capitalize text-slate-900 dark:text-white font-medium">{{ selectedNode.importance || 'core' }}</span>
+        <div>
+          <dt>Importance</dt>
+          <dd>{{ selectedNode.importance || 'core' }}</dd>
         </div>
-        <div class="flex justify-between">
-          <span class="text-slate-400">Readiness:</span>
-          <span
-            class="font-bold uppercase text-[10px] px-1.5 py-0.5 rounded"
-            :class="{
-              'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300': getSkillNodeStatusCategory(selectedNode) === 'matched',
-              'bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300': getSkillNodeStatusCategory(selectedNode) === 'in_progress',
-              'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300': getSkillNodeStatusCategory(selectedNode) === 'gap',
-            }"
-          >
-            {{ getSkillNodeStatusCategory(selectedNode) === 'matched' ? 'Verified Strength' : (getSkillNodeStatusCategory(selectedNode) === 'in_progress' ? 'In Progress' : 'Target Skill Gap') }}
-          </span>
+        <div>
+          <dt>Readiness</dt>
+          <dd>
+            <span class="kg-insp-badge" :data-state="getSkillNodeStatusCategory(selectedNode)">
+              {{ getSkillNodeStatusCategory(selectedNode) === 'matched' ? 'Verified Strength' : (getSkillNodeStatusCategory(selectedNode) === 'in_progress' ? 'In Progress' : 'Target Skill Gap') }}
+            </span>
+          </dd>
         </div>
-      </div>
+      </dl>
 
-      <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
-        <NuxtLink :to="`/interviews/${encodeURIComponent(workspaceId)}/learning`" class="text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1 font-sans text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded">
-          <span>View Learning Units for this Skill →</span>
+      <div class="kg-insp-foot">
+        <NuxtLink :to="`/interviews/${encodeURIComponent(workspaceId)}/learning`" class="kg-insp-link">
+          View Learning Units for this Skill →
         </NuxtLink>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.kg-wrap { position: relative; width: 100%; height: 100%; min-height: 22rem; }
+.kg-flow { width: 100%; height: 100%; }
+
+.kg-controls {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border-strong, #363e4d);
+  border-radius: 3px;
+  background: var(--bg-panel, #14171c);
+  overflow: hidden;
+}
+
+.kg-ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border: 0;
+  border-right: 1px solid var(--border-hairline, #252a34);
+  background: transparent;
+  color: var(--ink-muted, #8b949e);
+  cursor: pointer;
+}
+.kg-ctrl-btn:last-child { border-right: 0; }
+.kg-ctrl-btn:hover { background: var(--bg-elevated, #1b1f26); color: var(--ink-primary, #e6edf3); }
+.kg-ctrl-icon { width: 0.95rem; height: 0.95rem; }
+
+.kg-inspector {
+  position: absolute;
+  bottom: 0.85rem;
+  right: 0.85rem;
+  z-index: 10;
+  width: min(20rem, calc(100% - 1.7rem));
+  border-radius: 3px;
+  background: var(--bg-panel, #14171c);
+  border: 1px solid var(--border-strong, #363e4d);
+  box-shadow: 0 12px 32px rgb(15 23 42 / 0.14);
+  padding: 0.85rem 0.95rem;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.kg-insp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border-hairline, #252a34);
+}
+
+.kg-insp-title {
+  font: 650 0.82rem/1.3 "JetBrains Mono", ui-monospace, monospace;
+  color: var(--ink-primary, #e6edf3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kg-insp-close {
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted, #8b949e);
+  cursor: pointer;
+  padding: 0.2rem 0.35rem;
+}
+.kg-insp-close:hover { color: var(--ink-primary, #e6edf3); }
+
+.kg-insp-meta { display: grid; gap: 0.35rem; margin: 0; font: 500 0.72rem/1.4 "JetBrains Mono", ui-monospace, monospace; }
+.kg-insp-meta div { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.kg-insp-meta dt { color: var(--ink-muted, #8b949e); }
+.kg-insp-meta dd { margin: 0; color: var(--ink-primary, #e6edf3); text-transform: capitalize; }
+
+.kg-insp-badge {
+  padding: 0.12rem 0.38rem;
+  border-radius: 2px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  border: 1px solid var(--accent-coral-border);
+  background: var(--accent-coral-dim);
+  color: var(--accent-coral);
+}
+.kg-insp-badge[data-state="matched"] {
+  border-color: var(--accent-teal-border);
+  background: var(--accent-teal-dim);
+  color: var(--accent-teal);
+}
+.kg-insp-badge[data-state="in_progress"] {
+  border-color: var(--accent-amber-border);
+  background: var(--accent-amber-dim);
+  color: var(--accent-amber);
+}
+
+.kg-insp-foot { padding-top: 0.5rem; border-top: 1px solid var(--border-hairline, #252a34); }
+.kg-insp-link { color: var(--accent-teal, #2dd4bf); font-size: 0.76rem; font-weight: 600; text-decoration: none; }
+.kg-insp-link:hover { text-decoration: underline; }
+</style>

@@ -13,17 +13,17 @@ import type { AdminPipelineLog } from '../features/admin/models/admin.model'
 
 describe('Admin Feature Utilities', () => {
   it('correctly maps pipeline status to styles', () => {
-    expect(getPipelineStatusStyle('ready')).toContain('emerald')
-    expect(getPipelineStatusStyle('processing')).toContain('indigo')
-    expect(getPipelineStatusStyle('failed')).toContain('rose')
-    expect(getPipelineStatusStyle('pending')).toContain('slate')
+    expect(getPipelineStatusStyle('ready')).toContain('--accent-teal')
+    expect(getPipelineStatusStyle('processing')).toContain('--accent-blue')
+    expect(getPipelineStatusStyle('failed')).toContain('--accent-coral')
+    expect(getPipelineStatusStyle('pending')).toContain('--ink-muted')
   })
 
   it('correctly maps log level badge styles', () => {
-    expect(getLogLevelBadgeStyle('error')).toContain('rose')
-    expect(getLogLevelBadgeStyle('warn')).toContain('amber')
-    expect(getLogLevelBadgeStyle('info')).toContain('blue')
-    expect(getLogLevelBadgeStyle('debug')).toContain('slate')
+    expect(getLogLevelBadgeStyle('error')).toContain('--accent-coral')
+    expect(getLogLevelBadgeStyle('warn')).toContain('--accent-amber')
+    expect(getLogLevelBadgeStyle('info')).toContain('--accent-blue')
+    expect(getLogLevelBadgeStyle('debug')).toContain('--ink-muted')
   })
 
   it('calculates step state accurately based on progress', () => {
@@ -122,9 +122,9 @@ describe('Admin Feature Utilities', () => {
   })
 
   it('provides step card styling classes', () => {
-    expect(getStepCardStyle('completed')).toContain('emerald')
-    expect(getStepCardStyle('active')).toContain('indigo')
-    expect(getStepCardStyle('failed')).toContain('rose')
-    expect(getStepCardStyle('pending')).toContain('slate')
+    expect(getStepCardStyle('completed')).toContain('--accent-teal')
+    expect(getStepCardStyle('active')).toContain('--accent-blue')
+    expect(getStepCardStyle('failed')).toContain('--accent-coral')
+    expect(getStepCardStyle('pending')).toContain('--border-hairline')
   })
 })

@@ -1,7 +1,18 @@
+/**
+ * Error thrown for every failed API request, preserving the HTTP status and
+ * any structured error payload so callers can branch on status without parsing
+ * message text.
+ */
 export class ApiError extends Error {
   statusCode: number
   data?: unknown
 
+  /**
+   * @param message Human-readable description of the failure.
+   * @param statusCode HTTP status reported by the backend/proxy; defaults to
+   * `500` when no status can be recovered.
+   * @param data Raw error payload from the response body, when available.
+   */
   constructor(message: string, statusCode = 500, data?: unknown) {
     super(message)
     this.name = 'ApiError'
@@ -10,7 +21,31 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Creates a thin fetch wrapper bound to the same-origin `/api/backend` proxy.
+ *
+ * @returns An object exposing `request`; the wrapper is stateless, so a single
+ * instance can be reused across calls in one component/service.
+ */
 export const useApiClient = () => {
+  /**
+   * Sends a JSON request through the backend proxy and normalizes failures into
+   * {@link ApiError}.
+   *
+   * On the server, the incoming request's `cookie` and `authorization` headers
+   * are forwarded so SSR fetches keep the user's session. Successful responses
+   * resolve with the parsed body; any non-2xx response or network failure
+   * rejects.
+   *
+   * @template T Expected response payload type; no runtime validation is done.
+   * @param path API path, either versioned (`/api/v1/...`) or relative to the
+   * backend root; leading slashes are normalized.
+   * @param options Request method (defaults to `GET`), JSON body, query params,
+   * and extra headers merged with forwarded auth headers.
+   * @returns Parsed response body cast to `T`.
+   * @throws {ApiError} With the recovered status code, structured payload, and
+   * the most specific message found in the error response.
+   */
   const request = async <T>(
     path: string,
     options: {
@@ -52,6 +87,14 @@ export const useApiClient = () => {
         let message = 'An unexpected API error occurred'
         let data: unknown = undefined
 
+        /**
+         * Recursively searches a nested error payload for a specific,
+         * non-generic message.
+         *
+         * @param value Candidate payload; only objects are inspected.
+         * @returns The first `message` string not in the generic-message
+         * denylist, or `undefined` when none is found.
+         */
         const findUsefulMessage = (value: unknown): string | undefined => {
           if (!value || typeof value !== 'object') {
             return undefined

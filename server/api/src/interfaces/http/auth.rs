@@ -16,6 +16,13 @@ use crate::{
     shared::error::{AppError, Result},
 };
 
+/// Builds the router for registration, login, 2FA, token refresh, logout, and profile endpoints.
+///
+/// # Arguments
+/// * `state` - Application state shared with all auth handlers.
+///
+/// # Returns
+/// A router mounting the `/api/v1/auth/*` routes.
 pub fn auth_routes(state: AppState) -> Router {
     Router::new()
         .route("/api/v1/auth/register", post(register))
@@ -31,6 +38,13 @@ pub fn auth_routes(state: AppState) -> Router {
         .with_state(state)
 }
 
+/// Reads the refresh token from the `mensetsu_refresh` cookie, if present.
+///
+/// # Arguments
+/// * `headers` - Request headers that may contain a `Cookie` header.
+///
+/// # Returns
+/// The trimmed cookie value, or `None` when the header or cookie is missing/unreadable.
 fn extract_refresh_token_from_cookies(headers: &HeaderMap) -> Option<String> {
     if let Some(cookie_header) = headers.get(header::COOKIE) {
         if let Ok(cookie_str) = cookie_header.to_str() {
@@ -45,6 +59,19 @@ fn extract_refresh_token_from_cookies(headers: &HeaderMap) -> Option<String> {
     None
 }
 
+/// Builds `Set-Cookie` values for the access and refresh tokens.
+///
+/// Both cookies are `HttpOnly`, `Secure`, `SameSite=Lax`, and scoped to `/`; their `Max-Age` comes
+/// from the configured token TTLs in seconds.
+///
+/// # Arguments
+/// * `access_token` - Short-lived access token to place in `mensetsu_access`.
+/// * `refresh_token` - Long-lived refresh token to place in `mensetsu_refresh`.
+/// * `access_ttl` - Access-cookie lifetime in seconds.
+/// * `refresh_ttl` - Refresh-cookie lifetime in seconds.
+///
+/// # Returns
+/// Two cookie header strings, access token first.
 fn build_auth_cookies(
     access_token: &str,
     refresh_token: &str,
@@ -61,6 +88,10 @@ fn build_auth_cookies(
     ]
 }
 
+/// Builds expired `Set-Cookie` values that remove the access and refresh cookies on logout.
+///
+/// # Returns
+/// Two cookie header strings with `Max-Age=0` and a 1970 expiry, clearing both auth cookies.
 fn build_clear_cookies() -> Vec<String> {
     vec![
         "mensetsu_access=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT".to_string(),
@@ -79,6 +110,21 @@ fn build_clear_cookies() -> Vec<String> {
         (status = 409, description = "Email already registered")
     )
 )]
+/// Registers a new account and starts an authenticated session.
+///
+/// Captures the user agent and client IP for the session audit trail, delegates registration to the
+/// identity service, and sets auth cookies on the `201 Created` response.
+///
+/// # Arguments
+/// * `state` - Application state providing the identity service and cookie TTL configuration.
+/// * `headers` - Request headers used to capture `User-Agent` and forwarded IP.
+/// * `payload` - Registration details to validate and persist.
+///
+/// # Returns
+/// A `201 Created` JSON auth response with access/refresh cookies attached.
+///
+/// # Errors
+/// Propagates registration failures such as validation errors or an already-registered email.
 pub async fn register(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -126,6 +172,21 @@ pub async fn register(
         (status = 401, description = "Invalid credentials or account suspended")
     )
 )]
+/// Authenticates with email and password, optionally returning a 2FA challenge.
+///
+/// When the identity service reports `requires_2fa`, the response contains the challenge and no
+/// cookies; otherwise auth cookies are attached to the `200 OK` response.
+///
+/// # Arguments
+/// * `state` - Application state providing the identity service and cookie TTL configuration.
+/// * `headers` - Request headers used to capture `User-Agent` and forwarded IP.
+/// * `payload` - Login credentials.
+///
+/// # Returns
+/// A `200 OK` login response, with cookies only when authentication completed without 2FA.
+///
+/// # Errors
+/// Propagates authentication failures such as invalid credentials or a suspended account.
 pub async fn login(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -177,6 +238,20 @@ pub async fn login(
         (status = 401, description = "Invalid or expired 2FA code")
     )
 )]
+/// Completes login by validating a TOTP code for a user that required 2FA.
+///
+/// On success issues access/refresh cookies just like a normal login.
+///
+/// # Arguments
+/// * `state` - Application state providing the identity service and cookie TTL configuration.
+/// * `headers` - Request headers used to capture `User-Agent` and forwarded IP.
+/// * `payload` - Challenge token and TOTP code.
+///
+/// # Returns
+/// A `200 OK` auth response with auth cookies attached.
+///
+/// # Errors
+/// Propagates invalid/expired 2FA code or session errors.
 pub async fn login_2fa(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -222,6 +297,17 @@ pub async fn login_2fa(
         (status = 401, description = "Unauthorized")
     )
 )]
+/// Begins TOTP enrollment for the authenticated user, returning the secret and provisioning URI.
+///
+/// # Arguments
+/// * `state` - Application state providing the identity service.
+/// * `auth_user` - Authenticated user enrolling in 2FA.
+///
+/// # Returns
+/// JSON with the TOTP setup data (including the QR/provisioning information).
+///
+/// # Errors
+/// Propagates identity-service errors, such as the user not being found.
 pub async fn setup_2fa(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,
@@ -242,6 +328,18 @@ pub async fn setup_2fa(
         (status = 401, description = "Invalid code")
     )
 )]
+/// Verifies a TOTP code and activates 2FA for the authenticated user.
+///
+/// # Arguments
+/// * `state` - Application state providing the identity service.
+/// * `auth_user` - Authenticated user completing enrollment.
+/// * `payload` - TOTP code to validate.
+///
+/// # Returns
+/// JSON of the updated user with 2FA enabled.
+///
+/// # Errors
+/// Propagates an invalid-code error or identity-service failures.
 pub async fn verify_2fa(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,
@@ -263,6 +361,18 @@ pub async fn verify_2fa(
         (status = 401, description = "Invalid code")
     )
 )]
+/// Verifies the current TOTP code and disables 2FA for the authenticated user.
+///
+/// # Arguments
+/// * `state` - Application state providing the identity service.
+/// * `auth_user` - Authenticated user disabling 2FA.
+/// * `payload` - TOTP code proving possession of the second factor.
+///
+/// # Returns
+/// JSON of the updated user with 2FA disabled.
+///
+/// # Errors
+/// Propagates an invalid-code error or identity-service failures.
 pub async fn disable_2fa(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,
@@ -285,6 +395,19 @@ pub async fn disable_2fa(
         (status = 401, description = "Invalid or expired refresh token")
     )
 )]
+/// Rotates tokens using a refresh token from the JSON body or the refresh cookie.
+///
+/// # Arguments
+/// * `state` - Application state providing the identity service and cookie TTL configuration.
+/// * `headers` - Request headers that may carry the refresh cookie.
+/// * `body` - Optional JSON body carrying an explicit refresh token; takes precedence over cookie.
+///
+/// # Returns
+/// A `200 OK` token response with the rotated access/refresh cookies set.
+///
+/// # Errors
+/// Returns `Unauthorized` when no refresh token is supplied, and propagates invalid or expired
+/// token errors from the identity service.
 pub async fn refresh(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -321,6 +444,17 @@ pub async fn refresh(
         (status = 200, description = "Logged out successfully", body = MessageResponseDto)
     )
 )]
+/// Ends the caller's current session and clears auth cookies.
+///
+/// # Arguments
+/// * `state` - Application state providing the identity service.
+/// * `auth_user` - Authenticated user/session to log out.
+///
+/// # Returns
+/// A `200 OK` message response with both auth cookies expired.
+///
+/// # Errors
+/// Propagates identity-service errors when the session cannot be invalidated.
 pub async fn logout(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,
@@ -351,6 +485,17 @@ pub async fn logout(
         (status = 200, description = "Logged out from all sessions", body = MessageResponseDto)
     )
 )]
+/// Revokes every session belonging to the authenticated user and clears auth cookies.
+///
+/// # Arguments
+/// * `state` - Application state providing the identity service.
+/// * `auth_user` - User whose sessions should all be invalidated.
+///
+/// # Returns
+/// A `200 OK` message response with both auth cookies expired.
+///
+/// # Errors
+/// Propagates identity-service errors when sessions cannot be revoked.
 pub async fn logout_all(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,
@@ -385,6 +530,17 @@ pub async fn logout_all(
         (status = 401, description = "Unauthorized")
     )
 )]
+/// Returns the authenticated user's profile wrapped in a `user` object.
+///
+/// # Arguments
+/// * `state` - Application state providing the identity service.
+/// * `auth_user` - Authenticated user whose profile is requested.
+///
+/// # Returns
+/// JSON of the form `{"user": {...}}` containing the current profile.
+///
+/// # Errors
+/// Propagates identity-service lookup errors, including user-not-found.
 pub async fn me(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,

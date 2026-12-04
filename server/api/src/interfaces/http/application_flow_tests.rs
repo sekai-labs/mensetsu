@@ -1,5 +1,7 @@
 use super::*;
 
+/// Verifies supported job-site URLs canonicalize to stable identities, dropping tracking query
+/// parameters and fragments.
 #[test]
 fn canonical_site_urls_resolve_to_stable_job_identities() {
     let greenhouse = canonical_url(
@@ -24,6 +26,8 @@ fn canonical_site_urls_resolve_to_stable_job_identities() {
     assert_eq!(linkedin, "https://linkedin.com/jobs/view/98765");
 }
 
+/// Verifies canonicalization rejects search pages, host spoofing, non-HTTPS URLs, foreign hosts,
+/// and overlong ids.
 #[test]
 fn canonicalization_rejects_unsafe_or_unstable_urls() {
     for (site, url) in [
@@ -61,6 +65,8 @@ fn canonicalization_rejects_unsafe_or_unstable_urls() {
     .is_err());
 }
 
+/// Verifies application text validation rejects blank fields and overlong job descriptions, and
+/// enforces contact-email rules per application method.
 #[test]
 fn application_content_requires_nonblank_values_with_limits() {
     let valid = PrepareApplicationRequestDto {
@@ -99,6 +105,7 @@ fn application_content_requires_nonblank_values_with_limits() {
     assert!(validate_text(&legacy).is_ok());
 }
 
+/// Verifies re-preparation fails with a conflict unless the write returned a row.
 #[test]
 fn reprepare_requires_a_successful_write() {
     assert!(matches!(
@@ -108,6 +115,7 @@ fn reprepare_requires_a_successful_write() {
     assert!(require_application_write(&[serde_json::json!({"id": "job_application:1"})]).is_ok());
 }
 
+/// Verifies a duplicate application write is rejected when the stored revision differs.
 #[test]
 fn duplicate_application_write_requires_the_same_revision() {
     assert!(ensure_same_application_revision("revision-a", "revision-a").is_ok());
@@ -117,6 +125,8 @@ fn duplicate_application_write_requires_the_same_revision() {
     ));
 }
 
+/// Verifies confirmation URLs are canonicalized, must live under the job's site path, and must
+/// match the job id.
 #[test]
 fn confirmation_url_validation_enforces_site_paths() {
     let valid_greenhouse = validated_confirmation_url(
@@ -154,6 +164,7 @@ fn confirmation_url_validation_enforces_site_paths() {
     );
 }
 
+/// Verifies email-based results may omit a confirmation URL but still canonicalize one when given.
 #[test]
 fn email_confirmation_allows_missing_confirmation_url() {
     let confirmation = confirmation_url_for_result(
@@ -176,6 +187,7 @@ fn email_confirmation_allows_missing_confirmation_url() {
     );
 }
 
+/// Verifies website-based results require a valid, job-matching confirmation URL.
 #[test]
 fn website_confirmation_requires_a_valid_confirmation_url() {
     let canonical_url = "https://boards.greenhouse.io/acme/42";
@@ -210,6 +222,8 @@ fn website_confirmation_requires_a_valid_confirmation_url() {
     assert!(mismatched.is_err());
 }
 
+/// Verifies confirming an already-submitted application is idempotent only when it remains
+/// confirmed and retains its workspace.
 #[test]
 fn confirmed_result_idempotency_preserves_workspace() {
     let app_submitted = JobApplicationResponseDto {
@@ -272,6 +286,7 @@ fn confirmed_result_idempotency_preserves_workspace() {
     assert!(check_confirmed(&app_no_ws, &ApplicationOutcome::Confirmed).is_err());
 }
 
+/// Verifies results can only be recorded for submitting or already submitted applications.
 #[test]
 fn result_recording_rejects_non_submitting_applications() {
     let check_state = |status: ApplicationStatus| -> Result<()> {
@@ -291,6 +306,7 @@ fn result_recording_rejects_non_submitting_applications() {
     assert!(check_state(ApplicationStatus::Unknown).is_err());
 }
 
+/// Verifies resume uploads must belong to the caller and still be in the `completed` state.
 #[test]
 fn ownership_and_resume_completion_invariants() {
     let auth_user = "user:44444444-4444-4444-4444-444444444444";

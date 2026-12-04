@@ -14,6 +14,14 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.tools import tool
 from pydantic import BaseModel, ConfigDict, Field
 
+from src.agents.recovery import (
+    agent_has_unrecoverable_side_effects,
+    build_parent_evidence_packet,
+    find_conflicting_helper,
+    find_conflicting_objective,
+    objectives_overlap,
+    validate_helper_result,
+)
 from src.agents.registry import registry
 from src.agents.runtime_support import (
     DELEGATION_PARENT_RESERVE_S,
@@ -75,6 +83,22 @@ def normalize_tool_args(
     aliases: dict[str, tuple[str, ...]],
     optional: frozenset[str] = frozenset(),
 ) -> tuple[dict[str, Any], str | None]:
+    """Resolve alias-based tool arguments against their canonical names.
+
+    Each canonical argument is filled from the first alias that carries a
+    non-empty value. Unknown keys are rejected so the model cannot silently
+    pass misspelled arguments.
+
+    Args:
+        tool_name: Tool name used in error messages.
+        raw_args: Arguments exactly as supplied by the model.
+        aliases: Canonical name to accepted aliases mapping.
+        optional: Canonical names that may be omitted from the result.
+
+    Returns:
+        A ``(resolved, error)`` pair; ``error`` is a user-facing message and
+        ``resolved`` is empty when validation fails.
+    """
     known = {alias for names in aliases.values() for alias in names}
     unknown = sorted(k for k in raw_args if k not in known)
     valid_names = ", ".join(
@@ -95,6 +119,18 @@ def normalize_tool_args(
     return resolved, None
 
 def parse_confidence(value: Any, tool_name: str) -> float | str:
+    """Coerce a model-supplied confidence into a bounded float.
+
+    Booleans are rejected even though they are ``int`` subclasses, and values
+    outside ``[0.0, 1.0]`` or non-finite numbers are refused.
+
+    Args:
+        value: Raw confidence value from the tool call.
+        tool_name: Tool name used in the returned error message.
+
+    Returns:
+        The parsed float, or an error string when the value is invalid.
+    """
     error = f"Error: {tool_name} 'confidence' must be a finite number between 0.0 and 1.0."
     if isinstance(value, bool):
         return error
@@ -140,13 +176,41 @@ class ToolsMixin:
         tool_call_callback: Callable[[str, str, dict[str, Any], Any, float], Any] | None = None,
         model_override: BaseChatModel | None = None,
     ) -> list[Any]:
+        """Build the LangChain tools available to one agent execution.
 
+        The returned tools close over the execution's ledger, run identity and
+        delegation ancestry, so they must not be shared across executions.
+
+        Args:
+            execution: Execution record that owns saved artifacts and notes.
+            run_id: Run identifier used for ledger events.
+            depth: Current delegation depth of the calling agent.
+            ancestors: Agent IDs on the delegation path, used for cycle checks.
+            tool_call_callback: Optional observer for tool completion events.
+            model_override: Optional chat model overriding the registered one.
+
+        Returns:
+            The tool callables exposed to the agent (and any helper agents).
+        """
         search_calls = [0]
+        helper_units: list[str] = []
 
         @tool(
             description="Search the web for company engineering blogs, architectures, and tech stack."
         )
         async def web_search(query: str) -> str:
+            """Search the web, enforcing per-agent permissions and quotas.
+
+            Results are SSRF-filtered and wrapped as untrusted content. Each
+            call counts against a quota that grows as evidence is saved.
+
+            Args:
+                query: Free-text search query.
+
+            Returns:
+                JSON search results, an explicit quota/block message, or an
+                ``Error:`` string the model can act on.
+            """
             from src.agents.registry import registry
             from src.agents.runtime_support import current_agent_id_var
 
@@ -210,7 +274,19 @@ class ToolsMixin:
             args_schema=ReadSourceArgs,
         )
         async def read_source(**raw_args: Any) -> str:
+            """Fetch one URL and return sanitized page text for the agent.
 
+            The URL is checked for placeholders and SSRF risk before fetching;
+            consecutive 404s trip a stop-guessing guard. Fetched documents are
+            cached per execution so ``save_evidence`` can verify snippets.
+
+            Args:
+                **raw_args: Tool arguments accepting the URL under any alias.
+
+            Returns:
+                Untrusted-wrapped page text, or an ``Error:`` string describing
+                why the fetch was refused or failed.
+            """
             args, arg_error = normalize_tool_args("read_source", raw_args, READ_SOURCE_ALIASES)
             if arg_error:
                 return arg_error
@@ -257,7 +333,21 @@ class ToolsMixin:
             args_schema=SaveEvidenceArgs,
         )
         async def save_evidence(**raw_args: Any) -> str:
+            """Persist verified evidence only when it came from a fetched page.
 
+            The snippet must be a verbatim substring of the document fetched via
+            ``read_source`` during this execution; otherwise the closest passage
+            is returned so the model can correct itself. On success the artifact
+            is written to the ledger and registered as citable in this scope.
+
+            Args:
+                **raw_args: Source URL, title and snippet under their aliases,
+                    plus an optional confidence.
+
+            Returns:
+                The new evidence ID, or an ``Error:`` string when validation
+                fails.
+            """
             url_value = next(
                 (raw_args[n] for n in SAVE_EVIDENCE_ALIASES["source_url"] if raw_args.get(n)), None
             )
@@ -350,7 +440,19 @@ class ToolsMixin:
             args_schema=SaveFindingArgs,
         )
         async def save_finding(**raw_args: Any) -> str:
+            """Record an atomic finding with references to existing evidence.
 
+            Every supplied evidence ID must already exist in the run, preventing
+            the model from inventing citations.
+
+            Args:
+                **raw_args: Category, claim and confidence under their aliases,
+                    plus an optional list of evidence IDs.
+
+            Returns:
+                The new finding ID and linked evidence IDs, or an ``Error:``
+                string when validation fails.
+            """
             args, arg_error = normalize_tool_args(
                 "save_finding", raw_args, SAVE_FINDING_ALIASES, optional=SAVE_FINDING_OPTIONAL
             )
@@ -408,7 +510,14 @@ class ToolsMixin:
 
         @tool(description="Append a public progress note or decision milestone.")
         async def update_notes(note_text: str) -> str:
+            """Append a public progress note to the execution and its event log.
 
+            Args:
+                note_text: Human-readable milestone or decision text.
+
+            Returns:
+                A short confirmation string.
+            """
             note = ExecutionNote(ts=datetime.now(timezone.utc), text=note_text)
             execution.notes.append(note)
             await self.ledger.append_event_transactional(
@@ -426,7 +535,20 @@ class ToolsMixin:
 
         @tool(description="Delegate a specialized subtask through the scheduler.")
         async def delegate_task(target_agent_id: str, objective: str, reason: str) -> str:
+            """Delegate a narrower unit of work to a permitted helper agent.
 
+            Enforces maximum depth and child counts, cycle prevention, delegation
+            permissions, objective-overlap rejection and a ban on helpers that
+            perform unrecoverable side effects.
+
+            Args:
+                target_agent_id: Registered agent to run as the helper.
+                objective: Self-contained unit the helper must investigate.
+                reason: Justification recorded with the delegation.
+
+            Returns:
+                The validated helper result as JSON, or a rejection/error string.
+            """
             if depth >= MAX_DELEGATION_DEPTH:
                 return f"Delegation rejected: maximum delegation depth ({MAX_DELEGATION_DEPTH}) exceeded."
             if target_agent_id in ancestors:
@@ -444,6 +566,30 @@ class ToolsMixin:
                     f"Delegation rejected: Agent '{target_agent_id}' is not a registered agent. "
                     f"Available agents for delegation: {allowed_registered}."
                 )
+            if agent_has_unrecoverable_side_effects(child_defn):
+                return (
+                    f"Delegation rejected: Agent '{target_agent_id}' may perform unrecoverable "
+                    "side effects and cannot be used for recovery."
+                )
+            if objectives_overlap(objective, execution.objective):
+                return (
+                    "Delegation rejected: the helper objective overlaps the parent's own unit. "
+                    "Choose a narrower unit that the parent is not covering."
+                )
+            existing_delegations = await self.ledger.list_delegations_for_run(run_id)
+            parent_delegations = [
+                delegation
+                for delegation in existing_delegations
+                if delegation.delegation_task_id == execution.task_id
+                and delegation.parent_agent_id == execution.agent_id
+            ]
+            conflicting_helper = find_conflicting_helper(objective, parent_delegations)
+            if conflicting_helper is not None:
+                return (
+                    "Delegation rejected: this unit already has its single helper "
+                    f"({conflicting_helper.child_agent_id} / {conflicting_helper.id}). "
+                    "One helper is allowed per failed unit; continue with the evidence you have."
+                )
             budget_clock = current_budget_clock_var.get()
             if budget_clock is not None:
                 needed_s = float(child_defn.wall_time_seconds) + DELEGATION_PARENT_RESERVE_S
@@ -452,6 +598,15 @@ class ToolsMixin:
                         "Not enough budget left to delegate; finish your research. "
                         f"Remaining {budget_clock.remaining_s():.0f}s, a delegation needs {needed_s:.0f}s."
                     )
+            parent_artifacts = await self.ledger.list_artifacts_for_run(run_id)
+            parent_packet = build_parent_evidence_packet(parent_artifacts, execution.id)
+            claimed_unit = find_conflicting_objective(objective, helper_units)
+            if claimed_unit is not None:
+                return (
+                    "Delegation rejected: this unit already has its single helper. "
+                    "One helper is allowed per failed unit; continue with the evidence you have."
+                )
+            helper_units.append(objective)
             child_exec = AgentExecution(
                 id=f"exec_{uuid.uuid4().hex[:12]}",
                 run_id=run_id,
@@ -504,7 +659,11 @@ class ToolsMixin:
                         objective=objective,
                         task_id=execution.task_id,
                         run_id=run_id,
-                        input_data={"delegated_reason": reason, "parent_agent_id": execution.agent_id},
+                        input_data={
+                            "delegated_reason": reason,
+                            "parent_agent_id": execution.agent_id,
+                            "parent_evidence_packet": parent_packet,
+                        },
                         depth=depth + 1,
                         ancestors=ancestors + [execution.agent_id],
                         model_override=model_override,
@@ -514,19 +673,14 @@ class ToolsMixin:
                 )
                 with pause:
                     child_exec, child_output = await child_task
-                child_evidence_ids = [
-                    a.id
-                    for a in await self.ledger.list_artifacts_for_run(run_id)
-                    if a.type == "evidence" and a.agent_execution_id == child_exec.id
-                ]
-                child_summary = child_exec.public_summary or f"Delegated execution complete for {target_agent_id}"
-                if child_evidence_ids:
-                    child_summary = f"{child_summary}\nChild evidence IDs you may cite: {', '.join(child_evidence_ids)}"
+                child_artifacts = await self.ledger.list_artifacts_for_run(run_id)
+                helper_result = validate_helper_result(child_exec, child_output, child_artifacts)
+                child_summary = helper_result.summary
                 delegation.status = "completed"
                 delegation.output_artifact_ids = list(child_exec.artifact_ids)
                 await self.ledger.save_delegation(delegation)
             except asyncio.CancelledError:
-                closer = asyncio.ensure_future(
+                closer = asyncio.create_task(
                     self._close_orphaned_child(
                         child_task,
                         child_exec,
@@ -583,11 +737,11 @@ class ToolsMixin:
                 payload={
                     "delegation_id": delegation.id,
                     "child_execution_id": child_exec.id,
-                    "summary": child_summary,
+                    "summary": child_summary[:500],
                 },
             )
 
-            return child_summary
+            return helper_result.to_json()
 
         return [
             web_search,

@@ -17,6 +17,13 @@ pub struct SurrealWorkflowRunRepository {
 }
 
 impl SurrealWorkflowRunRepository {
+    /// Wraps a database client for workflow run queries.
+    ///
+    /// # Arguments
+    /// * `client` - SurrealDB client handle.
+    ///
+    /// # Returns
+    /// A repository bound to that client.
     pub fn new(client: Db) -> Self {
         Self { client }
     }
@@ -24,6 +31,19 @@ impl SurrealWorkflowRunRepository {
 
 #[async_trait]
 impl WorkflowRunRepository for SurrealWorkflowRunRepository {
+    /// Resolves a workflow run's workspace, retrying with a legacy ID query if needed.
+    ///
+    /// The primary query uses `type::record`; when it yields nothing, a fallback
+    /// accepts both typed and raw IDs so older rows remain reachable.
+    ///
+    /// # Arguments
+    /// * `run_id` - Workflow run to resolve.
+    ///
+    /// # Returns
+    /// `Some(workspace_id)` when found, or `None` for an unknown run.
+    ///
+    /// # Errors
+    /// Returns `Database` when a query or row decode fails.
     async fn find_workspace_id(&self, run_id: &WorkflowRunId) -> Result<Option<WorkspaceId>> {
         let clean_run = run_id.0.replace("workflow_run:", "").replace('`', "");
 
@@ -53,6 +73,26 @@ impl WorkflowRunRepository for SurrealWorkflowRunRepository {
         Ok(item.map(|ws| WorkspaceId(ws.replace("workspace:", "").replace('`', ""))))
     }
 
+    /// Lists a user's workflow runs with cursor pagination, ordered newest-first.
+    ///
+    /// Ownership is enforced in the query by joining through the user's workspaces.
+    /// One extra row is fetched to determine whether a next page exists; the cursor
+    /// is the last returned run ID and must still resolve for the same owner.
+    ///
+    /// # Arguments
+    /// * `user_id` - Owner whose runs are listed.
+    /// * `workspace_id` - Optional workspace filter.
+    /// * `status` - Optional run status filter.
+    /// * `run_type` - Optional run type filter.
+    /// * `limit` - Maximum number of rows in the page.
+    /// * `cursor` - Opaque cursor (a run ID) from the previous page.
+    ///
+    /// # Returns
+    /// The page of run IDs and the next-page cursor when more rows remain.
+    ///
+    /// # Errors
+    /// Returns `Validation` for a cursor that does not belong to the user, and
+    /// `Database` for query, decode, or malformed-row failures.
     async fn list_user_run_ids(
         &self,
         user_id: &UserId,
@@ -62,6 +102,7 @@ impl WorkflowRunRepository for SurrealWorkflowRunRepository {
         limit: usize,
         cursor: Option<&str>,
     ) -> Result<(Vec<WorkflowRunId>, Option<String>)> {
+        // Fetch one extra row to detect whether another page exists.
         let clean_uid = user_id.0.replace("user:", "").replace('`', "");
         let clean_ws = workspace_id.map(|w| w.0.replace("workspace:", "").replace('`', ""));
         let clean_cursor = cursor.map(|c| c.replace("workflow_run:", "").replace('`', ""));

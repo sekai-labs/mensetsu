@@ -39,8 +39,27 @@ async def route_workflow_request(
     llm_config: dict[str, Any] | None = None,
     timeout_s: float = 3.0,
 ) -> WorkflowRoutingDecision:
-    """
-    Executes single-turn workflow classification under tight deadline (<= 1.5 - 3.0s).
+    """Classify a request into static, dynamic, or hybrid under a deadline.
+
+    An empty prompt short-circuits to the static pipeline without an LLM
+    call. Otherwise a structured-output router model is invoked with the
+    prompt, target company/role, seniority, and truncated resume/JD context.
+    Any model or parsing failure falls back to hybrid with reduced confidence
+    so request handling never blocks on routing.
+
+    Args:
+        user_prompt: Candidate's natural-language preparation request.
+        company_name: Target company; placeholders are treated as unknown.
+        role_title: Target role; placeholders are treated as unknown.
+        resume_text: Resume excerpt (first 1000 characters are sent).
+        job_description: JD excerpt (first 1000 characters are sent).
+        seniority: Optional seniority hint.
+        llm_config: Optional per-request model configuration.
+        timeout_s: Router model timeout in seconds.
+
+    Returns:
+        The structured routing decision, including extracted company/role
+        when the caller supplied placeholders.
     """
     start_t = time.perf_counter()
 

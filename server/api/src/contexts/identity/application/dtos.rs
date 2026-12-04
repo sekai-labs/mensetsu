@@ -42,6 +42,15 @@ pub struct UserResponseDto {
 }
 
 impl From<User> for UserResponseDto {
+    /// Projects a domain [`User`] onto the public API shape, copying only the
+    /// fields safe to expose (never the password hash or TOTP secret).
+    ///
+    /// # Arguments
+    /// * `user` - Domain user aggregate to convert.
+    ///
+    /// # Returns
+    /// A response DTO populated from the user's identifiers, profile, status,
+    /// role, and 2FA flag.
     fn from(user: User) -> Self {
         Self {
             id: user.id.0,

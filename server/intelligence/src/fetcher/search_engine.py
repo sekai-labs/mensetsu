@@ -28,6 +28,12 @@ class SearchResult:
 
 class TokenBucketRateLimiter:
     def __init__(self, rate: float = 1.0, burst: float = 2.0):
+        """Create a token bucket starting full.
+
+        Args:
+            rate: Tokens replenished per second.
+            burst: Bucket capacity, i.e. maximum burst of acquisitions.
+        """
         self.rate = rate
         self.capacity = burst
         self.tokens = burst
@@ -35,6 +41,12 @@ class TokenBucketRateLimiter:
         self._lock = asyncio.Lock()
 
     async def acquire(self) -> None:
+        """Wait until a token is available, then consume one.
+
+        Refills tokens based on elapsed monotonic time and sleeps for the
+        shortfall when the bucket is empty. Concurrent callers are serialized
+        by an internal lock so the wait is not oversubscribed.
+        """
         async with self._lock:
             now = time.monotonic()
             elapsed = now - self.last_time
@@ -55,6 +67,14 @@ _PROVIDER_LIMITERS: dict[str, TokenBucketRateLimiter] = defaultdict(
 
 
 def _provider_score(raw: Any) -> float | None:
+    """Coerce a provider-supplied score to float, tolerating junk.
+
+    Args:
+        raw: Value from a search API response; may be missing or malformed.
+
+    Returns:
+        The score as a float, or ``None`` when absent or non-numeric.
+    """
     try:
         return float(raw) if raw is not None else None
     except (TypeError, ValueError):
@@ -63,6 +83,15 @@ def _provider_score(raw: Any) -> float | None:
 
 class AgentSearchEngine:
     def __init__(self, timeout: float = 12.0):
+        """Configure provider credentials, caching, and search history.
+
+        Provider API keys and the SearXNG base URL are read from the
+        environment at construction time; only configured providers are
+        attempted. Cached results persist for the life of the instance.
+
+        Args:
+            timeout: HTTP timeout in seconds for provider requests.
+        """
         self.timeout = timeout
         self.tavily_api_key = os.environ.get("TAVILY_API_KEY")
         self.brave_api_key = os.environ.get("BRAVE_API_KEY")
@@ -78,6 +107,16 @@ class AgentSearchEngine:
         limit: int = 5,
         search_depth: Literal["basic", "advanced"] = "advanced",
     ) -> list[SearchResult]:
+        """Alias for :meth:`search_web` kept for the agent tool interface.
+
+        Args:
+            query: Natural-language search query.
+            limit: Maximum number of results to return.
+            search_depth: Tavily depth hint; ignored by other providers.
+
+        Returns:
+            Deduplicated search results, possibly empty.
+        """
         return await self.search_web(query, limit=limit, search_depth=search_depth)
 
     async def search_web(
@@ -86,6 +125,23 @@ class AgentSearchEngine:
         limit: int = 5,
         search_depth: Literal["basic", "advanced"] = "advanced",
     ) -> list[SearchResult]:
+        """Search configured providers in fallback order and cache the result.
+
+        Providers are tried sequentially (SearXNG, Tavily, Brave, SerpAPI)
+        until one returns results; each call is rate limited. Successful
+        results are normalized and deduplicated by URL, and every attempt is
+        recorded in ``history``. Identical query/limit pairs are served from
+        cache.
+
+        Args:
+            query: Natural-language search query; whitespace-only returns [].
+            limit: Maximum number of results per provider.
+            search_depth: Tavily ``search_depth`` value ("basic"/"advanced").
+
+        Returns:
+            Deduplicated results for the first provider that succeeded, or an
+            empty list when none did.
+        """
         clean_q = query.strip()
         if not clean_q:
             return []
@@ -146,6 +202,19 @@ class AgentSearchEngine:
     def _deduplicate_results(
         self, results: list[SearchResult], query: str
     ) -> list[SearchResult]:
+        """Drop invalid and duplicate results and stamp them with the query.
+
+        URLs are normalized by stripping fragments and trailing slashes;
+        non-string titles and snippets are coerced to empty strings. Results
+        with empty URLs are discarded.
+
+        Args:
+            results: Provider results to clean; mutated in place.
+            query: Query string recorded on each surviving result.
+
+        Returns:
+            The unique results in input order.
+        """
         seen_urls = set()
         cleaned: list[SearchResult] = []
 
@@ -168,6 +237,19 @@ class AgentSearchEngine:
         return cleaned
 
     async def _search_tavily(self, query: str, limit: int, depth: str) -> list[SearchResult]:
+        """Query the Tavily search API and map its response to results.
+
+        Args:
+            query: Search query text.
+            limit: Maximum results requested.
+            depth: Tavily search depth ("basic" or "advanced").
+
+        Returns:
+            Results whose URLs pass SSRF validation; unsafe ones are skipped.
+
+        Raises:
+            httpx.HTTPError: If the request fails or returns an error status.
+        """
         url = "https://api.tavily.com/search"
         payload = {
             "api_key": self.tavily_api_key,
@@ -201,6 +283,18 @@ class AgentSearchEngine:
             return out
 
     async def _search_brave(self, query: str, limit: int) -> list[SearchResult]:
+        """Query the Brave web search API and map its response to results.
+
+        Args:
+            query: Search query text.
+            limit: Maximum results requested.
+
+        Returns:
+            Results whose URLs pass SSRF validation; unsafe ones are skipped.
+
+        Raises:
+            httpx.HTTPError: If the request fails or returns an error status.
+        """
         url = "https://api.search.brave.com/res/v1/web/search"
         headers = {
             "Accept": "application/json",
@@ -232,6 +326,18 @@ class AgentSearchEngine:
             return out
 
     async def _search_serpapi(self, query: str, limit: int) -> list[SearchResult]:
+        """Query SerpAPI's Google engine and map organic results to results.
+
+        Args:
+            query: Search query text.
+            limit: Maximum results requested.
+
+        Returns:
+            Results whose URLs pass SSRF validation; unsafe ones are skipped.
+
+        Raises:
+            httpx.HTTPError: If the request fails or returns an error status.
+        """
         url = "https://serpapi.com/search.json"
         params = {
             "engine": "google",
@@ -264,6 +370,17 @@ class AgentSearchEngine:
             return out
 
     async def _search_searxng(self, query: str, limit: int) -> list[SearchResult] | None:
+        """Query the configured SearXNG instance and map its results.
+
+        Args:
+            query: Search query text.
+            limit: Maximum results requested.
+
+        Returns:
+            Results whose URLs pass SSRF validation, or ``None`` when the
+            instance reports throttling, upstream engine failure, or any HTTP
+            error status (signalling the caller to fall back).
+        """
         url = f"{self.searxng_url.rstrip('/')}/search"
         params = {"q": query, "format": "json"}
         async with httpx.AsyncClient(timeout=self.timeout) as client:

@@ -21,9 +21,9 @@ use crate::{
     interfaces::http::{
         extractors::authenticated_user::AuthenticatedUser,
         workflow_dtos::{
-            bare_run_id, AgentExecution, Artifact, Delegation, DelegationGraphResponse,
-            LogsPageResponse, RunsPageResponse, TaskGraphResponse, WorkflowDefinition, WorkflowRun,
-            WorkflowTask, WorkflowType,
+            bare_run_id, AgentExecution, AgentExecutionsPageResponse, ArtifactsPageResponse,
+            DelegationGraphResponse, DelegationsPageResponse, LogsPageResponse, RunsPageResponse,
+            TaskGraphResponse, WorkflowDefinition, WorkflowRun, WorkflowTask, WorkflowType,
         },
         workspaces::{auth_check::verify_workspace_owner, start_workspace_run, AppState},
     },
@@ -32,6 +32,56 @@ use crate::{
 
 const DEFAULT_PAGE_SIZE: usize = 50;
 const MAX_PAGE_SIZE: usize = 100;
+
+/// Normalises and validates a pagination limit for collection endpoints.
+///
+/// Defaults to [`DEFAULT_PAGE_SIZE`] when absent and rejects values outside
+/// `1..=MAX_PAGE_SIZE`.
+///
+/// # Arguments
+/// * `limit` - Optional caller-supplied page size.
+///
+/// # Returns
+/// The effective page size as `u32`.
+///
+/// # Errors
+/// Returns [`AppError::Validation`] when the value is out of range.
+fn normalize_collection_limit(limit: Option<usize>) -> Result<u32, AppError> {
+    let limit = limit.unwrap_or(DEFAULT_PAGE_SIZE);
+    if !(1..=MAX_PAGE_SIZE).contains(&limit) {
+        return Err(AppError::Validation(format!(
+            "limit must be between 1 and {MAX_PAGE_SIZE}"
+        )));
+    }
+    Ok(limit as u32)
+}
+
+/// Validates an optional opaque collection cursor.
+///
+/// Accepts only non-empty ASCII alphanumeric strings containing `_` or `-`, matching
+/// the cursor alphabet emitted by intelligence.
+///
+/// # Arguments
+/// * `cursor` - Optional cursor supplied by the caller.
+///
+/// # Returns
+/// `Ok(None)` when absent, or `Ok(Some(cursor))` when valid.
+///
+/// # Errors
+/// Returns [`AppError::Validation`] for empty or malformed cursors.
+fn validate_collection_cursor(cursor: Option<String>) -> Result<Option<String>, AppError> {
+    if let Some(value) = cursor {
+        if value.is_empty()
+            || !value
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+        {
+            return Err(AppError::Validation("Invalid cursor".into()));
+        }
+        return Ok(Some(value));
+    }
+    Ok(None)
+}
 
 #[derive(Debug, Clone, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
@@ -84,10 +134,25 @@ pub struct AgentToolsQuery {
 
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
+pub struct RunItemsQuery {
+    pub cursor: Option<String>,
+    pub limit: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
 pub struct ToolOutputQuery {
     pub offset: Option<u32>,
     pub limit: Option<u32>,
 }
+/// Builds the workflow router exposing run listing, detail, graph, log, event, and
+/// cancellation endpoints.
+///
+/// # Arguments
+/// * `state` - Application state shared by the handlers.
+///
+/// # Returns
+/// A [`Router`] with all workflow routes attached and state applied.
 pub fn workflow_routes(state: AppState) -> Router {
     Router::new()
         .route("/api/v1/workflows", get(list_workflows))
@@ -151,6 +216,19 @@ pub fn workflow_routes(state: AppState) -> Router {
         .with_state(state)
 }
 
+/// Authorizes the caller against a run id and returns the run's ownership record.
+///
+/// # Arguments
+/// * `state` - Application state providing the workflow service.
+/// * `user` - Authenticated caller.
+/// * `run_id` - Raw run id from the request path.
+///
+/// # Returns
+/// The [`RunOwnership`] proving the caller may access the run.
+///
+/// # Errors
+/// Returns [`AppError::NotFound`] when the run id is malformed or the caller does not
+/// own the run.
 async fn authorize(
     state: &AppState,
     user: &AuthenticatedUser,
@@ -164,6 +242,17 @@ async fn authorize(
         .await
 }
 
+/// Verifies that an intelligence response object belongs to the authorized run.
+///
+/// # Arguments
+/// * `expected` - Ownership record for the requested run.
+/// * `actual_run_id` - Run id embedded in the upstream response.
+///
+/// # Returns
+/// `Ok(())` when the ids match after record-id normalisation.
+///
+/// # Errors
+/// Logs the mismatch and returns [`AppError::ExternalService`] when they differ.
 fn ensure_same_run(expected: &RunOwnership, actual_run_id: &str) -> Result<(), AppError> {
     if bare_run_id(actual_run_id) == expected.run_id.0 {
         Ok(())
@@ -175,6 +264,19 @@ fn ensure_same_run(expected: &RunOwnership, actual_run_id: &str) -> Result<(), A
     }
 }
 
+/// Lists the workflow definitions available to the caller.
+///
+/// Requires authentication. Definitions are fetched from the intelligence service.
+///
+/// # Arguments
+/// * `state` - Application state providing the gRPC client.
+/// * `_auth_user` - Authenticated caller (authorization only).
+///
+/// # Returns
+/// All workflow definitions.
+///
+/// # Errors
+/// Propagates intelligence/gRPC failures as [`AppError`].
 #[utoipa::path(
     get,
     path = "/api/v1/workflows",
@@ -192,6 +294,24 @@ pub async fn list_workflows(
     Ok(Json(state.grpc_client.list_workflows().await?))
 }
 
+/// Lists a page of the caller's workflow runs, optionally filtered by workspace, status,
+/// and run type.
+///
+/// Requires authentication. The run id page is resolved by the workflow service using
+/// the caller's id (enforcing ownership), then hydrated from intelligence; upstream runs
+/// outside the requested ids are dropped with a warning. A limit outside `1..=100`
+/// yields 400; a workspace the caller does not own yields 403/404.
+///
+/// # Arguments
+/// * `state` - Application state providing the workflow service and gRPC client.
+/// * `auth_user` - Authenticated caller whose runs are listed.
+/// * `query` - Workspace/status/type filters plus limit and cursor.
+///
+/// # Returns
+/// A page of runs in the order returned by the workflow service, with the next cursor.
+///
+/// # Errors
+/// Returns [`AppError::Validation`] for an invalid limit and propagates service/gRPC errors.
 #[utoipa::path(
     get,
     path = "/api/v1/workflows/runs",
@@ -271,6 +391,24 @@ pub async fn list_workflow_runs(
     Ok(Json(RunsPageResponse { items, next_cursor }))
 }
 
+/// Starts a new workflow run in a workspace owned by the caller.
+///
+/// Requires authentication and verifies workspace ownership before forwarding to the
+/// workflow service. An `Idempotency-Key` header is forwarded so retries dedupe; an
+/// unknown workflow id yields 400 and reused keys with different requests yield 409.
+///
+/// # Arguments
+/// * `state` - Application state providing the database and workflow service.
+/// * `auth_user` - Authenticated caller starting the run.
+/// * `headers` - Request headers, read for `Idempotency-Key`.
+/// * `payload` - Workflow and workspace identifiers.
+///
+/// # Returns
+/// `201 Created` with the newly created run.
+///
+/// # Errors
+/// Returns [`AppError`] for ownership/authorization failures, unknown workflows,
+/// idempotency conflicts, or intelligence errors.
 #[utoipa::path(
     post,
     path = "/api/v1/workflows/runs",
@@ -314,6 +452,22 @@ pub async fn trigger_workflow_run(
     Ok((StatusCode::CREATED, Json(run)))
 }
 
+/// Returns a snapshot of one workflow run owned by the caller.
+///
+/// Requires authentication and run ownership authorization. The response is verified to
+/// reference the requested run before ids are normalised.
+///
+/// # Arguments
+/// * `state` - Application state providing the workflow service and gRPC client.
+/// * `auth_user` - Authenticated caller.
+/// * `run_id` - Run id from the path.
+///
+/// # Returns
+/// The run snapshot.
+///
+/// # Errors
+/// Returns [`AppError::NotFound`] when unauthorized/unknown and
+/// [`AppError::ExternalService`] on contract mismatch.
 #[utoipa::path(
     get,
     path = "/api/v1/workflows/runs/{run_id}",
@@ -337,6 +491,20 @@ pub async fn get_workflow_run(
     Ok(Json(run))
 }
 
+/// Returns the task dependency graph for a run owned by the caller.
+///
+/// Requires authentication and run ownership authorization.
+///
+/// # Arguments
+/// * `state` - Application state providing the workflow service and gRPC client.
+/// * `auth_user` - Authenticated caller.
+/// * `run_id` - Run id from the path.
+///
+/// # Returns
+/// The task graph for the run.
+///
+/// # Errors
+/// Returns [`AppError::NotFound`] when unauthorized/unknown and propagates gRPC errors.
 #[utoipa::path(
     get,
     path = "/api/v1/workflows/runs/{run_id}/graph",
@@ -359,6 +527,20 @@ pub async fn get_workflow_run_graph(
     ))
 }
 
+/// Returns the agent delegation graph for a run owned by the caller.
+///
+/// Requires authentication and run ownership authorization.
+///
+/// # Arguments
+/// * `state` - Application state providing the workflow service and gRPC client.
+/// * `auth_user` - Authenticated caller.
+/// * `run_id` - Run id from the path.
+///
+/// # Returns
+/// The delegation graph for the run.
+///
+/// # Errors
+/// Returns [`AppError::NotFound`] when unauthorized/unknown and propagates gRPC errors.
 #[utoipa::path(
     get,
     path = "/api/v1/workflows/runs/{run_id}/delegations/graph",
@@ -384,6 +566,25 @@ pub async fn get_workflow_run_delegation_graph(
     ))
 }
 
+/// Streams a run's execution events as server-sent events.
+///
+/// Requires authentication and run ownership authorization. Resumption starts after
+/// `after_seq`, falling back to the `Last-Event-ID` header and then 0. Frames carry the
+/// sequence as SSE `id`, the event type as `event`, and the event JSON as `data`, with a
+/// 15-second keep-alive.
+///
+/// # Arguments
+/// * `state` - Application state providing the workflow service and gRPC client.
+/// * `auth_user` - Authenticated caller.
+/// * `headers` - Request headers, read for `Last-Event-ID`.
+/// * `run_id` - Run id from the path.
+/// * `query` - Optional `after_seq` resume cursor.
+///
+/// # Returns
+/// An SSE stream of execution events.
+///
+/// # Errors
+/// Returns [`AppError::NotFound`] when unauthorized/unknown and propagates gRPC errors.
 #[utoipa::path(
     get,
     path = "/api/v1/workflows/runs/{run_id}/events",
@@ -422,6 +623,23 @@ pub async fn workflow_run_events(
     Ok(Sse::new(stream).keep_alive(KeepAlive::new().interval(Duration::from_secs(15))))
 }
 
+/// Returns a page of execution logs for a run owned by the caller.
+///
+/// Requires authentication and run ownership authorization. Defaults to 100 entries;
+/// every returned log entry is checked to reference the authorized run.
+///
+/// # Arguments
+/// * `state` - Application state providing the workflow service and gRPC client.
+/// * `auth_user` - Authenticated caller.
+/// * `run_id` - Run id from the path.
+/// * `query` - Cursor, limit, severity, task, and execution filters.
+///
+/// # Returns
+/// A page of logs.
+///
+/// # Errors
+/// Returns [`AppError::NotFound`] when unauthorized/unknown and
+/// [`AppError::ExternalService`] if an entry references another run.
 #[utoipa::path(
     get,
     path = "/api/v1/workflows/runs/{run_id}/logs",
@@ -457,6 +675,23 @@ pub async fn get_workflow_run_logs(
     Ok(Json(page))
 }
 
+/// Returns details for one task within a run owned by the caller.
+///
+/// Requires authentication and run ownership authorization; the task is verified to
+/// reference the authorized run.
+///
+/// # Arguments
+/// * `state` - Application state providing the workflow service and gRPC client.
+/// * `auth_user` - Authenticated caller.
+/// * `run_id` - Run id from the path.
+/// * `task_id` - Task id from the path.
+///
+/// # Returns
+/// The task details.
+///
+/// # Errors
+/// Returns [`AppError::NotFound`] when unauthorized/unknown and
+/// [`AppError::ExternalService`] if the task references another run.
 #[utoipa::path(
     get,
     path = "/api/v1/workflows/runs/{run_id}/tasks/{task_id}",
@@ -482,6 +717,23 @@ pub async fn get_workflow_run_task(
     Ok(Json(task))
 }
 
+/// Returns details for one agent execution within a run owned by the caller.
+///
+/// Requires authentication and run ownership authorization; the execution is verified
+/// to reference the authorized run.
+///
+/// # Arguments
+/// * `state` - Application state providing the workflow service and gRPC client.
+/// * `auth_user` - Authenticated caller.
+/// * `run_id` - Run id from the path.
+/// * `execution_id` - Agent execution id from the path.
+///
+/// # Returns
+/// The agent execution details.
+///
+/// # Errors
+/// Returns [`AppError::NotFound`] when unauthorized/unknown and
+/// [`AppError::ExternalService`] if the execution references another run.
 #[utoipa::path(
     get,
     path = "/api/v1/workflows/runs/{run_id}/agents/{execution_id}",
@@ -507,13 +759,30 @@ pub async fn get_workflow_run_agent(
     Ok(Json(agent))
 }
 
+/// Lists a page of agent executions for a run owned by the caller.
+///
+/// Requires authentication and run ownership authorization. Cursor and limit are
+/// validated (`1..=100`), and each agent is verified to reference the authorized run.
+///
+/// # Arguments
+/// * `state` - Application state providing the workflow service and gRPC client.
+/// * `auth_user` - Authenticated caller.
+/// * `run_id` - Run id from the path.
+/// * `query` - Optional cursor and page size.
+///
+/// # Returns
+/// A page of agent executions.
+///
+/// # Errors
+/// Returns [`AppError::Validation`] for bad cursor/limit, [`AppError::NotFound`] when
+/// unauthorized/unknown, and [`AppError::ExternalService`] on run mismatch.
 #[utoipa::path(
     get,
     path = "/api/v1/workflows/runs/{run_id}/agents",
     tag = "workflows",
-    params(("run_id" = String, Path)),
+    params(("run_id" = String, Path), RunItemsQuery),
     responses(
-        (status = 200, description = "Agent executions in this run", body = Vec<AgentExecution>),
+        (status = 200, description = "Agent executions in this run", body = AgentExecutionsPageResponse),
         (status = 404, description = "Unknown run or not owned by caller"),
         (status = 502, description = "Intelligence response did not match contract")
     )
@@ -522,15 +791,41 @@ pub async fn list_workflow_run_agents(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,
     Path(run_id): Path<String>,
-) -> Result<Json<Vec<AgentExecution>>, AppError> {
+    Query(query): Query<RunItemsQuery>,
+) -> Result<Json<AgentExecutionsPageResponse>, AppError> {
     let owned = authorize(&state, &auth_user, &run_id).await?;
-    let items: Vec<AgentExecution> = state.grpc_client.list_agents(&owned.run_id.0).await?;
-    for a in &items {
-        ensure_same_run(&owned, &a.run_id)?;
+    let cursor = validate_collection_cursor(query.cursor)?;
+    let page = state
+        .grpc_client
+        .list_agents(
+            &owned.run_id.0,
+            cursor,
+            normalize_collection_limit(query.limit)?,
+        )
+        .await?;
+    for agent in &page.items {
+        ensure_same_run(&owned, &agent.run_id)?;
     }
-    Ok(Json(items))
+    Ok(Json(page))
 }
 
+/// Returns historical execution events for a run owned by the caller.
+///
+/// Requires authentication and run ownership authorization. Defaults to `after_seq = 0`
+/// and `limit = 50`; each event is verified to reference the authorized run.
+///
+/// # Arguments
+/// * `state` - Application state providing the workflow service and gRPC client.
+/// * `auth_user` - Authenticated caller.
+/// * `run_id` - Run id from the path.
+/// * `query` - Optional starting sequence and page size.
+///
+/// # Returns
+/// A page of historical events.
+///
+/// # Errors
+/// Returns [`AppError::NotFound`] when unauthorized/unknown and
+/// [`AppError::ExternalService`] if an event references another run.
 #[utoipa::path(
     get,
     path = "/api/v1/workflows/runs/{run_id}/events/history",
@@ -563,6 +858,25 @@ pub async fn get_workflow_run_events_history(
     Ok(Json(page))
 }
 
+/// Lists tool invocations for one agent execution in a run owned by the caller.
+///
+/// Requires authentication and run ownership authorization. The agent is first fetched
+/// and verified, then the tool page is requested with a validated cursor and limit; any
+/// invocation referencing another execution is rejected as a contract mismatch.
+///
+/// # Arguments
+/// * `state` - Application state providing the workflow service and gRPC client.
+/// * `auth_user` - Authenticated caller.
+/// * `run_id` - Run id from the path.
+/// * `execution_id` - Agent execution id from the path.
+/// * `query` - Optional cursor and page size.
+///
+/// # Returns
+/// A page of tool invocations for the execution.
+///
+/// # Errors
+/// Returns [`AppError::Validation`] for bad cursor/limit, [`AppError::NotFound`] when
+/// unauthorized/unknown, and [`AppError::ExternalService`] on run/execution mismatch.
 #[utoipa::path(
     get,
     path = "/api/v1/workflows/runs/{run_id}/agents/{execution_id}/tools",
@@ -587,13 +901,14 @@ pub async fn list_workflow_run_agent_tools(
         .await?;
     ensure_same_run(&owned, &agent.run_id)?;
 
+    let cursor = validate_collection_cursor(query.cursor)?;
     let page: crate::interfaces::http::workflow_dtos::ToolInvocationsPageResponse = state
         .grpc_client
         .list_agent_tools(
             &owned.run_id.0,
             &execution_id,
-            query.cursor,
-            query.limit.unwrap_or(50),
+            cursor,
+            normalize_collection_limit(query.limit.map(|value| value as usize))?,
         )
         .await?;
     for item in &page.items {
@@ -607,6 +922,24 @@ pub async fn list_workflow_run_agent_tools(
     Ok(Json(page))
 }
 
+/// Returns a chunk of a tool invocation's output.
+///
+/// Requires authentication and run ownership authorization. Defaults to offset 0 and
+/// limit 1000; the response is verified to reference the requested invocation.
+///
+/// # Arguments
+/// * `state` - Application state providing the workflow service and gRPC client.
+/// * `auth_user` - Authenticated caller.
+/// * `run_id` - Run id from the path.
+/// * `tool_invocation_id` - Tool invocation id from the path.
+/// * `query` - Optional byte offset and chunk size.
+///
+/// # Returns
+/// The requested output chunk.
+///
+/// # Errors
+/// Returns [`AppError::NotFound`] when unauthorized/unknown and
+/// [`AppError::ExternalService`] if the response references another invocation.
 #[utoipa::path(
     get,
     path = "/api/v1/workflows/runs/{run_id}/tools/{tool_invocation_id}/output",
@@ -643,13 +976,30 @@ pub async fn get_workflow_run_tool_output(
     Ok(Json(output))
 }
 
+/// Lists a page of delegations for a run owned by the caller.
+///
+/// Requires authentication and run ownership authorization. Cursor and limit are
+/// validated (`1..=100`), and every delegation is verified to reference the run.
+///
+/// # Arguments
+/// * `state` - Application state providing the workflow service and gRPC client.
+/// * `auth_user` - Authenticated caller.
+/// * `run_id` - Run id from the path.
+/// * `query` - Optional cursor and page size.
+///
+/// # Returns
+/// A page of delegations.
+///
+/// # Errors
+/// Returns [`AppError::Validation`] for bad cursor/limit, [`AppError::NotFound`] when
+/// unauthorized/unknown, and [`AppError::ExternalService`] on run mismatch.
 #[utoipa::path(
     get,
     path = "/api/v1/workflows/runs/{run_id}/delegations",
     tag = "workflows",
-    params(("run_id" = String, Path)),
+    params(("run_id" = String, Path), RunItemsQuery),
     responses(
-        (status = 200, description = "Delegations in this run", body = Vec<Delegation>),
+        (status = 200, description = "Delegations in this run", body = DelegationsPageResponse),
         (status = 404, description = "Unknown run or not owned by caller"),
         (status = 502, description = "Intelligence response did not match contract")
     )
@@ -658,21 +1008,48 @@ pub async fn get_workflow_run_delegations(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,
     Path(run_id): Path<String>,
-) -> Result<Json<Vec<Delegation>>, AppError> {
+    Query(query): Query<RunItemsQuery>,
+) -> Result<Json<DelegationsPageResponse>, AppError> {
     let owned = authorize(&state, &auth_user, &run_id).await?;
-    let items: Vec<Delegation> = state.grpc_client.list_delegations(&owned.run_id.0).await?;
-    for d in &items {
-        ensure_same_run(&owned, &d.run_id)?;
+    let cursor = validate_collection_cursor(query.cursor)?;
+    let page = state
+        .grpc_client
+        .list_delegations(
+            &owned.run_id.0,
+            cursor,
+            normalize_collection_limit(query.limit)?,
+        )
+        .await?;
+    for delegation in &page.items {
+        ensure_same_run(&owned, &delegation.run_id)?;
     }
-    Ok(Json(items))
+    Ok(Json(page))
 }
+
+/// Lists a page of artifacts produced by a run owned by the caller.
+///
+/// Requires authentication and run ownership authorization. Cursor and limit are
+/// validated (`1..=100`), and every artifact is verified to reference the run.
+///
+/// # Arguments
+/// * `state` - Application state providing the workflow service and gRPC client.
+/// * `auth_user` - Authenticated caller.
+/// * `run_id` - Run id from the path.
+/// * `query` - Optional cursor and page size.
+///
+/// # Returns
+/// A page of artifacts.
+///
+/// # Errors
+/// Returns [`AppError::Validation`] for bad cursor/limit, [`AppError::NotFound`] when
+/// unauthorized/unknown, and [`AppError::ExternalService`] on run mismatch.
 #[utoipa::path(
     get,
     path = "/api/v1/workflows/runs/{run_id}/artifacts",
     tag = "workflows",
-    params(("run_id" = String, Path)),
+    params(("run_id" = String, Path), RunItemsQuery),
     responses(
-        (status = 200, description = "Artifacts produced by this run", body = Vec<Artifact>),
+        (status = 200, description = "Artifacts produced by this run", body = ArtifactsPageResponse),
         (status = 404, description = "Unknown run or not owned by caller"),
         (status = 502, description = "Intelligence response did not match contract")
     )
@@ -681,15 +1058,41 @@ pub async fn get_workflow_run_artifacts(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,
     Path(run_id): Path<String>,
-) -> Result<Json<Vec<Artifact>>, AppError> {
+    Query(query): Query<RunItemsQuery>,
+) -> Result<Json<ArtifactsPageResponse>, AppError> {
     let owned = authorize(&state, &auth_user, &run_id).await?;
-    let items: Vec<Artifact> = state.grpc_client.list_artifacts(&owned.run_id.0).await?;
-    for a in &items {
-        ensure_same_run(&owned, &a.run_id)?;
+    let cursor = validate_collection_cursor(query.cursor)?;
+    let page = state
+        .grpc_client
+        .list_artifacts(
+            &owned.run_id.0,
+            cursor,
+            normalize_collection_limit(query.limit)?,
+        )
+        .await?;
+    for artifact in &page.items {
+        ensure_same_run(&owned, &artifact.run_id)?;
     }
-    Ok(Json(items))
+    Ok(Json(page))
 }
 
+/// Requests cancellation of a run owned by the caller.
+///
+/// Requires authentication and run ownership authorization. Idempotent: cancelling an
+/// already-cancelled run returns its current state. The returned run is verified to
+/// reference the authorized run.
+///
+/// # Arguments
+/// * `state` - Application state providing the workflow service and gRPC client.
+/// * `auth_user` - Authenticated caller.
+/// * `run_id` - Run id from the path.
+///
+/// # Returns
+/// The run state after cancellation.
+///
+/// # Errors
+/// Returns [`AppError::NotFound`] when unauthorized/unknown (nothing is forwarded
+/// upstream) and [`AppError::ExternalService`] on contract mismatch.
 #[utoipa::path(
     post,
     path = "/api/v1/workflows/runs/{run_id}/cancel",

@@ -20,8 +20,12 @@ import okhttp3.Call
 import okhttp3.HttpUrl
 
 import org.mensetsu.contracts.models.InterviewQuestion
-import org.mensetsu.contracts.models.KnowledgeGraphResponse
+import org.mensetsu.contracts.models.InterviewQuestionPageResponseDto
+import org.mensetsu.contracts.models.KnowledgeGraphPageResponseDto
+import org.mensetsu.contracts.models.LearningStatsDto
 import org.mensetsu.contracts.models.LearningUnit
+import org.mensetsu.contracts.models.LearningUnitPageResponseDto
+import org.mensetsu.contracts.models.QuestionStatsDto
 
 import com.squareup.moshi.Json
 
@@ -52,7 +56,12 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
      * 
      * 
      * @param id 
-     * @return KnowledgeGraphResponse
+     * @param limit  (optional)
+     * @param nodesCursor  (optional)
+     * @param edgesCursor  (optional)
+     * @param nodesDone  (optional)
+     * @param edgesDone  (optional)
+     * @return KnowledgeGraphPageResponseDto
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      * @throws UnsupportedOperationException If the API returns an informational or redirection response
@@ -61,11 +70,11 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun getWorkspaceKnowledge(id: kotlin.String) : KnowledgeGraphResponse {
-        val localVarResponse = getWorkspaceKnowledgeWithHttpInfo(id = id)
+    fun getWorkspaceKnowledge(id: kotlin.String, limit: kotlin.Int? = null, nodesCursor: kotlin.String? = null, edgesCursor: kotlin.String? = null, nodesDone: kotlin.Boolean? = null, edgesDone: kotlin.Boolean? = null) : KnowledgeGraphPageResponseDto {
+        val localVarResponse = getWorkspaceKnowledgeWithHttpInfo(id = id, limit = limit, nodesCursor = nodesCursor, edgesCursor = edgesCursor, nodesDone = nodesDone, edgesDone = edgesDone)
 
         return when (localVarResponse.responseType) {
-            ResponseType.Success -> (localVarResponse as Success<*>).data as KnowledgeGraphResponse
+            ResponseType.Success -> (localVarResponse as Success<*>).data as KnowledgeGraphPageResponseDto
             ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
             ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
             ResponseType.ClientError -> {
@@ -84,16 +93,21 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
      * 
      * 
      * @param id 
-     * @return ApiResponse<KnowledgeGraphResponse?>
+     * @param limit  (optional)
+     * @param nodesCursor  (optional)
+     * @param edgesCursor  (optional)
+     * @param nodesDone  (optional)
+     * @param edgesDone  (optional)
+     * @return ApiResponse<KnowledgeGraphPageResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun getWorkspaceKnowledgeWithHttpInfo(id: kotlin.String) : ApiResponse<KnowledgeGraphResponse?> {
-        val localVariableConfig = getWorkspaceKnowledgeRequestConfig(id = id)
+    fun getWorkspaceKnowledgeWithHttpInfo(id: kotlin.String, limit: kotlin.Int?, nodesCursor: kotlin.String?, edgesCursor: kotlin.String?, nodesDone: kotlin.Boolean?, edgesDone: kotlin.Boolean?) : ApiResponse<KnowledgeGraphPageResponseDto?> {
+        val localVariableConfig = getWorkspaceKnowledgeRequestConfig(id = id, limit = limit, nodesCursor = nodesCursor, edgesCursor = edgesCursor, nodesDone = nodesDone, edgesDone = edgesDone)
 
-        return request<Unit, KnowledgeGraphResponse>(
+        return request<Unit, KnowledgeGraphPageResponseDto>(
             localVariableConfig
         )
     }
@@ -102,11 +116,33 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
      * To obtain the request config of the operation getWorkspaceKnowledge
      *
      * @param id 
+     * @param limit  (optional)
+     * @param nodesCursor  (optional)
+     * @param edgesCursor  (optional)
+     * @param nodesDone  (optional)
+     * @param edgesDone  (optional)
      * @return RequestConfig
      */
-    fun getWorkspaceKnowledgeRequestConfig(id: kotlin.String) : RequestConfig<Unit> {
+    fun getWorkspaceKnowledgeRequestConfig(id: kotlin.String, limit: kotlin.Int?, nodesCursor: kotlin.String?, edgesCursor: kotlin.String?, nodesDone: kotlin.Boolean?, edgesDone: kotlin.Boolean?) : RequestConfig<Unit> {
         val localVariableBody = null
-        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (limit != null) {
+                    put("limit", listOf(limit.toString()))
+                }
+                if (nodesCursor != null) {
+                    put("nodes_cursor", listOf(nodesCursor.toString()))
+                }
+                if (edgesCursor != null) {
+                    put("edges_cursor", listOf(edgesCursor.toString()))
+                }
+                if (nodesDone != null) {
+                    put("nodes_done", listOf(nodesDone.toString()))
+                }
+                if (edgesDone != null) {
+                    put("edges_done", listOf(edgesDone.toString()))
+                }
+            }
         val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
         localVariableHeaders["Accept"] = "application/json"
 
@@ -125,7 +161,10 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
      * 
      * 
      * @param id 
-     * @return kotlin.collections.List<LearningUnit>
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
+     * @return LearningUnitPageResponseDto
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      * @throws UnsupportedOperationException If the API returns an informational or redirection response
@@ -134,11 +173,11 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun getWorkspaceLearning(id: kotlin.String) : kotlin.collections.List<LearningUnit> {
-        val localVarResponse = getWorkspaceLearningWithHttpInfo(id = id)
+    fun getWorkspaceLearning(id: kotlin.String, limit: kotlin.Int? = null, cursor: kotlin.String? = null, q: kotlin.String? = null) : LearningUnitPageResponseDto {
+        val localVarResponse = getWorkspaceLearningWithHttpInfo(id = id, limit = limit, cursor = cursor, q = q)
 
         return when (localVarResponse.responseType) {
-            ResponseType.Success -> (localVarResponse as Success<*>).data as kotlin.collections.List<LearningUnit>
+            ResponseType.Success -> (localVarResponse as Success<*>).data as LearningUnitPageResponseDto
             ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
             ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
             ResponseType.ClientError -> {
@@ -157,16 +196,19 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
      * 
      * 
      * @param id 
-     * @return ApiResponse<kotlin.collections.List<LearningUnit>?>
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
+     * @return ApiResponse<LearningUnitPageResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun getWorkspaceLearningWithHttpInfo(id: kotlin.String) : ApiResponse<kotlin.collections.List<LearningUnit>?> {
-        val localVariableConfig = getWorkspaceLearningRequestConfig(id = id)
+    fun getWorkspaceLearningWithHttpInfo(id: kotlin.String, limit: kotlin.Int?, cursor: kotlin.String?, q: kotlin.String?) : ApiResponse<LearningUnitPageResponseDto?> {
+        val localVariableConfig = getWorkspaceLearningRequestConfig(id = id, limit = limit, cursor = cursor, q = q)
 
-        return request<Unit, kotlin.collections.List<LearningUnit>>(
+        return request<Unit, LearningUnitPageResponseDto>(
             localVariableConfig
         )
     }
@@ -175,9 +217,96 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
      * To obtain the request config of the operation getWorkspaceLearning
      *
      * @param id 
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
      * @return RequestConfig
      */
-    fun getWorkspaceLearningRequestConfig(id: kotlin.String) : RequestConfig<Unit> {
+    fun getWorkspaceLearningRequestConfig(id: kotlin.String, limit: kotlin.Int?, cursor: kotlin.String?, q: kotlin.String?) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (limit != null) {
+                    put("limit", listOf(limit.toString()))
+                }
+                if (cursor != null) {
+                    put("cursor", listOf(cursor.toString()))
+                }
+                if (q != null) {
+                    put("q", listOf(q.toString()))
+                }
+            }
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/api/v1/workspaces/{id}/learning".replace("{"+"id"+"}", encodeURIComponent(id.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /api/v1/workspaces/{id}/learning/stats
+     * 
+     * 
+     * @param id 
+     * @return LearningStatsDto
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun getWorkspaceLearningStats(id: kotlin.String) : LearningStatsDto {
+        val localVarResponse = getWorkspaceLearningStatsWithHttpInfo(id = id)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as LearningStatsDto
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /api/v1/workspaces/{id}/learning/stats
+     * 
+     * 
+     * @param id 
+     * @return ApiResponse<LearningStatsDto?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun getWorkspaceLearningStatsWithHttpInfo(id: kotlin.String) : ApiResponse<LearningStatsDto?> {
+        val localVariableConfig = getWorkspaceLearningStatsRequestConfig(id = id)
+
+        return request<Unit, LearningStatsDto>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation getWorkspaceLearningStats
+     *
+     * @param id 
+     * @return RequestConfig
+     */
+    fun getWorkspaceLearningStatsRequestConfig(id: kotlin.String) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf()
         val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
@@ -185,7 +314,83 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
         return RequestConfig(
             method = RequestMethod.GET,
-            path = "/api/v1/workspaces/{id}/learning".replace("{"+"id"+"}", encodeURIComponent(id.toString())),
+            path = "/api/v1/workspaces/{id}/learning/stats".replace("{"+"id"+"}", encodeURIComponent(id.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /api/v1/workspaces/{id}/learning/{lesson_id}
+     * 
+     * 
+     * @param id 
+     * @param lessonId 
+     * @return LearningUnit
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun getWorkspaceLearningUnit(id: kotlin.String, lessonId: kotlin.String) : LearningUnit {
+        val localVarResponse = getWorkspaceLearningUnitWithHttpInfo(id = id, lessonId = lessonId)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as LearningUnit
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /api/v1/workspaces/{id}/learning/{lesson_id}
+     * 
+     * 
+     * @param id 
+     * @param lessonId 
+     * @return ApiResponse<LearningUnit?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun getWorkspaceLearningUnitWithHttpInfo(id: kotlin.String, lessonId: kotlin.String) : ApiResponse<LearningUnit?> {
+        val localVariableConfig = getWorkspaceLearningUnitRequestConfig(id = id, lessonId = lessonId)
+
+        return request<Unit, LearningUnit>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation getWorkspaceLearningUnit
+     *
+     * @param id 
+     * @param lessonId 
+     * @return RequestConfig
+     */
+    fun getWorkspaceLearningUnitRequestConfig(id: kotlin.String, lessonId: kotlin.String) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/api/v1/workspaces/{id}/learning/{lesson_id}".replace("{"+"id"+"}", encodeURIComponent(id.toString())).replace("{"+"lesson_id"+"}", encodeURIComponent(lessonId.toString())),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -267,11 +472,12 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
     }
 
     /**
-     * GET /api/v1/workspaces/{id}/questions
+     * GET /api/v1/workspaces/{id}/questions/{question_id}
      * 
      * 
      * @param id 
-     * @return kotlin.collections.List<InterviewQuestion>
+     * @param questionId 
+     * @return InterviewQuestion
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      * @throws UnsupportedOperationException If the API returns an informational or redirection response
@@ -280,11 +486,162 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun getWorkspaceQuestions(id: kotlin.String) : kotlin.collections.List<InterviewQuestion> {
-        val localVarResponse = getWorkspaceQuestionsWithHttpInfo(id = id)
+    fun getWorkspaceQuestion(id: kotlin.String, questionId: kotlin.String) : InterviewQuestion {
+        val localVarResponse = getWorkspaceQuestionWithHttpInfo(id = id, questionId = questionId)
 
         return when (localVarResponse.responseType) {
-            ResponseType.Success -> (localVarResponse as Success<*>).data as kotlin.collections.List<InterviewQuestion>
+            ResponseType.Success -> (localVarResponse as Success<*>).data as InterviewQuestion
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /api/v1/workspaces/{id}/questions/{question_id}
+     * 
+     * 
+     * @param id 
+     * @param questionId 
+     * @return ApiResponse<InterviewQuestion?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun getWorkspaceQuestionWithHttpInfo(id: kotlin.String, questionId: kotlin.String) : ApiResponse<InterviewQuestion?> {
+        val localVariableConfig = getWorkspaceQuestionRequestConfig(id = id, questionId = questionId)
+
+        return request<Unit, InterviewQuestion>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation getWorkspaceQuestion
+     *
+     * @param id 
+     * @param questionId 
+     * @return RequestConfig
+     */
+    fun getWorkspaceQuestionRequestConfig(id: kotlin.String, questionId: kotlin.String) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/api/v1/workspaces/{id}/questions/{question_id}".replace("{"+"id"+"}", encodeURIComponent(id.toString())).replace("{"+"question_id"+"}", encodeURIComponent(questionId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /api/v1/workspaces/{id}/questions/stats
+     * 
+     * 
+     * @param id 
+     * @return QuestionStatsDto
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun getWorkspaceQuestionStats(id: kotlin.String) : QuestionStatsDto {
+        val localVarResponse = getWorkspaceQuestionStatsWithHttpInfo(id = id)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as QuestionStatsDto
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /api/v1/workspaces/{id}/questions/stats
+     * 
+     * 
+     * @param id 
+     * @return ApiResponse<QuestionStatsDto?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun getWorkspaceQuestionStatsWithHttpInfo(id: kotlin.String) : ApiResponse<QuestionStatsDto?> {
+        val localVariableConfig = getWorkspaceQuestionStatsRequestConfig(id = id)
+
+        return request<Unit, QuestionStatsDto>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation getWorkspaceQuestionStats
+     *
+     * @param id 
+     * @return RequestConfig
+     */
+    fun getWorkspaceQuestionStatsRequestConfig(id: kotlin.String) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/api/v1/workspaces/{id}/questions/stats".replace("{"+"id"+"}", encodeURIComponent(id.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /api/v1/workspaces/{id}/questions
+     * 
+     * 
+     * @param id 
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
+     * @return InterviewQuestionPageResponseDto
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun getWorkspaceQuestions(id: kotlin.String, limit: kotlin.Int? = null, cursor: kotlin.String? = null, q: kotlin.String? = null) : InterviewQuestionPageResponseDto {
+        val localVarResponse = getWorkspaceQuestionsWithHttpInfo(id = id, limit = limit, cursor = cursor, q = q)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as InterviewQuestionPageResponseDto
             ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
             ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
             ResponseType.ClientError -> {
@@ -303,16 +660,19 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
      * 
      * 
      * @param id 
-     * @return ApiResponse<kotlin.collections.List<InterviewQuestion>?>
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
+     * @return ApiResponse<InterviewQuestionPageResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun getWorkspaceQuestionsWithHttpInfo(id: kotlin.String) : ApiResponse<kotlin.collections.List<InterviewQuestion>?> {
-        val localVariableConfig = getWorkspaceQuestionsRequestConfig(id = id)
+    fun getWorkspaceQuestionsWithHttpInfo(id: kotlin.String, limit: kotlin.Int?, cursor: kotlin.String?, q: kotlin.String?) : ApiResponse<InterviewQuestionPageResponseDto?> {
+        val localVariableConfig = getWorkspaceQuestionsRequestConfig(id = id, limit = limit, cursor = cursor, q = q)
 
-        return request<Unit, kotlin.collections.List<InterviewQuestion>>(
+        return request<Unit, InterviewQuestionPageResponseDto>(
             localVariableConfig
         )
     }
@@ -321,11 +681,25 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
      * To obtain the request config of the operation getWorkspaceQuestions
      *
      * @param id 
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
      * @return RequestConfig
      */
-    fun getWorkspaceQuestionsRequestConfig(id: kotlin.String) : RequestConfig<Unit> {
+    fun getWorkspaceQuestionsRequestConfig(id: kotlin.String, limit: kotlin.Int?, cursor: kotlin.String?, q: kotlin.String?) : RequestConfig<Unit> {
         val localVariableBody = null
-        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (limit != null) {
+                    put("limit", listOf(limit.toString()))
+                }
+                if (cursor != null) {
+                    put("cursor", listOf(cursor.toString()))
+                }
+                if (q != null) {
+                    put("q", listOf(q.toString()))
+                }
+            }
         val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
         localVariableHeaders["Accept"] = "application/json"
 

@@ -56,6 +56,17 @@ const toolOutputHasMore = ref(false)
 const toolOutputOffset = ref(0)
 const isLoadingToolOutput = ref(false)
 
+/**
+ * Load tool invocations for the inspected execution, optionally resetting the
+ * cursor and list to fetch the first page.
+ *
+ * No-op (clearing tools) when no execution is selected. Failures are logged;
+ * loading state is always cleared.
+ *
+ * @param reset When `true`, start from the first page and replace the list;
+ *   when `false`, append the next page using the stored cursor.
+ * @returns Promise that resolves when loading finishes.
+ */
 const loadToolsForExecution = async (reset = true) => {
   if (!props.execution?.id) {
     tools.value = []
@@ -94,6 +105,16 @@ watch(
   { immediate: true }
 )
 
+/**
+ * Select a tool invocation and load the first chunk of its output.
+ *
+ * Seeds the output panel with the invocation's summary, then replaces it with
+ * the fetched content (up to 2000 bytes) and tracks the byte offset for
+ * subsequent pages. Failures keep the summary visible and are logged.
+ *
+ * @param tool Invocation to select.
+ * @returns Promise that resolves when the first output chunk is loaded.
+ */
 const selectTool = async (tool: ToolInvocation) => {
   selectedTool.value = tool
   toolOutputContent.value = tool.output_summary || ''
@@ -116,6 +137,14 @@ const selectTool = async (tool: ToolInvocation) => {
   }
 }
 
+/**
+ * Append the next chunk of the selected tool's output.
+ *
+ * No-op when no tool is selected, no more output exists, or a load is already
+ * in flight. Progress is tracked by UTF-8 byte offset, not character count.
+ *
+ * @returns Promise that resolves when the chunk request finishes.
+ */
 const loadMoreToolOutput = async () => {
   if (!selectedTool.value || !toolOutputHasMore.value || isLoadingToolOutput.value) return
   isLoadingToolOutput.value = true
@@ -135,6 +164,11 @@ const loadMoreToolOutput = async () => {
 }
 
 
+/**
+ * Artifacts belonging to the inspected execution, matched by
+ * `agent_execution_id` or by the execution's `artifact_ids` list. Empty when no
+ * execution is selected.
+ */
 const associatedArtifacts = computed(() => {
   if (!props.execution) return []
   return props.artifacts.filter(
@@ -142,12 +176,25 @@ const associatedArtifacts = computed(() => {
   )
 })
 
+/**
+ * Format a duration for the inspector.
+ *
+ * @param ms Duration in milliseconds; falsy values yield `null`.
+ * @returns Whole milliseconds below one second, otherwise seconds with two
+ *   decimals (e.g. `1.50s`), or `null`.
+ */
 const formatDuration = (ms?: number | null) => {
   if (!ms) return null
   if (ms < 1000) return `${ms}ms`
   return `${(ms / 1000).toFixed(2)}s`
 }
 
+/**
+ * Pretty-print a value as indented JSON for the raw-output panel.
+ *
+ * @param val Any value; strings pass through unchanged.
+ * @returns Indented JSON, or `String(val)` when serialization fails.
+ */
 const formatJson = (val: unknown) => {
   if (typeof val === 'string') return val
   try {
@@ -161,20 +208,21 @@ const formatJson = (val: unknown) => {
 <template>
   <aside
     v-if="isOpen"
-    class="w-full lg:w-[450px] shrink-0 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col h-full overflow-hidden shadow-lg z-30"
+    class="w-full lg:w-[450px] shrink-0 border-l border-[var(--border-hairline)] bg-[var(--bg-panel)] flex flex-col h-full overflow-hidden z-30"
   >
 
-    <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0 bg-slate-50/50 dark:bg-slate-900/50">
+    <div class="p-4 border-b border-[var(--border-hairline)] flex items-center justify-between gap-3 shrink-0 bg-[var(--bg-chrome)]">
       <div class="min-w-0">
-        <div class="text-[10px] font-mono uppercase tracking-wider text-slate-400">
-          {{ (execution || isExecutionLoading || isExecutionNotFound || executionId) ? 'Agent Execution Inspector' : 'Task Inspector' }}
+        <div class="text-[11px] font-mono uppercase tracking-wider text-[var(--ink-muted)]">
+          {{ (execution || isExecutionLoading || isExecutionNotFound || executionId) ? 'Run details' : 'Task details' }}
         </div>
-        <div class="text-sm font-semibold text-slate-900 dark:text-white truncate">
-          {{ execution?.agent_id || task?.name || executionId || 'Inspection' }}
+        <div class="text-sm font-semibold text-[var(--ink-primary)] truncate">
+          {{ execution?.agent_id || task?.name || executionId || 'Details' }}
         </div>
       </div>
       <button
-        class="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+        type="button"
+        class="p-1.5 rounded-[var(--radius-sm)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)] transition-colors"
         @click="emit('close')"
       >
         <X class="w-4 h-4" />
@@ -185,94 +233,95 @@ const formatJson = (val: unknown) => {
     <div class="flex-1 overflow-y-auto p-4 space-y-6 text-sm">
 
       <section v-if="task" class="space-y-3">
-        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider font-mono">
-          Task Overview
+        <div class="text-xs font-semibold text-[var(--ink-muted)] uppercase tracking-wider font-mono">
+          Task
         </div>
-        <div class="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-800 space-y-2">
+        <div class="p-3 bg-[var(--bg-canvas)] rounded-[var(--radius-sm)] border border-[var(--border-hairline)] space-y-2">
           <div class="flex items-center justify-between">
-            <span class="text-xs text-slate-500">Task ID</span>
-            <span class="font-mono text-xs font-medium text-slate-700 dark:text-slate-300">{{ task.id }}</span>
+            <span class="text-xs text-[var(--ink-muted)]">Task ID</span>
+            <span class="font-mono text-xs font-medium text-[var(--ink-secondary)]">{{ task.id }}</span>
           </div>
           <div v-if="task.task_type" class="flex items-center justify-between">
-            <span class="text-xs text-slate-500">Task Type</span>
-            <span class="font-mono text-xs font-medium text-slate-700 dark:text-slate-300">{{ task.task_type }}</span>
+            <span class="text-xs text-[var(--ink-muted)]">Task type</span>
+            <span class="font-mono text-xs font-medium text-[var(--ink-secondary)]">{{ task.task_type }}</span>
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-xs text-slate-500">Status</span>
-            <span class="font-mono text-xs capitalize text-slate-700 dark:text-slate-300">{{ task.status }}</span>
+            <span class="text-xs text-[var(--ink-muted)]">Status</span>
+            <span class="font-mono text-xs capitalize text-[var(--ink-secondary)]">{{ task.status }}</span>
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-xs text-slate-500">Assigned Agent</span>
-            <span class="font-mono text-xs text-indigo-600 dark:text-indigo-400">{{ task.assigned_agent }}</span>
+            <span class="text-xs text-[var(--ink-muted)]">Assigned to</span>
+            <span class="font-mono text-xs text-[var(--accent-teal)]">{{ task.assigned_agent }}</span>
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-xs text-slate-500">Attempt</span>
-            <span class="font-mono text-xs text-slate-700 dark:text-slate-300">{{ task.attempt || 1 }}</span>
+            <span class="text-xs text-[var(--ink-muted)]">Attempt</span>
+            <span class="font-mono text-xs text-[var(--ink-secondary)]">{{ task.attempt || 1 }}</span>
           </div>
-          <div v-if="task.error" class="p-2 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded text-xs text-rose-700 dark:text-rose-400 font-mono">
+          <div v-if="task.error" class="p-2 bg-[var(--accent-coral-dim)] border border-[var(--accent-coral-border)] rounded-[var(--radius-sm)] text-xs text-[var(--accent-coral)] font-mono">
             {{ task.error }}
           </div>
         </div>
       </section>
 
       <section v-if="isExecutionNotFound" class="space-y-4">
-        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider font-mono">
-          Agent Execution
+        <div class="text-xs font-semibold text-[var(--ink-muted)] uppercase tracking-wider font-mono">
+          Agent execution
         </div>
-        <div class="p-6 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-800 text-center space-y-2">
-          <div class="text-xs font-semibold text-slate-700 dark:text-slate-300">Execution not found</div>
-          <p class="text-xs text-slate-500 font-mono">{{ executionId }}</p>
+        <div class="p-6 bg-[var(--bg-canvas)] rounded-[var(--radius-sm)] border border-[var(--border-hairline)] text-center space-y-2">
+          <div class="text-xs font-semibold text-[var(--ink-primary)]">Run not found</div>
+          <p class="text-xs text-[var(--ink-muted)] font-mono">{{ executionId }}</p>
         </div>
       </section>
 
       <section v-else-if="isExecutionLoading && !execution" class="space-y-4">
-        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider font-mono">
-          Agent Execution
+        <div class="text-xs font-semibold text-[var(--ink-muted)] uppercase tracking-wider font-mono">
+          Agent execution
         </div>
-        <div class="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-800 space-y-3">
+        <div class="p-4 bg-[var(--bg-canvas)] rounded-[var(--radius-sm)] border border-[var(--border-hairline)] space-y-3">
           <div class="flex items-center justify-between">
-            <span class="text-xs text-slate-500">Execution ID</span>
-            <span class="font-mono text-xs text-slate-700 dark:text-slate-300 font-medium">{{ executionId }}</span>
+            <span class="text-xs text-[var(--ink-muted)]">Run ID</span>
+            <span class="font-mono text-xs text-[var(--ink-secondary)] font-medium">{{ executionId }}</span>
           </div>
-          <div class="h-4 bg-slate-200 dark:bg-slate-700 rounded animate-pulse w-3/4"></div>
-          <div class="h-4 bg-slate-200 dark:bg-slate-700 rounded animate-pulse w-1/2"></div>
-          <div class="h-12 bg-slate-200 dark:bg-slate-700 rounded animate-pulse w-full"></div>
+          <div class="wb-skeleton h-4 w-3/4"></div>
+          <div class="wb-skeleton h-4 w-1/2"></div>
+          <div class="wb-skeleton h-12 w-full"></div>
         </div>
       </section>
 
       <section v-else-if="execution" class="space-y-4">
-        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider font-mono">
-          Agent Execution
+        <div class="text-xs font-semibold text-[var(--ink-muted)] uppercase tracking-wider font-mono">
+          Agent execution
         </div>
-        <div class="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+        <div class="p-3 bg-[var(--bg-canvas)] rounded-[var(--radius-sm)] border border-[var(--border-hairline)] space-y-2 text-xs">
           <div class="flex items-center justify-between">
-            <span class="text-slate-500">Execution ID</span>
-            <span class="font-mono font-medium text-slate-700 dark:text-slate-300">{{ execution.id }}</span>
+            <span class="text-[var(--ink-muted)]">Run ID</span>
+            <span class="font-mono font-medium text-[var(--ink-secondary)]">{{ execution.id }}</span>
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-slate-500">Agent Role</span>
-            <span class="font-mono text-indigo-600 dark:text-indigo-400 font-medium">{{ execution.agent_id }}</span>
+            <span class="text-[var(--ink-muted)]">Agent role</span>
+            <span class="font-mono text-[var(--accent-teal)] font-medium">{{ execution.agent_id }}</span>
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-slate-500">Status</span>
-            <span class="font-mono capitalize font-medium text-slate-700 dark:text-slate-300">{{ execution.status }}</span>
+            <span class="text-[var(--ink-muted)]">Status</span>
+            <span class="font-mono capitalize font-medium text-[var(--ink-primary)]">{{ execution.status }}</span>
           </div>
           <div v-if="execution.model_name" class="flex items-center justify-between">
-            <span class="text-slate-500">Model</span>
-            <span class="font-mono text-slate-700 dark:text-slate-300">{{ execution.model_name }}</span>
+            <span class="text-[var(--ink-muted)]">Model</span>
+            <span class="font-mono text-[var(--ink-secondary)]">{{ execution.model_name }}</span>
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-slate-500">Delegation Depth</span>
-            <span class="font-mono text-slate-700 dark:text-slate-300">{{ execution.delegation_depth }}</span>
+            <span class="text-[var(--ink-muted)]">Delegation depth</span>
+            <span class="font-mono text-[var(--ink-secondary)]">{{ execution.delegation_depth }}</span>
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-slate-500">Retries</span>
-            <span class="font-mono text-slate-700 dark:text-slate-300">{{ execution.retries }}</span>
+            <span class="text-[var(--ink-muted)]">Retries</span>
+            <span class="font-mono text-[var(--ink-secondary)]">{{ execution.retries }}</span>
           </div>
           <div v-if="execution.parent_execution_id" class="flex items-center justify-between">
-            <span class="text-slate-500">Parent Agent</span>
+            <span class="text-[var(--ink-muted)]">Parent agent</span>
             <button
-              class="font-mono text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1"
+              type="button"
+              class="font-mono text-[var(--accent-teal)] hover:underline flex items-center gap-1"
               @click="emit('select-execution', execution.parent_execution_id!)"
             >
               <span>{{ execution.parent_execution_id }}</span>
@@ -283,47 +332,47 @@ const formatJson = (val: unknown) => {
 
 
         <div v-if="execution.objective" class="space-y-1">
-          <div class="text-xs text-slate-500 font-medium">Objective</div>
-          <div class="p-2.5 bg-slate-50 dark:bg-slate-800/40 rounded border border-slate-200 dark:border-slate-800 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+          <div class="text-xs text-[var(--ink-muted)] font-medium">Objective</div>
+          <div class="p-2.5 bg-[var(--bg-canvas)] rounded-[var(--radius-sm)] border border-[var(--border-hairline)] text-xs leading-relaxed text-[var(--ink-secondary)]">
             {{ execution.objective }}
           </div>
         </div>
 
         <div v-if="execution.public_summary" class="space-y-1">
-          <div class="text-xs text-slate-500 font-medium">Summary</div>
-          <div class="p-2.5 bg-slate-50 dark:bg-slate-800/40 rounded border border-slate-200 dark:border-slate-800 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+          <div class="text-xs text-[var(--ink-muted)] font-medium">Summary</div>
+          <div class="p-2.5 bg-[var(--bg-canvas)] rounded-[var(--radius-sm)] border border-[var(--border-hairline)] text-xs leading-relaxed text-[var(--ink-secondary)]">
             {{ execution.public_summary }}
           </div>
         </div>
 
 
         <div class="space-y-2">
-          <div class="text-xs font-medium text-slate-500 flex items-center gap-1.5">
-            <DollarSign class="w-3.5 h-3.5 text-slate-400" />
-            <span>Budgets Used vs Limits</span>
+          <div class="text-xs font-medium text-[var(--ink-muted)] flex items-center gap-1.5">
+            <DollarSign class="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+            <span>Usage and limits</span>
           </div>
           <div class="grid grid-cols-2 gap-2 text-[11px] font-mono">
-            <div class="p-2 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded">
-              <span class="text-slate-500 block">Model Calls</span>
-              <span class="font-semibold text-slate-900 dark:text-white">
+            <div class="p-2 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[var(--radius-sm)]">
+              <span class="text-[var(--ink-muted)] block">Model calls</span>
+              <span class="font-semibold text-[var(--ink-primary)]">
                 {{ execution.budgets_used?.model_calls || 0 }} / {{ execution.budgets?.model_calls || '∞' }}
               </span>
             </div>
-            <div class="p-2 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded">
-              <span class="text-slate-500 block">Tool Calls</span>
-              <span class="font-semibold text-slate-900 dark:text-white">
+            <div class="p-2 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[var(--radius-sm)]">
+              <span class="text-[var(--ink-muted)] block">Tool calls</span>
+              <span class="font-semibold text-[var(--ink-primary)]">
                 {{ execution.budgets_used?.tool_calls || 0 }} / {{ execution.budgets?.tool_calls || '∞' }}
               </span>
             </div>
-            <div class="p-2 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded">
-              <span class="text-slate-500 block">Tokens In</span>
-              <span class="font-semibold text-slate-900 dark:text-white">
+            <div class="p-2 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[var(--radius-sm)]">
+              <span class="text-[var(--ink-muted)] block">Tokens in</span>
+              <span class="font-semibold text-[var(--ink-primary)]">
                 {{ execution.budgets_used?.tokens_in || 0 }} / {{ execution.budgets?.tokens_in || '∞' }}
               </span>
             </div>
-            <div class="p-2 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded">
-              <span class="text-slate-500 block">Tokens Out</span>
-              <span class="font-semibold text-slate-900 dark:text-white">
+            <div class="p-2 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[var(--radius-sm)]">
+              <span class="text-[var(--ink-muted)] block">Tokens out</span>
+              <span class="font-semibold text-[var(--ink-primary)]">
                 {{ execution.budgets_used?.tokens_out || 0 }} / {{ execution.budgets?.tokens_out || '∞' }}
               </span>
             </div>
@@ -339,37 +388,37 @@ const formatJson = (val: unknown) => {
         </div>
 
         <div class="space-y-2">
-          <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider font-mono flex items-center justify-between">
+          <div class="text-xs font-semibold text-[var(--ink-muted)] uppercase tracking-wider font-mono flex items-center justify-between">
             <div class="flex items-center gap-1.5">
-              <Wrench class="w-3.5 h-3.5 text-slate-400" />
-              <span>Tool Calls ({{ tools.length }})</span>
+              <Wrench class="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+              <span>Tool calls ({{ tools.length }})</span>
             </div>
-            <span v-if="isLoadingTools" class="text-[10px] text-slate-400 flex items-center gap-1">
+            <span v-if="isLoadingTools" class="text-[10px] text-[var(--ink-muted)] flex items-center gap-1">
               <Loader2 class="w-3 h-3 animate-spin" />
               Loading...
             </span>
           </div>
 
-          <div v-if="tools.length === 0 && !isLoadingTools" class="text-xs text-slate-500 italic p-3 bg-slate-50 dark:bg-slate-800/30 rounded border border-slate-200 dark:border-slate-800">
-            No tool calls recorded for this agent execution.
+          <div v-if="tools.length === 0 && !isLoadingTools" class="text-xs text-[var(--ink-muted)] italic p-3 bg-[var(--bg-canvas)] rounded-[var(--radius-sm)] border border-[var(--border-hairline)]">
+            No tool calls recorded for this run.
           </div>
 
           <div v-else class="space-y-2">
             <div
               v-for="tool in tools"
               :key="tool.id"
-              class="border rounded-lg p-2.5 transition-colors cursor-pointer"
-              :class="selectedTool?.id === tool.id ? 'border-indigo-500 bg-indigo-50/20 dark:bg-indigo-950/20' : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50'"
+              class="border rounded-[var(--radius-sm)] p-2.5 transition-colors cursor-pointer"
+              :class="selectedTool?.id === tool.id ? 'border-[var(--accent-teal)] bg-[var(--accent-teal-dim)]' : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-elevated)]'"
               data-testid="tool-invocation-row"
               @click="selectTool(tool)"
             >
               <div class="flex items-center justify-between text-xs">
-                <span class="font-mono font-semibold text-slate-900 dark:text-white">{{ tool.tool_name }}</span>
-                <span class="font-mono text-[10px] px-1.5 py-0.5 rounded border capitalize" :class="tool.status === 'completed' ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400 dark:border-emerald-800' : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'">
+                <span class="font-mono font-semibold text-[var(--ink-primary)]">{{ tool.tool_name }}</span>
+                <span class="font-mono text-[10px] px-1.5 py-0.5 rounded-[var(--radius-xs)] border capitalize" :class="tool.status === 'completed' ? 'bg-[var(--accent-teal-dim)] text-[var(--accent-teal)] border-[var(--accent-teal-border)]' : 'bg-[var(--bg-chrome)] text-[var(--ink-secondary)] border-[var(--border-hairline)]'">
                   {{ tool.status }}
                 </span>
               </div>
-              <div class="flex items-center gap-3 text-[10px] font-mono text-slate-500 mt-1">
+              <div class="flex items-center gap-3 text-[10px] font-mono text-[var(--ink-muted)] mt-1">
                 <span>{{ formatDuration(tool.duration_ms) || '0ms' }}</span>
                 <span>{{ tool.started_at }}</span>
               </div>
@@ -377,46 +426,48 @@ const formatJson = (val: unknown) => {
 
             <button
               v-if="toolsCursor"
-              class="w-full py-1 text-xs text-indigo-600 dark:text-indigo-400 hover:underline flex items-center justify-center gap-1"
+              type="button"
+              class="w-full py-1 text-xs text-[var(--accent-teal)] hover:underline flex items-center justify-center gap-1"
               :disabled="isLoadingTools"
               @click="loadToolsForExecution(false)"
             >
               <Loader2 v-if="isLoadingTools" class="w-3 h-3 animate-spin" />
-              <span>Load More Tools</span>
+              <span>Load more tools</span>
             </button>
           </div>
 
 
-          <div v-if="selectedTool" class="mt-4 p-3 border border-indigo-200 dark:border-indigo-900/60 rounded-lg bg-indigo-50/10 dark:bg-indigo-950/10 space-y-3">
-            <div class="text-xs font-semibold text-slate-900 dark:text-white flex items-center justify-between">
+          <div v-if="selectedTool" class="mt-4 p-3 border border-[var(--accent-teal-border)] rounded-[var(--radius-sm)] bg-[var(--bg-canvas)] space-y-3">
+            <div class="text-xs font-semibold text-[var(--ink-primary)] flex items-center justify-between">
               <span>Tool: {{ selectedTool.tool_name }}</span>
-              <span class="text-[10px] font-mono text-slate-500">{{ selectedTool.id }}</span>
+              <span class="text-[10px] font-mono text-[var(--ink-muted)]">{{ selectedTool.id }}</span>
             </div>
 
 
             <div class="space-y-1">
-              <span class="text-[10px] uppercase font-mono text-slate-500">Sanitized Input</span>
-              <pre class="p-2 bg-slate-900 text-slate-100 rounded text-[11px] font-mono overflow-x-auto max-h-36 leading-relaxed">{{ formatJson(selectedTool.sanitized_input) }}</pre>
+              <span class="text-[10px] uppercase font-mono text-[var(--ink-muted)]">Input</span>
+              <pre class="p-2 bg-[var(--bg-terminal)] border border-[var(--border-hairline)] text-[var(--ink-primary)] rounded-[var(--radius-xs)] text-[11px] font-mono overflow-x-auto max-h-36 leading-relaxed">{{ formatJson(selectedTool.sanitized_input) }}</pre>
             </div>
 
 
             <div class="space-y-1">
               <div class="flex items-center justify-between">
-                <span class="text-[10px] uppercase font-mono text-slate-500">Output</span>
+                <span class="text-[10px] uppercase font-mono text-[var(--ink-muted)]">Output</span>
                 <button
                   v-if="toolOutputHasMore"
-                  class="text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1"
+                  type="button"
+                  class="text-[10px] text-[var(--accent-teal)] hover:underline flex items-center gap-1"
                   :disabled="isLoadingToolOutput"
                   @click="loadMoreToolOutput"
                 >
                   <Loader2 v-if="isLoadingToolOutput" class="w-2.5 h-2.5 animate-spin" />
-                  <span>Load More Output</span>
+                  <span>Load more output</span>
                 </button>
               </div>
-              <pre class="p-2 bg-slate-900 text-slate-100 rounded text-[11px] font-mono overflow-x-auto max-h-48 leading-relaxed whitespace-pre-wrap">{{ toolOutputContent }}</pre>
+              <pre class="p-2 bg-[var(--bg-terminal)] border border-[var(--border-hairline)] text-[var(--ink-primary)] rounded-[var(--radius-xs)] text-[11px] font-mono overflow-x-auto max-h-48 leading-relaxed whitespace-pre-wrap">{{ toolOutputContent }}</pre>
             </div>
 
-            <div v-if="selectedTool.error" class="p-2 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded text-xs text-rose-700 dark:text-rose-400 font-mono">
+            <div v-if="selectedTool.error" class="p-2 bg-[var(--accent-coral-dim)] border border-[var(--accent-coral-border)] rounded-[var(--radius-xs)] text-xs text-[var(--accent-coral)] font-mono">
               {{ selectedTool.error }}
             </div>
           </div>
@@ -424,22 +475,23 @@ const formatJson = (val: unknown) => {
 
 
         <div v-if="associatedArtifacts.length > 0" class="space-y-2">
-          <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider font-mono flex items-center gap-1.5">
-            <FileText class="w-3.5 h-3.5 text-slate-400" />
+          <div class="text-xs font-semibold text-[var(--ink-muted)] uppercase tracking-wider font-mono flex items-center gap-1.5">
+            <FileText class="w-3.5 h-3.5 text-[var(--ink-muted)]" />
             <span>Artifacts ({{ associatedArtifacts.length }})</span>
           </div>
           <div class="space-y-1.5">
             <div
               v-for="art in associatedArtifacts"
               :key="art.id"
-              class="p-2 border border-slate-200 dark:border-slate-800 rounded bg-slate-50/50 dark:bg-slate-800/40 flex items-center justify-between text-xs"
+              class="p-2 border border-[var(--border-hairline)] rounded-[var(--radius-sm)] bg-[var(--bg-canvas)] flex items-center justify-between text-xs"
             >
               <div class="truncate min-w-0 mr-2">
-                <div class="font-medium text-slate-900 dark:text-white truncate">{{ art.title }}</div>
-                <div class="font-mono text-[10px] text-slate-500">{{ art.type }}</div>
+                <div class="font-medium text-[var(--ink-primary)] truncate">{{ art.title }}</div>
+                <div class="font-mono text-[10px] text-[var(--ink-muted)]">{{ art.type }}</div>
               </div>
               <button
-                class="text-indigo-600 dark:text-indigo-400 hover:underline font-mono text-[11px] shrink-0"
+                type="button"
+                class="text-[var(--accent-teal)] hover:underline font-mono text-[11px] shrink-0"
                 @click="emit('select-artifact', art.id)"
               >
                 Inspect

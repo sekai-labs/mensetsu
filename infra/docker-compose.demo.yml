@@ -1,0 +1,15 @@
+services:
+  web-demo:
+    build:
+      context: ..
+      dockerfile: app/web/Dockerfile
+    image: mensetsu-web-demo:local
+    container_name: mensetsu-web-demo
+    environment:
+      NUXT_PUBLIC_DEMO_MODE: "true"
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+    ports:
+      - "3011:3000"
+    restart: unless-stopped

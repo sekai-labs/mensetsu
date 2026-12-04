@@ -5,12 +5,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.squareup.moshi.Moshi
-import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -22,7 +26,8 @@ import org.mensetsu.app.features.match.MatchAnalysisTab
 import org.mensetsu.app.features.questions.QuestionBookTab
 import org.mensetsu.app.features.settings.LlmSettingsScreen
 import org.mensetsu.contracts.infrastructure.Serializer
-import org.mensetsu.contracts.models.CompanyResearch
+import org.mensetsu.contracts.models.CompanyDossierResponseDto
+import org.mensetsu.contracts.models.SourceCitationResponseDto
 import org.mensetsu.contracts.models.InterviewQuestion
 import org.mensetsu.contracts.models.LearningUnit
 import org.mensetsu.contracts.models.MatchAnalysis
@@ -33,30 +38,46 @@ import org.mensetsu.contracts.models.WorkspaceResponseDto
 fun WorkspaceDetailScreen(
     workspaceId: String,
     networkManager: NetworkManager,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onSessionExpired: () -> Unit = {}
 ) {
     var workspace by remember { mutableStateOf<WorkspaceResponseDto?>(null) }
     var match by remember { mutableStateOf<MatchAnalysis?>(null) }
-    var company by remember { mutableStateOf<CompanyResearch?>(null) }
+    var company by remember { mutableStateOf<CompanyDossierResponseDto?>(null) }
+    var sources by remember { mutableStateOf<List<SourceCitationResponseDto>>(emptyList()) }
+    var sourceCount by remember { mutableStateOf(0L) }
+    var sourceCursor by remember { mutableStateOf<String?>(null) }
+    var isLoadingMoreSources by remember { mutableStateOf(false) }
     var questions by remember { mutableStateOf<List<InterviewQuestion>>(emptyList()) }
     var learning by remember { mutableStateOf<List<LearningUnit>>(emptyList()) }
 
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var selectedTabIndex by remember { mutableStateOf(0) }
+    var matchError by remember { mutableStateOf<String?>(null) }
+    var companyError by remember { mutableStateOf<String?>(null) }
+    var sourcesError by remember { mutableStateOf<String?>(null) }
+    var questionsError by remember { mutableStateOf<String?>(null) }
+    var learningError by remember { mutableStateOf<String?>(null) }
+    var selectedTabIndex by rememberSaveable { mutableStateOf(0) }
 
     val coroutineScope = rememberCoroutineScope()
 
-    val moshi = remember {
-        Moshi.Builder()
-            .add(com.squareup.moshi.adapters.Rfc3339DateJsonAdapter())
-            .addLast(KotlinJsonAdapterFactory())
-            .build()
+    fun sectionError(error: Exception): String? {
+        if (networkManager.isSessionExpired(error)) {
+            onSessionExpired()
+            return null
+        }
+        return networkManager.userFacingMessage(error)
     }
 
     fun loadAllData() {
         isLoading = true
         errorMessage = null
+        matchError = null
+        companyError = null
+        sourcesError = null
+        questionsError = null
+        learningError = null
         coroutineScope.launch {
             try {
                 withContext(Dispatchers.IO) {
@@ -67,34 +88,110 @@ fun WorkspaceDetailScreen(
                         val rawMatch = networkManager.getLearningHandlersApi().getWorkspaceMatch(workspaceId)
                         val matchJson = Serializer.moshi.adapter(Any::class.java).toJson(rawMatch)
                         match = Serializer.moshi.adapter(MatchAnalysis::class.java).fromJson(matchJson)
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
                         match = null
+                        matchError = sectionError(e)
                     }
 
                     try {
-                        val rawCompany = networkManager.getResearchHandlersApi().getWorkspaceCompany(workspaceId)
-                        val compJson = Serializer.moshi.adapter(Any::class.java).toJson(rawCompany)
-                        company = Serializer.moshi.adapter(CompanyResearch::class.java).fromJson(compJson)
-                    } catch (_: Exception) {
+                        company = networkManager.getResearchHandlersApi().getWorkspaceCompany(workspaceId)
+                    } catch (e: Exception) {
                         company = null
+                        companyError = sectionError(e)
                     }
 
                     try {
-                        questions = networkManager.getLearningHandlersApi().getWorkspaceQuestions(workspaceId)
-                    } catch (_: Exception) {
+                        val sourcePage = networkManager.getResearchHandlersApi().getWorkspaceSources(
+                            id = workspaceId,
+                            limit = 25,
+                            cursor = null,
+                            q = null
+                        )
+                        sources = sourcePage.items
+                        sourceCount = sourcePage.totalCount
+                        sourceCursor = sourcePage.nextCursor
+                    } catch (e: Exception) {
+                        sources = emptyList()
+                        sourceCount = 0L
+                        sourceCursor = null
+                        sourcesError = sectionError(e)
+                    }
+
+                    try {
+                        val api = networkManager.getLearningHandlersApi()
+                        val allQuestions = mutableListOf<InterviewQuestion>()
+                        var cursor: String? = null
+                        do {
+                            val page = api.getWorkspaceQuestions(
+                                id = workspaceId,
+                                limit = 100,
+                                cursor = cursor
+                            )
+                            allQuestions.addAll(page.items)
+                            cursor = page.nextCursor
+                        } while (cursor != null)
+                        questions = allQuestions
+                    } catch (e: Exception) {
                         questions = emptyList()
+                        questionsError = sectionError(e)
                     }
 
                     try {
-                        learning = networkManager.getLearningHandlersApi().getWorkspaceLearning(workspaceId)
-                    } catch (_: Exception) {
+                        val api = networkManager.getLearningHandlersApi()
+                        val allLessons = mutableListOf<LearningUnit>()
+                        var cursor: String? = null
+                        do {
+                            val page = api.getWorkspaceLearning(
+                                id = workspaceId,
+                                limit = 100,
+                                cursor = cursor
+                            )
+                            allLessons.addAll(page.items)
+                            cursor = page.nextCursor
+                        } while (cursor != null)
+                        learning = allLessons
+                    } catch (e: Exception) {
                         learning = emptyList()
+                        learningError = sectionError(e)
                     }
                 }
-                isLoading = false
             } catch (e: Exception) {
+                if (networkManager.isSessionExpired(e)) {
+                    onSessionExpired()
+                } else {
+                    errorMessage = networkManager.userFacingMessage(e)
+                }
+            } finally {
                 isLoading = false
-                errorMessage = e.message ?: "Failed to load workspace details."
+            }
+        }
+    }
+
+    fun loadMoreSources() {
+        val cursor = sourceCursor ?: return
+        if (isLoadingMoreSources) return
+        isLoadingMoreSources = true
+        coroutineScope.launch {
+            try {
+                val page = withContext(Dispatchers.IO) {
+                    networkManager.getResearchHandlersApi().getWorkspaceSources(
+                        id = workspaceId,
+                        limit = 25,
+                        cursor = cursor,
+                        q = null
+                    )
+                }
+                sources = sources + page.items
+                sourceCursor = page.nextCursor
+                sourcesError = null
+            } catch (e: Exception) {
+                if (networkManager.isSessionExpired(e)) {
+                    onSessionExpired()
+                } else {
+                    sourcesError = networkManager.userFacingMessage(e)
+                }
+            } finally {
+                isLoadingMoreSources = false
             }
         }
     }
@@ -116,8 +213,13 @@ fun WorkspaceDetailScreen(
                         l
                     }
                 }
+                learningError = null
             } catch (e: Exception) {
-                loadAllData()
+                if (networkManager.isSessionExpired(e)) {
+                    onSessionExpired()
+                } else {
+                    learningError = networkManager.userFacingMessage(e)
+                }
             }
         }
     }
@@ -126,13 +228,37 @@ fun WorkspaceDetailScreen(
         modifier = Modifier.testTag(AppTestTags.WORKSPACE_DETAIL_SCREEN),
         topBar = {
             TopAppBar(
-                title = { Text(workspace?.companyName ?: "Workspace Detail") },
+                title = {
+                    Column {
+                        Text(
+                            text = workspace?.companyName ?: "Workspace",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        workspace?.let { ws ->
+                            Text(
+                                text = ws.roleTitle,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                },
                 navigationIcon = {
                     IconButton(
                         onClick = onBack,
                         modifier = Modifier.testTag(AppTestTags.BUTTON_DETAIL_BACK)
                     ) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back to workspaces")
+                    }
+                },
+                actions = {
+                    workspace?.let { ws ->
+                        Box(modifier = Modifier.padding(end = 12.dp)) {
+                            StatusChip(status = ws.status)
+                        }
                     }
                 }
             )
@@ -143,39 +269,60 @@ fun WorkspaceDetailScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
+            val loadedWorkspace = workspace
             when {
-                isLoading -> {
-                    Box(
+                loadedWorkspace == null && isLoading -> {
+                    Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .testTag(AppTestTags.DETAIL_LOADING),
-                        contentAlignment = Alignment.Center
+                            .testTag(AppTestTags.DETAIL_LOADING)
+                            .semantics { liveRegion = LiveRegionMode.Polite },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
                         CircularProgressIndicator()
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = "Loading workspace…",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
-                errorMessage != null -> {
-                    Box(
+                loadedWorkspace == null && errorMessage != null -> {
+                    Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(24.dp)
-                            .testTag(AppTestTags.DETAIL_ERROR),
-                        contentAlignment = Alignment.Center
+                            .padding(32.dp)
+                            .testTag(AppTestTags.DETAIL_ERROR)
+                            .semantics { liveRegion = LiveRegionMode.Polite },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = errorMessage ?: "Error loading workspace details",
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Button(onClick = { loadAllData() }) {
-                                Text("Retry")
-                            }
+                        Text(
+                            text = "This workspace couldn't load",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = errorMessage ?: "Something went wrong.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Spacer(modifier = Modifier.height(20.dp))
+                        Button(onClick = { loadAllData() }) {
+                            Text("Try again")
                         }
                     }
                 }
-                workspace != null -> {
+                loadedWorkspace == null -> {
+                    Box(modifier = Modifier.fillMaxSize())
+                }
+                else -> {
+                    if (isLoading) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
                     ScrollableTabRow(
                         selectedTabIndex = selectedTabIndex,
                         modifier = Modifier.fillMaxWidth()
@@ -218,28 +365,137 @@ fun WorkspaceDetailScreen(
                         )
                     }
 
+                    if (errorMessage != null) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+                                .semantics { liveRegion = LiveRegionMode.Polite }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(start = 12.dp, end = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = errorMessage ?: "",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = { loadAllData() }) {
+                                    Text("Retry")
+                                }
+                            }
+                        }
+                    }
+
                     Box(modifier = Modifier.fillMaxSize()) {
                         when (selectedTabIndex) {
                             0 -> WorkspaceOverviewTab(
-                                workspace = workspace!!,
+                                workspace = loadedWorkspace,
                                 match = match,
-                                company = company,
+                                sourceCount = sourceCount,
                                 questions = questions,
                                 learning = learning,
-                                onSelectTab = { selectedTabIndex = it }
+                                onSelectTab = { selectedTabIndex = it },
+                                matchError = matchError,
+                                evidenceError = companyError ?: sourcesError,
+                                learningError = learningError,
+                                questionsError = questionsError
                             )
-                            1 -> MatchAnalysisTab(match = match)
-                            2 -> CompanyDossierTab(company = company)
-                            3 -> LearningPathTab(
-                                lessons = learning,
-                                onToggleCompleted = { toggleLesson(it) }
+                            1 -> {
+                                val message = matchError
+                                if (message != null) {
+                                    SectionErrorState(
+                                        title = "Match analysis",
+                                        message = message,
+                                        onRetry = { loadAllData() }
+                                    )
+                                } else {
+                                    MatchAnalysisTab(match = match)
+                                }
+                            }
+                            2 -> CompanyDossierTab(
+                                company = company,
+                                sources = sources,
+                                sourceCount = sourceCount,
+                                hasMoreSources = sourceCursor != null,
+                                isLoadingMoreSources = isLoadingMoreSources,
+                                onLoadMoreSources = { loadMoreSources() },
+                                errorMessage = companyError,
+                                sourcesError = sourcesError,
+                                onRetry = { loadAllData() }
                             )
-                            4 -> QuestionBookTab(questions = questions)
-                            5 -> LlmSettingsScreen(networkManager = networkManager)
+                            3 -> {
+                                val message = learningError
+                                if (message != null) {
+                                    SectionErrorState(
+                                        title = "Learning path",
+                                        message = message,
+                                        onRetry = { loadAllData() }
+                                    )
+                                } else {
+                                    LearningPathTab(
+                                        lessons = learning,
+                                        onToggleCompleted = { toggleLesson(it) }
+                                    )
+                                }
+                            }
+                            4 -> {
+                                val message = questionsError
+                                if (message != null) {
+                                    SectionErrorState(
+                                        title = "Question book",
+                                        message = message,
+                                        onRetry = { loadAllData() }
+                                    )
+                                } else {
+                                    QuestionBookTab(questions = questions, isLoading = isLoading)
+                                }
+                            }
+                            5 -> LlmSettingsScreen(
+                                networkManager = networkManager,
+                                onSessionExpired = onSessionExpired
+                            )
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SectionErrorState(
+    title: String,
+    message: String,
+    onRetry: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = "$title unavailable",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(onClick = onRetry) {
+            Text("Try again")
         }
     }
 }

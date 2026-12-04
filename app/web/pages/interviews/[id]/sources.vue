@@ -1,166 +1,248 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
-import type { SourceCitation } from '~/features/interviews/models/interview.model'
+import type { SourceCitationResponseDto } from '~/features/interviews/models/interview.model'
 import EvidenceDrawer from '~/components/ui/EvidenceDrawer.vue'
 import { formatDisplayDate } from '~/utils/date'
+import { ArrowRight, RefreshCw, Search } from 'lucide-vue-next'
 
 definePageMeta({
   layout: 'workspace',
 })
 
 const route = useRoute()
+/** Current interview workspace id from the route, stringified for the data key and requests. */
 const workspaceId = computed(() => String(route.params.id))
-const { getWorkspaceCompany } = useInterviewService()
+const { getWorkspaceSources, askWorkspaceKnowledgeQa } = useInterviewService()
 
-const { data: companyData, pending, error: companyError, refresh: refreshSources } = await useAsyncData(
+const { data: sourcePage, pending, error: sourceError, refresh: refreshSourcePage } = await useAsyncData(
   `sources-index-${workspaceId.value}`,
-  () => getWorkspaceCompany(workspaceId.value)
+  () => getWorkspaceSources(workspaceId.value, { limit: 25 })
 )
+const sources = ref<SourceCitationResponseDto[]>(sourcePage.value?.items ?? [])
+const nextCursor = ref<string | null>(sourcePage.value?.next_cursor ?? null)
+/** Total indexed sources reported by the API, falling back to the loaded list length. */
+const totalSourceCount = computed(() => sourcePage.value?.total_count ?? sources.value.length)
+const isLoadingMore = ref(false)
+const loadMoreError = ref(false)
 
-const selectedSource = ref<SourceCitation | null>(null)
+/**
+ * Appends the next page of sources (25 per page) via the stored cursor.
+ * No-op while loading or when the cursor is exhausted; on failure flips
+ * `loadMoreError` and retains the already-loaded rows.
+ */
+const loadMoreSources = async () => {
+  if (!nextCursor.value || isLoadingMore.value) return
+  isLoadingMore.value = true
+  loadMoreError.value = false
+  try {
+    const page = await getWorkspaceSources(workspaceId.value, {
+      limit: 25,
+      cursor: nextCursor.value,
+    })
+    sources.value = [...sources.value, ...page.items]
+    nextCursor.value = page.next_cursor ?? null
+  } catch {
+    loadMoreError.value = true
+  } finally {
+    isLoadingMore.value = false
+  }
+}
+
+/**
+ * Refetches the first page of sources after a page-level error, resyncing the
+ * local list and cursor and clearing `loadMoreError`.
+ */
+const retrySources = async () => {
+  loadMoreError.value = false
+  await refreshSourcePage()
+  sources.value = sourcePage.value?.items ?? []
+  nextCursor.value = sourcePage.value?.next_cursor ?? null
+}
+
+const selectedSource = ref<SourceCitationResponseDto | null>(null)
 const isDrawerOpen = ref<boolean>(false)
-const { askWorkspaceKnowledgeQa } = useInterviewService()
 
 const qaQuery = ref('')
 const isAsking = ref(false)
+const qaError = ref(false)
 const qaResponse = ref<{
   query: string
   answer: string
-  cited_sources: SourceCitation[]
+  cited_sources: SourceCitationResponseDto[]
   cited_claims: Record<string, unknown>[]
   has_sufficient_evidence: boolean
 } | null>(null)
 
+/**
+ * Submits the evidence Q&A question for the current workspace.
+ * No-op for blank input or while a request is in flight; on success stores the
+ * grounded answer (with cited sources/claims and evidence flag) in `qaResponse`,
+ * on failure clears it and sets `qaError`. `isAsking` always resets.
+ */
 const handleAskQa = async () => {
-  if (!qaQuery.value.trim()) return
+  if (!qaQuery.value.trim() || isAsking.value) return
   isAsking.value = true
+  qaError.value = false
   try {
     qaResponse.value = await askWorkspaceKnowledgeQa(workspaceId.value, qaQuery.value.trim())
-  } catch (err: unknown) {
-    qaResponse.value = {
-      query: qaQuery.value,
-      answer: 'Failed to query knowledge base.',
-      cited_sources: [],
-      cited_claims: [],
-      has_sufficient_evidence: false,
-    }
+  } catch {
+    qaResponse.value = null
+    qaError.value = true
   } finally {
     isAsking.value = false
   }
 }
 
-const openCitation = (source: SourceCitation) => {
+/**
+ * Opens the evidence drawer for a cited source.
+ * @param source Citation to show; becomes `selectedSource` while the drawer is open.
+ */
+const openCitation = (source: SourceCitationResponseDto) => {
   selectedSource.value = source
   isDrawerOpen.value = true
+}
+
+/**
+ * Extracts a compact host label for a source URL.
+ * @param url Absolute source URL; may be omitted.
+ * @returns Hostname without a leading `www.`, the original string if it cannot be
+ * parsed, or an empty string when no URL was provided.
+ */
+const hostLabel = (url?: string) => {
+  if (!url) return ''
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
 }
 </script>
 
 <template>
-  <div class="space-y-6">
-
-    <div class="border-b border-slate-200 dark:border-slate-800 pb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+  <div class="wb-page">
+    <header class="wb-page-header">
       <div>
-        <div class="flex items-center gap-2 text-xs font-mono text-indigo-600 dark:text-indigo-400 font-semibold mb-1">
-          <span>{{ $t('sources.badge') }}</span>
-          <span>•</span>
-          <span>CITATION PROVENANCE</span>
-        </div>
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          {{ $t('sources.title') }}
-        </h1>
+        <h1>{{ $t('sources.title') }}</h1>
+        <p class="wb-page-lede">{{ $t('sources.indexedCount', { count: totalSourceCount }) }}</p>
+      </div>
+    </header>
+
+    <section class="wb-panel" aria-labelledby="qa-title">
+      <div class="wb-section-head">
+        <h2 id="qa-title">{{ $t('sources.qaTitle') }}</h2>
+        <span class="register-count">{{ $t('sources.qaBadge') }}</span>
       </div>
 
-      <div class="text-xs font-mono text-slate-500">
-        {{ $t('sources.indexedCount', { count: companyData?.sources?.length || 0 }) }}
-      </div>
-    </div>
-
-
-    <div class="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg space-y-3 shadow-sm">
-      <div class="flex items-center justify-between">
-        <div class="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-          {{ $t('sources.qaTitle') }}
+      <form class="qa-body" @submit.prevent="handleAskQa">
+        <label class="sr-only" for="evidence-question">Ask about the sources</label>
+        <div class="qa-row">
+          <div class="qa-input-wrap">
+            <Search class="qa-icon" aria-hidden="true" />
+            <input
+              id="evidence-question"
+              v-model="qaQuery"
+              type="text"
+              class="wb-input qa-input"
+              :placeholder="$t('sources.qaPlaceholder')"
+              autocomplete="off"
+            >
+          </div>
+          <button
+            type="submit"
+            class="wb-btn wb-btn-primary"
+            :disabled="isAsking || !qaQuery.trim()"
+          >
+            {{ isAsking ? $t('sources.askingButton') : $t('sources.askButton') }}
+          </button>
         </div>
-        <span class="text-[10px] font-mono text-indigo-600 dark:text-indigo-400">{{ $t('sources.qaBadge') }}</span>
-      </div>
-      <div class="flex gap-2">
-        <input
-          v-model="qaQuery"
-          type="text"
-          :placeholder="$t('sources.qaPlaceholder')"
-          class="flex-1 text-xs px-3 py-2 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-850 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-indigo-500 font-mono"
-          @keydown.enter="handleAskQa"
-        />
-        <button
-          type="button"
-          class="px-4 py-2 text-xs font-semibold rounded bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors shrink-0"
-          :disabled="isAsking || !qaQuery.trim()"
-          @click="handleAskQa"
-        >
-          {{ isAsking ? $t('sources.askingButton') : $t('sources.askButton') }}
-        </button>
-      </div>
-      <div v-if="qaResponse" class="p-3 bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 rounded text-xs space-y-2">
-        <div class="flex items-center justify-between text-[11px] font-mono text-slate-400">
-          <span>QUESTION: {{ qaResponse.query }}</span>
-          <span :class="qaResponse.has_sufficient_evidence ? 'text-emerald-500 font-bold' : 'text-amber-500 font-bold'">
-            {{ qaResponse.has_sufficient_evidence ? $t('sources.evidenceVerified') : $t('sources.noEvidence') }}
-          </span>
-        </div>
-        <div class="text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
-          {{ qaResponse.answer }}
-        </div>
-      </div>
-    </div>
 
-    <div v-if="companyError" class="p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-lg text-xs space-y-2">
-      <div class="font-semibold text-rose-800 dark:text-rose-300">Failed to load verified sources</div>
-      <p class="text-rose-600 dark:text-rose-400">{{ companyError.message || String(companyError) }}</p>
-      <button
-        type="button"
-        class="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded font-medium transition-colors"
-        @click="() => refreshSources()"
-      >
-        Retry Sources Fetch
+        <p v-if="qaError" class="state-error-text" role="alert">{{ $t('sources.qaError') }}</p>
+
+        <div v-if="qaResponse" class="qa-answer">
+          <div class="qa-meta">
+            <span class="qa-question">Question: {{ qaResponse.query }}</span>
+            <span class="evidence-mark" :data-verified="qaResponse.has_sufficient_evidence">
+              {{ qaResponse.has_sufficient_evidence ? $t('sources.evidenceVerified') : $t('sources.noEvidence') }}
+            </span>
+          </div>
+          <p class="qa-text">{{ qaResponse.answer }}</p>
+        </div>
+      </form>
+    </section>
+
+    <section v-if="sourceError" class="wb-state wb-state-error" role="alert">
+      <h2>{{ sourceError.message }}</h2>
+      <button type="button" class="wb-btn wb-btn-outline" @click="retrySources">
+        <RefreshCw class="action-icon" aria-hidden="true" />
+        {{ $t('common.retry') }}
       </button>
-    </div>
+    </section>
 
-    <div v-else-if="pending" class="space-y-3">
-      <div class="h-24 bg-slate-100 dark:bg-slate-800/40 rounded-lg animate-pulse"></div>
-      <div class="h-24 bg-slate-100 dark:bg-slate-800/40 rounded-lg animate-pulse"></div>
-      <div class="h-24 bg-slate-100 dark:bg-slate-800/40 rounded-lg animate-pulse"></div>
-    </div>
+    <section v-else-if="pending" class="wb-panel loading-register" role="status" aria-busy="true">
+      <span class="sr-only">{{ $t('common.loading') }}</span>
+      <div v-for="n in 4" :key="n" class="loading-row">
+        <span class="wb-skeleton loading-line loading-index" />
+        <span class="wb-skeleton loading-line loading-main" />
+        <span class="wb-skeleton loading-line loading-side" />
+      </div>
+    </section>
 
-    <div v-else-if="!companyData?.sources?.length" class="p-8 text-center border border-dashed border-slate-300 dark:border-slate-800 rounded-lg text-xs text-slate-400">
-      No sources indexed yet.
-    </div>
-    <div v-else class="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg overflow-x-hidden overflow-y-auto overscroll-contain max-h-[min(44rem,calc(100vh_-_24rem))] bg-white dark:bg-slate-900 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500" role="region" aria-label="Indexed evidence sources" tabindex="0">
-      <div
-        v-for="src in companyData.sources"
-        :key="src.id"
-        class="p-4 space-y-2 hover:bg-slate-50 dark:hover:bg-slate-850 cursor-pointer transition-colors"
-        @click="openCitation(src)"
-      >
-        <div class="flex items-center justify-between gap-4">
-          <span class="text-xs font-semibold text-slate-900 dark:text-white leading-snug">
-            {{ src.title }}
-          </span>
-          <span class="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-bold shrink-0">
-            {{ Math.round((src.confidence || 1) * 100) }}% CONFIDENCE
-          </span>
-        </div>
+    <section v-else-if="!sources.length" class="wb-state">
+      <p>{{ $t('sources.empty') }}</p>
+    </section>
 
-        <blockquote class="p-3 bg-slate-50 dark:bg-slate-850 rounded border-l-2 border-indigo-500 text-xs text-slate-700 dark:text-slate-300 italic line-clamp-2 m-0">
-          "{{ src.snippet }}"
-        </blockquote>
+    <section v-else class="wb-panel" aria-labelledby="register-title">
+      <div class="wb-section-head">
+        <h2 id="register-title">Sources</h2>
+        <span class="register-count">{{ $t('sources.indexedCount', { count: totalSourceCount }) }}</span>
+      </div>
 
-        <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 pt-1">
-          <span class="truncate max-w-md text-indigo-600 dark:text-indigo-400">{{ src.source_url }}</span>
-          <span>{{ src.retrieved_at ? formatDisplayDate(src.retrieved_at) : 'Recent' }}</span>
+      <div class="source-scroll" role="region" aria-label="Sources" tabindex="0">
+        <ol class="source-register">
+          <li v-for="(src, idx) in sources" :key="src.id" class="source-row">
+            <span class="source-index" aria-hidden="true">[{{ String(idx + 1).padStart(2, '0') }}]</span>
+
+            <div class="source-body">
+              <button type="button" class="source-title" @click="openCitation(src)">
+                {{ src.title }}
+              </button>
+              <blockquote class="source-snippet">“{{ src.snippet }}”</blockquote>
+              <div class="source-meta">
+                <span class="source-domain">{{ hostLabel(src.source_url) }}</span>
+                <span class="meta-sep" aria-hidden="true">·</span>
+                <time :datetime="src.retrieved_at || undefined">
+                  {{ src.retrieved_at ? formatDisplayDate(src.retrieved_at) : 'Recent' }}
+                </time>
+              </div>
+            </div>
+
+            <div class="source-side">
+              <span class="confidence" :aria-label="`${Math.round(src.confidence * 100)}% source confidence`">
+                {{ Math.round(src.confidence * 100) }}%
+              </span>
+              <button type="button" class="wb-btn wb-btn-outline inspect-button" @click="openCitation(src)">
+                <span>{{ $t('sources.inspect') }}</span>
+                <ArrowRight class="action-icon" aria-hidden="true" />
+              </button>
+            </div>
+          </li>
+        </ol>
+
+        <div v-if="nextCursor" class="load-more-wrap">
+          <p v-if="loadMoreError" class="state-error-text" role="alert">{{ $t('sources.loadMoreError') }}</p>
+          <button
+            type="button"
+            class="wb-btn wb-btn-outline"
+            :disabled="isLoadingMore"
+            @click="loadMoreSources"
+          >
+            {{ isLoadingMore ? $t('common.loading') : $t('sources.loadMore') }}
+          </button>
         </div>
       </div>
-    </div>
+    </section>
 
     <EvidenceDrawer
       :is-open="isDrawerOpen"
@@ -169,3 +251,128 @@ const openCitation = (source: SourceCitation) => {
     />
   </div>
 </template>
+
+<style scoped>
+.register-count {
+  color: var(--ink-muted);
+  font: 500 0.68rem/1.3 "JetBrains Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.qa-body {
+  padding: 0.95rem 1rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.qa-row { display: flex; align-items: stretch; gap: 0.55rem; flex-wrap: wrap; }
+.qa-input-wrap { position: relative; flex: 1; min-width: 14rem; }
+.qa-icon { position: absolute; left: 0.65rem; top: 50%; transform: translateY(-50%); width: 0.85rem; height: 0.85rem; color: var(--ink-muted); pointer-events: none; }
+.qa-input { padding-left: 2rem; }
+
+.qa-answer {
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: 3px;
+  background: var(--bg-canvas);
+}
+
+.qa-meta { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.45rem; }
+.qa-question { color: var(--ink-muted); font: 500 0.68rem/1.3 "JetBrains Mono", ui-monospace, monospace; overflow-wrap: anywhere; }
+
+.evidence-mark {
+  border: 1px solid var(--accent-coral-border);
+  background: var(--accent-coral-dim);
+  color: var(--accent-coral);
+  border-radius: 2px;
+  padding: 0.16rem 0.42rem;
+  font: 600 0.62rem/1.2 "JetBrains Mono", ui-monospace, monospace;
+  white-space: nowrap;
+}
+
+.evidence-mark[data-verified="true"] {
+  color: var(--accent-teal);
+  border-color: var(--accent-teal-border);
+  background: var(--accent-teal-dim);
+}
+
+.qa-text { margin: 0; font-size: 0.84rem; line-height: 1.55; color: var(--ink-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.source-scroll { max-height: min(44rem, calc(100vh - 20rem)); overflow: auto; overscroll-behavior: contain; }
+.source-register { margin: 0; padding: 0; list-style: none; }
+
+.source-row {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.source-row:last-child { border-bottom: 0; }
+.source-row:hover { background: var(--bg-elevated); }
+
+.source-index { color: var(--accent-teal); font: 600 0.72rem/1.45 "JetBrains Mono", ui-monospace, monospace; }
+.source-body { min-width: 0; display: grid; gap: 0.35rem; }
+
+.source-title {
+  justify-self: start;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--ink-primary);
+  text-align: left;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.source-title:hover { color: var(--accent-teal); text-decoration: underline; }
+
+.source-snippet {
+  margin: 0;
+  border-left: 1px solid var(--accent-teal);
+  padding: 0.2rem 0 0.2rem 0.65rem;
+  color: var(--ink-secondary);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.source-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  color: var(--ink-muted);
+  font: 400 0.68rem/1.4 "JetBrains Mono", ui-monospace, monospace;
+}
+
+.source-domain { overflow-wrap: anywhere; }
+.meta-sep { color: var(--border-strong); }
+
+.source-side { display: grid; justify-items: end; align-content: start; gap: 0.4rem; flex: none; }
+.confidence { color: var(--accent-teal); font: 600 0.7rem/1.2 "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.inspect-button { min-height: 2rem; font-size: 0.74rem; }
+.action-icon { width: 0.85rem; height: 0.85rem; flex: none; }
+
+.load-more-wrap { display: flex; align-items: center; justify-content: center; gap: 0.75rem; flex-wrap: wrap; padding: 0.85rem; border-top: 1px solid var(--border-hairline); }
+.state-error-text { margin: 0; color: var(--accent-coral); font-size: 0.8rem; }
+
+.loading-register { padding: 0; }
+.loading-row { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) 5rem; gap: 0.85rem; align-items: center; padding: 0.9rem 1rem; border-bottom: 1px solid var(--border-hairline); }
+.loading-line { height: 0.75rem; }
+.loading-index { width: 1.5rem; }
+.loading-main { width: min(100%, 28rem); }
+.loading-side { width: 4rem; justify-self: end; }
+
+@media (max-width: 700px) {
+  .source-row { grid-template-columns: 2rem minmax(0, 1fr); gap: 0.55rem; }
+  .source-side { grid-column: 2; justify-items: start; grid-auto-flow: column; align-items: center; }
+}
+
+@media (max-width: 560px) {
+  .qa-row { flex-direction: column; }
+  .source-scroll { max-height: none; }
+}
+</style>

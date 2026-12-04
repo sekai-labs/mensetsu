@@ -130,6 +130,13 @@ public final class AuthService: AuthServiceProtocol {
     }
 
     public func checkSession() async throws -> UserResponseDto? {
+        // With no stored refresh token there is no session to restore; avoid a
+        // pointless network round trip that would look like an auth failure.
+        let storedRefresh = try await client.tokenManager.getRefreshToken()
+        guard let storedRefresh, !storedRefresh.isEmpty else {
+            return nil
+        }
+
         do {
             return try await client.executeWithAuthRetry { _ in
                 try await withCheckedThrowingContinuation { continuation in
@@ -143,8 +150,13 @@ public final class AuthService: AuthServiceProtocol {
                 }
             }
         } catch {
-            try? await client.tokenManager.clear()
-            return nil
+            if TokenManager.isDefinitiveAuthFailure(error) {
+                try? await client.tokenManager.clear()
+                return nil
+            }
+            // Offline or server outage: keep the refresh token so the session
+            // can be restored once connectivity returns.
+            throw error
         }
     }
 }

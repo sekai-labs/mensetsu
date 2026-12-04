@@ -8,7 +8,8 @@ public protocol WorkspaceServiceProtocol {
     func createWorkspaceWithPDF(companyName: String, roleTitle: String, jobDescription: String, fileURL: URL) async throws -> WorkspaceResponseDto
     func getWorkspace(id: String) async throws -> WorkspaceResponseDto
     func getWorkspaceMatch(id: String) async throws -> MatchAnalysis?
-    func getWorkspaceCompany(id: String) async throws -> CompanyResearch?
+    func getWorkspaceCompany(id: String) async throws -> CompanyDossierResponseDto?
+    func getWorkspaceSourcesPage(id: String, cursor: String?) async throws -> SourcePageResponseDto
     func getWorkspaceQuestions(id: String) async throws -> [InterviewQuestion]
     func getWorkspaceLearning(id: String) async throws -> [LearningUnit]
     func toggleLearningUnit(id: String, lessonId: String) async throws
@@ -26,14 +27,29 @@ public final class WorkspaceService: WorkspaceServiceProtocol {
 
     public func listWorkspaces() async throws -> [WorkspaceResponseDto] {
         return try await client.executeWithAuthRetry { _ in
-            try await withCheckedThrowingContinuation { continuation in
-                WorkspacesAPI.listWorkspaces { workspaces, error in
-                    if let error = error {
-                        continuation.resume(throwing: error)
-                        return
-                    }
-                    continuation.resume(returning: workspaces ?? [])
+            var workspaces: [WorkspaceResponseDto] = []
+            var cursor: String? = nil
+            repeat {
+                let page = try await self.fetchWorkspacePage(cursor: cursor)
+                workspaces.append(contentsOf: page.items)
+                cursor = page.nextCursor
+            } while cursor != nil
+            return workspaces
+        }
+    }
+
+    private func fetchWorkspacePage(cursor: String?) async throws -> WorkspacePageResponseDto {
+        try await withCheckedThrowingContinuation { continuation in
+            WorkspacesAPI.listWorkspaces(limit: 100, cursor: cursor) { page, error in
+                if let error = error {
+                    continuation.resume(throwing: error)
+                    return
                 }
+                guard let page = page else {
+                    continuation.resume(throwing: APIError.invalidResponse)
+                    return
+                }
+                continuation.resume(returning: page)
             }
         }
     }
@@ -185,24 +201,43 @@ public final class WorkspaceService: WorkspaceServiceProtocol {
         }
     }
 
-    public func getWorkspaceCompany(id: String) async throws -> CompanyResearch? {
+    public func getWorkspaceCompany(id: String) async throws -> CompanyDossierResponseDto? {
         return try await client.executeWithAuthRetry { _ in
             try await withCheckedThrowingContinuation { continuation in
-                WorkspacesResearchHandlersAPI.getWorkspaceCompany(id: id) { codableResp, error in
-                    if let error = error {
-                        continuation.resume(throwing: error)
-                        return
+                WorkspacesResearchHandlersAPI.getWorkspaceCompany(id: id) { company, error in
+                    if let error {
+                        if let response = error as? ErrorResponse,
+                           case let .error(statusCode, _, _, _) = response,
+                           statusCode == 404 {
+                            continuation.resume(returning: nil)
+                        } else {
+                            continuation.resume(throwing: error)
+                        }
+                    } else {
+                        continuation.resume(returning: company)
                     }
-                    guard let value = codableResp?.value, !(value is NSNull) else {
-                        continuation.resume(returning: nil)
-                        return
-                    }
-                    do {
-                        let data = try JSONSerialization.data(withJSONObject: value)
-                        let comp = try JSONDecoder().decode(CompanyResearch.self, from: data)
-                        continuation.resume(returning: comp)
-                    } catch {
+                }
+            }
+        }
+    }
+
+    public func getWorkspaceSourcesPage(
+        id: String,
+        cursor: String?
+    ) async throws -> SourcePageResponseDto {
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                WorkspacesResearchHandlersAPI.getWorkspaceSources(
+                    id: id,
+                    limit: 25,
+                    cursor: cursor
+                ) { page, error in
+                    if let error {
                         continuation.resume(throwing: error)
+                    } else if let page {
+                        continuation.resume(returning: page)
+                    } else {
+                        continuation.resume(throwing: APIError.invalidResponse)
                     }
                 }
             }
@@ -211,27 +246,67 @@ public final class WorkspaceService: WorkspaceServiceProtocol {
 
     public func getWorkspaceQuestions(id: String) async throws -> [InterviewQuestion] {
         return try await client.executeWithAuthRetry { _ in
-            try await withCheckedThrowingContinuation { continuation in
-                WorkspacesLearningHandlersAPI.getWorkspaceQuestions(id: id) { questions, error in
-                    if let error = error {
-                        continuation.resume(throwing: error)
-                        return
-                    }
-                    continuation.resume(returning: questions ?? [])
-                }
-            }
+            var items: [InterviewQuestion] = []
+            var cursor: String? = nil
+            repeat {
+                let page = try await self.fetchWorkspaceQuestionPage(id: id, cursor: cursor)
+                items.append(contentsOf: page.items)
+                cursor = page.nextCursor
+            } while cursor != nil
+            return items
         }
     }
 
     public func getWorkspaceLearning(id: String) async throws -> [LearningUnit] {
         return try await client.executeWithAuthRetry { _ in
-            try await withCheckedThrowingContinuation { continuation in
-                WorkspacesLearningHandlersAPI.getWorkspaceLearning(id: id) { lessons, error in
-                    if let error = error {
-                        continuation.resume(throwing: error)
-                        return
-                    }
-                    continuation.resume(returning: lessons ?? [])
+            var items: [LearningUnit] = []
+            var cursor: String? = nil
+            repeat {
+                let page = try await self.fetchWorkspaceLearningPage(id: id, cursor: cursor)
+                items.append(contentsOf: page.items)
+                cursor = page.nextCursor
+            } while cursor != nil
+            return items
+        }
+    }
+
+    private func fetchWorkspaceQuestionPage(
+        id: String,
+        cursor: String?
+    ) async throws -> InterviewQuestionPageResponseDto {
+        try await withCheckedThrowingContinuation { continuation in
+            WorkspacesLearningHandlersAPI.getWorkspaceQuestions(
+                id: id,
+                limit: 100,
+                cursor: cursor
+            ) { page, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else if let page {
+                    continuation.resume(returning: page)
+                } else {
+                    continuation.resume(throwing: URLError(.badServerResponse))
+                }
+            }
+        }
+    }
+
+    private func fetchWorkspaceLearningPage(
+        id: String,
+        cursor: String?
+    ) async throws -> LearningUnitPageResponseDto {
+        try await withCheckedThrowingContinuation { continuation in
+            WorkspacesLearningHandlersAPI.getWorkspaceLearning(
+                id: id,
+                limit: 100,
+                cursor: cursor
+            ) { page, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else if let page {
+                    continuation.resume(returning: page)
+                } else {
+                    continuation.resume(throwing: URLError(.badServerResponse))
                 }
             }
         }

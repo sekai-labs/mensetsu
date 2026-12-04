@@ -17,6 +17,8 @@ import okhttp3.logging.HttpLoggingInterceptor
 import okio.BufferedSink
 import okio.source
 import org.mensetsu.app.core.storage.TokenStorage
+import org.mensetsu.contracts.infrastructure.ClientException
+import org.mensetsu.contracts.infrastructure.ServerException
 import org.mensetsu.contracts.apis.AuthApi
 import org.mensetsu.contracts.apis.ResumeUploadsApi
 import org.mensetsu.contracts.apis.SettingsApi
@@ -33,6 +35,19 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 data class SelectedPdf(val uri: Uri, val filename: String, val sizeBytes: Long)
+
+/**
+ * A refresh failure only proves the session is unusable when the server
+ * explicitly rejects the refresh token. Transport errors, timeouts and 5xx
+ * responses are transient: clearing the refresh token on those would sign the
+ * user out merely because they lost connectivity for a moment.
+ */
+internal fun shouldClearSessionOnRefreshFailure(error: Throwable): Boolean {
+    return when (error) {
+        is ClientException -> error.statusCode in listOf(400, 401, 403)
+        else -> false
+    }
+}
 
 class NetworkManager(private val tokenStorage: TokenStorage) {
 
@@ -59,6 +74,39 @@ class NetworkManager(private val tokenStorage: TokenStorage) {
             sessionEpoch++
             memoryAccessToken.set(null)
             tokenStorage.clearRefreshToken()
+        }
+    }
+
+    /**
+     * True only when the server rejected the session and no refresh token is
+     * left. A 401 while a refresh token is still stored is recoverable (the
+     * refresh may have failed transiently), so callers must keep the user on
+     * the current screen and offer retry instead of forcing a sign-out.
+     */
+    fun isSessionExpired(error: Throwable): Boolean {
+        val unauthorized = when (error) {
+            is ClientException -> error.statusCode == 401
+            is ServerException -> error.statusCode == 401
+            else -> false
+        }
+        return unauthorized && getRefreshToken().isNullOrBlank()
+    }
+
+    /**
+     * A 401 with a stored refresh token means the refresh attempt failed
+     * transiently. Report a connectivity problem rather than claiming the
+     * session expired.
+     */
+    fun userFacingMessage(error: Throwable): String {
+        val unauthorized = when (error) {
+            is ClientException -> error.statusCode == 401
+            is ServerException -> error.statusCode == 401
+            else -> false
+        }
+        return if (unauthorized && !getRefreshToken().isNullOrBlank()) {
+            "Couldn't verify your session. Check your connection and try again."
+        } else {
+            userFacingErrorMessage(error)
         }
     }
 
@@ -173,14 +221,18 @@ class NetworkManager(private val tokenStorage: TokenStorage) {
                             if (sessionEpoch != requestEpoch) {
                                 return@withLock null
                             }
-                            saveRefreshToken(newRefresh)
+                            // Servers that do not rotate refresh tokens may echo
+                            // the existing one; never replace it with a blank.
+                            saveRefreshToken(newRefresh.ifBlank { refreshToken })
                             setAccessToken(newAccess)
                         }
                         newAccess
                     } catch (e: Exception) {
-                        synchronized(sessionLock) {
-                            if (sessionEpoch == requestEpoch) {
-                                clearSession()
+                        if (shouldClearSessionOnRefreshFailure(e)) {
+                            synchronized(sessionLock) {
+                                if (sessionEpoch == requestEpoch) {
+                                    clearSession()
+                                }
                             }
                         }
                         null

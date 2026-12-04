@@ -42,6 +42,87 @@ pub enum ApiError {
     Keyring(String),
 }
 
+async fn list_all_workspaces(
+    config: &Configuration,
+) -> Result<
+    Vec<models::WorkspaceResponseDto>,
+    mensetsu_contracts::apis::Error<workspaces_api::ListWorkspacesError>,
+> {
+    let mut workspaces = Vec::new();
+    let mut cursor: Option<String> = None;
+    loop {
+        let page = workspaces_api::list_workspaces(
+            config,
+            Some(100),
+            cursor.as_deref(),
+            None,
+            None,
+        )
+        .await?;
+        workspaces.extend(page.items);
+        cursor = page.next_cursor.flatten();
+        if cursor.is_none() {
+            return Ok(workspaces);
+        }
+    }
+}
+
+async fn list_all_learning_units(
+    config: &Configuration,
+    workspace_id: &str,
+) -> Result<
+    Vec<models::LearningUnit>,
+    mensetsu_contracts::apis::Error<
+        workspaces_learning_handlers_api::GetWorkspaceLearningError,
+    >,
+> {
+    let mut units = Vec::new();
+    let mut cursor: Option<String> = None;
+    loop {
+        let page = workspaces_learning_handlers_api::get_workspace_learning(
+            config,
+            workspace_id,
+            Some(100),
+            cursor.as_deref(),
+            None,
+        )
+        .await?;
+        units.extend(page.items);
+        cursor = page.next_cursor.flatten();
+        if cursor.is_none() {
+            return Ok(units);
+        }
+    }
+}
+
+async fn list_all_interview_questions(
+    config: &Configuration,
+    workspace_id: &str,
+) -> Result<
+    Vec<models::InterviewQuestion>,
+    mensetsu_contracts::apis::Error<
+        workspaces_learning_handlers_api::GetWorkspaceQuestionsError,
+    >,
+> {
+    let mut questions = Vec::new();
+    let mut cursor: Option<String> = None;
+    loop {
+        let page = workspaces_learning_handlers_api::get_workspace_questions(
+            config,
+            workspace_id,
+            Some(100),
+            cursor.as_deref(),
+            None,
+        )
+        .await?;
+        questions.extend(page.items);
+        cursor = page.next_cursor.flatten();
+        if cursor.is_none() {
+            return Ok(questions);
+        }
+    }
+}
+
 impl ApiService {
     pub fn new(base_url: String) -> Self {
         Self {
@@ -218,14 +299,14 @@ impl ApiService {
             None => self.refresh_access_token().await?,
         };
         let cfg = self.config(Some(&token));
-        match workspaces_api::list_workspaces(&cfg).await {
-            Ok(list) => Ok(list),
+        match list_all_workspaces(&cfg).await {
+            Ok(workspaces) => Ok(workspaces),
             Err(mensetsu_contracts::apis::Error::ResponseError(resp))
                 if resp.status == reqwest::StatusCode::UNAUTHORIZED =>
             {
                 let new_token = self.refresh_access_token().await?;
                 let cfg_retry = self.config(Some(&new_token));
-                workspaces_api::list_workspaces(&cfg_retry)
+                list_all_workspaces(&cfg_retry)
                     .await
                     .map_err(|e| ApiError::Api(format!("{e}")))
             }
@@ -390,7 +471,10 @@ impl ApiService {
             .map_err(|e| ApiError::Api(format!("JSON decode error: {e}")))
     }
 
-    pub async fn get_workspace_company(&self, id: &str) -> Result<serde_json::Value, ApiError> {
+    pub async fn get_workspace_company(
+        &self,
+        id: &str,
+    ) -> Result<models::CompanyDossierResponseDto, ApiError> {
         let token = {
             let guard = self.access_token.read().await;
             guard.clone()
@@ -401,7 +485,7 @@ impl ApiService {
         };
         let cfg = self.config(Some(&token));
         match workspaces_research_handlers_api::get_workspace_company(&cfg, id).await {
-            Ok(value) => Ok(value),
+            Ok(dossier) => Ok(dossier),
             Err(mensetsu_contracts::apis::Error::ResponseError(resp))
                 if resp.status == reqwest::StatusCode::UNAUTHORIZED =>
             {
@@ -428,14 +512,14 @@ impl ApiService {
             None => self.refresh_access_token().await?,
         };
         let cfg = self.config(Some(&token));
-        match workspaces_learning_handlers_api::get_workspace_learning(&cfg, id).await {
+        match list_all_learning_units(&cfg, id).await {
             Ok(v) => Ok(v),
             Err(mensetsu_contracts::apis::Error::ResponseError(resp))
                 if resp.status == reqwest::StatusCode::UNAUTHORIZED =>
             {
                 let new_token = self.refresh_access_token().await?;
                 let cfg_retry = self.config(Some(&new_token));
-                workspaces_learning_handlers_api::get_workspace_learning(&cfg_retry, id)
+                list_all_learning_units(&cfg_retry, id)
                     .await
                     .map_err(|e| ApiError::Api(format!("{e}")))
             }
@@ -482,14 +566,14 @@ impl ApiService {
             None => self.refresh_access_token().await?,
         };
         let cfg = self.config(Some(&token));
-        match workspaces_learning_handlers_api::get_workspace_questions(&cfg, id).await {
+        match list_all_interview_questions(&cfg, id).await {
             Ok(v) => Ok(v),
             Err(mensetsu_contracts::apis::Error::ResponseError(resp))
                 if resp.status == reqwest::StatusCode::UNAUTHORIZED =>
             {
                 let new_token = self.refresh_access_token().await?;
                 let cfg_retry = self.config(Some(&new_token));
-                workspaces_learning_handlers_api::get_workspace_questions(&cfg_retry, id)
+                list_all_interview_questions(&cfg_retry, id)
                     .await
                     .map_err(|e| ApiError::Api(format!("{e}")))
             }

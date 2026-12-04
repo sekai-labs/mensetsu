@@ -67,13 +67,12 @@ def test_byok_credential_precedence():
     system_provs = {
         "anthropic": {"api_key": "sk-ant-admin-shared", "base_url": "https://admin-anthropic.com"}
     }
-    legacy = {"api_key": "sk-legacy-key", "provider": "anthropic"}
 
-    key, base = resolve_provider_credentials("anthropic", user_provs, system_provs, legacy)
+    key, base = resolve_provider_credentials("anthropic", user_provs, system_provs)
     assert key == "sk-ant-user-personal"
     assert base == "https://user-anthropic.com"
 
-    key2, base2 = resolve_provider_credentials("anthropic", {}, system_provs, legacy)
+    key2, base2 = resolve_provider_credentials("anthropic", {}, system_provs)
     assert key2 == "sk-ant-admin-shared"
     assert base2 == "https://admin-anthropic.com"
 
@@ -457,11 +456,20 @@ async def test_hybrid_persists_completed_outputs_from_run_artifacts():
         "interview_question",
     } <= tables
     company_record = next(values for query, values in writes if "company_research" in query)
+    source_record = next(
+        values for query, values in writes if "UPSERT type::record('source'" in query
+    )
+    claim_record = next(
+        values for query, values in writes if "UPSERT type::record('claim'" in query
+    )
     match_record = next(values for query, values in writes if "match_analysis" in query)
     lesson_record = next(values for query, values in writes if "learning_unit" in query)
     question_record = next(values for query, values in writes if "interview_question" in query)
     assert company_record["dossier"]["overview"] == "Evidence-backed company overview."
-    assert len(company_record["dossier"]["sources"]) == 1
+    assert "sources" not in company_record["dossier"]
+    assert "claims" not in company_record["dossier"]
+    assert source_record["url"] == "https://example.com/architecture"
+    assert claim_record["clean_src"] == "src_art_evidence_test"
     assert match_record["overall_match_ratio"] == 0.82
     assert lesson_record["content_markdown"] == "Consensus mechanisms and safety properties."
     assert question_record["question"] == "How would you debug a partition?"
@@ -652,6 +660,7 @@ async def test_dynamic_task_replans_with_prior_error_on_second_attempt():
         "task_id": "task_company_run_hybr",
         "next_attempt": 3,
         "delay_ms": 1000,
+        "mode": "reflection",
     }
 
 
@@ -858,7 +867,7 @@ async def test_learning_unit_generation_replans_with_prior_error():
 
 
 @pytest.mark.asyncio
-async def test_interview_batches_use_second_attempt_as_replan():
+async def test_interview_batches_replan_until_third_attempt():
     from src.orchestration.hybrid_outputs import build_hybrid_output_nodes
 
     ledger = _replan_ledger()
@@ -878,7 +887,7 @@ async def test_interview_batches_use_second_attempt_as_replan():
         input_data = kwargs["input_data"]
         key = (input_data["target_category"], input_data["batch_part"])
         attempts[key] = attempts.get(key, 0) + 1
-        if attempts[key] == 1:
+        if attempts[key] < 3:
             raise RuntimeError(f"forced batch failure {key[0]} {key[1]}")
         questions = [
             {
@@ -902,7 +911,7 @@ async def test_interview_batches_use_second_attempt_as_replan():
     ):
         result = await node(state)
 
-    assert len(calls) == 2 * len(_question_batch_plan())
+    assert len(calls) == 3 * len(_question_batch_plan())
     assert len(result["questions"]) == 105
     grouped: dict[tuple[str, int], list[dict]] = {}
     for call in calls:
@@ -910,13 +919,17 @@ async def test_interview_batches_use_second_attempt_as_replan():
         grouped.setdefault(
             (input_data["target_category"], input_data["batch_part"]), []
         ).append(call)
-    assert all(len(group) == 2 for group in grouped.values())
+    assert all(len(group) == 3 for group in grouped.values())
     for group in grouped.values():
         assert group[0]["recovery_context"] is None
-        recovery = group[1]["recovery_context"]
-        assert recovery is not None
-        assert recovery.attempt == 1
-        assert "forced batch failure" in recovery.previous_error
+        first_recovery = group[1]["recovery_context"]
+        assert first_recovery is not None
+        assert first_recovery.attempt == 1
+        assert "forced batch failure" in first_recovery.previous_error
+        second_recovery = group[2]["recovery_context"]
+        assert second_recovery is not None
+        assert second_recovery.attempt == 2
+        assert "forced batch failure" in second_recovery.previous_error
     saved_tasks = [call.args[0] for call in ledger.save_task.call_args_list]
     assert saved_tasks[-1].status == "completed"
     assert saved_tasks[-1].attempt == 1
@@ -957,3 +970,176 @@ async def test_hybrid_finalize_enforces_output_contract_invariants():
     persist.assert_not_awaited()
     assert "citation_provenance" in str(exc_info.value)
     assert "ev_missing_from_run" in str(exc_info.value)
+
+
+@pytest.mark.asyncio
+async def test_hybrid_finalize_fails_run_when_required_task_is_incomplete():
+    from src.orchestration.hybrid_outputs import build_hybrid_output_nodes
+
+    ledger = _replan_ledger()
+    tasks = [
+        WorkflowTask(
+            id=f"task_{index}",
+            run_id="run_hybr_incomplete",
+            task_type="research",
+            name=f"Task {index}",
+            assigned_agent="research-agent",
+            status="completed" if index < 7 else "failed",
+            error=None if index < 7 else "provider unavailable",
+        )
+        for index in range(8)
+    ]
+    ledger.list_tasks_for_run.return_value = tasks
+    ledger.transition_workflow_run_status = AsyncMock(return_value=True)
+    ledger.sweep_run_to_terminal = AsyncMock()
+    state = HybridWorkflowState(
+        run_id="run_hybr_incomplete",
+        workspace_id="ws_hybr_incomplete",
+        company_name="Acme",
+        role_title="Staff Engineer",
+    )
+    node = build_hybrid_output_nodes(ledger, AsyncMock())["finalize_node"]
+
+    with (
+        patch(
+            "src.orchestration.hybrid_outputs._persist_hybrid_outputs",
+            new_callable=AsyncMock,
+        ) as persist,
+        patch(
+            "src.generation.progress.update_workspace_progress",
+            new_callable=AsyncMock,
+        ) as update_workspace,
+    ):
+        await node(state)
+
+    persist.assert_not_awaited()
+    transition = ledger.transition_workflow_run_status.await_args
+    assert transition.args[:2] == ("run_hybr_incomplete", "failed")
+    failed_progress = transition.kwargs["updates"]["progress"]
+    assert failed_progress.completed == 7
+    assert failed_progress.failed == 1
+    assert failed_progress.total_tasks == 8
+    assert failed_progress.percentage == 87
+    ledger.sweep_run_to_terminal.assert_awaited_once_with(
+        "run_hybr_incomplete", reason="required workflow task incomplete"
+    )
+    event = ledger.append_event_transactional.await_args
+    assert event.kwargs["event_type"] == "workflow.failed"
+    assert event.kwargs["payload"]["failed_task_id"] == "task_7"
+    update_workspace.assert_awaited_once()
+
+
+def test_hybrid_graph_exposes_final_revision_routes():
+    from unittest.mock import MagicMock
+
+    app = build_hybrid_workflow(ledger=MagicMock())
+    nodes = set(app.get_graph().nodes)
+    assert {"final_review", "prepare_final_revision", "finalize"} <= nodes
+    assert "interview" in nodes
+
+
+@pytest.mark.asyncio
+async def test_hybrid_prepare_revision_builds_scoped_research_tasks():
+    from src.orchestration.hybrid_nodes import build_hybrid_nodes
+
+    ledger = MagicMock()
+    ledger.save_task = AsyncMock()
+    nodes = build_hybrid_nodes(MagicMock(), ledger)
+    state = HybridWorkflowState(
+        run_id="run_hybrid_revision_prepare",
+        workspace_id="ws_hybrid_revision_prepare",
+        company_name="Acme",
+        role_title="Staff Engineer",
+        tasks=[
+            {
+                "id": "task_company_run_hybr",
+                "name": "Company research",
+                "objective": "Research Acme",
+                "assigned_agent": "company-research",
+                "dependencies": [],
+                "required": True,
+            },
+            {
+                "id": "task_tech_run_hybr",
+                "name": "Technical research",
+                "objective": "Research the stack",
+                "assigned_agent": "technical-research",
+                "dependencies": [],
+                "required": True,
+            },
+            {
+                "id": "task_job_run_hybr",
+                "name": "Job analysis",
+                "objective": "Analyse the role",
+                "assigned_agent": "job-analysis",
+                "dependencies": [],
+                "required": True,
+            },
+        ],
+        completed_task_ids=["task_company_run_hybr", "task_tech_run_hybr", "task_job_run_hybr"],
+        final_revision=1,
+        revision_target="research",
+        revision_plan_revision=2,
+        revision_recovery_strategy="Refetch company sources.",
+    )
+
+    result = await nodes["prepare_final_revision_node"](state)
+
+    scoped_ids = {task["id"] for task in result["tasks"]}
+    assert "task_company_run_hybr_final_r1" in scoped_ids
+    assert "task_tech_run_hybr_final_r1" in scoped_ids
+    assert result["research_results"] == {"company": None, "tech": None}
+    assert ledger.save_task.await_count == 2
+
+    state_after = state.model_copy(update={"tasks": result["tasks"], "research_results": {}})
+    ready = nodes["route_after_final_revision"](state_after)
+    assert len(ready) == 2
+    assert {send.node for send in ready} == {"execute_dynamic_task"}
+
+
+def test_hybrid_output_resolution_prefers_revision_and_rejects_superseded():
+    from src.orchestration.hybrid_support import _resolve_hybrid_outputs
+
+    run_id = "run_hybr_revision_resolution"
+    prefix = run_id[:8]
+    artifacts = [
+        Artifact(
+            id="art_match_old",
+            run_id=run_id,
+            task_id=f"task_synthesize_{prefix}",
+            type="validation_result",
+            title="Old match analysis",
+            content={"overall_match_ratio": 0.1},
+            review_status="superseded",
+        ),
+        Artifact(
+            id="art_match_new",
+            run_id=run_id,
+            task_id=f"task_synthesize_{prefix}_final_r1",
+            type="validation_result",
+            title="Revised match analysis",
+            content={"overall_match_ratio": 0.9},
+            review_status="approved",
+        ),
+        Artifact(
+            id="art_questions",
+            run_id=run_id,
+            task_id=f"task_questions_{prefix}",
+            type="question_set",
+            title="Question bank",
+            content={"questions": [{"category": "system_design", "difficulty": "hard"}]},
+            review_status="approved",
+        ),
+    ]
+    state = HybridWorkflowState(
+        run_id=run_id,
+        workspace_id="ws_hybr_revision_resolution",
+        company_name="Acme",
+        role_title="Staff Engineer",
+        final_revision=1,
+    )
+
+    resolved = _resolve_hybrid_outputs(state, artifacts)
+
+    assert resolved["match"]["overall_match_ratio"] == 0.9
+    assert resolved["questions"] == [{"category": "system_design", "difficulty": "hard"}]

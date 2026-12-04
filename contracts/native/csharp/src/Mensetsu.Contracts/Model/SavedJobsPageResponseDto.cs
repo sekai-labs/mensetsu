@@ -34,11 +34,13 @@ namespace Mensetsu.Contracts.Model
         /// Initializes a new instance of the <see cref="SavedJobsPageResponseDto" /> class.
         /// </summary>
         /// <param name="items">items</param>
+        /// <param name="totalCount">totalCount</param>
         /// <param name="nextCursor">nextCursor</param>
         [JsonConstructor]
-        public SavedJobsPageResponseDto(List<SavedJobResponseDto> items, Option<string?> nextCursor = default)
+        public SavedJobsPageResponseDto(List<SavedJobResponseDto> items, long totalCount, Option<string?> nextCursor = default)
         {
             Items = items;
+            TotalCount = totalCount;
             NextCursorOption = nextCursor;
             OnCreated();
         }
@@ -50,6 +52,12 @@ namespace Mensetsu.Contracts.Model
         /// </summary>
         [JsonPropertyName("items")]
         public List<SavedJobResponseDto> Items { get; set; }
+
+        /// <summary>
+        /// Gets or Sets TotalCount
+        /// </summary>
+        [JsonPropertyName("total_count")]
+        public long TotalCount { get; set; }
 
         /// <summary>
         /// Used to track the state of NextCursor
@@ -73,6 +81,7 @@ namespace Mensetsu.Contracts.Model
             StringBuilder sb = new StringBuilder();
             sb.Append("class SavedJobsPageResponseDto {\n");
             sb.Append("  Items: ").Append(Items).Append("\n");
+            sb.Append("  TotalCount: ").Append(TotalCount).Append("\n");
             sb.Append("  NextCursor: ").Append(NextCursor).Append("\n");
             sb.Append("}\n");
             return sb.ToString();
@@ -85,6 +94,12 @@ namespace Mensetsu.Contracts.Model
         /// <returns>Validation Result</returns>
         IEnumerable<ValidationResult> IValidatableObject.Validate(ValidationContext validationContext)
         {
+            // TotalCount (long) minimum
+            if (this.TotalCount < (long)0)
+            {
+                yield return new ValidationResult("Invalid value for TotalCount, must be a value greater than or equal to 0.", new [] { "TotalCount" });
+            }
+
             yield break;
         }
     }
@@ -112,6 +127,7 @@ namespace Mensetsu.Contracts.Model
             JsonTokenType startingTokenType = utf8JsonReader.TokenType;
 
             Option<List<SavedJobResponseDto>?> items = default;
+            Option<long?> totalCount = default;
             Option<string?> nextCursor = default;
 
             while (utf8JsonReader.Read())
@@ -132,6 +148,9 @@ namespace Mensetsu.Contracts.Model
                         case "items":
                             items = new Option<List<SavedJobResponseDto>?>(JsonSerializer.Deserialize<List<SavedJobResponseDto>>(ref utf8JsonReader, jsonSerializerOptions)!);
                             break;
+                        case "total_count":
+                            totalCount = new Option<long?>(utf8JsonReader.TokenType == JsonTokenType.Null ? (long?)null : utf8JsonReader.GetInt64());
+                            break;
                         case "next_cursor":
                             nextCursor = new Option<string?>(utf8JsonReader.GetString());
                             break;
@@ -144,10 +163,16 @@ namespace Mensetsu.Contracts.Model
             if (!items.IsSet)
                 throw new ArgumentException("Property is required for class SavedJobsPageResponseDto.", nameof(items));
 
+            if (!totalCount.IsSet)
+                throw new ArgumentException("Property is required for class SavedJobsPageResponseDto.", nameof(totalCount));
+
             if (items.IsSet && items.Value == null)
                 throw new ArgumentNullException(nameof(items), "Property is not nullable for class SavedJobsPageResponseDto.");
 
-            return new SavedJobsPageResponseDto(items.Value!, nextCursor);
+            if (totalCount.IsSet && totalCount.Value == null)
+                throw new ArgumentNullException(nameof(totalCount), "Property is not nullable for class SavedJobsPageResponseDto.");
+
+            return new SavedJobsPageResponseDto(items.Value!, totalCount.Value!.Value!, nextCursor);
         }
 
         /// <summary>
@@ -179,6 +204,8 @@ namespace Mensetsu.Contracts.Model
 
             writer.WritePropertyName("items");
             JsonSerializer.Serialize(writer, savedJobsPageResponseDto.Items, jsonSerializerOptions);
+            writer.WriteNumber("total_count", savedJobsPageResponseDto.TotalCount);
+
             if (savedJobsPageResponseDto.NextCursorOption.IsSet)
                 if (savedJobsPageResponseDto.NextCursorOption.Value != null)
                     writer.WriteString("next_cursor", savedJobsPageResponseDto.NextCursor);

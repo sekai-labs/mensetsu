@@ -2,16 +2,17 @@
 import { useRoute } from 'vue-router'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
 import { getSkillNodeLabel, getSkillNodeStatusCategory } from '~/features/interviews/utils/interview.util'
-import type { KnowledgeSkillNode } from '~/features/interviews/models/interview.model'
+
 definePageMeta({
   layout: 'workspace',
 })
 
 const route = useRoute()
+/** Current interview workspace id from the route, stringified for the data key and requests. */
 const workspaceId = computed(() => String(route.params.id))
 const { getWorkspaceKnowledge } = useInterviewService()
 
-const { data: graphData } = await useAsyncData(
+const { data: graphData, pending, error, refresh } = await useAsyncData(
   `skills-map-${workspaceId.value}`,
   () => getWorkspaceKnowledge(workspaceId.value)
 )
@@ -20,6 +21,10 @@ const activeCategory = ref<string>('all')
 const statusFilter = ref<'all' | 'matched' | 'in_progress' | 'gap'>('all')
 const searchQuery = ref<string>('')
 
+/**
+ * Filter options for skills: `'all'` followed by the distinct categories found
+ * in the knowledge graph nodes (insertion order).
+ */
 const categories = computed(() => {
   const set = new Set<string>()
   for (const n of graphData.value?.nodes || []) {
@@ -28,6 +33,11 @@ const categories = computed(() => {
   return ['all', ...Array.from(set)]
 })
 
+/**
+ * Aggregate counts across all skill nodes.
+ * `inProgress` and `gap` partition nodes that are not `matched`.
+ * @returns `{ total, matched, inProgress, gap }` counts.
+ */
 const stats = computed(() => {
   const nodes = graphData.value?.nodes || []
   let matched = 0
@@ -42,6 +52,11 @@ const stats = computed(() => {
   return { total: nodes.length, matched, inProgress, gap }
 })
 
+/**
+ * Skill nodes passing the search text, category and status filters.
+ * Search is a case-insensitive substring match on the node's display label;
+ * category and status must match exactly (or their filter is `all`).
+ */
 const filteredNodes = computed(() => {
   const list = graphData.value?.nodes || []
   return list.filter((n) => {
@@ -56,113 +71,286 @@ const filteredNodes = computed(() => {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div class="border-b border-slate-200 dark:border-slate-800 pb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+  <div class="wb-page">
+    <header class="wb-page-header">
       <div>
-        <div class="flex items-center gap-2 text-xs font-mono text-indigo-600 dark:text-indigo-400 font-semibold mb-1">
-          <span>{{ $t('skills.badge') }}</span>
-          <span>•</span>
-          <span>COMPETENCY READINESS</span>
-        </div>
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          {{ $t('skills.title') }}
-        </h1>
+        <h1>{{ $t('skills.title') }}</h1>
+        <p class="wb-page-lede">Skills from your resume and the role, with evidence and study gaps.</p>
       </div>
 
-      <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-        <div class="relative w-full sm:w-56">
-          <input
-            v-model="searchQuery"
-            type="text"
-            :placeholder="$t('skills.searchPlaceholder')"
-            class="w-full px-3 py-1.5 text-xs rounded-md bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-          />
-        </div>
-
-        <div class="flex items-center gap-1.5 text-xs">
-          <button
-            type="button"
-            class="px-2.5 py-1 rounded-md text-xs font-mono font-medium transition-colors"
-            :class="statusFilter === 'all' ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'"
-            @click="statusFilter = 'all'"
-          >
-            {{ $t('match.filters.all') }} ({{ stats.total }})
-          </button>
-          <button
-            type="button"
-            class="px-2.5 py-1 rounded-md text-xs font-mono font-medium transition-colors"
-            :class="statusFilter === 'matched' ? 'bg-emerald-600 text-white' : 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'"
-            @click="statusFilter = 'matched'"
-          >
-            {{ $t('skills.matched') }} ({{ stats.matched }})
-          </button>
-          <button
-            type="button"
-            class="px-2.5 py-1 rounded-md text-xs font-mono font-medium transition-colors"
-            :class="statusFilter === 'in_progress' ? 'bg-sky-600 text-white' : 'text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/40'"
-            @click="statusFilter = 'in_progress'"
-          >
-            {{ $t('skills.inProgress') }} ({{ stats.inProgress }})
-          </button>
-          <button
-            type="button"
-            class="px-2.5 py-1 rounded-md text-xs font-mono font-medium transition-colors"
-            :class="statusFilter === 'gap' ? 'bg-amber-600 text-white' : 'text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40'"
-            @click="statusFilter = 'gap'"
-          >
-            {{ $t('skills.gap') }} ({{ stats.gap }})
-          </button>
-        </div>
+      <div class="search-field">
+        <label class="sr-only" for="skill-search">{{ $t('skills.searchPlaceholder') }}</label>
+        <input
+          id="skill-search"
+          v-model="searchQuery"
+          type="search"
+          class="wb-input"
+          :placeholder="$t('skills.searchPlaceholder')"
+          autocomplete="off"
+        >
       </div>
-    </div>
+    </header>
 
-    <div class="flex flex-wrap items-center gap-1.5 text-xs pb-1">
-      <button
-        v-for="cat in categories"
-        :key="cat"
-        type="button"
-        class="px-2.5 py-1 rounded-md capitalize font-medium transition-colors"
-        :class="activeCategory === cat
-          ? 'bg-indigo-600 text-white'
-          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'"
-        @click="activeCategory = cat"
-      >
-        {{ cat === 'all' ? $t('skills.allCategories') : cat.replace(/_/g, ' ') }}
-      </button>
-    </div>
+    <section v-if="error" class="wb-state wb-state-error" role="alert">
+      <h2>Could not load skills</h2>
+      <p>{{ error.message || 'Could not load skills.' }}</p>
+      <button type="button" class="wb-btn wb-btn-outline" @click="refresh()">{{ $t('common.retry') }}</button>
+    </section>
 
-
-    <div v-if="!filteredNodes.length" class="p-8 text-center border border-dashed border-slate-300 dark:border-slate-800 rounded-lg text-xs text-slate-400">
-      No skills extracted matching selected category.
-    </div>
-
-    <div v-else class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-      <div
-        v-for="node in filteredNodes"
-        :key="node.id || node.slug || node.name"
-        class="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm space-y-2 hover:border-indigo-500 transition-colors"
-      >
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-semibold text-slate-900 dark:text-white font-mono truncate" :title="getSkillNodeLabel(node)">
-            {{ getSkillNodeLabel(node) }}
-          </span>
-          <span
-            class="text-[10px] font-mono px-1.5 py-0.5 rounded font-bold uppercase shrink-0"
-            :class="{
-              'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800': getSkillNodeStatusCategory(node) === 'matched',
-              'bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300 border border-sky-200 dark:border-sky-800': getSkillNodeStatusCategory(node) === 'in_progress',
-              'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300 border border-amber-200 dark:border-amber-800': getSkillNodeStatusCategory(node) === 'gap',
-            }"
-          >
-            {{ getSkillNodeStatusCategory(node) === 'matched' ? $t('skills.matched') : (getSkillNodeStatusCategory(node) === 'in_progress' ? $t('skills.inProgress') : $t('skills.gap')) }}
-          </span>
-        </div>
-
-        <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100 dark:border-slate-800">
-          <span class="capitalize">{{ (node.category || 'general').replace(/_/g, ' ') }}</span>
-          <span class="capitalize font-mono text-[10px] text-slate-400">{{ node.importance || 'standard' }} importance</span>
-        </div>
+    <section v-else-if="pending" class="skills-loading" aria-label="Loading skills" aria-busy="true">
+      <div class="wb-skeleton loading-strip" />
+      <div class="loading-grid">
+        <div v-for="n in 6" :key="n" class="wb-skeleton loading-card" />
       </div>
-    </div>
+    </section>
+
+    <template v-else>
+      <section class="wb-telemetry-strip tally-strip" aria-label="Skill readiness summary">
+        <button
+          type="button"
+          class="tally-cell"
+          :class="{ 'is-active': statusFilter === 'all' }"
+          :aria-pressed="statusFilter === 'all'"
+          @click="statusFilter = 'all'"
+        >
+          <span class="wb-telemetry-label">{{ $t('match.filters.all') }}</span>
+          <strong>{{ stats.total }}</strong>
+        </button>
+        <button
+          type="button"
+          class="tally-cell"
+          data-state="matched"
+          :class="{ 'is-active': statusFilter === 'matched' }"
+          :aria-pressed="statusFilter === 'matched'"
+          @click="statusFilter = 'matched'"
+        >
+          <span class="tally-mark" aria-hidden="true" />
+          <span class="wb-telemetry-label">{{ $t('skills.matched') }}</span>
+          <strong>{{ stats.matched }}</strong>
+        </button>
+        <button
+          type="button"
+          class="tally-cell"
+          data-state="in_progress"
+          :class="{ 'is-active': statusFilter === 'in_progress' }"
+          :aria-pressed="statusFilter === 'in_progress'"
+          @click="statusFilter = 'in_progress'"
+        >
+          <span class="tally-mark" aria-hidden="true" />
+          <span class="wb-telemetry-label">{{ $t('skills.inProgress') }}</span>
+          <strong>{{ stats.inProgress }}</strong>
+        </button>
+        <button
+          type="button"
+          class="tally-cell"
+          data-state="gap"
+          :class="{ 'is-active': statusFilter === 'gap' }"
+          :aria-pressed="statusFilter === 'gap'"
+          @click="statusFilter = 'gap'"
+        >
+          <span class="tally-mark" aria-hidden="true" />
+          <span class="wb-telemetry-label">{{ $t('skills.gap') }}</span>
+          <strong>{{ stats.gap }}</strong>
+        </button>
+      </section>
+
+      <section class="category-row" aria-label="Skill categories">
+        <span class="row-caption">Categories</span>
+        <div class="category-tabs" role="group" aria-label="Filter by skill category">
+          <button
+            v-for="cat in categories"
+            :key="cat"
+            type="button"
+            class="category-tab"
+            :class="{ 'is-active': activeCategory === cat }"
+            :aria-pressed="activeCategory === cat"
+            @click="activeCategory = cat"
+          >
+            {{ cat === 'all' ? $t('skills.allCategories') : cat.replace(/_/g, ' ') }}
+          </button>
+        </div>
+        <span class="result-count">{{ filteredNodes.length }} of {{ stats.total }}</span>
+      </section>
+
+      <section v-if="!filteredNodes.length" class="wb-state">
+        <h2>No skills in this view</h2>
+        <p>No skills match the selected category and readiness filter.</p>
+      </section>
+
+      <section v-else class="wb-panel" aria-label="Skills">
+        <div class="skill-register">
+          <article
+            v-for="(node, index) in filteredNodes"
+            :key="node.id || node.slug || node.name"
+            class="skill-row"
+            :data-state="getSkillNodeStatusCategory(node)"
+          >
+            <span class="row-gutter" aria-hidden="true" />
+            <span class="row-index" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
+            <div class="skill-main">
+              <h2 :title="getSkillNodeLabel(node)">{{ getSkillNodeLabel(node) }}</h2>
+              <span class="skill-meta">
+                {{ (node.category || 'general').replace(/_/g, ' ') }} · {{ node.importance || 'standard' }}
+              </span>
+            </div>
+            <span class="status-stamp">
+              <span class="status-dot" aria-hidden="true" />
+              {{ getSkillNodeStatusCategory(node) === 'matched' ? $t('skills.matched') : (getSkillNodeStatusCategory(node) === 'in_progress' ? $t('skills.inProgress') : $t('skills.gap')) }}
+            </span>
+          </article>
+        </div>
+      </section>
+    </template>
   </div>
 </template>
+
+<style scoped>
+.search-field { width: min(100%, 19rem); flex: none; }
+
+.tally-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 3.1rem;
+  padding: 0.6rem 0.9rem;
+  border: 0;
+  border-right: 1px solid var(--border-hairline);
+  background: transparent;
+  color: var(--ink-muted);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tally-cell:last-child { border-right: 0; }
+.tally-cell:hover { background: var(--bg-elevated); color: var(--ink-primary); }
+.tally-cell.is-active { background: var(--bg-active); color: var(--ink-primary); }
+.tally-cell strong { margin-left: auto; font: 650 1.15rem/1 "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; color: var(--ink-primary); }
+
+.tally-mark { width: 0.48rem; height: 0.48rem; border-radius: 50%; flex: none; background: var(--accent-teal); }
+.tally-cell[data-state="in_progress"] .tally-mark { background: var(--accent-amber); }
+.tally-cell[data-state="gap"] .tally-mark { background: var(--accent-coral); }
+
+.category-row {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.row-caption {
+  color: var(--ink-muted);
+  font: 600 0.65rem/1.2 "JetBrains Mono", ui-monospace, monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.category-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--border-hairline);
+  border-radius: 3px;
+  background: var(--bg-panel);
+  overflow: hidden;
+}
+
+.category-tab {
+  min-height: 2.15rem;
+  padding: 0.3rem 0.6rem;
+  border: 0;
+  border-right: 1px solid var(--border-hairline);
+  background: transparent;
+  color: var(--ink-muted);
+  font: 600 0.66rem/1.2 "JetBrains Mono", ui-monospace, monospace;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.category-tab:last-child { border-right: 0; }
+.category-tab:hover { background: var(--bg-elevated); color: var(--ink-primary); }
+.category-tab.is-active { background: var(--bg-active); color: var(--accent-teal); }
+
+.result-count {
+  margin-left: auto;
+  color: var(--ink-muted);
+  font: 500 0.68rem/1.4 "JetBrains Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.skill-register {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+}
+
+.skill-row {
+  display: grid;
+  grid-template-columns: 3px 1.8rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.75rem 0.9rem 0.75rem 0;
+  border-bottom: 1px solid var(--border-hairline);
+  border-right: 1px solid var(--border-hairline);
+}
+
+.skill-row:hover { background: var(--bg-elevated); }
+
+.row-gutter { align-self: stretch; background: var(--accent-teal); }
+.skill-row[data-state="in_progress"] .row-gutter { background: var(--accent-amber); }
+.skill-row[data-state="gap"] .row-gutter { background: var(--accent-coral); }
+
+.row-index {
+  color: var(--ink-muted);
+  font: 600 0.68rem/1 "JetBrains Mono", ui-monospace, monospace;
+}
+
+.skill-main { display: grid; gap: 0.15rem; min-width: 0; }
+.skill-main h2 { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--ink-primary); overflow-wrap: anywhere; }
+.skill-meta { font: 400 0.7rem/1.3 "JetBrains Mono", ui-monospace, monospace; color: var(--ink-muted); text-transform: capitalize; }
+
+.status-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.18rem 0.42rem;
+  border-radius: 2px;
+  border: 1px solid var(--accent-teal-border);
+  background: var(--accent-teal-dim);
+  color: var(--accent-teal);
+  font: 600 0.62rem/1.2 "JetBrains Mono", ui-monospace, monospace;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.status-dot { width: 0.36rem; height: 0.36rem; border-radius: 50%; background: currentColor; }
+
+.skill-row[data-state="in_progress"] .status-stamp {
+  color: var(--accent-amber);
+  border-color: var(--accent-amber-border);
+  background: var(--accent-amber-dim);
+}
+
+.skill-row[data-state="gap"] .status-stamp {
+  color: var(--accent-coral);
+  border-color: var(--accent-coral-border);
+  background: var(--accent-coral-dim);
+}
+
+.skills-loading { display: grid; gap: 0.75rem; }
+.loading-strip { height: 3.1rem; }
+.loading-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 0.75rem; }
+.loading-card { height: 4.5rem; }
+
+@media (max-width: 850px) {
+  .search-field { width: 100%; }
+  .tally-cell:nth-child(2) { border-right: 0; }
+  .tally-cell:nth-child(-n+2) { border-bottom: 1px solid var(--border-hairline); }
+}
+
+@media (max-width: 560px) {
+  .tally-cell, .tally-cell:nth-child(2) { border-right: 0; border-bottom: 1px solid var(--border-hairline); min-height: 44px; }
+  .tally-cell:last-child { border-bottom: 0; }
+  .category-tab { min-height: 44px; }
+  .result-count { margin-left: 0; }
+  .skill-register { grid-template-columns: minmax(0, 1fr); }
+  .skill-row { border-right: 0; }
+}
+</style>

@@ -4,4 +4,3 @@ description: Evaluates generated rubrics against identified candidate gaps to en
 allowed_tools:
   - update_notes
 delegation_permissions: []
-max_budget: 1.0

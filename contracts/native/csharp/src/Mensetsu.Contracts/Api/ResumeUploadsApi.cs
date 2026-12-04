@@ -134,9 +134,12 @@ namespace Mensetsu.Contracts.Api
         /// 
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IListResumeUploadsApiResponse"/>&gt;</returns>
-        Task<IListResumeUploadsApiResponse> ListResumeUploadsAsync(System.Threading.CancellationToken cancellationToken = default);
+        Task<IListResumeUploadsApiResponse> ListResumeUploadsAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 
@@ -144,9 +147,12 @@ namespace Mensetsu.Contracts.Api
         /// <remarks>
         /// 
         /// </remarks>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IListResumeUploadsApiResponse"/>?&gt;</returns>
-        Task<IListResumeUploadsApiResponse?> ListResumeUploadsOrDefaultAsync(System.Threading.CancellationToken cancellationToken = default);
+        Task<IListResumeUploadsApiResponse?> ListResumeUploadsOrDefaultAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default);
     }
 
     /// <summary>
@@ -278,13 +284,19 @@ namespace Mensetsu.Contracts.Api
     /// <summary>
     /// The <see cref="IListResumeUploadsApiResponse"/>
     /// </summary>
-    public interface IListResumeUploadsApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<List<ResumeUploadItemDto>?>
+    public interface IListResumeUploadsApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<Mensetsu.Contracts.Model.ResumeUploadPageResponseDto?>
     {
         /// <summary>
         /// Returns true if the response is 200 Ok
         /// </summary>
         /// <returns></returns>
         bool IsOk { get; }
+
+        /// <summary>
+        /// Returns true if the response is 400 BadRequest
+        /// </summary>
+        /// <returns></returns>
+        bool IsBadRequest { get; }
 
         /// <summary>
         /// Returns true if the response is 401 Unauthorized
@@ -1475,14 +1487,34 @@ namespace Mensetsu.Contracts.Api
             partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
         }
 
+        partial void FormatListResumeUploads(ref Option<int> limit, ref Option<string> cursor, ref Option<string> q);
+
+        /// <summary>
+        /// Validates the request parameters
+        /// </summary>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        /// <returns></returns>
+        private void ValidateListResumeUploads(Option<string> cursor, Option<string> q)
+        {
+            if (cursor.IsSet && cursor.Value == null)
+                throw new ArgumentNullException(nameof(cursor));
+
+            if (q.IsSet && q.Value == null)
+                throw new ArgumentNullException(nameof(q));
+        }
+
         /// <summary>
         /// Processes the server response
         /// </summary>
         /// <param name="apiResponseLocalVar"></param>
-        private void AfterListResumeUploadsDefaultImplementation(IListResumeUploadsApiResponse apiResponseLocalVar)
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        private void AfterListResumeUploadsDefaultImplementation(IListResumeUploadsApiResponse apiResponseLocalVar, Option<int> limit, Option<string> cursor, Option<string> q)
         {
             bool suppressDefaultLog = false;
-            AfterListResumeUploads(ref suppressDefaultLog, apiResponseLocalVar);
+            AfterListResumeUploads(ref suppressDefaultLog, apiResponseLocalVar, limit, cursor, q);
             if (!suppressDefaultLog)
                 Logger.LogInformation("{0,-9} | {1} | {3}", (apiResponseLocalVar.DownloadedAt - apiResponseLocalVar.RequestedAt).TotalSeconds, apiResponseLocalVar.StatusCode, apiResponseLocalVar.Path);
         }
@@ -1492,7 +1524,10 @@ namespace Mensetsu.Contracts.Api
         /// </summary>
         /// <param name="suppressDefaultLog"></param>
         /// <param name="apiResponseLocalVar"></param>
-        partial void AfterListResumeUploads(ref bool suppressDefaultLog, IListResumeUploadsApiResponse apiResponseLocalVar);
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        partial void AfterListResumeUploads(ref bool suppressDefaultLog, IListResumeUploadsApiResponse apiResponseLocalVar, Option<int> limit, Option<string> cursor, Option<string> q);
 
         /// <summary>
         /// Logs exceptions that occur while retrieving the server response
@@ -1500,10 +1535,13 @@ namespace Mensetsu.Contracts.Api
         /// <param name="exceptionLocalVar"></param>
         /// <param name="pathFormatLocalVar"></param>
         /// <param name="pathLocalVar"></param>
-        private void OnErrorListResumeUploadsDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar)
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        private void OnErrorListResumeUploadsDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, Option<int> limit, Option<string> cursor, Option<string> q)
         {
             bool suppressDefaultLogLocalVar = false;
-            OnErrorListResumeUploads(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar);
+            OnErrorListResumeUploads(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, limit, cursor, q);
             if (!suppressDefaultLogLocalVar)
                 Logger.LogError(exceptionLocalVar, "An error occurred while sending the request to the server.");
         }
@@ -1515,18 +1553,24 @@ namespace Mensetsu.Contracts.Api
         /// <param name="exceptionLocalVar"></param>
         /// <param name="pathFormatLocalVar"></param>
         /// <param name="pathLocalVar"></param>
-        partial void OnErrorListResumeUploads(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar);
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        partial void OnErrorListResumeUploads(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, Option<int> limit, Option<string> cursor, Option<string> q);
 
         /// <summary>
         ///  
         /// </summary>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IListResumeUploadsApiResponse"/>&gt;</returns>
-        public async Task<IListResumeUploadsApiResponse?> ListResumeUploadsOrDefaultAsync(System.Threading.CancellationToken cancellationToken = default)
+        public async Task<IListResumeUploadsApiResponse?> ListResumeUploadsOrDefaultAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default)
         {
             try
             {
-                return await ListResumeUploadsAsync(cancellationToken).ConfigureAwait(false);
+                return await ListResumeUploadsAsync(limit, cursor, q, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception)
             {
@@ -1538,14 +1582,21 @@ namespace Mensetsu.Contracts.Api
         ///  
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IListResumeUploadsApiResponse"/>&gt;</returns>
-        public async Task<IListResumeUploadsApiResponse> ListResumeUploadsAsync(System.Threading.CancellationToken cancellationToken = default)
+        public async Task<IListResumeUploadsApiResponse> ListResumeUploadsAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default)
         {
             UriBuilder uriBuilderLocalVar = new UriBuilder();
 
             try
             {
+                ValidateListResumeUploads(cursor, q);
+
+                FormatListResumeUploads(ref limit, ref cursor, ref q);
+
                 using (HttpRequestMessage httpRequestMessageLocalVar = new HttpRequestMessage())
                 {
                     uriBuilderLocalVar.Host = HttpClient.BaseAddress!.Host;
@@ -1554,6 +1605,19 @@ namespace Mensetsu.Contracts.Api
                     uriBuilderLocalVar.Path = HttpClient.BaseAddress.AbsolutePath == "/"
                         ? "/api/v1/resume-uploads"
                         : string.Concat(HttpClient.BaseAddress.AbsolutePath, "/api/v1/resume-uploads");
+
+                    System.Collections.Specialized.NameValueCollection parseQueryStringLocalVar = System.Web.HttpUtility.ParseQueryString(string.Empty);
+
+                    if (limit.IsSet)
+                        parseQueryStringLocalVar["limit"] = ClientUtils.ParameterToString(limit.Value);
+
+                    if (cursor.IsSet)
+                        parseQueryStringLocalVar["cursor"] = ClientUtils.ParameterToString(cursor.Value);
+
+                    if (q.IsSet)
+                        parseQueryStringLocalVar["q"] = ClientUtils.ParameterToString(q.Value);
+
+                    uriBuilderLocalVar.Query = parseQueryStringLocalVar.ToString();
 
                     List<TokenBase> tokenBaseLocalVars = new List<TokenBase>();
                     httpRequestMessageLocalVar.RequestUri = uriBuilderLocalVar.Uri;
@@ -1591,7 +1655,7 @@ namespace Mensetsu.Contracts.Api
                             }
                         }
 
-                        AfterListResumeUploadsDefaultImplementation(apiResponseLocalVar);
+                        AfterListResumeUploadsDefaultImplementation(apiResponseLocalVar, limit, cursor, q);
 
                         Events.ExecuteOnListResumeUploads(apiResponseLocalVar);
 
@@ -1605,7 +1669,7 @@ namespace Mensetsu.Contracts.Api
             }
             catch(Exception e)
             {
-                OnErrorListResumeUploadsDefaultImplementation(e, "/api/v1/resume-uploads", uriBuilderLocalVar.Path);
+                OnErrorListResumeUploadsDefaultImplementation(e, "/api/v1/resume-uploads", uriBuilderLocalVar.Path, limit, cursor, q);
                 Events.ExecuteOnErrorListResumeUploads(e);
                 throw;
             }
@@ -1665,11 +1729,11 @@ namespace Mensetsu.Contracts.Api
             /// Deserializes the response if the response is 200 Ok
             /// </summary>
             /// <returns></returns>
-            public List<ResumeUploadItemDto>? Ok()
+            public Mensetsu.Contracts.Model.ResumeUploadPageResponseDto? Ok()
             {
                 // This logic may be modified with the AsModel.mustache template
                 return IsOk
-                    ? System.Text.Json.JsonSerializer.Deserialize<List<ResumeUploadItemDto>>(RawContent, _jsonSerializerOptions)
+                    ? System.Text.Json.JsonSerializer.Deserialize<Mensetsu.Contracts.Model.ResumeUploadPageResponseDto>(RawContent, _jsonSerializerOptions)
                     : null;
             }
 
@@ -1678,7 +1742,7 @@ namespace Mensetsu.Contracts.Api
             /// </summary>
             /// <param name="result"></param>
             /// <returns></returns>
-            public bool TryOk([NotNullWhen(true)]out List<ResumeUploadItemDto>? result)
+            public bool TryOk([NotNullWhen(true)]out Mensetsu.Contracts.Model.ResumeUploadPageResponseDto? result)
             {
                 result = null;
 
@@ -1692,6 +1756,12 @@ namespace Mensetsu.Contracts.Api
 
                 return result != null;
             }
+
+            /// <summary>
+            /// Returns true if the response is 400 BadRequest
+            /// </summary>
+            /// <returns></returns>
+            public bool IsBadRequest => 400 == (int)StatusCode;
 
             /// <summary>
             /// Returns true if the response is 401 Unauthorized

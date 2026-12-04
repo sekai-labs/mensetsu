@@ -1,38 +1,79 @@
-import { useApiClient } from '~/services/api.client'
+import { ApiError, useApiClient } from '~/services/api.client'
 import type {
   WorkspaceResponse,
+  WorkspacePageResponse,
+  WorkspaceStatsDto,
+  LearningStatsDto,
+  QuestionStatsDto,
   CreateWorkspaceRequest,
   CreateResumeUploadRequestDto,
   CreateResumeUploadResponseDto,
   CompleteResumeUploadResponseDto,
   ResumeUploadItemDto,
+  ResumeUploadPageResponseDto,
   UserProfileResponseDto,
   CandidateProfileDto,
   UpdateCandidateProfileRequestDto,
   JobApplicationResponseDto,
+  JobApplicationPageResponseDto,
   MatchAnalysisResponse,
-  CompanyResearchResponse,
+  CompanyDossierResponseDto,
+  SourceCitationResponseDto,
+  SourcePageResponseDto,
+  ClaimPageResponseDto,
   LearningUnitResponse,
+  LearningUnitPageResponseDto,
   InterviewQuestionResponse,
+  InterviewQuestionPageResponseDto,
   KnowledgeGraphResponse,
+  KnowledgeGraphPageResponseDto,
   WorkspaceRoleResponse,
   ToggleLessonResponse,
-  SourceCitation,
 } from '../models/interview.model'
 
+/**
+ * Composable exposing workspace/interview backend API calls.
+ *
+ * All ids are normalized (schema prefixes and backticks stripped) before being
+ * URL-encoded. Paged endpoints are exposed either as single pages or as
+ * cursor-draining helpers.
+ *
+ * @returns Service methods for workspaces, resumes, profiles, and applications.
+ */
 export const useInterviewService = () => {
   const { request } = useApiClient()
 
+  /**
+   * Normalizes a workspace id for API paths by removing a leading
+   * `workspace:` prefix and stray backticks.
+   *
+   * @param id Raw workspace identifier.
+   * @returns Clean id (not URL-encoded).
+   */
   const cleanWorkspaceId = (id: string): string => {
     return id.replace(/^workspace:/, '').replace(/`/g, '')
   }
 
+  /**
+   * Creates a new interview workspace.
+   *
+   * @param payload Workspace creation fields (role, company, objective, etc.).
+   * @returns The created workspace.
+   * @throws ApiError when validation or authorization fails.
+   */
   const createWorkspace = async (payload: CreateWorkspaceRequest): Promise<WorkspaceResponse> => {
     return await request<WorkspaceResponse>('/api/v1/workspaces', {
       method: 'POST',
       body: payload,
     })
   }
+  /**
+   * Requests a signed upload target for a resume file.
+   *
+   * @param payload Upload metadata (filename, content type, size).
+   * @returns Upload id plus the signed URL to PUT the file to.
+   * @throws ApiError when the request is rejected.
+   */
   const createResumeUpload = async (
     payload: CreateResumeUploadRequestDto
   ): Promise<CreateResumeUploadResponseDto> => {
@@ -42,6 +83,13 @@ export const useInterviewService = () => {
     })
   }
 
+  /**
+   * Finalizes a resume upload after the file has been stored, triggering parsing.
+   *
+   * @param uploadId Resume upload id (`resume_upload:` prefix tolerated).
+   * @returns Completion result (workspace linkage and processing status).
+   * @throws ApiError when the upload is missing or not yet stored.
+   */
   const completeResumeUpload = async (
     uploadId: string
   ): Promise<CompleteResumeUploadResponseDto> => {
@@ -53,6 +101,16 @@ export const useInterviewService = () => {
       }
     )
   }
+  /**
+   * PUTs the raw file to a pre-signed storage URL.
+   *
+   * Used for direct-to-storage uploads, so it bypasses the API client: sends
+   * `Content-Type: application/pdf`, omits credentials, and refuses redirects.
+   *
+   * @param uploadUrl Pre-signed PUT URL.
+   * @param file PDF file/blob to upload.
+   * @throws Error when storage responds with a non-2xx status.
+   */
   const uploadResumeFileToSignedUrl = async (
     uploadUrl: string,
     file: File | Blob
@@ -70,16 +128,60 @@ export const useInterviewService = () => {
       throw new Error(`Direct storage upload failed with status ${res.status}`)
     }
   }
-
-  const listWorkspaces = async (): Promise<WorkspaceResponse[]> => {
-    return await request<WorkspaceResponse[]>('/api/v1/workspaces')
+  /**
+   * Lists one page of workspaces with optional search and status filters.
+   *
+   * @param query Pagination and filter options; `q` is trimmed, blank values ignored.
+   * @returns A page of workspace summaries plus a next cursor.
+   * @throws ApiError when the request fails.
+   */
+  const listWorkspacesPage = async (
+    query: {
+      limit?: number
+      cursor?: string
+      q?: string
+      status?: WorkspaceResponse['status']
+    } = {}
+  ): Promise<WorkspacePageResponse> => {
+    const params = new URLSearchParams()
+    if (query.limit !== undefined) params.set('limit', String(query.limit))
+    if (query.cursor) params.set('cursor', query.cursor)
+    if (query.q?.trim()) params.set('q', query.q.trim())
+    if (query.status) params.set('status', query.status)
+    const queryString = params.toString()
+    return await request<WorkspacePageResponse>(
+      `/api/v1/workspaces${queryString ? `?${queryString}` : ''}`
+    )
   }
+  /**
+   * Fetches aggregate workspace statistics for the current user.
+   *
+   * @returns Workspace counts/aggregates from `/workspaces/stats`.
+   */
+  const getWorkspaceStats = async (): Promise<WorkspaceStatsDto> =>
+    await request<WorkspaceStatsDto>('/api/v1/workspaces/stats')
 
+
+  /**
+   * Fetches a single workspace by id.
+   *
+   * @param id Workspace id (`workspace:` prefix tolerated).
+   * @returns Workspace detail.
+   * @throws ApiError (404 when missing/not owned).
+   */
   const getWorkspace = async (id: string): Promise<WorkspaceResponse> => {
     const cleanId = cleanWorkspaceId(id)
     return await request<WorkspaceResponse>(`/api/v1/workspaces/${encodeURIComponent(cleanId)}`)
   }
 
+  /**
+   * Replaces a workspace's current objective and re-plans the pipeline.
+   *
+   * @param id Workspace id (`workspace:` prefix tolerated).
+   * @param prompt New objective text.
+   * @returns Updated workspace id, objective, and pipeline status.
+   * @throws ApiError when the workspace cannot be updated.
+   */
   const updateWorkspaceObjective = async (
     id: string,
     prompt: string
@@ -94,31 +196,228 @@ export const useInterviewService = () => {
     )
   }
 
+  /**
+   * Fetches the parsed role definition for a workspace.
+   *
+   * @param id Workspace id (`workspace:` prefix tolerated).
+   * @returns Role requirements/expectations.
+   * @throws ApiError when the role is unavailable.
+   */
   const getWorkspaceRole = async (id: string): Promise<WorkspaceRoleResponse> => {
     const cleanId = cleanWorkspaceId(id)
     return await request<WorkspaceRoleResponse>(`/api/v1/workspaces/${encodeURIComponent(cleanId)}/role`)
   }
 
+  /**
+   * Fetches the candidate-to-role match analysis for a workspace.
+   *
+   * @param id Workspace id (`workspace:` prefix tolerated).
+   * @returns Strengths/gaps match analysis.
+   * @throws ApiError when the analysis is unavailable.
+   */
   const getWorkspaceMatch = async (id: string): Promise<MatchAnalysisResponse> => {
     const cleanId = cleanWorkspaceId(id)
     return await request<MatchAnalysisResponse>(`/api/v1/workspaces/${encodeURIComponent(cleanId)}/match`)
   }
 
-  const getWorkspaceCompany = async (id: string): Promise<CompanyResearchResponse> => {
+  /**
+   * Fetches the company research dossier for a workspace.
+   *
+   * A 404 is treated as "not researched yet" and returns null; other failures
+   * are rethrown unchanged.
+   *
+   * @param id Workspace id (`workspace:` prefix tolerated).
+   * @returns Company dossier, or null when none exists.
+   * @throws ApiError for non-404 failures.
+   */
+  const getWorkspaceCompany = async (id: string): Promise<CompanyDossierResponseDto | null> => {
     const cleanId = cleanWorkspaceId(id)
-    return await request<CompanyResearchResponse>(`/api/v1/workspaces/${encodeURIComponent(cleanId)}/company`)
+    try {
+      return await request<CompanyDossierResponseDto>(
+        `/api/v1/workspaces/${encodeURIComponent(cleanId)}/company`
+      )
+    } catch (error) {
+      if (error instanceof ApiError && error.statusCode === 404) return null
+      throw error
+    }
   }
 
+  /**
+   * Lists one page of research sources for a workspace.
+   *
+   * @param id Workspace id (`workspace:` prefix tolerated).
+   * @param query Pagination and search options passed through as query params.
+   * @returns A page of source citations.
+   * @throws ApiError when the request fails.
+   */
+  const getWorkspaceSources = async (
+    id: string,
+    query: { limit?: number; cursor?: string; q?: string } = {}
+  ): Promise<SourcePageResponseDto> => {
+    const cleanId = cleanWorkspaceId(id)
+    return await request<SourcePageResponseDto>(
+      `/api/v1/workspaces/${encodeURIComponent(cleanId)}/sources`,
+      { query }
+    )
+  }
+
+  /**
+   * Fetches a single source citation within a workspace.
+   *
+   * @param id Workspace id (`workspace:` prefix tolerated).
+   * @param sourceId Source id (`source:` prefix tolerated).
+   * @returns Source citation detail.
+   * @throws ApiError when the source is missing.
+   */
+  const getWorkspaceSource = async (
+    id: string,
+    sourceId: string
+  ): Promise<SourceCitationResponseDto> => {
+    const cleanId = cleanWorkspaceId(id)
+    const cleanSourceId = sourceId.replace(/^source:/, '').replace(/`/g, '')
+    return await request<SourceCitationResponseDto>(
+      `/api/v1/workspaces/${encodeURIComponent(cleanId)}/sources/${encodeURIComponent(cleanSourceId)}`
+    )
+  }
+
+  /**
+   * Lists one page of extracted claims for a workspace.
+   *
+   * @param id Workspace id (`workspace:` prefix tolerated).
+   * @param query Pagination and search options passed through as query params.
+   * @returns A page of claims.
+   * @throws ApiError when the request fails.
+   */
+  const getWorkspaceClaims = async (
+    id: string,
+    query: { limit?: number; cursor?: string; q?: string } = {}
+  ): Promise<ClaimPageResponseDto> => {
+    const cleanId = cleanWorkspaceId(id)
+    return await request<ClaimPageResponseDto>(
+      `/api/v1/workspaces/${encodeURIComponent(cleanId)}/claims`,
+      { query }
+    )
+  }
+
+  /**
+   * Fetches the full knowledge graph for a workspace, draining both cursor
+   * streams.
+   *
+   * Nodes and edges are paged independently (100 per request) via
+   * `nodes_cursor`/`edges_cursor` until both `*_done` flags report completion.
+   *
+   * @param id Workspace id (`workspace:` prefix tolerated).
+   * @returns All graph nodes and edges concatenated.
+   * @throws ApiError when any page fails.
+   */
   const getWorkspaceKnowledge = async (id: string): Promise<KnowledgeGraphResponse> => {
     const cleanId = cleanWorkspaceId(id)
-    return await request<KnowledgeGraphResponse>(`/api/v1/workspaces/${encodeURIComponent(cleanId)}/knowledge`)
+    const path = `/api/v1/workspaces/${encodeURIComponent(cleanId)}/knowledge`
+    const nodes: KnowledgeGraphResponse['nodes'] = []
+    const edges: KnowledgeGraphResponse['edges'] = []
+    let nodesCursor: string | undefined
+    let edgesCursor: string | undefined
+    let nodesDone = false
+    let edgesDone = false
+
+    while (!nodesDone || !edgesDone) {
+      const page: KnowledgeGraphPageResponseDto = await request<KnowledgeGraphPageResponseDto>(path, {
+        query: {
+          limit: 100,
+          nodes_done: nodesDone,
+          edges_done: edgesDone,
+          ...(nodesCursor ? { nodes_cursor: nodesCursor } : {}),
+          ...(edgesCursor ? { edges_cursor: edgesCursor } : {}),
+        },
+      })
+      nodes.push(...page.nodes)
+      edges.push(...page.edges)
+      nodesCursor = page.next_nodes_cursor ?? undefined
+      edgesCursor = page.next_edges_cursor ?? undefined
+      nodesDone = page.nodes_done
+      edgesDone = page.edges_done
+    }
+
+    return { nodes, edges }
   }
 
+  /**
+   * Fetches all learning units for a workspace, draining the cursor.
+   *
+   * Each chapter's optional fields are normalized from `null` to `undefined`
+   * so consumers can distinguish absence from an explicit null.
+   *
+   * @param id Workspace id (`workspace:` prefix tolerated).
+   * @returns All learning units in server order.
+   * @throws ApiError when any page fails.
+   */
   const getWorkspaceLearning = async (id: string): Promise<LearningUnitResponse[]> => {
     const cleanId = cleanWorkspaceId(id)
-    return await request<LearningUnitResponse[]>(`/api/v1/workspaces/${encodeURIComponent(cleanId)}/learning`)
+    const path = `/api/v1/workspaces/${encodeURIComponent(cleanId)}/learning`
+    const items: LearningUnitResponse[] = []
+    let cursor: string | undefined
+    do {
+      const page = await request<LearningUnitPageResponseDto>(path, {
+        query: { limit: 100, ...(cursor ? { cursor } : {}) },
+      })
+      items.push(
+        ...page.items.map((item) => ({
+          ...item,
+          chapters: item.chapters?.map((chapter) => ({
+            ...chapter,
+            id: chapter.id ?? undefined,
+            focus_area: chapter.focus_area ?? undefined,
+            summary: chapter.summary ?? undefined,
+            content: chapter.content ?? undefined,
+          })),
+        }))
+      )
+      cursor = page.next_cursor ?? undefined
+    } while (cursor)
+    return items
+  }
+  /**
+   * Fetches aggregate learning statistics for a workspace.
+   *
+   * @param id Workspace id (`workspace:` prefix tolerated).
+   * @returns Learning counts/progress summary.
+   * @throws ApiError when the request fails.
+   */
+  const getWorkspaceLearningStats = async (id: string): Promise<LearningStatsDto> => {
+    const cleanId = cleanWorkspaceId(id)
+    return await request<LearningStatsDto>(
+      `/api/v1/workspaces/${encodeURIComponent(cleanId)}/learning/stats`
+    )
   }
 
+
+  /**
+   * Fetches one learning unit/lesson within a workspace.
+   *
+   * @param workspaceId Workspace id (`workspace:` prefix tolerated).
+   * @param lessonId Learning-unit id (`learning_unit:` prefix tolerated).
+   * @returns Full lesson content.
+   * @throws ApiError when the lesson is missing.
+   */
+  const getWorkspaceLearningUnit = async (
+    workspaceId: string,
+    lessonId: string
+  ): Promise<LearningUnitResponse> => {
+    const cleanWsId = cleanWorkspaceId(workspaceId)
+    const cleanLessonId = lessonId.replace(/^learning_unit:/, '').replace(/`/g, '')
+    return await request<LearningUnitResponse>(
+      `/api/v1/workspaces/${encodeURIComponent(cleanWsId)}/learning/${encodeURIComponent(cleanLessonId)}`
+    )
+  }
+
+  /**
+   * Toggles the completed flag of a learning unit.
+   *
+   * @param workspaceId Workspace id (`workspace:` prefix tolerated).
+   * @param lessonId Learning-unit id (`learning_unit:` prefix tolerated).
+   * @returns Updated toggle state.
+   * @throws ApiError when the lesson is missing or not togglable.
+   */
   const toggleLearningUnitCompleted = async (
     workspaceId: string,
     lessonId: string
@@ -133,18 +432,76 @@ export const useInterviewService = () => {
     )
   }
 
+  /**
+   * Fetches all interview questions for a workspace, draining the cursor.
+   *
+   * @param id Workspace id (`workspace:` prefix tolerated).
+   * @returns All questions in server order.
+   * @throws ApiError when any page fails.
+   */
   const getWorkspaceQuestions = async (id: string): Promise<InterviewQuestionResponse[]> => {
     const cleanId = cleanWorkspaceId(id)
-    return await request<InterviewQuestionResponse[]>(`/api/v1/workspaces/${encodeURIComponent(cleanId)}/questions`)
+    const path = `/api/v1/workspaces/${encodeURIComponent(cleanId)}/questions`
+    const items: InterviewQuestionResponse[] = []
+    let cursor: string | undefined
+    do {
+      const page = await request<InterviewQuestionPageResponseDto>(path, {
+        query: { limit: 100, ...(cursor ? { cursor } : {}) },
+      })
+      items.push(...page.items)
+      cursor = page.next_cursor ?? undefined
+    } while (cursor)
+    return items
+  }
+  /**
+   * Fetches aggregate question statistics for a workspace.
+   *
+   * @param id Workspace id (`workspace:` prefix tolerated).
+   * @returns Question counts/summary.
+   * @throws ApiError when the request fails.
+   */
+  const getWorkspaceQuestionStats = async (id: string): Promise<QuestionStatsDto> => {
+    const cleanId = cleanWorkspaceId(id)
+    return await request<QuestionStatsDto>(
+      `/api/v1/workspaces/${encodeURIComponent(cleanId)}/questions/stats`
+    )
   }
 
+
+  /**
+   * Fetches a single interview question within a workspace.
+   *
+   * @param workspaceId Workspace id (`workspace:` prefix tolerated).
+   * @param questionId Question id (`interview_question:` prefix tolerated).
+   * @returns Question detail.
+   * @throws ApiError when the question is missing.
+   */
+  const getWorkspaceQuestion = async (
+    workspaceId: string,
+    questionId: string
+  ): Promise<InterviewQuestionResponse> => {
+    const cleanWsId = cleanWorkspaceId(workspaceId)
+    const cleanQuestionId = questionId.replace(/^interview_question:/, '').replace(/`/g, '')
+    return await request<InterviewQuestionResponse>(
+      `/api/v1/workspaces/${encodeURIComponent(cleanWsId)}/questions/${encodeURIComponent(cleanQuestionId)}`
+    )
+  }
+
+  /**
+   * Asks a knowledge-base question scoped to a workspace.
+   *
+   * @param id Workspace id (`workspace:` prefix tolerated).
+   * @param query Natural-language question.
+   * @returns Answer plus cited sources/claims and an evidence-sufficiency flag.
+   * @throws ApiError when the request fails.
+   */
   const askWorkspaceKnowledgeQa = async (
     id: string,
     query: string
   ): Promise<{
     query: string
     answer: string
-    cited_sources: SourceCitation[]
+    cited_sources: SourceCitationResponseDto[]
     cited_claims: Record<string, unknown>[]
     has_sufficient_evidence: boolean
   }> => {
@@ -155,6 +512,15 @@ export const useInterviewService = () => {
     })
   }
 
+  /**
+   * Imports a job description from a URL into a workspace.
+   *
+   * @param id Workspace id (`workspace:` prefix tolerated).
+   * @param url Public JD URL to scrape.
+   * @param customTitle Optional override for the derived title.
+   * @returns Workspace id, ingest status, and the source URL.
+   * @throws ApiError when the URL cannot be fetched/imported.
+   */
   const importJobDescriptionUrl = async (
     id: string,
     url: string,
@@ -167,24 +533,34 @@ export const useInterviewService = () => {
     })
   }
 
-  const getWorkspaceSources = async (
-    id: string
-  ): Promise<{ workspace_id: string; sources: SourceCitation[] }> => {
-    const cleanId = cleanWorkspaceId(id)
-    return await request(`/api/v1/workspaces/${encodeURIComponent(cleanId)}/sources`)
-  }
 
-  const getWorkspaceClaims = async (
-    id: string
-  ): Promise<{ workspace_id: string; claims: Record<string, unknown>[] }> => {
-    const cleanId = cleanWorkspaceId(id)
-    return await request(`/api/v1/workspaces/${encodeURIComponent(cleanId)}/claims`)
-  }
-
+  /**
+   * Fetches all resume uploads for the current user, draining the cursor.
+   *
+   * @returns All upload records in server order.
+   * @throws ApiError when any page fails.
+   */
   const listResumeUploads = async (): Promise<ResumeUploadItemDto[]> => {
-    return await request<ResumeUploadItemDto[]>('/api/v1/resume-uploads')
+    const items: ResumeUploadItemDto[] = []
+    let cursor: string | null = null
+    do {
+      const params = new URLSearchParams({ limit: '100' })
+      if (cursor) params.set('cursor', cursor)
+      const page = await request<ResumeUploadPageResponseDto>(
+        `/api/v1/resume-uploads?${params.toString()}`
+      )
+      items.push(...page.items)
+      cursor = page.next_cursor ?? null
+    } while (cursor)
+    return items
   }
 
+  /**
+   * Deletes a resume upload.
+   *
+   * @param uploadId Resume upload id (`resume_upload:` prefix tolerated).
+   * @throws ApiError when deletion fails.
+   */
   const deleteResumeUpload = async (uploadId: string): Promise<void> => {
     const cleanUploadId = uploadId.replace(/^resume_upload:/, '').replace(/`/g, '')
     await request<void>(`/api/v1/resume-uploads/${encodeURIComponent(cleanUploadId)}`, {
@@ -192,19 +568,44 @@ export const useInterviewService = () => {
     })
   }
 
+  /**
+   * Builds the backend download URL for a resume upload.
+   *
+   * @param uploadId Resume upload id (`resume_upload:` prefix tolerated).
+   * @returns Relative URL suitable for browser navigation/download.
+   */
   const getResumeDownloadUrl = (uploadId: string): string => {
     const cleanUploadId = uploadId.replace(/^resume_upload:/, '').replace(/`/g, '')
     return `/api/backend/resume-uploads/${encodeURIComponent(cleanUploadId)}/download`
   }
 
+  /**
+   * Fetches the current user's account profile.
+   *
+   * @returns User profile settings.
+   * @throws ApiError when unauthorized.
+   */
   const getUserProfile = async (): Promise<UserProfileResponseDto> => {
     return await request<UserProfileResponseDto>('/api/v1/settings/profile')
   }
 
+  /**
+   * Fetches the reusable candidate profile (resume-derived facts).
+   *
+   * @returns Candidate profile.
+   * @throws ApiError when unavailable.
+   */
   const getCandidateProfile = async (): Promise<CandidateProfileDto> => {
     return await request<CandidateProfileDto>('/api/v1/candidate-profile')
   }
 
+  /**
+   * Updates the reusable candidate profile.
+   *
+   * @param payload Fields to replace.
+   * @returns The updated candidate profile.
+   * @throws ApiError when validation fails.
+   */
   const updateCandidateProfile = async (
     payload: UpdateCandidateProfileRequestDto
   ): Promise<CandidateProfileDto> => {
@@ -214,15 +615,47 @@ export const useInterviewService = () => {
     })
   }
 
+  /**
+   * Fetches all job applications for the current user, draining the cursor.
+   *
+   * @returns All applications in server order.
+   * @throws ApiError when any page fails.
+   */
   const listApplications = async (): Promise<JobApplicationResponseDto[]> => {
-    return await request<JobApplicationResponseDto[]>('/api/v1/applications')
+    const items: JobApplicationResponseDto[] = []
+    let cursor: string | null = null
+    do {
+      const params = new URLSearchParams({ limit: '100' })
+      if (cursor) params.set('cursor', cursor)
+      const page = await request<JobApplicationPageResponseDto>(
+        `/api/v1/applications?${params.toString()}`
+      )
+      items.push(...page.items)
+      cursor = page.next_cursor ?? null
+    } while (cursor)
+    return items
   }
 
+  /**
+   * Fetches a single job application, tolerating decorated ids.
+   *
+   * @param id Application id; a `job_application:` prefix and stray backticks
+   * are stripped before URL-encoding.
+   * @returns The application record.
+   */
   const getApplication = async (id: string): Promise<JobApplicationResponseDto> => {
     const cleanAppId = id.replace(/^job_application:/, '').replace(/`/g, '')
     return await request<JobApplicationResponseDto>(`/api/v1/applications/${encodeURIComponent(cleanAppId)}`)
   }
 
+  /**
+   * Reconciles a job application's submitted state with the backend.
+   *
+   * @param id Application id; a `job_application:` prefix and stray backticks
+   * are stripped before URL-encoding.
+   * @param submitted Whether the user reports having submitted the application.
+   * @returns The reconciled application record.
+   */
   const reconcileApplication = async (
     id: string,
     submitted: boolean
@@ -237,20 +670,26 @@ export const useInterviewService = () => {
   return {
     cleanWorkspaceId,
     createWorkspace,
-    listWorkspaces,
+    listWorkspacesPage,
     getWorkspace,
     getWorkspaceRole,
     updateWorkspaceObjective,
     getWorkspaceMatch,
     getWorkspaceCompany,
+    getWorkspaceSources,
+    getWorkspaceSource,
+    getWorkspaceClaims,
+    getWorkspaceStats,
+    getWorkspaceLearningStats,
+    getWorkspaceQuestionStats,
     getWorkspaceKnowledge,
     getWorkspaceLearning,
+    getWorkspaceLearningUnit,
     toggleLearningUnitCompleted,
     getWorkspaceQuestions,
+    getWorkspaceQuestion,
     askWorkspaceKnowledgeQa,
     importJobDescriptionUrl,
-    getWorkspaceSources,
-    getWorkspaceClaims,
     createResumeUpload,
     completeResumeUpload,
     uploadResumeFileToSignedUrl,

@@ -22,6 +22,13 @@ pub struct SurrealUserRepository {
 }
 
 impl SurrealUserRepository {
+    /// Wraps a shared SurrealDB client for user persistence.
+    ///
+    /// # Arguments
+    /// * `client` - Cloneable database handle.
+    ///
+    /// # Returns
+    /// A repository sharing the supplied client.
     pub fn new(client: Arc<Db>) -> Self {
         Self { client }
     }
@@ -42,6 +49,12 @@ struct UserDbRecord {
 }
 
 impl UserDbRecord {
+    /// Converts a stored row into the domain [`User`], normalizing the record
+    /// id (stripping the table prefix) and mapping optional status/role tokens
+    /// to their enum variants with defaults.
+    ///
+    /// # Returns
+    /// The domain user aggregate.
     fn into_domain(self) -> User {
         let raw_id = match &self.id {
             serde_json::Value::String(s) => s.replace("user:", "").replace('`', ""),
@@ -82,6 +95,16 @@ impl UserDbRecord {
 
 #[async_trait]
 impl UserRepository for SurrealUserRepository {
+    /// Fetches a user record by id, tolerating Surreal record-id wrappers.
+    ///
+    /// # Arguments
+    /// * `id` - User identifier (may include the `user:` prefix).
+    ///
+    /// # Returns
+    /// The domain user when the record exists and parses.
+    ///
+    /// # Errors
+    /// Returns a database error if the query or decode fails.
     async fn find_by_id(&self, id: &UserId) -> Result<Option<User>> {
         let clean_id = id.0.replace("user:", "").replace('`', "");
         let mut res = self
@@ -99,6 +122,16 @@ impl UserRepository for SurrealUserRepository {
         Ok(parsed.map(UserDbRecord::into_domain))
     }
 
+    /// Finds at most one user by email address.
+    ///
+    /// # Arguments
+    /// * `email` - Normalized email to match.
+    ///
+    /// # Returns
+    /// The matching domain user, if any.
+    ///
+    /// # Errors
+    /// Returns a database error if the query or decode fails.
     async fn find_by_email(&self, email: &Email) -> Result<Option<User>> {
         let mut res = self
             .client
@@ -119,6 +152,17 @@ impl UserRepository for SurrealUserRepository {
         Ok(user)
     }
 
+    /// Upserts the full user record, including status, role, 2FA state, and
+    /// timestamps.
+    ///
+    /// # Arguments
+    /// * `user` - User aggregate to persist.
+    ///
+    /// # Returns
+    /// Nothing on success.
+    ///
+    /// # Errors
+    /// Returns a database error when the query fails.
     async fn save(&self, user: &User) -> Result<()> {
         let user_id = user.id.0.as_str();
         let query = "
@@ -159,6 +203,13 @@ pub struct SurrealAuthSessionRepository {
 }
 
 impl SurrealAuthSessionRepository {
+    /// Wraps a shared SurrealDB client for session persistence.
+    ///
+    /// # Arguments
+    /// * `client` - Cloneable database handle.
+    ///
+    /// # Returns
+    /// A repository sharing the supplied client.
     pub fn new(client: Arc<Db>) -> Self {
         Self { client }
     }
@@ -178,6 +229,11 @@ struct AuthSessionDbRecord {
 }
 
 impl AuthSessionDbRecord {
+    /// Converts a stored session row into the domain [`AuthSession`], stripping
+    /// table prefixes from the session and user ids.
+    ///
+    /// # Returns
+    /// The domain session aggregate.
     fn into_domain(self) -> AuthSession {
         let raw_id = match &self.id {
             serde_json::Value::String(s) => s.replace("auth_session:", "").replace('`', ""),
@@ -212,6 +268,16 @@ impl AuthSessionDbRecord {
 
 #[async_trait]
 impl AuthSessionRepository for SurrealAuthSessionRepository {
+    /// Fetches a session record by id.
+    ///
+    /// # Arguments
+    /// * `id` - Session identifier.
+    ///
+    /// # Returns
+    /// The domain session when the record exists and parses.
+    ///
+    /// # Errors
+    /// Returns a database error if the query or decode fails.
     async fn find_by_id(&self, id: &SessionId) -> Result<Option<AuthSession>> {
         let mut res = self
             .client
@@ -229,6 +295,16 @@ impl AuthSessionRepository for SurrealAuthSessionRepository {
         Ok(parsed.map(AuthSessionDbRecord::into_domain))
     }
 
+    /// Looks up a non-revoked session by refresh-token hash.
+    ///
+    /// # Arguments
+    /// * `token_hash` - SHA-256 hash of the refresh token.
+    ///
+    /// # Returns
+    /// The matching session, if any.
+    ///
+    /// # Errors
+    /// Returns a database error if the query or decode fails.
     async fn find_by_token_hash(&self, token_hash: &str) -> Result<Option<AuthSession>> {
         let mut res = self
             .client
@@ -249,6 +325,16 @@ impl AuthSessionRepository for SurrealAuthSessionRepository {
         Ok(session)
     }
 
+    /// Upserts the session record, linking it to its user by record id.
+    ///
+    /// # Arguments
+    /// * `session` - Session aggregate to persist.
+    ///
+    /// # Returns
+    /// Nothing on success.
+    ///
+    /// # Errors
+    /// Returns a database error when the query fails.
     async fn save(&self, session: &AuthSession) -> Result<()> {
         let sid = session.id.0.as_str();
         let query = "
@@ -280,6 +366,16 @@ impl AuthSessionRepository for SurrealAuthSessionRepository {
         Ok(())
     }
 
+    /// Marks one session revoked and refreshes its update time.
+    ///
+    /// # Arguments
+    /// * `id` - Session identifier.
+    ///
+    /// # Returns
+    /// Nothing on success.
+    ///
+    /// # Errors
+    /// Returns a database error when the update query fails.
     async fn revoke(&self, id: &SessionId) -> Result<()> {
         let mut res = self
             .client
@@ -292,6 +388,16 @@ impl AuthSessionRepository for SurrealAuthSessionRepository {
         Ok(())
     }
 
+    /// Marks all sessions belonging to a user revoked.
+    ///
+    /// # Arguments
+    /// * `user_id` - Owner whose sessions are revoked.
+    ///
+    /// # Returns
+    /// Nothing on success.
+    ///
+    /// # Errors
+    /// Returns a database error when the update query fails.
     async fn revoke_all_for_user(&self, user_id: &UserId) -> Result<()> {
         let mut res = self
             .client
@@ -304,6 +410,18 @@ impl AuthSessionRepository for SurrealAuthSessionRepository {
         Ok(())
     }
 
+    /// Rotates a session's refresh-token hash and expiry in a single update.
+    ///
+    /// # Arguments
+    /// * `id` - Session identifier.
+    /// * `new_token_hash` - Hash of the replacement refresh token.
+    /// * `new_expires_at` - New expiry instant.
+    ///
+    /// # Returns
+    /// Nothing on success.
+    ///
+    /// # Errors
+    /// Returns a database error when the update query fails.
     async fn update_token_hash(
         &self,
         id: &SessionId,
