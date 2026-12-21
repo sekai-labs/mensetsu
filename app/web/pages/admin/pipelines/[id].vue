@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { AdminPipelineLogsResponse } from '~/features/admin/models/admin.model'
 import { useRoute } from 'vue-router'
+import AppSearchInput from '~/components/ui/AppSearchInput.vue'
 import { useAdminService } from '~/features/admin/services/admin.service'
 import {
   DEFAULT_PIPELINE_STEPS,
@@ -12,7 +13,7 @@ import {
 } from '~/features/admin/utils/admin.util'
 
 definePageMeta({
-  layout: 'default',
+  layout: 'admin',
 })
 
 const route = useRoute()
@@ -136,16 +137,14 @@ const copyLogs = async () => {
         </div>
 
         <div class="log-controls">
-          <label class="log-search">
-            <span class="sr-only">Filter logs by message or step</span>
-            <input
+          <div class="log-search">
+            <AppSearchInput
               v-model="logFilterQuery"
-              type="search"
+              size="sm"
               placeholder="Filter message or step…"
-              class="log-input"
-              autocomplete="off"
-            >
-          </label>
+              aria-label="Filter logs by message or step"
+            />
+          </div>
           <div class="level-filter" role="group" aria-label="Filter logs by level">
             <button
               v-for="lvl in ['all', 'info', 'warn', 'error']"

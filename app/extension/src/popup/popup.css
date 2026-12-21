@@ -1,26 +1,25 @@
-/* Engineering Field Notebook — compact extension popup.
-   Warm indexed paper, dark ink, ruled registers, teal for supported actions,
-   rust for gaps and errors, amber for caution and in-progress states. */
+
 
 :root {
   color-scheme: light;
-  --paper: #f4f0e5;
-  --paper-light: #fbf8f0;
-  --ink: #202d2c;
-  --ink-soft: #33413d;
-  --muted: #52615c;
-  --rule: #c9c5b8;
-  --rule-strong: #a8a395;
-  --teal: #176c62;
-  --teal-dark: #0f564d;
-  --teal-wash: #e7efeb;
-  --rust: #a6402c;
-  --rust-wash: #f8e9e3;
-  --amber: #8a6100;
-  --amber-wash: #f7efd8;
-  --success-border: #7a9c8e;
-  --danger-border: #c77966;
-  --font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --paper: #f6f8fb;
+  --paper-light: #ffffff;
+  --ink: #0f172a;
+  --ink-soft: #334155;
+  --muted: #64748b;
+  --rule: #e2e8f0;
+  --rule-strong: #cbd5e1;
+  --teal: #2563eb;
+  --teal-dark: #1d4ed8;
+  --teal-wash: #eff6ff;
+  --rust: #dc2626;
+  --rust-wash: #fef2f2;
+  --amber: #b45309;
+  --amber-wash: #fffbeb;
+  --amber-border: #fde68a;
+  --success-border: #bfdbfe;
+  --danger-border: #fecaca;
+  --font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -209,7 +208,7 @@ a {
 
 .card-success {
   border-left-color: var(--teal);
-  background: #edf4ee;
+  background: var(--teal-wash);
 }
 
 .card-header {
@@ -275,19 +274,19 @@ a {
 }
 
 .badge-info {
-  border-color: #8fb3aa;
+  border-color: var(--teal-wash);
   background: var(--teal-wash);
   color: var(--teal);
 }
 
 .badge-success {
   border-color: var(--success-border);
-  background: #edf4ee;
-  color: #285b49;
+  background: var(--teal-wash);
+  color: var(--teal-dark);
 }
 
 .badge-warning {
-  border-color: #c9a75a;
+  border-color: var(--amber-border);
   background: var(--amber-wash);
   color: var(--amber);
 }
@@ -295,7 +294,7 @@ a {
 .badge-error {
   border-color: var(--danger-border);
   background: var(--rust-wash);
-  color: #8c3025;
+  color: var(--rust);
 }
 
 .form-group {
@@ -383,7 +382,7 @@ input[readonly] {
 }
 
 .hint-error {
-  color: #8c3025;
+  color: var(--rust);
   font-size: 10.5px;
   line-height: 1.45;
 }
@@ -407,7 +406,7 @@ input[readonly] {
 }
 
 .permission-state.is-missing {
-  color: #8c3025;
+  color: var(--rust);
 }
 
 .permission-state:empty {
@@ -464,8 +463,8 @@ input[readonly] {
 }
 
 .btn-danger:hover:not(:disabled) {
-  background: #8c3025;
-  border-color: #8c3025;
+  background: #b91c1c;
+  border-color: #b91c1c;
 }
 
 .btn-success {
@@ -475,7 +474,7 @@ input[readonly] {
 }
 
 .btn-success:hover:not(:disabled) {
-  background: #dce9e4;
+  background: #dbeafe;
 }
 
 .btn-text {
@@ -641,21 +640,21 @@ a.mono-text {
   border-color: var(--danger-border);
   border-left-color: var(--rust);
   background: var(--rust-wash);
-  color: #712b20;
+  color: var(--rust);
 }
 
 .alert-warning {
-  border-color: #c9a75a;
+  border-color: var(--amber-border);
   border-left-color: var(--amber);
   background: var(--amber-wash);
-  color: #5e4300;
+  color: var(--amber);
 }
 
 .alert-success {
   border-color: var(--success-border);
   border-left-color: var(--teal);
-  background: #edf4ee;
-  color: #285b49;
+  background: var(--teal-wash);
+  color: var(--teal-dark);
 }
 
 .alert-info {

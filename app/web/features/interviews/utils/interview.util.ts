@@ -29,7 +29,6 @@ export const getSkillNodeStatusCategory = (node: KnowledgeSkillNode): 'matched' 
   return 'gap'
 }
 
-
 /**
  * Groups interview questions by their category.
  *

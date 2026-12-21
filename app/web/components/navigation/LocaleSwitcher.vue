@@ -4,6 +4,14 @@ import { useI18n } from 'vue-i18n'
 import { onClickOutside, useEventListener } from '@vueuse/core'
 import { Languages, ChevronDown } from 'lucide-vue-next'
 
+interface Props {
+  placement?: 'top' | 'bottom'
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  placement: 'bottom',
+})
+
 const { locale, setLocale } = useI18n()
 const isOpen = ref(false)
 const containerRef = ref<HTMLElement | null>(null)
@@ -61,7 +69,7 @@ useEventListener('keydown', (e: KeyboardEvent) => {
       <ChevronDown class="locale-caret" aria-hidden="true" />
     </button>
 
-    <div v-if="isOpen" class="locale-menu" role="menu">
+    <div v-if="isOpen" class="locale-menu" :class="{ 'is-top': placement === 'top' }" role="menu">
       <button
         v-for="l in availableLocales"
         :key="l.code"
@@ -88,42 +96,50 @@ useEventListener('keydown', (e: KeyboardEvent) => {
 .locale-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  min-height: 2rem;
-  padding: 0.25rem 0.5rem;
-  border-radius: 3px;
-  border: 1px solid var(--border-hairline, #252a34);
-  background: transparent;
-  color: var(--ink-muted, #8b949e);
-  font: 600 0.68rem/1 "JetBrains Mono", ui-monospace, monospace;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  gap: 0.4rem;
+  min-height: 2.4rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-panel);
+  color: var(--ink-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
   cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .locale-trigger:hover {
-  background: var(--bg-elevated, #1b1f26);
-  color: var(--ink-primary, #e6edf3);
+  background: var(--bg-elevated);
+  border-color: var(--border-strong);
+  color: var(--ink-primary);
 }
 
 .locale-icon,
 .locale-caret {
-  width: 0.85rem;
-  height: 0.85rem;
+  width: 0.9rem;
+  height: 0.9rem;
 }
 
 .locale-menu {
   position: absolute;
   right: 0;
-  top: calc(100% + 0.35rem);
+  top: calc(100% + 0.45rem);
   z-index: 60;
-  width: 10rem;
-  padding: 0.25rem 0;
-  border-radius: 3px;
-  border: 1px solid var(--border-strong, #363e4d);
-  background: var(--bg-panel, #14171c);
-  box-shadow: 0 12px 28px rgb(15 23 42 / 0.14);
+  width: 10.5rem;
+  padding: 0.3rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-float);
   text-align: left;
+  display: grid;
+  gap: 0.1rem;
+}
+
+.locale-menu.is-top {
+  top: auto;
+  bottom: calc(100% + 0.45rem);
 }
 
 .locale-option {
@@ -131,30 +147,32 @@ useEventListener('keydown', (e: KeyboardEvent) => {
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  padding: 0.45rem 0.7rem;
+  min-height: 2.25rem;
+  padding: 0.4rem 0.7rem;
   border: 0;
-  border-left: 2px solid transparent;
+  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--ink-secondary, #b1bac4);
-  font-size: 0.76rem;
+  color: var(--ink-secondary);
+  font-size: 0.84rem;
+  font-weight: 500;
   text-align: left;
   cursor: pointer;
 }
 
 .locale-option:hover {
-  background: var(--bg-elevated, #1b1f26);
-  color: var(--ink-primary, #e6edf3);
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
 }
 
 .locale-option.is-active {
-  border-left-color: var(--accent-teal, #2dd4bf);
-  background: var(--bg-active, #202731);
-  color: var(--accent-teal, #2dd4bf);
-  font-weight: 600;
+  background: var(--bg-active);
+  color: var(--brand-secondary-ink);
+  font-weight: 650;
 }
 
 .locale-check {
-  font-size: 0.68rem;
+  font-size: 0.78rem;
+  color: var(--brand-blue);
 }
 
 @media (max-width: 560px) {

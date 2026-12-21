@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
+import AppSearchInput from '~/components/ui/AppSearchInput.vue'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
 import { getSkillNodeLabel, getSkillNodeStatusCategory } from '~/features/interviews/utils/interview.util'
 
@@ -80,14 +81,11 @@ const filteredNodes = computed(() => {
 
       <div class="search-field">
         <label class="sr-only" for="skill-search">{{ $t('skills.searchPlaceholder') }}</label>
-        <input
+        <AppSearchInput
           id="skill-search"
           v-model="searchQuery"
-          type="search"
-          class="wb-input"
           :placeholder="$t('skills.searchPlaceholder')"
-          autocomplete="off"
-        >
+        />
       </div>
     </header>
 

@@ -1,0 +1,78 @@
+---
+title: System architecture
+description: Service topology, network boundaries, ports, and data ownership across Mensetsu.
+---
+
+Mensetsu runs as ten Docker Compose services: an edge proxy (Caddy), two frontends (Astro and Nuxt 3), a Rust API server, two Python services (gRPC control server and Redis stream worker), and four backing stores (SurrealDB, Redis Stack, MinIO, SearXNG).
+
+```mermaid
+flowchart LR
+  Browser["Browser"] -->|"localhost:9090"| Caddy["caddy\n(rate limit)"]
+  Browser -->|"app.localhost:9090"| Caddy
+
+  Caddy --> Landing["landing:80\n(Astro + Starlight)"]
+  Caddy --> Web["web:3000\n(Nuxt 3 / Nitro)"]
+
+  Web -->|"HTTP (server routes)"| Api["api:3000\n(Rust / Axum)"]
+  Api --> Surreal["surrealdb:8000\n(SurrealDB v3)"]
+  Api --> Minio["minio:9000\n(S3 storage)"]
+  Api <-->|"gRPC :50051 / :50052"| Intel["intelligence:50051\n(Python gRPC)"]
+  Intel -->|"Redis Streams"| Redis["redis:6379\n(Redis Stack)"]
+  Redis --> Worker["worker\n(Python / LangGraph)"]
+  Worker --> Surreal
+  Worker --> Searx["searxng:8080"]
+  Worker --> Minio
+```
+
+## Service inventory
+
+| Container | Exposed to host | Internal port | Code / image | Role |
+| --- | --- | --- | --- | --- |
+| `mensetsu-caddy` | `9090:9090`, `443:443` | `9090`, `443` | `infra/caddy/` (`xcaddy` + `caddy-ratelimit`) | TLS, subdomain routing, compression, per-IP rate limits |
+| `mensetsu-landing` | No | `80` | `app/landing/` (Astro 7, nginx) | Static landing page and documentation |
+| `mensetsu-web` | No | `3000` | `app/web/` (Nuxt 3, Nitro) | Candidate/admin UI and server-side session proxy |
+| `mensetsu-api` | No | `3000`, `50052` | `server/api/` (Rust, Axum, Tokio) | Auth, RBAC, workspaces, billing/usage queries, OpenAPI 3.1, internal gRPC |
+| `mensetsu-intelligence` | No | `50051` | `server/intelligence/` (`target: intelligence`) | gRPC control plane, run submission, SSE event streaming |
+| `mensetsu-worker` | No | none | `server/intelligence/` (`target: worker`) | Background consumer for Redis Streams running LangGraph pipelines |
+| `mensetsu-surrealdb` | `8000:8000` | `8000` | `surrealdb/surrealdb:v3.2.4` | Users, sessions, workspaces, runs, tasks, artifacts, events, migrations |
+| `mensetsu-redis` | `6379:6379` | `6379` | `redis/redis-stack-server:7.4.0-v8` | Nuxt server sessions, job queue streams, LangGraph checkpoints |
+| `mensetsu-minio` | `127.0.0.1:9000`, `127.0.0.1:9001` | `9000`, `9001` | `bitnamilegacy/minio` | Private S3-compatible bucket (`mensetsu-resumes`) for uploaded PDFs |
+| `mensetsu-searxng` | No | `8080` | `searxng/searxng` | Self-hosted search backend used by research agents |
+
+## Request paths
+
+### Browser to API
+
+Browser JavaScript never calls `server/api` directly and never reads JWTs.
+
+1. A request hits `http://app.localhost:9090`.
+2. Caddy enforces the route's per-IP rate limit and forwards to `web:3000`.
+3. Nuxt Nitro handles `/api/auth/*` and `/api/backend/*`:
+   - Reads the `HttpOnly` session cookie (`mensetsu_session_id`).
+   - Looks up the access and refresh tokens in Redis.
+   - Calls `http://api:3000` with `Authorization: Bearer <access_token>`.
+   - On `401`, refreshes the token once via `/api/v1/auth/refresh`, updates Redis, and retries the upstream call.
+4. For server-sent events (`/api/backend/*`), Caddy sets `flush_interval -1` so chunks reach the browser without buffering.
+
+### Run execution (Rust API to Python worker)
+
+1. `api` validates ownership and calls `intelligence:50051` over gRPC with `INTERNAL_SERVICE_TOKEN`.
+2. `intelligence` creates the run record in SurrealDB and pushes a job entry onto a Redis Stream.
+3. `worker` claims the job via consumer group, renews a Redis lease heartbeat while executing, and writes task states, tool invocations, artifacts, and sequence-numbered events to SurrealDB.
+4. When a worker needs a user's PDF resume, it calls `api:50052` (internal gRPC) to request a scoped presigned download URL for MinIO.
+
+## Data ownership
+
+| Store | Owns | Must not own |
+| --- | --- | --- |
+| **SurrealDB** | Authoritative relational/document records (`user`, `workspace`, `resume_upload`, `workflow_run`, `workflow_task`, `artifact`, `execution_event`, `schema_migration`) | Raw PDF binaries |
+| **MinIO** | Private PDF resume objects (`mensetsu-resumes`) | Publicly readable files |
+| **Redis** | Ephemeral Nuxt sessions, job stream queues, worker leases, LangGraph checkpoints (`CHECKPOINT_TTL_MINUTES=180`) | Permanent user or run history |
+| **Rust API (`api`)** | Identity, RBAC, password hashing (Argon2), encryption of stored provider/OAuth secrets, REST/OpenAPI contract | LLM prompts or web scraping |
+| **Python runtime (`intelligence` / `worker`)** | Document extraction, SSRF-checked HTTP fetching, search queries, workflow orchestration, Pydantic event schemas | User password auth or direct public HTTP exposure |
+
+## Failure behavior
+
+- **Worker crash or kill:** Lease heartbeats expire after `WORKER_LEASE_TTL_S`. Another worker reclaims pending stream messages after `WORKER_MIN_IDLE_TIME_MS`. Late writes cannot regress tasks already marked `completed`, `failed`, `blocked`, or `cancelled`.
+- **Database schema mismatch:** `api` checks `schema_migration` on startup and refuses to boot if application tables exist without migration history (preventing silent overwrites).
+- **LLM provider outage:** Transient timeouts and `408`/`409`/`425`/`429`/`524` responses retry with backoff before failing the task.

@@ -2,7 +2,6 @@
 import { ref, computed } from 'vue'
 import {
   Terminal,
-  Search,
   Pause,
   Play,
   Copy,
@@ -12,6 +11,7 @@ import {
 } from 'lucide-vue-next'
 import type { LogEntry, LogSeverity } from '~/models/generated/workflows.v1'
 import { useVirtualList } from '@vueuse/core'
+import AppSearchInput from '~/components/ui/AppSearchInput.vue'
 
 const props = defineProps<{
   logs: LogEntry[]
@@ -130,7 +130,6 @@ const getSeverityClass = (sev: LogSeverity) => {
           <span class="text-[10px] text-[var(--ink-muted)]">({{ filteredLogs.length }})</span>
         </div>
 
-
         <select
           v-model="severityFilter"
           class="bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--ink-primary)] rounded-[var(--radius-xs)] px-2 py-0.5 text-[11px]"
@@ -141,7 +140,6 @@ const getSeverityClass = (sev: LogSeverity) => {
           <option value="warn">warn</option>
           <option value="error">error</option>
         </select>
-
 
         <select
           v-if="availableAgents.length > 0"
@@ -155,16 +153,14 @@ const getSeverityClass = (sev: LogSeverity) => {
 
       <div class="flex items-center gap-2">
 
-        <div class="relative w-44 sm:w-56">
-          <input
+        <div class="w-44 sm:w-56">
+          <AppSearchInput
             v-model="searchQuery"
-            type="text"
+            size="sm"
             placeholder="Search logs..."
-            class="w-full bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[var(--radius-xs)] pl-7 pr-2 py-0.5 text-[11px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
+            aria-label="Search logs"
           />
-          <Search class="w-3.5 h-3.5 text-[var(--ink-muted)] absolute left-2 top-1.5" />
         </div>
-
 
         <button
           type="button"
@@ -176,7 +172,6 @@ const getSeverityClass = (sev: LogSeverity) => {
           <Pause v-else class="w-3.5 h-3.5 text-[var(--accent-amber)]" />
         </button>
 
-
         <button
           type="button"
           class="p-1 rounded-[var(--radius-xs)] border transition-colors"
@@ -186,7 +181,6 @@ const getSeverityClass = (sev: LogSeverity) => {
         >
           <ArrowDownToLine class="w-3.5 h-3.5" />
         </button>
-
 
         <button
           type="button"
@@ -199,7 +193,6 @@ const getSeverityClass = (sev: LogSeverity) => {
         </button>
       </div>
     </div>
-
 
     <div v-bind="containerProps" class="flex-1 overflow-y-auto p-2 min-h-[300px]">
       <div v-if="hasMore" class="p-2 text-center">
@@ -229,7 +222,6 @@ const getSeverityClass = (sev: LogSeverity) => {
           <span class="text-[var(--ink-muted)] shrink-0 w-8 text-right">#{{ log.seq }}</span>
           <span class="text-[var(--ink-muted)] shrink-0">{{ log.ts ? log.ts.slice(11, 23) : '' }}</span>
 
-
           <span
             class="px-1 rounded uppercase text-[9px] font-bold shrink-0 tracking-wider"
             :class="getSeverityClass(log.severity || 'info')"
@@ -237,10 +229,8 @@ const getSeverityClass = (sev: LogSeverity) => {
             {{ log.severity }}
           </span>
 
-
           <span v-if="log.execution_id" class="text-[var(--accent-teal)] shrink-0">[{{ log.execution_id }}]</span>
           <span v-if="log.component" class="text-[var(--ink-muted)] shrink-0">({{ log.component }})</span>
-
 
           <span class="text-[var(--ink-primary)] break-all flex-1">{{ log.message }}</span>
         </div>

@@ -9,7 +9,6 @@ export default defineEventHandler(async () => {
     )
     return providers || []
   } catch (err: unknown) {
-    // If backend is unavailable or has no providers configured, return empty list gracefully
     return []
   }
 })

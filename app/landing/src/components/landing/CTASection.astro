@@ -1,22 +1,51 @@
 ---
-import { canonicalDocPath } from '~/data/docsNavigation';
-import { getWorkspaceLinks } from '~/data/workspace';
+import { getWorkspaceLinks } from '../../data/workspace';
+import { landingTranslations, type LandingLocale } from '../../i18n/translations';
 
-const links = getWorkspaceLinks();
+interface Props {
+  locale?: LandingLocale;
+}
+
+const { locale = 'en' } = Astro.props;
+const t = landingTranslations[locale].cta;
+const workspace = getWorkspaceLinks();
 ---
 
-<section class="landing-cta">
-  <div class="landing-shell landing-cta-inner">
-    <div>
-      <h2>Start with the role in front of you.</h2>
-      <p>
-        Open the workspace to begin, or read the guide first. If you operate your own instance, use the deployment
-        instructions and review the data boundaries before inviting candidates.
-      </p>
-    </div>
-    <div class="folio-actions">
-      <a class="folio-action" href={links.registerUrl}>Open workspace</a>
-      <a class="folio-action folio-action-secondary" href={canonicalDocPath('/docs')}>Read the guides</a>
+<section class="rc-cta-section">
+  <div class="rc-container">
+    <div class="rc-cta-card">
+      <h2>{t.title}</h2>
+      <p>{t.lede}</p>
+
+      <div class="rc-cta-actions">
+        <a class="rc-pill-cta" href={workspace.registerUrl}>
+          <span>{t.primary}</span>
+          <span class="rc-pill-arrow" aria-hidden="true">
+            <span class="rc-pill-arrow-track">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                <path
+                  d="M3.5 8h9m0 0L8.5 4m4 4-4 4"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                <path
+                  d="M3.5 8h9m0 0L8.5 4m4 4-4 4"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </span>
+          </span>
+        </a>
+
+        <a class="rc-pill-secondary" href={workspace.loginUrl}>{t.secondary}</a>
+      </div>
     </div>
   </div>
 </section>

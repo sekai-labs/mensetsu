@@ -1,0 +1,88 @@
+---
+title: Operate and maintain
+description: Health checks, logs, restarts, backups, restores, and Caddy rate limits.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## Status and logs
+
+```bash
+docker compose ps
+docker compose logs --tail=100 caddy
+docker compose logs --tail=100 web
+docker compose logs --tail=100 api
+docker compose logs --tail=100 intelligence
+docker compose logs --tail=100 worker
+```
+
+Follow logs for a single service during a run:
+
+```bash
+docker compose logs -f worker
+```
+
+## Health checks
+
+The Rust API is internal-only. Probe it through `docker compose exec`:
+
+```bash
+docker compose exec api curl -fsS http://127.0.0.1:3000/health/live
+docker compose exec api curl -fsS http://127.0.0.1:3000/health/ready
+```
+
+Probe Caddy routing from the host:
+
+```bash
+curl -fsS -o /dev/null -w "landing=%{http_code}\n" http://localhost:9090/
+curl -fsS -o /dev/null -w "app=%{http_code}\n" \
+  --resolve app.localhost:9090:127.0.0.1 \
+  http://app.localhost:9090/login
+```
+
+## Restarts and rebuilds
+
+```bash
+docker compose restart web
+docker compose restart api worker
+docker compose up -d --build landing
+docker compose up -d --build caddy
+```
+
+To stop all services without deleting data:
+
+```bash
+docker compose down
+```
+
+## Backups
+
+Persistent state lives in four places:
+
+| Item | Location | Contains |
+| --- | --- | --- |
+| `.env` | Repo root | `JWT_SECRET`, `ENCRYPTION_KEY`, `INTERNAL_SERVICE_TOKEN`, `SEARXNG_SECRET` |
+| `surreal_data` | Docker volume | Users, workspaces, runs, tasks, artifacts, events, migrations |
+| `minio_data` | Docker volume | Uploaded PDF resumes (`mensetsu-resumes` bucket) |
+| `redis_data` | Docker volume | Active sessions, queued jobs, LangGraph checkpoints |
+
+<Aside type="caution" title="Protect ENCRYPTION_KEY">
+  Encrypted LLM API keys and OAuth client secrets stored in SurrealDB cannot be decrypted if `ENCRYPTION_KEY` is lost or rotated without re-encrypting rows.
+</Aside>
+
+## Caddy rate limits
+
+Rate limits are compiled into `mensetsu-caddy` via `github.com/mholt/caddy-ratelimit` and configured in `infra/caddy/Caddyfile`:
+
+| Route | Zone | Limit | Key |
+| --- | --- | --- | --- |
+| `LANDING_DOMAIN` | `landing_per_ip` | `60 req / 10s` | `{remote_host}` |
+| `APP_DOMAIN` `/api/auth/*` | `auth_per_ip` | `15 req / 1m` | `{remote_host}` |
+| `APP_DOMAIN` `/api/backend/*` | `api_per_ip` | `120 req / 1m` | `{remote_host}` |
+| `APP_DOMAIN` (other routes) | `app_per_ip` | `120 req / 10s` | `{remote_host}` |
+
+After editing `infra/caddy/Caddyfile`, restart Caddy:
+
+```bash
+docker compose restart caddy
+```

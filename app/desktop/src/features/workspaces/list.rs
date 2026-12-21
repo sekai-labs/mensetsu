@@ -225,7 +225,6 @@ pub fn WorkspaceListView(props: WorkspaceListProps) -> Element {
                 }
             }
 
-
             main { class: "app-content", "aria-busy": if *is_loading.read() { "true" } else { "false" },
 
                 div { class: "filter-bar",
@@ -369,7 +368,6 @@ pub fn WorkspaceListView(props: WorkspaceListProps) -> Element {
                     }
                 }
             }
-
 
             if *show_create_dialog.read() {
                 div { class: "modal-backdrop",

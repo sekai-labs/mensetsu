@@ -2,20 +2,14 @@
 import { useInterviewService } from '~/features/interviews/services/interview.service'
 import { useAuthService } from '~/features/auth/services/auth.service'
 import StatusBadge from '~/components/ui/StatusBadge.vue'
-import MetricsSummaryCard from '~/components/usage/MetricsSummaryCard.vue'
 import { formatDisplayDate } from '~/utils/date'
-import {
-  PlusCircle,
-  Layers,
-  FileText,
-  Briefcase,
-  Workflow,
-} from 'lucide-vue-next'
+import { ArrowRight, Coins, Sparkles } from 'lucide-vue-next'
 
 definePageMeta({
   layout: 'default',
 })
 
+const { t } = useI18n()
 const { user } = useAuthService()
 const { listWorkspacesPage, getWorkspaceStats } = useInterviewService()
 const { data: dashboardData, pending, error, refresh: refreshDashboard } = await useAsyncData(
@@ -29,14 +23,6 @@ const { data: dashboardData, pending, error, refresh: refreshDashboard } = await
   }
 )
 
-/**
- * Aggregated workspace counts derived from `dashboardData.workspaceStats`.
- *
- * `active` combines the `pending` and `processing` status buckets.
- * Missing stats degrade to zero.
- *
- * @returns Counts of total, ready, active, and failed workspaces.
- */
 const stats = computed(() => {
   const workspaceStats = dashboardData.value?.workspaceStats
   const byStatus = workspaceStats?.by_status ?? {}
@@ -48,122 +34,101 @@ const stats = computed(() => {
   }
 })
 
-/**
- * Most recent workspaces from the dashboard payload.
- *
- * @returns Up to five workspace summaries, or an empty array before load.
- */
 const recentWorkspaces = computed(() => dashboardData.value?.workspaces ?? [])
 
-const shortcuts = [
-  { to: '/interviews', icon: Layers, label: 'dashboard.shortcuts.workspaces', detail: 'dashboard.shortcuts.workspacesDesc' },
-  { to: '/cvs', icon: FileText, label: 'dashboard.shortcuts.cvLibrary', detail: 'dashboard.shortcuts.cvLibraryDesc' },
-  { to: '/applications', icon: Briefcase, label: 'dashboard.shortcuts.applications', detail: 'dashboard.shortcuts.applicationsDesc' },
-  { to: '/workflows', icon: Workflow, label: 'dashboard.shortcuts.workflowRuns', detail: 'dashboard.shortcuts.workflowRunsDesc' },
-] as const
+const newWorkspaceLabel = computed(() => t('dashboard.newWorkspace').replace(/^\+\s*/, ''))
 </script>
 
 <template>
-  <div class="notebook-page">
-    <header class="page-heading">
+  <div class="rc-dashboard">
+    <header class="wb-page-header">
       <div>
         <h1>{{ $t('dashboard.title') }}</h1>
-        <p class="page-lede">
+        <p class="wb-page-lede">
           {{ $t('dashboard.welcome', { name: user?.name || user?.email || 'Engineer' }) }}
         </p>
       </div>
 
-      <NuxtLink to="/interviews/new" class="primary-action">
-        <PlusCircle class="action-icon" aria-hidden="true" />
-        <span>{{ $t('dashboard.newWorkspace') }}</span>
+      <NuxtLink to="/interviews/new" class="rc-primary-pill">
+        <span>{{ newWorkspaceLabel }}</span>
+        <span class="rc-pill-chip" aria-hidden="true">
+          <ArrowRight class="chip-icon" />
+        </span>
       </NuxtLink>
     </header>
 
-    <nav class="index-register" aria-label="Quick links">
-      <p class="margin-label">{{ $t('dashboard.shortcuts.workspaces') }}</p>
-      <ol>
-        <li v-for="(shortcut, index) in shortcuts" :key="shortcut.to">
-          <span class="row-index">{{ String(index + 1).padStart(2, '0') }}</span>
-          <NuxtLink :to="shortcut.to" class="index-link">
-            <component :is="shortcut.icon" class="row-icon" aria-hidden="true" />
-            <span class="index-copy">
-              <strong>{{ $t(shortcut.label) }}</strong>
-              <span>{{ $t(shortcut.detail) }}</span>
-            </span>
-          </NuxtLink>
-        </li>
-      </ol>
-    </nav>
-
-    <section class="summary-register" aria-labelledby="workspace-summary-title">
-      <div class="section-heading">
+    <section class="wb-telemetry-strip" aria-label="Preparation summary">
+      <div class="wb-telemetry-cell">
         <div>
-          <h2 id="workspace-summary-title">{{ $t('dashboard.activePreparations') }}</h2>
+          <span class="wb-telemetry-label">{{ $t('dashboard.activeWorkspaces') }}</span>
+          <strong class="stat-number">{{ stats.total }}</strong>
         </div>
       </div>
-      <dl class="summary-grid">
-        <div class="summary-cell">
-          <dt>{{ $t('dashboard.activeWorkspaces') }}</dt>
-          <dd>{{ stats.total }}</dd>
+      <div class="wb-telemetry-cell is-ready">
+        <div>
+          <span class="wb-telemetry-label">{{ $t('dashboard.completedWorkspaces') }}</span>
+          <strong class="stat-number">{{ stats.ready }}</strong>
         </div>
-        <div class="summary-cell is-verified">
-          <dt>{{ $t('dashboard.completedWorkspaces') }}</dt>
-          <dd>{{ stats.ready }}</dd>
+      </div>
+      <div class="wb-telemetry-cell is-progress">
+        <div>
+          <span class="wb-telemetry-label">{{ $t('dashboard.analyzing') }}</span>
+          <strong class="stat-number">{{ stats.active }}</strong>
         </div>
-        <div class="summary-cell is-progress">
-          <dt>{{ $t('dashboard.analyzing') }}</dt>
-          <dd>{{ stats.active }}</dd>
+      </div>
+      <div class="wb-telemetry-cell is-gap">
+        <div>
+          <span class="wb-telemetry-label">{{ $t('dashboard.attentionNeeded') }}</span>
+          <strong class="stat-number">{{ stats.failed }}</strong>
         </div>
-        <div class="summary-cell is-gap">
-          <dt>{{ $t('dashboard.attentionNeeded') }}</dt>
-          <dd>{{ stats.failed }}</dd>
-        </div>
-      </dl>
+      </div>
     </section>
 
-    <section aria-labelledby="active-preparations-title" class="workspace-register">
-      <div class="section-heading">
-        <div>
-          <h2 id="active-preparations-title">{{ $t('dashboard.activePreparations') }}</h2>
-        </div>
+    <section aria-labelledby="active-preparations-title" class="wb-panel">
+      <div class="wb-section-head">
+        <h2 id="active-preparations-title">{{ $t('dashboard.activePreparations') }}</h2>
         <NuxtLink to="/interviews" class="text-link">
           {{ $t('dashboard.viewAll', { count: stats.total }) }}
         </NuxtLink>
       </div>
 
-      <div v-if="pending" class="loading-register" role="status" aria-busy="true">
+      <div v-if="pending" class="loading-list" role="status" aria-busy="true">
         <span class="sr-only">{{ $t('common.loading') }}</span>
         <div v-for="n in 3" :key="n" class="loading-row">
-          <span class="loading-line loading-index"></span>
-          <span class="loading-line loading-main"></span>
-          <span class="loading-line loading-side"></span>
+          <span class="wb-skeleton loading-main" />
+          <span class="wb-skeleton loading-side" />
         </div>
       </div>
 
-      <div v-else-if="error" class="state-message state-error" role="alert">
+      <div v-else-if="error" class="state-box state-error" role="alert">
         <div>
           <h3>Workspaces could not be loaded.</h3>
           <p>Check that the backend service is reachable, then retry.</p>
         </div>
-        <button type="button" class="text-button" @click="refreshDashboard()">
+        <button type="button" class="wb-btn wb-btn-outline" @click="refreshDashboard()">
           {{ $t('common.retry') }}
         </button>
       </div>
 
-      <div v-else-if="!recentWorkspaces.length" class="state-message state-empty">
-        <p>{{ $t('dashboard.empty') }}</p>
-        <NuxtLink to="/interviews/new" class="text-link">
+      <div v-else-if="!recentWorkspaces.length" class="state-box state-empty">
+        <div class="empty-copy">
+          <Sparkles class="empty-icon" aria-hidden="true" />
+          <div>
+            <h3>{{ $t('dashboard.empty') }}</h3>
+            <p>Start with your résumé and target role to build a cited research dossier and study plan.</p>
+          </div>
+        </div>
+        <NuxtLink to="/interviews/new" class="wb-btn wb-btn-primary">
           {{ $t('dashboard.createFirst') }}
         </NuxtLink>
       </div>
 
-      <ol v-else class="workspace-rows">
+      <ul v-else class="workspace-list">
         <li
-          v-for="(ws, index) in recentWorkspaces"
+          v-for="ws in recentWorkspaces"
           :key="ws.id"
           class="workspace-row"
         >
-          <span class="row-index">{{ String(index + 1).padStart(2, '0') }}</span>
           <div class="row-main">
             <div class="row-title">
               <NuxtLink
@@ -176,298 +141,317 @@ const shortcuts = [
             </div>
             <div class="row-meta">
               <span class="row-role">{{ ws.role_title }}</span>
-              <span aria-hidden="true" class="meta-sep">/</span>
+              <span aria-hidden="true" class="meta-sep">·</span>
               <span class="row-level">{{ ws.seniority || 'Level not specified' }}</span>
-              <span aria-hidden="true" class="meta-sep">/</span>
+              <span aria-hidden="true" class="meta-sep">·</span>
               <time :datetime="ws.created_at">{{ formatDisplayDate(ws.created_at) }}</time>
             </div>
           </div>
+
           <NuxtLink
             :to="`/interviews/${encodeURIComponent(ws.id)}/overview`"
-            class="row-action"
+            class="wb-btn wb-btn-outline row-action"
           >
-            {{ $t('dashboard.openWorkspace') }}
+            <span>{{ $t('dashboard.openWorkspace').replace(/\s*→$/, '') }}</span>
+            <ArrowRight class="action-icon" aria-hidden="true" />
           </NuxtLink>
         </li>
-      </ol>
+      </ul>
     </section>
 
-    <section class="metrics-register" aria-label="Usage metrics">
-      <MetricsSummaryCard />
+    <section class="usage-callout" aria-label="Usage and telemetry">
+      <div class="usage-callout-copy">
+        <span class="usage-icon-wrap" aria-hidden="true">
+          <Coins class="usage-icon" />
+        </span>
+        <div>
+          <h3>{{ $t('navigation.items.tokenUsage') }}</h3>
+          <p>{{ $t('dashboard.metrics.accountSubtitle') }}</p>
+        </div>
+      </div>
+      <NuxtLink to="/settings?tab=usage" class="wb-btn wb-btn-outline">
+        <span>{{ $t('dashboard.metrics.viewDetail') }}</span>
+        <ArrowRight class="action-icon" aria-hidden="true" />
+      </NuxtLink>
     </section>
   </div>
 </template>
 
 <style scoped>
-.notebook-page {
+.rc-dashboard {
   display: grid;
-  gap: 1.25rem;
-  color: var(--ink-primary);
-  max-width: 78rem;
-  margin: 0 auto;
-}
-.page-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1.25rem;
-  border-bottom: 1px solid var(--border-hairline);
-  padding-bottom: 1rem;
-}
-.page-heading h1 {
-  font-size: 1.5rem;
-  line-height: 1.2;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  gap: 1.5rem;
   color: var(--ink-primary);
 }
-.page-lede {
-  max-width: 62ch;
-  margin-top: 0.35rem;
-  color: var(--ink-secondary);
-  font-size: 0.875rem;
-}
-.primary-action {
+
+.rc-primary-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  flex: none;
-  min-height: 2.35rem;
-  padding: 0.45rem 0.85rem;
-  border: 1px solid var(--accent-teal);
-  border-radius: var(--radius-sm);
-  background: var(--accent-teal);
-  color: var(--accent-teal-ink);
+  justify-content: space-between;
+  gap: 0.9rem;
+  min-height: 3rem;
+  padding: 0.3rem 0.35rem 0.3rem 1.25rem;
+  border-radius: var(--radius-pill);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  box-shadow: var(--shadow-low);
   text-decoration: none;
-  font-size: 0.8rem;
-  font-weight: 650;
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 180ms var(--ease-smooth), box-shadow 180ms var(--ease-smooth), transform 160ms var(--ease-smooth);
 }
-.primary-action:hover {
-  filter: brightness(1.06);
+
+.rc-primary-pill:hover {
+  background: var(--btn-primary-hover);
+  box-shadow: var(--shadow-float);
+  transform: translateY(-1px);
 }
-.action-icon { width: 0.95rem; height: 0.95rem; flex: none; }
-.margin-label {
-  margin-bottom: 0.45rem;
-  color: var(--ink-muted);
-  font: 600 0.6875rem/1.2 var(--font-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+
+.rc-pill-chip {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 9999px;
+  background: var(--btn-primary-fg);
+  color: var(--btn-primary-bg);
+  flex: none;
 }
-.section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; }
-.section-heading h2 { font-size: 1rem; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; color: var(--ink-primary); }
-.index-register, .summary-register, .workspace-register { min-width: 0; }
-.index-register {
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
-  background: var(--bg-panel);
-  padding: 0.85rem 0.95rem;
+
+.chip-icon {
+  width: 1rem;
+  height: 1rem;
 }
-.index-register ol {
+
+.stat-number {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 1.75rem;
+  font-weight: 750;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-primary);
+}
+
+.is-ready .stat-number { color: var(--accent-green); }
+.is-progress .stat-number { color: var(--accent-amber); }
+.is-gap .stat-number { color: var(--accent-coral); }
+
+.text-link {
+  color: var(--brand-blue);
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.text-link:hover {
+  text-decoration: underline;
+}
+
+.workspace-list {
   margin: 0;
   padding: 0;
   list-style: none;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  background: var(--bg-canvas);
 }
-.index-register li {
-  display: grid;
-  grid-template-columns: 1.6rem minmax(0, 1fr);
-  gap: 0.4rem;
-  align-items: start;
-  padding: 0.65rem 0.75rem;
-  border-right: 1px solid var(--border-hairline);
+
+.workspace-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.1rem 1.25rem;
+  border-bottom: 1px solid var(--border-hairline);
+  transition: background-color 150ms ease;
 }
-.index-register li:last-child { border-right: 0; }
-.row-index {
-  color: var(--ink-muted);
-  font: 600 0.72rem/1.4 var(--font-mono);
-  font-variant-numeric: tabular-nums;
+
+.workspace-row:last-child {
+  border-bottom: 0;
 }
-.index-link {
-  display: grid;
-  grid-template-columns: 1rem minmax(0, 1fr);
-  gap: 0.5rem;
-  align-items: start;
-  color: var(--ink-primary);
-  text-decoration: none;
+
+.workspace-row:hover {
+  background: var(--bg-elevated);
 }
-.index-link:hover strong {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  color: var(--accent-teal);
-}
-.row-icon { width: 0.95rem; height: 0.95rem; margin-top: 0.12rem; color: var(--accent-teal); }
-.index-copy { display: grid; gap: 0.2rem; min-width: 0; }
-.index-copy strong { font-size: 0.8125rem; font-weight: 600; color: var(--ink-primary); }
-.index-copy span { color: var(--ink-muted); font-size: 0.75rem; line-height: 1.4; }
-.summary-grid {
-  margin: 0.55rem 0 0;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
-  background: var(--bg-panel);
-  overflow: hidden;
-}
-.summary-cell {
+
+.row-main {
+  min-width: 0;
   display: grid;
   gap: 0.3rem;
-  padding: 0.85rem 1rem;
-  border-right: 1px solid var(--border-hairline);
 }
-.summary-cell:last-child { border-right: 0; }
-.summary-cell dt {
-  color: var(--ink-muted);
-  font: 500 0.6875rem/1.3 var(--font-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.summary-cell dd {
-  margin: 0;
-  font-size: 1.45rem;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-primary);
-}
-.summary-cell.is-verified dd { color: var(--accent-teal); }
-.summary-cell.is-progress dd { color: var(--accent-amber); }
-.summary-cell.is-gap dd { color: var(--accent-coral); }
-.workspace-register {
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
-  background: var(--bg-panel);
-  padding: 0.85rem 1rem 0;
-}
-.workspace-register > .section-heading {
-  padding-bottom: 0.7rem;
-  border-bottom: 1px solid var(--border-hairline);
-}
-.workspace-rows { margin: 0; padding: 0; list-style: none; }
-.workspace-row {
-  display: grid;
-  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
-  gap: 0.75rem;
+
+.row-title {
+  display: flex;
   align-items: center;
-  padding: 0.8rem 0.25rem;
-  border-bottom: 1px solid var(--border-hairline);
+  gap: 0.65rem;
+  flex-wrap: wrap;
 }
-.workspace-row:hover { background: var(--bg-elevated); }
-.workspace-row:last-child { border-bottom: 0; }
-.row-index { align-self: start; padding-top: 0.2rem; }
-.row-main { min-width: 0; display: grid; gap: 0.22rem; }
-.row-title { display: flex; align-items: center; gap: 0.5rem; min-width: 0; flex-wrap: wrap; }
+
 .row-company {
   color: var(--ink-primary);
-  font-size: 0.92rem;
-  font-weight: 600;
+  font-size: 1.02rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
   text-decoration: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
 }
+
 .row-company:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  color: var(--accent-teal);
+  color: var(--brand-blue);
 }
+
 .row-meta {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.45rem;
   flex-wrap: wrap;
   color: var(--ink-muted);
-  font-size: 0.75rem;
-  min-width: 0;
+  font-size: 0.84rem;
 }
-.row-role { color: var(--ink-secondary); font-weight: 500; }
-.row-level { text-transform: capitalize; }
-.row-meta time { font-family: var(--font-mono); font-size: 0.6875rem; font-variant-numeric: tabular-nums; }
-.meta-sep { color: var(--border-strong); }
+
+.row-role {
+  color: var(--ink-secondary);
+  font-weight: 500;
+}
+
+.row-level {
+  text-transform: capitalize;
+}
+
+.row-meta time {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.meta-sep {
+  color: var(--border-strong);
+}
+
 .row-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
   flex: none;
-  padding: 0.35rem 0.6rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  color: var(--accent-teal);
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
+  font-size: 0.82rem;
 }
-.row-action:hover {
-  border-color: var(--accent-teal-border);
-  background: var(--accent-teal-dim);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+
+.action-icon {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: none;
 }
-.loading-register { border-top: 1px solid var(--border-hairline); }
+
+.loading-list {
+  padding: 0.5rem 1.25rem;
+}
+
 .loading-row {
-  display: grid;
-  grid-template-columns: 2.25rem minmax(0, 1fr) 6rem;
-  gap: 0.85rem;
+  display: flex;
   align-items: center;
-  padding: 0.95rem 0.1rem;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 0;
   border-bottom: 1px solid var(--border-hairline);
 }
-.loading-line {
-  height: 0.75rem;
-  border-radius: var(--radius-sm);
-  background: linear-gradient(90deg, var(--bg-chrome) 25%, var(--bg-elevated) 50%, var(--bg-chrome) 75%);
-  background-size: 200% 100%;
-  animation: loading-sweep 1.4s ease-in-out infinite;
-}
-.loading-index { width: 1.4rem; }
-.loading-main { width: min(100%, 26rem); }
-.loading-side { width: 5rem; justify-self: end; }
-.state-message {
+
+.loading-row:last-child { border-bottom: 0; }
+.loading-main { height: 1rem; width: min(100%, 24rem); }
+.loading-side { height: 2rem; width: 7rem; border-radius: var(--radius-pill); }
+
+.state-box {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
   flex-wrap: wrap;
-  margin: 0.75rem 0;
-  padding: 1rem;
+  margin: 1.25rem;
+  padding: 1.25rem;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
   background: var(--bg-canvas);
-  color: var(--ink-secondary);
-  font-size: 0.84rem;
 }
-.state-message h3 { color: var(--ink-primary); font-size: 0.92rem; font-weight: 600; margin-bottom: 0.3rem; }
+
+.state-box h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: var(--ink-primary);
+}
+
+.state-box p {
+  margin: 0.25rem 0 0;
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+}
+
 .state-error {
   border-color: var(--accent-coral-border);
   background: var(--accent-coral-dim);
+}
+
+.state-error h3,
+.state-error p {
   color: var(--accent-coral);
 }
-.state-error h3 { color: var(--accent-coral); }
-.text-link {
-  color: var(--accent-teal);
-  font-size: 0.78rem;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  white-space: nowrap;
+
+.empty-copy {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
 }
-.text-button {
-  border: 0;
-  background: none;
-  padding: 0;
-  color: var(--accent-teal);
-  font-size: 0.78rem;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
+
+.empty-icon {
+  width: 1.35rem;
+  height: 1.35rem;
+  color: var(--brand-blue);
+  flex: none;
 }
+
+.usage-callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1.1rem 1.25rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-low);
+}
+
+.usage-callout-copy {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.usage-icon-wrap {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-active);
+  color: var(--brand-blue);
+  flex: none;
+}
+
+.usage-icon {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.usage-callout h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: var(--ink-primary);
+}
+
+.usage-callout p {
+  margin: 0.15rem 0 0;
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -479,41 +463,17 @@ const shortcuts = [
   white-space: nowrap;
   border: 0;
 }
-.metrics-register :deep(section) {
-  border-radius: var(--radius-md);
-  border-color: var(--border-hairline);
-  box-shadow: none;
-  background: var(--bg-panel);
+
+@media (max-width: 640px) {
+  .workspace-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .row-action {
+    width: 100%;
+  }
+  .rc-primary-pill {
+    width: 100%;
+  }
 }
-.notebook-page :focus-visible {
-  outline: 2px solid var(--accent-teal);
-  outline-offset: 2px;
-}
-@keyframes loading-sweep { to { background-position: -200% 0; } }
-@media (max-width: 900px) {
-  .index-register ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .index-register li:nth-child(2n) { border-right: 0; }
-  .index-register li:nth-child(-n+2) { border-bottom: 1px solid var(--border-hairline); }
-}
-@media (max-width: 700px) {
-  .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .summary-cell:nth-child(2) { border-right: 0; }
-  .summary-cell:nth-child(-n+2) { border-bottom: 1px solid var(--border-hairline); }
-  .workspace-row { grid-template-columns: 2rem minmax(0, 1fr); gap: 0.55rem; }
-  .row-action { grid-column: 2; justify-self: start; padding-left: 0; min-height: 2.5rem; }
-}
-@media (max-width: 560px) {
-  .page-heading { align-items: flex-start; flex-direction: column; }
-  .page-heading h1 { font-size: 1.35rem; }
-  .primary-action { min-height: 44px; }
-  .index-register ol { grid-template-columns: minmax(0, 1fr); }
-  .index-register li { border-right: 0; border-bottom: 1px solid var(--border-hairline); min-height: 44px; }
-  .index-register li:last-child { border-bottom: 0; }
-  .summary-grid { grid-template-columns: minmax(0, 1fr); }
-  .summary-cell { border-right: 0; border-bottom: 1px solid var(--border-hairline); }
-  .summary-cell:last-child { border-bottom: 0; }
-  .workspace-row { grid-template-columns: 1.6rem minmax(0, 1fr); padding: 0.7rem 0.1rem; }
-  .row-action { min-height: 44px; }
-}
-@media (prefers-reduced-motion: reduce) { .loading-line { animation: none; } }
 </style>

@@ -1,0 +1,82 @@
+---
+title: REST API reference
+description: Route groups, pagination, authentication, and error handling for the Rust API server.
+---
+
+The Rust API (`server/api`, Axum + Utoipa) serves JSON over port `3000` inside the Docker network. In the default Compose setup, browsers reach it exclusively through Nuxt server routes on `http://app.localhost:9090`.
+
+## Authentication and headers
+
+- Browser requests go through `/api/auth/*` and `/api/backend/*` on the Nuxt server, which reads the `HttpOnly` cookie `mensetsu_session_id` and injects `Authorization: Bearer <access_token>`.
+- Internal service-to-service gRPC calls (`:50051` and `:50052`) require `INTERNAL_SERVICE_TOKEN`.
+- Prometheus scraping on `/metrics` requires `Authorization: Bearer <PROMETHEUS_METRICS_TOKEN>` and fails closed when the token is unset.
+
+## Health and setup
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/health`, `/health/live` | None | Process liveness probe |
+| `GET` | `/ready`, `/health/ready` | None | Database/readiness probe |
+| `GET` | `/api/v1/setup/status` | None | Whether initial admin setup is still open |
+| `POST` | `/api/v1/setup/initialize` | None (one-shot) | Create the initial administrator once |
+
+## Identity and OAuth
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/api/v1/auth/register` | Register a new `member` account |
+| `POST` | `/api/v1/auth/login` | Sign in with email and password |
+| `POST` | `/api/v1/auth/login-2fa` | Complete TOTP verification after login |
+| `POST` | `/api/v1/auth/refresh` | Rotate access token using a refresh token |
+| `POST` | `/api/v1/auth/logout`, `/api/v1/auth/logout-all` | Revoke current or all sessions |
+| `GET` | `/api/v1/auth/me` | Return current authenticated user |
+| `POST` | `/api/v1/auth/2fa/setup`, `verify`, `disable` | Manage TOTP 2FA |
+| `GET` | `/api/v1/auth/oauth/providers` | List enabled OAuth/OIDC providers |
+| `GET` | `/api/v1/auth/oauth/callback` | Handle provider redirect |
+| `POST` | `/api/v1/auth/oauth/exchange` | Exchange single-use handoff code for session tokens |
+| `GET` | `/api/v1/auth/oauth/accounts` | List linked OAuth identities for the caller |
+| `GET` | `/api/v1/admin/oauth/providers` | Admin CRUD for OAuth/OIDC providers |
+
+## Workspaces, workflows, and usage
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/v1/workspaces/stats` | Owner-scoped workspace summary counts |
+| `GET` | `/api/v1/workspaces/{id}` | Workspace detail |
+| `GET` | `/api/v1/workspaces/{id}/events` | Workspace SSE activity stream |
+| `GET` | `/api/v1/workspaces/{id}/match` | CV-to-JD match analysis |
+| `GET` | `/api/v1/workspaces/{id}/role` | Structured role analysis |
+| `GET` | `/api/v1/workspaces/{id}/claims` | Cited company claims |
+| `GET` | `/api/v1/workflows` | List available workflows |
+| `GET` | `/api/v1/workflows/runs/{run_id}` | Workflow run status and metadata |
+| `GET` | `/api/v1/usage/tokens` | Paginated user token usage (scope-wide totals match active filters) |
+| `GET` | `/api/v1/admin/usage/tokens` | Admin platform-wide token usage with optional `user_id` filter |
+| `GET` | `/api/v1/metrics/summary` | Summary metrics scoped to caller role |
+| `GET` | `/api/v1/admin/pipelines` | Paginated admin pipeline listing |
+| `GET` | `/api/v1/settings/profile` | Candidate profile settings |
+
+## Pagination
+
+List endpoints (`/api/v1/applications`, `/api/v1/resume-uploads`, `/api/v1/usage/tokens`, `/api/v1/admin/pipelines`) return paginated envelopes instead of raw arrays:
+
+```json
+{
+  "items": [],
+  "next_cursor": null,
+  "total_count": 0
+}
+```
+
+Pass `limit` and `cursor` (or `before_timestamp` + `before_event_id` for token usage) to walk pages deterministically.
+
+## Applications and saved jobs
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/v1/applications/{id}` | Fetch owner-scoped application |
+| `POST` | `/api/v1/applications/{id}/start` | Transition approved application to `submitting` |
+| `POST` | `/api/v1/applications/{id}/block` | Record a blocker reason code |
+| `POST` | `/api/v1/applications/{id}/result` | Record confirmed or uncertain submission outcome |
+| `POST` | `/api/v1/saved-jobs/{id}/prepare` | Create a prepared application from a saved job |
+| `POST` | `/api/v1/saved-jobs/{id}/approve` | Approve a saved job revision |
+| `POST` | `/api/v1/saved-jobs/{id}/dismiss` | Dismiss a saved job |

@@ -6,8 +6,9 @@ import { buildRoleFitLedgerRows } from '~/features/interviews/utils/interview.ut
 import type { WorkspaceResponse, MatchAnalysisResponse } from '~/features/interviews/models/interview.model'
 import { useI18n } from 'vue-i18n'
 import AppButton from '~/components/ui/AppButton.vue'
+import AppTable from '~/components/ui/AppTable.vue'
 import StatusBadge from '~/components/ui/StatusBadge.vue'
-import { Building2, Briefcase, BookOpen, Clock, ArrowRight, ExternalLink, Target, Loader2, RefreshCw } from 'lucide-vue-next'
+import { BookOpen, Clock, CheckCircle2, ArrowRight, ExternalLink, Target, RefreshCw } from 'lucide-vue-next'
 
 definePageMeta({
   layout: 'workspace',
@@ -15,7 +16,6 @@ definePageMeta({
 
 const { t } = useI18n()
 const route = useRoute()
-/** Current interview workspace id from the route, stringified for data keys, requests and links. */
 const workspaceId = computed(() => String(route.params.id))
 const { getWorkspace, getWorkspaceMatch, getWorkspaceCompany, getWorkspaceSources, updateWorkspaceObjective } = useInterviewService()
 
@@ -40,22 +40,13 @@ const { data: sourcePage, pending: pendingSources, error: sourcesError, refresh:
   { watch: [workspaceId] },
 )
 
-/**
- * True when the workspace loader rejected with HTTP 403.
- * The page then hides actions and replaces the overview with an access-denied state.
- */
 const isForbidden = computed(() => {
   const error = errorWs.value as { statusCode?: number; status?: number } | null
   return error?.statusCode === 403 || error?.status === 403
 })
-/** First page of cited sources for the inspector list; empty while loading or on error. */
 const citations = computed(() => sourcePage.value?.items ?? [])
-/** Role-fit ledger rows (requirement / evidence / assessment) derived from the match analysis. */
 const evidenceRows = computed(() => match.value ? buildRoleFitLedgerRows(match.value) : [])
-/**
- * Highlighted next study action from the first identified gap.
- * Null when there are no gaps or the match is unavailable.
- */
+const matchPercent = computed(() => match.value ? Math.round(match.value.overall_match_ratio * 100) : null)
 const nextStudyAction = computed(() => {
   const gap = match.value?.gaps?.[0]
   return gap ? { title: gap.skill, detail: gap.recommended_focus } : null
@@ -68,9 +59,7 @@ const objectiveError = ref('')
 const objectiveSaved = ref(false)
 const objectiveTrigger = ref<HTMLElement | null>(null)
 const objectiveInputEl = ref<HTMLTextAreaElement | null>(null)
-/** Persisted preparation objective from the workspace, or an empty string when unset. */
 const savedObjective = computed(() => ws.value?.current_objective ?? '')
-/** True when the edited objective differs from the saved value after trimming whitespace. */
 const objectiveDirty = computed(() => objectiveInput.value.trim() !== savedObjective.value.trim())
 
 watch(showObjectiveModal, async (open) => {
@@ -89,18 +78,8 @@ watch(workspaceId, () => {
   objectiveError.value = ''
 })
 
-/**
- * Closes the objective modal unless a save request is in flight,
- * so an in-progress update cannot be dismissed mid-flight.
- */
 const closeObjectiveModal = () => { if (!isSavingObjective.value) showObjectiveModal.value = false }
 
-/**
- * Persists the edited preparation objective for the current workspace.
- * No-op when the input is empty or unchanged. On success sets `objectiveSaved`,
- * refreshes the workspace payload and closes the modal; failures surface the API
- * message in `objectiveError`. `isSavingObjective` always resets.
- */
 const handleSaveObjective = async () => {
   if (!objectiveDirty.value || !objectiveInput.value.trim()) return
   isSavingObjective.value = true
@@ -119,22 +98,15 @@ const handleSaveObjective = async () => {
   }
 }
 
-/**
- * Retries every overview loader in parallel: workspace, match, company research
- * and sources. Resolves once all four refreshes settle.
- */
 const retryOverview = async () => {
   await Promise.all([refreshWs(), refreshMatch(), refreshCompany(), refreshSources()])
 }
-/** Retries only the company research and sources loaders shown in the inspector. */
 const retryResearch = async () => {
   await Promise.all([refreshCompany(), refreshSources()])
 }
-/** Retries only the role-fit match loader. */
 const retryMatch = async () => {
   await refreshMatch()
 }
-/** Total source count reported by the API, falling back to the loaded citations length. */
 const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.value.length)
 </script>
 
@@ -178,23 +150,23 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
       </section>
 
       <template v-else-if="ws">
-        <section class="wb-telemetry-strip" aria-label="Workspace details">
+        <section class="overview-kpis" aria-label="Workspace details">
           <div class="wb-telemetry-cell">
-            <Building2 class="fact-icon" aria-hidden="true" />
+            <span class="kpi-icon-wrap is-green" aria-hidden="true">
+              <CheckCircle2 class="fact-icon" />
+            </span>
             <div>
-              <span class="wb-telemetry-label">{{ t('overview.factCompany') }}</span>
-              <strong class="wb-telemetry-value">{{ ws.company_name }}</strong>
+              <span class="wb-telemetry-label">{{ t('overview.matchAlignment') }}</span>
+              <strong class="wb-telemetry-value">
+                {{ pendingMatch ? '…' : matchPercent != null ? `${matchPercent}%` : '—' }}
+              </strong>
             </div>
           </div>
+
           <div class="wb-telemetry-cell">
-            <Briefcase class="fact-icon" aria-hidden="true" />
-            <div>
-              <span class="wb-telemetry-label">{{ t('overview.factRole') }}</span>
-              <strong class="wb-telemetry-value">{{ ws.role_title }}</strong>
-            </div>
-          </div>
-          <div class="wb-telemetry-cell">
-            <Clock class="fact-icon" aria-hidden="true" />
+            <span class="kpi-icon-wrap is-blue" aria-hidden="true">
+              <Clock class="fact-icon" />
+            </span>
             <div>
               <span class="wb-telemetry-label">{{ t('overview.factProgress') }}</span>
               <strong class="wb-telemetry-value">
@@ -203,8 +175,11 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
               </strong>
             </div>
           </div>
+
           <div class="wb-telemetry-cell">
-            <BookOpen class="fact-icon" aria-hidden="true" />
+            <span class="kpi-icon-wrap is-blue" aria-hidden="true">
+              <BookOpen class="fact-icon" />
+            </span>
             <div>
               <span class="wb-telemetry-label">{{ t('overview.factSources') }}</span>
               <strong class="wb-telemetry-value">{{ pendingSources ? '…' : sourceCount }}</strong>
@@ -215,10 +190,9 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
         <section class="wb-panel" aria-labelledby="evidence-title">
           <div class="wb-section-head">
             <h2 id="evidence-title">{{ t('overview.evidenceTitle') }}</h2>
-            <div v-if="match && !matchError" class="match-stamp">
-              <span>{{ t('overview.matchAlignment') }}</span>
-              <strong>{{ Math.round(match.overall_match_ratio * 100) }}%</strong>
-            </div>
+            <NuxtLink :to="`/interviews/${encodeURIComponent(workspaceId)}/match`" class="text-link">
+              View full comparison →
+            </NuxtLink>
           </div>
 
           <div v-if="pendingMatch" class="comparison-loading" :aria-label="t('overview.loadingAnalysis')" aria-busy="true">
@@ -231,8 +205,8 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
           <div v-else-if="!evidenceRows.length" class="state-inline">
             <span>{{ t('overview.analysisNotReady') }}</span>
           </div>
-          <div v-else class="comparison-table-wrap" role="region" :aria-label="t('overview.evidenceTitle')" tabindex="0">
-            <table class="comparison-table">
+          <AppTable v-else :aria-label="t('overview.evidenceTitle')" format="3">
+            <table>
               <thead>
                 <tr>
                   <th scope="col">{{ t('overview.requirement') }}</th>
@@ -243,7 +217,6 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
               <tbody>
                 <tr v-for="row in evidenceRows" :key="row.id" class="ledger-row" :data-state="row.state">
                   <th scope="row" class="req-cell">
-                    <span class="row-gutter" aria-hidden="true" />
                     <div class="req-copy">
                       <strong class="evidence-code">{{ row.label }}</strong>
                       <span class="requirement-detail">{{ row.requirement }}</span>
@@ -254,7 +227,7 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
                     <span class="evidence-text">{{ row.candidateEvidence || t('overview.noCandidateEvidence') }}</span>
                   </td>
                   <td class="assessment-cell">
-                    <span class="assessment-mark" :data-state="row.state">
+                    <span class="assessment-pill" :data-state="row.state">
                       <span aria-hidden="true">{{ row.state === 'supported' ? '✓' : '!' }}</span>
                       <span>{{ row.state === 'supported' ? t('overview.supported') : t('overview.studyGap') }}</span>
                     </span>
@@ -263,7 +236,7 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
                 </tr>
               </tbody>
             </table>
-          </div>
+          </AppTable>
         </section>
 
         <section v-if="objectiveSaved" class="wb-state wb-state-success" role="status">
@@ -291,7 +264,7 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
         </div>
         <ol v-else class="source-register">
           <li v-for="(source, index) in citations.slice(0, 5)" :key="source.id || source.source_url">
-            <span class="source-index">[{{ String(index + 1).padStart(2, '0') }}]</span>
+            <span class="source-index">{{ String(index + 1).padStart(2, '0') }}</span>
             <a :href="source.source_url" target="_blank" rel="noopener noreferrer" class="source-link">
               <strong>
                 {{ source.title }}
@@ -375,21 +348,21 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
 <style scoped>
 .overview-split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 20rem;
-  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1fr) 21rem;
+  gap: 1.5rem;
   align-items: start;
 }
 
 .overview-main {
   display: grid;
-  gap: 1.15rem;
+  gap: 1.4rem;
   min-width: 0;
 }
 
 .heading-actions {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.7rem;
   flex-wrap: wrap;
 }
 
@@ -399,35 +372,41 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
   flex: none;
 }
 
-.fact-icon {
-  width: 1rem;
-  height: 1rem;
-  color: var(--accent-teal);
+.overview-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.kpi-icon-wrap {
+  display: grid;
+  place-items: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: var(--radius-md);
   flex: none;
 }
 
+.kpi-icon-wrap.is-green {
+  background: var(--accent-green-dim);
+  color: var(--accent-green);
+}
+
+.kpi-icon-wrap.is-blue {
+  background: var(--bg-active);
+  color: var(--brand-blue);
+}
+
+.fact-icon {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
 .phase-note {
-  font: 400 0.72rem/1 "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.76rem;
+  font-weight: 500;
   color: var(--ink-muted);
-  margin-left: 0.25rem;
-}
-
-.match-stamp {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.25rem 0.55rem;
-  border-radius: 3px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-panel);
-  font: 600 0.7rem/1 "JetBrains Mono", ui-monospace, monospace;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-secondary);
-}
-
-.match-stamp strong {
-  font-size: 0.875rem;
-  color: var(--accent-teal);
+  margin-left: 0.3rem;
 }
 
 .comparison-table-wrap {
@@ -438,18 +417,20 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
   width: 100%;
   border-collapse: collapse;
   text-align: left;
-  font-size: 0.8125rem;
-  line-height: 1.5;
+  font-size: 0.875rem;
+  line-height: 1.55;
 }
 
 .comparison-table thead th {
-  padding: 0.55rem 0.9rem;
-  background: var(--bg-canvas);
+  padding: 0.75rem 1.15rem;
+  background: var(--bg-elevated);
   border-bottom: 1px solid var(--border-hairline);
   color: var(--ink-muted);
-  font: 600 0.65rem/1.3 "JetBrains Mono", ui-monospace, monospace;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
 }
 
 .ledger-row {
@@ -457,32 +438,14 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
   transition: background-color 140ms ease;
 }
 
-.ledger-row:last-child {
-  border-bottom: 0;
-}
+.ledger-row:last-child { border-bottom: 0; }
+.ledger-row:hover { background: var(--bg-elevated); }
 
-.ledger-row:hover {
-  background: var(--bg-elevated);
-}
-
-.req-cell {
-  position: relative;
-  display: flex;
-  align-items: stretch;
-  gap: 0.75rem;
-  padding: 0.75rem 0.9rem 0.75rem 0;
-  font-weight: 500;
+.req-cell,
+.evidence-cell,
+.assessment-cell {
+  padding: 1rem 1.15rem;
   vertical-align: top;
-}
-
-.row-gutter {
-  width: 3px;
-  flex: none;
-  background: var(--accent-teal);
-}
-
-.ledger-row[data-state="gap"] .row-gutter {
-  background: var(--accent-coral);
 }
 
 .req-copy {
@@ -493,23 +456,18 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
 
 .evidence-code {
   display: block;
-  font-weight: 600;
-  font-size: 0.84rem;
+  font-weight: 700;
+  font-size: 0.92rem;
   color: var(--ink-primary);
   overflow-wrap: anywhere;
 }
 
 .requirement-detail {
   display: block;
-  font-size: 0.76rem;
+  font-size: 0.8rem;
+  font-weight: 400;
   color: var(--ink-muted);
-  line-height: 1.4;
-}
-
-.evidence-cell,
-.assessment-cell {
-  padding: 0.75rem 0.9rem;
-  vertical-align: top;
+  line-height: 1.45;
 }
 
 .evidence-text {
@@ -518,51 +476,57 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
 
 .mobile-col-label {
   display: none;
-  margin-bottom: 0.2rem;
-  font: 600 0.62rem/1.2 "JetBrains Mono", ui-monospace, monospace;
+  margin-bottom: 0.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--ink-muted);
 }
 
-.assessment-mark {
+.assessment-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font: 600 0.7rem/1.3 "JetBrains Mono", ui-monospace, monospace;
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--accent-green-border);
+  background: var(--accent-green-dim);
+  color: var(--accent-green-ink);
+  font-size: 0.74rem;
+  font-weight: 700;
   white-space: nowrap;
-  color: var(--accent-teal);
 }
 
-.assessment-mark[data-state="gap"] {
+.assessment-pill[data-state="gap"] {
+  border-color: var(--accent-coral-border);
+  background: var(--accent-coral-dim);
   color: var(--accent-coral);
 }
 
 .assessment-focus {
-  margin: 0.3rem 0 0;
-  font-size: 0.76rem;
+  margin: 0.45rem 0 0;
+  font-size: 0.8rem;
   line-height: 1.45;
   color: var(--ink-secondary);
 }
 
 .overview-inspector {
   position: sticky;
-  top: 4rem;
+  top: 5.25rem;
   display: grid;
   gap: 1rem;
-  background: var(--bg-panel);
-  border: 1px solid var(--border-hairline);
-  border-radius: 3px;
 }
 
 .inspector-section {
-  padding: 0.95rem 1rem;
+  padding: 1.2rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-low);
   display: grid;
-  gap: 0.75rem;
-}
-
-.inspector-section + .inspector-section {
-  border-top: 1px solid var(--border-hairline);
+  gap: 0.85rem;
 }
 
 .inspector-head {
@@ -574,19 +538,22 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
 
 .inspector-head h2 {
   margin: 0;
-  font: 600 0.68rem/1.2 "JetBrains Mono", ui-monospace, monospace;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   color: var(--ink-muted);
 }
 
 .register-count {
-  padding: 0.1rem 0.35rem;
-  border-radius: 2px;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-pill);
   background: var(--bg-elevated);
-  border: 1px solid var(--border-hairline);
   color: var(--ink-secondary);
-  font: 600 0.65rem/1.2 "JetBrains Mono", ui-monospace, monospace;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -595,15 +562,15 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 0.6rem;
+  gap: 0.75rem;
 }
 
 .source-register li {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.55rem;
+  gap: 0.65rem;
   align-items: start;
-  padding-top: 0.6rem;
+  padding-top: 0.75rem;
   border-top: 1px solid var(--border-hairline);
 }
 
@@ -613,13 +580,21 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
 }
 
 .source-index {
-  color: var(--accent-teal);
-  font: 600 0.7rem/1.45 "JetBrains Mono", ui-monospace, monospace;
+  display: grid;
+  place-items: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 9999px;
+  background: var(--bg-active);
+  color: var(--brand-blue);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
 }
 
 .source-link {
   display: grid;
-  gap: 0.18rem;
+  gap: 0.2rem;
   color: var(--ink-primary);
   text-decoration: none;
 }
@@ -628,25 +603,24 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
   display: inline-flex;
   align-items: baseline;
   gap: 0.35rem;
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-size: 0.84rem;
+  font-weight: 650;
   line-height: 1.4;
 }
 
 .source-link:hover strong {
-  color: var(--accent-teal);
-  text-decoration: underline;
+  color: var(--brand-blue);
 }
 
 .ext-icon {
-  width: 0.72rem;
-  height: 0.72rem;
+  width: 0.75rem;
+  height: 0.75rem;
   flex: none;
   color: var(--ink-muted);
 }
 
 .source-link span {
-  font: 400 0.66rem/1.35 "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.74rem;
   color: var(--ink-muted);
   overflow-wrap: anywhere;
 }
@@ -655,27 +629,26 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  color: var(--accent-teal);
-  font-size: 0.76rem;
-  font-weight: 600;
+  color: var(--brand-blue);
+  font-size: 0.82rem;
+  font-weight: 650;
   text-decoration: none;
 }
 
-.register-footer:hover {
-  text-decoration: underline;
-}
+.register-footer:hover { text-decoration: underline; }
 
 .next-title {
   margin: 0;
-  font-size: 0.9375rem;
-  font-weight: 650;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
   color: var(--ink-primary);
 }
 
 .next-detail {
   margin: 0;
-  font-size: 0.8rem;
-  line-height: 1.5;
+  font-size: 0.85rem;
+  line-height: 1.55;
   color: var(--ink-secondary);
 }
 
@@ -689,31 +662,33 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.9rem 1rem;
+  padding: 1.1rem 1.25rem;
   color: var(--ink-muted);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
 }
 
 .text-link {
-  color: var(--accent-teal);
-  font-size: 0.8rem;
+  color: var(--brand-blue);
+  font-size: 0.84rem;
   font-weight: 600;
   background: transparent;
   border: 0;
   padding: 0;
   cursor: pointer;
-  text-decoration: underline;
+  text-decoration: none;
 }
+
+.text-link:hover { text-decoration: underline; }
 
 .overview-loading,
 .comparison-loading,
 .register-loading {
   display: grid;
-  gap: 0.6rem;
-  padding: 0.85rem;
+  gap: 0.65rem;
+  padding: 1rem;
 }
 
-.loading-line { height: 0.85rem; }
+.loading-line { height: 0.9rem; }
 .loading-register { height: 9rem; }
 .loading-row { height: 2.75rem; }
 
@@ -724,106 +699,65 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
   display: grid;
   place-items: center;
   padding: 1rem;
-  background: rgba(7, 9, 12, 0.72);
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(4px);
 }
 
 .objective-sheet {
-  width: min(100%, 32rem);
+  width: min(100%, 34rem);
   display: grid;
-  gap: 0.8rem;
-  padding: 1.25rem;
-  border-radius: 3px;
+  gap: 0.9rem;
+  padding: 1.5rem;
+  border-radius: var(--radius-xl);
   background: var(--bg-panel);
   border: 1px solid var(--border-strong);
-  box-shadow: 0 20px 48px rgb(15 23 42 / 0.16);
+  box-shadow: var(--shadow-media);
 }
 
 .objective-sheet h2 {
   margin: 0;
-  font-size: 1.1rem;
-  font-weight: 650;
+  font-size: 1.2rem;
+  font-weight: 700;
   color: var(--ink-primary);
 }
 
 .objective-sheet p {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   color: var(--ink-muted);
 }
 
 .objective-sheet label {
-  font-size: 0.75rem;
+  font-size: 0.82rem;
   font-weight: 600;
   color: var(--ink-secondary);
 }
 
 .state-error-text {
   color: var(--accent-coral);
-  font-size: 0.78rem;
+  font-size: 0.82rem;
 }
 
 .form-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.6rem;
+  gap: 0.65rem;
   margin-top: 0.25rem;
 }
 
 @media (max-width: 1180px) {
-  .overview-split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .overview-inspector {
-    position: static;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .inspector-section + .inspector-section {
-    border-top: 0;
-    border-left: 1px solid var(--border-hairline);
-  }
+  .overview-split { grid-template-columns: minmax(0, 1fr); }
+  .overview-inspector { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 720px) {
-  .overview-inspector {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .inspector-section + .inspector-section {
-    border-left: 0;
-    border-top: 1px solid var(--border-hairline);
-  }
-  .comparison-table thead {
-    display: none;
-  }
-  .comparison-table,
-  .comparison-table tbody,
-  .ledger-row {
-    display: block;
-    width: 100%;
-  }
-  .ledger-row {
-    padding: 0.85rem 0.85rem;
-  }
-  .req-cell,
-  .evidence-cell,
-  .assessment-cell {
-    display: block;
-    width: 100%;
-    padding: 0;
-  }
-  .req-cell {
-    display: flex;
-    padding-bottom: 0.5rem;
-  }
-  .evidence-cell {
-    padding-left: 0.9rem;
-    padding-bottom: 0.5rem;
-  }
-  .assessment-cell {
-    padding-left: 0.9rem;
-  }
-  .mobile-col-label {
-    display: block;
-  }
+  .overview-kpis { grid-template-columns: minmax(0, 1fr); }
+  .overview-inspector { grid-template-columns: minmax(0, 1fr); }
+  .comparison-table thead { display: none; }
+  .comparison-table, .comparison-table tbody, .ledger-row { display: block; width: 100%; }
+  .ledger-row { padding: 0.75rem 0; }
+  .req-cell, .evidence-cell, .assessment-cell { display: block; padding: 0.35rem 1rem; }
+  .mobile-col-label { display: block; }
 }
 </style>

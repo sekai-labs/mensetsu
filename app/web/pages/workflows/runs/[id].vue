@@ -77,7 +77,6 @@ const updateQueryParams = () => {
   router.replace({ query })
 }
 
-
 const workflowGraphRef = ref<{
   zoomIn: () => void
   zoomOut: () => void
@@ -126,7 +125,6 @@ const layoutDagre = (nodes: any[], edges: any[], direction = 'TB', nodeWidth = 2
   })
 }
 
-
 /**
  * Dagre-positioned task graph for the run, as Vue Flow nodes and edges.
  *
@@ -158,7 +156,6 @@ const taskFlowElements = computed(() => {
   const nodes = layoutDagre(rawNodes, rawEdges)
   return { nodes, edges: rawEdges }
 })
-
 
 /**
  * Dagre-positioned delegation graph with status-labelled edges.
@@ -227,7 +224,6 @@ const currentEdges = computed(() => {
   }
   return taskFlowElements.value.edges
 })
-
 
 /**
  * Selects the clicked graph node and opens the inspector.

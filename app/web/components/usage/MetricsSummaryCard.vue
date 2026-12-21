@@ -51,7 +51,6 @@ const fetchSummary = async () => {
   }
 }
 
-// Initial fetch on mount
 onMounted(() => {
   fetchSummary()
 })
@@ -109,7 +108,6 @@ onMounted(() => {
       </div>
     </header>
 
-    <!-- Loading State -->
     <div
       v-if="pending && !summary"
       class="grid grid-cols-2 divide-x divide-y divide-[var(--border-hairline)] sm:grid-cols-4 sm:divide-y-0"
@@ -121,7 +119,6 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- Error State -->
     <div
       v-else-if="error && !summary"
       class="m-4 flex items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--accent-coral-border)] bg-[var(--accent-coral-dim)] p-3 text-xs text-[var(--accent-coral)]"
@@ -137,9 +134,8 @@ onMounted(() => {
       </button>
     </div>
 
-    <!-- Content -->
     <div v-else-if="summary" class="divide-y divide-[var(--border-hairline)]">
-      <!-- Token Usage Metrics -->
+
       <dl class="grid grid-cols-2 divide-x divide-y divide-[var(--border-hairline)] sm:grid-cols-4 sm:divide-y-0">
         <div class="px-4 py-3 sm:px-5">
           <dt class="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
@@ -178,7 +174,6 @@ onMounted(() => {
         </div>
       </dl>
 
-      <!-- Admin Platform HTTP Service Metrics (Only rendered when scope === 'platform' and http != null) -->
       <div v-if="summary.scope === 'platform' && summary.http" class="bg-[var(--bg-canvas)] p-4 sm:px-5">
         <div class="flex items-center gap-2 mb-2.5">
           <Server class="h-3.5 w-3.5 text-[var(--accent-blue)]" aria-hidden="true" />

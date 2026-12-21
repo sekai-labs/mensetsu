@@ -1,25 +1,30 @@
 ---
+import { ClientRouter } from 'astro:transitions';
 import Header from '../components/navigation/Header.astro';
 import Footer from '../components/navigation/Footer.astro';
+import { landingTranslations, type LandingLocale } from '../i18n/translations';
 import '../styles/global.css';
 
 interface Props {
   title?: string;
   description?: string;
   noindex?: boolean;
+  locale?: LandingLocale;
 }
 
 const {
-  title = 'Mensetsu | Interview preparation, with evidence you can inspect',
-  description = 'Prepare for a technical interview by comparing your experience with a target role, reviewing sourced company research, and planning what to study.',
+  locale = 'en',
+  title = landingTranslations[locale].meta.title,
+  description = landingTranslations[locale].meta.description,
   noindex = false,
 } = Astro.props;
+
 const canonicalPath = Astro.url.pathname === '/' ? '/' : `${Astro.url.pathname.replace(/\/+$/, '')}/`;
 const canonicalUrl = new URL(canonicalPath, Astro.site).toString();
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={locale}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -39,28 +44,33 @@ const canonicalUrl = new URL(canonicalPath, Astro.site).toString();
         <meta name="twitter:description" content={description} />
       </>
     )}
-    <meta name="theme-color" content="#f5f1e8" />
+    <meta name="theme-color" content="#fafafa" />
     <title>{title}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Source+Sans+3:wght@400;500;600;700&family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800&display=swap" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/logo.svg" />
+    <ClientRouter />
   </head>
   <body class="site-shell">
-    <!--
-      THESIS: The landing page is a preparation dossier and the docs are a field manual; neither is a chatbot pitch or a developer-only handbook.
-      OWN-WORLD: Warm stock, graphite rules, restrained rust ink, evidence labels; a folded landing folio and a searchable, semantic docs index.
-      STORY: Choose one role, provide your résumé and sources, then inspect research, match findings, learning, and practice.
-      FIRST VIEWPORT: Explain the preparation flow beside the primary workspace action; docs open with candidate tasks before operator and developer paths.
-      FORM: Landing foldout_dossier (assigned, seed ff648b5f); docs semantic_field_manual (assigned, seed 631d5425).
-      FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
-    -->
     <a class="skip-link" href="#main-content">Skip to content</a>
-    <Header />
+    <Header locale={locale} />
     <main class="flex-1 w-full" id="main-content" tabindex="-1">
       <slot />
     </main>
-    <Footer />
+    <Footer locale={locale} />
+    <script is:inline>
+      (() => {
+        const syncNav = () => {
+          const nav = document.querySelector('[data-site-nav]');
+          if (!nav) return;
+          nav.dataset.compact = window.scrollY > 48 ? 'true' : 'false';
+        };
+        syncNav();
+        window.addEventListener('scroll', syncNav, { passive: true });
+        document.addEventListener('astro:after-swap', syncNav);
+      })();
+    </script>
   </body>
 </html>

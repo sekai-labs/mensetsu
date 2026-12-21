@@ -1,38 +1,48 @@
 ---
 import { canonicalDocPath } from '~/data/docsNavigation';
 import { getWorkspaceLinks } from '~/data/workspace';
+import { landingTranslations, type LandingLocale } from '~/i18n/translations';
 
+interface Props {
+  locale?: LandingLocale;
+}
+
+const { locale = 'en' } = Astro.props;
+const t = landingTranslations[locale];
 const links = getWorkspaceLinks();
 const path = Astro.url.pathname.replace(/\/+$/, '') || '/';
-const runPaths = ['/docs/setup', '/docs/operations', '/docs/metrics', '/docs/security', '/docs/auth'];
 const isDocs = path === '/docs' || path.startsWith('/docs/');
-const isRunGuide = runPaths.includes(path);
-const isGuidesIndex = isDocs && !isRunGuide;
+const homeHref = locale === 'en' ? '/' : `/${locale}/`;
 ---
 
 <header class="site-header">
-  <div class="site-header-inner">
-    <a href="/" class="site-brand" aria-label="Mensetsu home">
-      <img src="/logo.svg" alt="" width="32" height="32" />
-      <span class="site-brand-name">Mensetsu<span class="site-brand-reading" lang="ja">面接</span></span>
-    </a>
+  <nav class="site-header-nav" data-site-nav data-compact="false" aria-label="Main navigation">
+    <div class="site-header-inner">
+      <a href={homeHref} class="site-brand" aria-label="Mensetsu home">
+        <img src="/logo.svg" alt="" width="32" height="32" />
+        <span class="site-brand-name">Mensetsu<span class="site-brand-reading" lang="ja">面接</span></span>
+      </a>
 
-    <nav class="site-nav" aria-label="Main navigation">
-      <a href="/#how-it-works">How it works</a>
-      <a href="/#what-you-can-do">What you can do</a>
-      <a href={canonicalDocPath('/docs')} aria-current={isGuidesIndex ? 'page' : undefined}>Guides</a>
-      <a href={canonicalDocPath('/docs/setup')} aria-current={isRunGuide ? 'page' : undefined}>Run an instance</a>
-    </nav>
+      <div class="site-nav-group">
+        <div class="site-nav">
+          <a href={`${homeHref}#how-it-works`}>{t.nav.howItWorks}</a>
+          <a href={`${homeHref}#what-you-can-do`}>{t.nav.whatYouCanDo}</a>
+          <a href={canonicalDocPath('/docs')} aria-current={isDocs ? 'page' : undefined}>{t.nav.docs}</a>
+        </div>
 
-    <div class="site-actions">
-      <a href={links.loginUrl}>Sign in</a>
-      <a class="site-action-primary" href={links.registerUrl}>Open workspace</a>
+        <div class="site-actions">
+          <a class="site-action-link" href={links.loginUrl}>{t.nav.signIn}</a>
+          <a class="site-action-primary" href={links.registerUrl}>{t.nav.openWorkspace}</a>
+        </div>
+
+        <div class="site-mobile-nav">
+          <a href={canonicalDocPath('/docs')} aria-current={isDocs ? 'page' : undefined}>{t.nav.docs}</a>
+          <a class="site-action-primary" href={links.registerUrl} aria-label={t.nav.openWorkspace}>
+            <span class="mobile-cta-long">{t.nav.openWorkspace}</span>
+            <span class="mobile-cta-short" aria-hidden="true">{t.nav.openShort}</span>
+          </a>
+        </div>
+      </div>
     </div>
-
-    <nav class="site-mobile-nav" aria-label="Mobile navigation">
-      <a href={canonicalDocPath('/docs')} aria-current={isDocs ? 'page' : undefined}>Guides</a>
-      <a href={links.loginUrl}>Sign in</a>
-      <a class="site-action-primary" href={links.registerUrl} aria-label="Open workspace"><span class="mobile-cta-long">Open workspace</span><span class="mobile-cta-short" aria-hidden="true">Open</span></a>
-    </nav>
-  </div>
+  </nav>
 </header>

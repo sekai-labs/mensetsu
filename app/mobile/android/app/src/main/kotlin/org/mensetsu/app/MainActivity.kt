@@ -61,9 +61,6 @@ fun AppNavigation(networkManager: NetworkManager) {
     var route by rememberSaveable { mutableStateOf(initialRoute(networkManager)) }
     var authNotice by rememberSaveable { mutableStateOf<String?>(null) }
 
-    // Re-derive the destination from persisted state so a restored detail or
-    // settings route can never sit in front of a signed-out or unconfigured
-    // session (for example after the server URL was removed).
     val resolvedRoute = when {
         !networkManager.isEndpointConfigured() -> AppRoutes.SERVER_SETUP
         networkManager.getAccessToken() == null && networkManager.getRefreshToken() == null -> AppRoutes.AUTH
@@ -83,7 +80,6 @@ fun AppNavigation(networkManager: NetworkManager) {
         route = AppRoutes.WORKSPACE_LIST
     }
 
-    // Reached from the sign-in screen's server control, not first launch.
     BackHandler(
         enabled = destination == AppRoutes.SERVER_SETUP &&
             networkManager.isEndpointConfigured()

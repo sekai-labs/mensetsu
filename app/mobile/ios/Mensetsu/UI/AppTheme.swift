@@ -28,8 +28,6 @@ public struct AppColors {
     public static let tertiaryLabel = Color(UIColor.tertiaryLabel)
     public static let separator = Color(UIColor.separator)
 
-    // The slate scale is used as a surface/text scale, so it inverts in dark
-    // mode: slate50 is the lightest surface, slate900 the strongest text.
     public static let slate50 = adaptiveColor(light: rgb(248, 250, 252), dark: rgb(17, 24, 39))
     public static let slate100 = adaptiveColor(light: rgb(241, 245, 249), dark: rgb(31, 41, 55))
     public static let slate200 = adaptiveColor(light: rgb(226, 232, 240), dark: rgb(55, 65, 81))
@@ -39,7 +37,6 @@ public struct AppColors {
     public static let slate700 = adaptiveColor(light: rgb(51, 65, 85), dark: rgb(226, 232, 240))
     public static let slate900 = adaptiveColor(light: rgb(15, 23, 42), dark: rgb(248, 250, 252))
 
-    // Status text/container pairs keep WCAG AA contrast in both themes.
     public static let emerald = adaptiveColor(light: rgb(16, 185, 129), dark: rgb(52, 211, 153))
     public static let emeraldDark = adaptiveColor(light: rgb(4, 120, 87), dark: rgb(110, 231, 183))
     public static let emeraldLight = adaptiveColor(light: rgb(209, 250, 229), dark: rgb(6, 78, 59))
@@ -51,30 +48,27 @@ public struct AppColors {
     public static let roseDark = adaptiveColor(light: rgb(190, 18, 60), dark: rgb(252, 165, 165))
     public static let roseLight = adaptiveColor(light: rgb(255, 228, 230), dark: rgb(127, 29, 29))
 
-    // Engineering Field Notebook surfaces and accents. Warm indexed paper,
-    // green-charcoal ink, teal for supported evidence, rust for gaps/errors,
-    // and amber for work in progress. Colour is always paired with a label.
-    public static let paper = adaptiveColor(light: rgb(247, 242, 231), dark: rgb(20, 26, 23))
-    public static let paperRaised = adaptiveColor(light: rgb(252, 248, 240), dark: rgb(28, 36, 31))
-    public static let paperRecessed = adaptiveColor(light: rgb(239, 232, 218), dark: rgb(38, 48, 42))
-    public static let rule = adaptiveColor(light: rgb(213, 203, 184), dark: rgb(59, 71, 64))
-    public static let ink = adaptiveColor(light: rgb(29, 41, 35), dark: rgb(238, 232, 219))
-    public static let inkMuted = adaptiveColor(light: rgb(75, 90, 81), dark: rgb(188, 198, 189))
+    public static let paper = adaptiveColor(light: rgb(246, 248, 251), dark: rgb(15, 23, 42))
+    public static let paperRaised = adaptiveColor(light: rgb(255, 255, 255), dark: rgb(30, 41, 59))
+    public static let paperRecessed = adaptiveColor(light: rgb(242, 246, 252), dark: rgb(51, 65, 85))
+    public static let rule = adaptiveColor(light: rgb(226, 232, 240), dark: rgb(71, 85, 105))
+    public static let ink = adaptiveColor(light: rgb(15, 23, 42), dark: rgb(248, 250, 252))
+    public static let inkMuted = adaptiveColor(light: rgb(100, 116, 139), dark: rgb(148, 163, 184))
 
-    public static let notebookTeal = adaptiveColor(light: rgb(14, 94, 85), dark: rgb(123, 199, 180))
-    public static let notebookTealDeep = adaptiveColor(light: rgb(8, 59, 53), dark: rgb(200, 233, 222))
-    public static let notebookTealSoft = adaptiveColor(light: rgb(216, 233, 226), dark: rgb(23, 68, 60))
+    public static let notebookTeal = adaptiveColor(light: rgb(37, 99, 235), dark: rgb(96, 165, 250))
+    public static let notebookTealDeep = adaptiveColor(light: rgb(29, 78, 216), dark: rgb(191, 219, 254))
+    public static let notebookTealSoft = adaptiveColor(light: rgb(239, 246, 255), dark: rgb(30, 58, 138))
 
-    public static let notebookRust = adaptiveColor(light: rgb(154, 56, 40), dark: rgb(232, 160, 144))
-    public static let notebookRustDeep = adaptiveColor(light: rgb(90, 31, 20), dark: rgb(248, 213, 204))
-    public static let notebookRustSoft = adaptiveColor(light: rgb(243, 217, 211), dark: rgb(85, 37, 29))
+    public static let notebookRust = adaptiveColor(light: rgb(220, 38, 38), dark: rgb(248, 113, 113))
+    public static let notebookRustDeep = adaptiveColor(light: rgb(153, 27, 27), dark: rgb(254, 202, 202))
+    public static let notebookRustSoft = adaptiveColor(light: rgb(254, 242, 242), dark: rgb(127, 29, 29))
 
-    public static let notebookAmber = adaptiveColor(light: rgb(122, 78, 10), dark: rgb(229, 189, 114))
-    public static let notebookAmberDeep = adaptiveColor(light: rgb(76, 48, 5), dark: rgb(246, 223, 182))
-    public static let notebookAmberSoft = adaptiveColor(light: rgb(244, 229, 199), dark: rgb(70, 51, 14))
+    public static let notebookAmber = adaptiveColor(light: rgb(180, 83, 9), dark: rgb(251, 191, 36))
+    public static let notebookAmberDeep = adaptiveColor(light: rgb(120, 53, 15), dark: rgb(254, 243, 199))
+    public static let notebookAmberSoft = adaptiveColor(light: rgb(255, 251, 235), dark: rgb(120, 53, 15))
 
-    public static let notebookNeutral = adaptiveColor(light: rgb(75, 90, 81), dark: rgb(188, 198, 189))
-    public static let notebookNeutralSoft = adaptiveColor(light: rgb(239, 232, 218), dark: rgb(38, 48, 42))
+    public static let notebookNeutral = adaptiveColor(light: rgb(100, 116, 139), dark: rgb(148, 163, 184))
+    public static let notebookNeutralSoft = adaptiveColor(light: rgb(242, 246, 252), dark: rgb(51, 65, 85))
 
     /// Status tones keep a text label next to the colour in every caller.
     public static func statusTone(for status: String) -> (foreground: Color, background: Color) {

@@ -3,6 +3,7 @@ import { useRoute } from 'vue-router'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
 import { filterQuestions } from '~/features/interviews/utils/interview.util'
 import MarkdownRenderer from '~/components/ui/MarkdownRenderer.vue'
+import AppSearchInput from '~/components/ui/AppSearchInput.vue'
 
 definePageMeta({
   layout: 'workspace',
@@ -109,14 +110,11 @@ watch([searchQuery, categoryFilter, difficultyFilter], () => {
     <section class="filter-bar" aria-label="Question filters">
       <div class="search-field">
         <label class="sr-only" for="question-search">{{ $t('questions.searchPlaceholder') }}</label>
-        <input
+        <AppSearchInput
           id="question-search"
           v-model="searchQuery"
-          type="search"
           :placeholder="$t('questions.searchPlaceholder')"
-          class="wb-input"
-          autocomplete="off"
-        >
+        />
       </div>
 
       <div class="difficulty-filter" role="group" aria-label="Filter by difficulty">

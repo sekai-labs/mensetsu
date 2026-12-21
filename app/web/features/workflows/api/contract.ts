@@ -71,7 +71,6 @@ export function isTerminalEventType(eventType: string): boolean {
   return Boolean(TERMINAL_EVENT_TYPES[eventType])
 }
 
-
 /**
  * Validates and coerces a raw SSE/NDJSON payload into a workflow event.
  *
@@ -123,8 +122,6 @@ export function parseWorkflowEvent(raw: unknown): WorkflowEvent | null {
 
   return envelope as unknown as WorkflowEvent
 }
-
-
 
 /**
  * Parses a single SSE frame's `id:`, `event:`, and `data:` lines.
@@ -191,8 +188,6 @@ export function parseSseFrame(frameText: string): ParsedSseFrame | null {
   }
 }
 
-
-
 /**
  * Parses a full SSE stream body into frames, treating one or more blank lines
  * as the frame delimiter.
@@ -215,8 +210,6 @@ export function parseSseStream(streamText: string): ParsedSseFrame[] {
 
   return frames
 }
-
-
 
 /**
  * Parses newline-delimited JSON workflow events.

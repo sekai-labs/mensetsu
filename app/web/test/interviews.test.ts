@@ -11,7 +11,6 @@ import type {
 
 describe('Interview Feature Utilities', () => {
 
-
   const sampleQuestions: InterviewQuestionResponse[] = [
     {
       id: 'q_1',

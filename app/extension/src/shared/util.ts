@@ -46,8 +46,6 @@ export function clampText(value: unknown, max: number): string {
   if (!(text.length > max)) return text;
   let end = Math.max(0, max);
   if (end > 0) {
-    // Never cut between a high and low surrogate: back off one UTF-16 unit so
-    // the result is still valid text within the same code-unit budget.
     const low = text.charCodeAt(end);
     const high = text.charCodeAt(end - 1);
     if (low >= 0xdc00 && low <= 0xdfff && high >= 0xd800 && high <= 0xdbff) end -= 1;

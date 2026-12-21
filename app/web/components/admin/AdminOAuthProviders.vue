@@ -24,7 +24,6 @@ const { data: providers, refresh: refreshProviders, status } = await useAsyncDat
  */
 const isLoading = computed(() => status.value === 'pending')
 
-// Modal state
 const isModalOpen = ref(false)
 const isEditMode = ref(false)
 const modalError = ref('')
@@ -299,7 +298,6 @@ const handleDelete = async () => {
       </button>
     </div>
 
-    <!-- Provider Cards Grid -->
     <div v-if="providers && providers.length > 0" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
       <div
         v-for="p in providers"
@@ -378,7 +376,6 @@ const handleDelete = async () => {
       {{ $t('oauth.noProvidersConfigured') }}
     </div>
 
-    <!-- Upsert Provider Modal -->
     <div
       v-if="isModalOpen"
       class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65"
@@ -443,7 +440,6 @@ const handleDelete = async () => {
             </div>
           </div>
 
-          <!-- Redacted Secret Field -->
           <div>
             <label class="block font-semibold text-[var(--ink-secondary)] mb-1">
               {{ $t('oauth.admin.clientSecret') }}
@@ -482,7 +478,6 @@ const handleDelete = async () => {
             />
           </div>
 
-          <!-- Manual Endpoints Toggle -->
           <div class="pt-2 border-t border-[var(--border-hairline)]">
             <button
               type="button"
@@ -562,7 +557,7 @@ const handleDelete = async () => {
               class="wb-input font-mono"
             />
           </div>
-          <!-- Flags -->
+
           <div class="pt-2 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row gap-4">
             <label class="flex items-center gap-2 cursor-pointer">
               <input v-model="form.is_enabled" type="checkbox" class="rounded accent-[var(--accent-teal)]" />
@@ -591,7 +586,6 @@ const handleDelete = async () => {
       </div>
     </div>
 
-    <!-- Confirm Delete Modal -->
     <div
       v-if="deleteProviderKey"
       class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65"

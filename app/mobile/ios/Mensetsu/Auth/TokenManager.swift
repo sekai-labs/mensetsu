@@ -125,9 +125,6 @@ public actor TokenManager {
         if let token = token, !token.isEmpty {
             try keychainStore.saveRefreshToken(token)
         }
-        // A nil/empty value from a rotation response means the server did not
-        // issue a replacement: keep the existing refresh token instead of
-        // destroying the session.
     }
 }
 

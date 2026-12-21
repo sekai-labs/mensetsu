@@ -7,8 +7,8 @@ import {
   Check,
   ChevronDown,
   Plus,
-  Search,
 } from 'lucide-vue-next'
+import AppSearchInput from '~/components/ui/AppSearchInput.vue'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
 import type { WorkspaceResponse } from '~/features/interviews/models/interview.model'
 import StatusBadge from '~/components/ui/StatusBadge.vue'
@@ -222,15 +222,13 @@ const handleKeydown = (e: KeyboardEvent) => {
       aria-label="Workspaces"
     >
       <div class="switch-search">
-        <Search class="switch-search-icon" aria-hidden="true" />
-        <input
+        <AppSearchInput
           ref="searchInputRef"
           v-model="searchQuery"
-          type="text"
+          size="sm"
           placeholder="Search target company or role..."
           aria-label="Search workspaces"
-          class="switch-input"
-        >
+        />
       </div>
 
       <div class="switch-list">
@@ -306,70 +304,71 @@ const handleKeydown = (e: KeyboardEvent) => {
 .switch-trigger {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
-  max-width: 15rem;
-  padding: 0.25rem 0.5rem;
-  border-radius: 3px;
-  border: 1px solid var(--border-hairline, #252a34);
-  background: var(--bg-panel, #14171c);
-  color: var(--ink-primary, #e6edf3);
+  gap: 0.55rem;
+  max-width: 16rem;
+  padding: 0.32rem 0.7rem 0.32rem 0.45rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-panel);
+  color: var(--ink-primary);
   text-align: left;
   cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
 
 .switch-trigger:hover {
-  background: var(--bg-elevated, #1b1f26);
-  border-color: var(--border-strong, #363e4d);
+  background: var(--bg-elevated);
+  border-color: var(--border-strong);
 }
 
 .switch-trigger.is-open {
-  border-color: var(--accent-teal, #2dd4bf);
+  border-color: var(--brand-blue);
 }
 
 .switch-icon {
   display: grid;
   place-items: center;
-  width: 1.35rem;
-  height: 1.35rem;
+  width: 1.75rem;
+  height: 1.75rem;
   flex: none;
-  border-radius: 2px;
-  background: var(--bg-elevated, #1b1f26);
-  color: var(--ink-muted, #8b949e);
+  border-radius: var(--radius-sm);
+  background: var(--bg-active);
+  color: var(--brand-blue);
 }
 
 .switch-icon :deep(svg) {
-  width: 0.8rem;
-  height: 0.8rem;
+  width: 0.9rem;
+  height: 0.9rem;
 }
 
 .switch-copy {
   display: grid;
-  gap: 0.04rem;
+  gap: 0.05rem;
   min-width: 0;
   flex: 1;
 }
 
 .switch-company {
-  font-size: 0.76rem;
-  font-weight: 600;
+  font-size: 0.84rem;
+  font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .switch-role {
-  color: var(--ink-muted, #8b949e);
-  font-size: 0.65rem;
+  color: var(--ink-muted);
+  font-size: 0.72rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .switch-chevron {
-  width: 0.8rem;
-  height: 0.8rem;
+  width: 0.85rem;
+  height: 0.85rem;
   flex: none;
-  color: var(--ink-muted, #8b949e);
+  color: var(--ink-muted);
   transition: transform 150ms ease;
 }
 
@@ -380,83 +379,86 @@ const handleKeydown = (e: KeyboardEvent) => {
 .switch-popover {
   position: absolute;
   left: 0;
-  top: calc(100% + 0.4rem);
+  top: calc(100% + 0.5rem);
   z-index: 50;
-  width: 21rem;
+  width: 22rem;
   max-width: calc(100vw - 2rem);
-  border-radius: 3px;
-  background: var(--bg-panel, #14171c);
-  border: 1px solid var(--border-strong, #363e4d);
-  box-shadow: 0 16px 36px rgb(15 23 42 / 0.14);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-float);
   text-align: left;
+  overflow: hidden;
 }
 
 .switch-search {
   position: relative;
-  padding: 0.5rem;
-  border-bottom: 1px solid var(--border-hairline, #252a34);
+  padding: 0.65rem;
+  border-bottom: 1px solid var(--border-hairline);
 }
 
 .switch-search-icon {
   position: absolute;
-  left: 0.95rem;
+  left: 1.15rem;
   top: 50%;
   transform: translateY(-50%);
-  width: 0.8rem;
-  height: 0.8rem;
-  color: var(--ink-muted, #8b949e);
+  width: 0.9rem;
+  height: 0.9rem;
+  color: var(--ink-muted);
 }
 
 .switch-input {
   width: 100%;
-  padding: 0.4rem 0.55rem 0.4rem 1.85rem;
-  border-radius: 3px;
-  border: 1px solid var(--border-strong, #363e4d);
-  background: var(--bg-canvas, #111217);
-  color: var(--ink-primary, #e6edf3);
-  font-size: 0.76rem;
+  padding: 0.48rem 0.7rem 0.48rem 2.1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-size: 0.84rem;
 }
 
 .switch-input::placeholder {
-  color: var(--ink-muted, #8b949e);
+  color: var(--ink-muted);
 }
 
 .switch-list {
-  max-height: 15rem;
+  max-height: 16rem;
   overflow-y: auto;
+  padding: 0.35rem;
+  display: grid;
+  gap: 0.15rem;
 }
 
 .switch-note {
-  padding: 0.9rem 0.75rem;
+  padding: 1rem 0.75rem;
   text-align: center;
-  color: var(--ink-muted, #8b949e);
-  font-size: 0.74rem;
+  color: var(--ink-muted);
+  font-size: 0.82rem;
 }
 
 .switch-option {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.55rem;
   width: 100%;
-  padding: 0.5rem 0.65rem;
+  padding: 0.55rem 0.7rem;
   border: 0;
-  border-bottom: 1px solid var(--border-hairline, #252a34);
+  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--ink-primary, #e6edf3);
+  color: var(--ink-primary);
   text-align: left;
   cursor: pointer;
-  font-size: 0.76rem;
+  font-size: 0.84rem;
 }
 
 .switch-option:hover,
 .switch-option.is-selected {
-  background: var(--bg-elevated, #1b1f26);
+  background: var(--bg-elevated);
 }
 
 .switch-option.is-current {
-  background: var(--bg-active, #202731);
-  box-shadow: inset 2px 0 0 var(--accent-teal, #2dd4bf);
+  background: var(--bg-active);
 }
 
 .switch-option-copy {
@@ -469,29 +471,30 @@ const handleKeydown = (e: KeyboardEvent) => {
 .switch-option-title {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.4rem;
   min-width: 0;
 }
 
 .switch-option-company {
-  font-weight: 600;
+  font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .switch-option-level {
-  padding: 0.02rem 0.28rem;
-  border-radius: 2px;
-  background: var(--bg-elevated, #1b1f26);
-  color: var(--ink-muted, #8b949e);
-  font: 600 0.58rem/1.5 "JetBrains Mono", ui-monospace, monospace;
-  text-transform: uppercase;
+  padding: 0.06rem 0.4rem;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  color: var(--ink-muted);
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: capitalize;
 }
 
 .switch-option-role {
-  color: var(--ink-muted, #8b949e);
-  font-size: 0.68rem;
+  color: var(--ink-muted);
+  font-size: 0.76rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -500,30 +503,30 @@ const handleKeydown = (e: KeyboardEvent) => {
 .switch-option-side {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.4rem;
   flex: none;
 }
 
 .switch-check {
-  width: 0.85rem;
-  height: 0.85rem;
-  color: var(--accent-teal, #2dd4bf);
+  width: 0.9rem;
+  height: 0.9rem;
+  color: var(--brand-blue);
 }
 
 .switch-more {
   width: 100%;
-  padding: 0.45rem;
+  padding: 0.55rem;
   border: 0;
-  border-top: 1px solid var(--border-hairline, #252a34);
+  border-top: 1px solid var(--border-hairline);
   background: transparent;
-  color: var(--accent-teal, #2dd4bf);
-  font-size: 0.7rem;
+  color: var(--brand-blue);
+  font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
 }
 
 .switch-more:hover {
-  background: var(--bg-elevated, #1b1f26);
+  background: var(--bg-elevated);
 }
 
 .switch-more:disabled {
@@ -532,27 +535,28 @@ const handleKeydown = (e: KeyboardEvent) => {
 }
 
 .switch-footer {
-  padding: 0.4rem;
-  border-top: 1px solid var(--border-hairline, #252a34);
+  padding: 0.45rem;
+  border-top: 1px solid var(--border-hairline);
 }
 
 .switch-new {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.4rem 0.5rem;
-  color: var(--accent-teal, #2dd4bf);
+  gap: 0.45rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--radius-sm);
+  color: var(--brand-blue);
   text-decoration: none;
-  font-size: 0.74rem;
-  font-weight: 600;
+  font-size: 0.82rem;
+  font-weight: 650;
 }
 
 .switch-new:hover {
-  background: var(--bg-elevated, #1b1f26);
+  background: var(--bg-elevated);
 }
 
 .switch-new-icon {
-  width: 0.8rem;
-  height: 0.8rem;
+  width: 0.9rem;
+  height: 0.9rem;
 }
 </style>

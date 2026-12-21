@@ -6,9 +6,6 @@ const MATCH_SEPARATOR = ': ';
 function fold(value: unknown): string {
   return normalizeText(value)
     .normalize('NFKD')
-    // Vietnamese đ/Đ (U+0111/U+0110) has no canonical decomposition, so map it
-    // explicitly before stripping combining marks; otherwise "duoc" never
-    // matches "được".
     .replace(/[đĐ]/g, 'd')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();

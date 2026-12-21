@@ -13,28 +13,32 @@ import {
   LogOut,
   Settings,
   Shield,
+  Sun,
+  Monitor,
+  Moon,
 } from 'lucide-vue-next'
 import { useAuthService } from '~/features/auth/services/auth.service'
+import { useWorkspaceTheme, type WorkspaceTheme } from '~/composables/useWorkspaceTheme'
 import { getUserInitials } from '~/utils/user-initials'
 
 const router = useRouter()
 const { user, logout, isAuthenticated } = useAuthService()
+const { theme, setTheme } = useWorkspaceTheme()
 
 const isOpen = ref(false)
 const containerRef = ref<HTMLElement | null>(null)
 const triggerRef = ref<HTMLButtonElement | null>(null)
 
-/**
- * Toggle the user dropdown open state.
- */
+const themeOptions: Array<{ value: WorkspaceTheme; label: string; icon: typeof Sun }> = [
+  { value: 'light', label: 'Light theme', icon: Sun },
+  { value: 'system', label: 'System theme', icon: Monitor },
+  { value: 'dark', label: 'Dark theme', icon: Moon },
+]
+
 const toggleOpen = () => {
   isOpen.value = !isOpen.value
 }
 
-/**
- * Close the dropdown if open and return focus to its trigger for keyboard
- * users.
- */
 const close = () => {
   if (isOpen.value) {
     isOpen.value = false
@@ -50,19 +54,10 @@ useEventListener('keydown', (e: KeyboardEvent) => {
   if (e.key === 'Escape' && isOpen.value) close()
 })
 
-/**
- * Avatar initials for the signed-in user, derived from their name (preferred)
- * or email, with a fallback when the user is not loaded.
- */
 const userInitials = computed(() =>
   getUserInitials(user.value?.name, user.value?.email)
 )
 
-/**
- * Close the menu, clear the session, and redirect to the login page.
- *
- * @returns Promise that resolves after logout and navigation complete.
- */
 const handleLogout = async () => {
   isOpen.value = false
   await logout()
@@ -94,51 +89,77 @@ const handleLogout = async () => {
         <div v-if="user.role" class="user-role">{{ user.role }}</div>
       </div>
 
-      <NuxtLink to="/dashboard" class="user-item" role="menuitem" @click="isOpen = false">
-        <LayoutDashboard class="user-item-icon" aria-hidden="true" />
-        <span>{{ $t('navigation.items.overview') }}</span>
-      </NuxtLink>
-      <NuxtLink to="/workflows" class="user-item" role="menuitem" @click="isOpen = false">
-        <Workflow class="user-item-icon" aria-hidden="true" />
-        <span>{{ $t('navigation.workflows') }}</span>
-      </NuxtLink>
-      <NuxtLink to="/cvs" class="user-item" role="menuitem" @click="isOpen = false">
-        <FileText class="user-item-icon" aria-hidden="true" />
-        <span>{{ $t('navigation.items.cvLibrary') }}</span>
-      </NuxtLink>
-      <NuxtLink to="/profile" class="user-item" role="menuitem" @click="isOpen = false">
-        <User class="user-item-icon" aria-hidden="true" />
-        <span>{{ $t('navigation.items.profile') }}</span>
-      </NuxtLink>
-      <NuxtLink to="/applications" class="user-item" role="menuitem" @click="isOpen = false">
-        <Briefcase class="user-item-icon" aria-hidden="true" />
-        <span>{{ $t('navigation.items.applications') }}</span>
-      </NuxtLink>
-      <NuxtLink to="/settings?tab=usage" class="user-item" role="menuitem" @click="isOpen = false">
-        <Coins class="user-item-icon" aria-hidden="true" />
-        <span>{{ $t('navigation.items.tokenUsage') }}</span>
-      </NuxtLink>
-      <NuxtLink to="/settings" class="user-item" role="menuitem" @click="isOpen = false">
-        <Settings class="user-item-icon" aria-hidden="true" />
-        <span>{{ $t('navigation.accountAnd2fa') }}</span>
-      </NuxtLink>
-      <NuxtLink
-        v-if="user.role === 'admin'"
-        to="/admin/pipelines"
-        class="user-item"
-        role="menuitem"
-        @click="isOpen = false"
-      >
-        <Shield class="user-item-icon" aria-hidden="true" />
-        <span>{{ $t('navigation.pipelineAdmin') }}</span>
-      </NuxtLink>
+      <div class="user-group">
+        <NuxtLink to="/dashboard" class="user-item" role="menuitem" @click="isOpen = false">
+          <LayoutDashboard class="user-item-icon" aria-hidden="true" />
+          <span>{{ $t('navigation.items.overview') }}</span>
+        </NuxtLink>
+        <NuxtLink to="/workflows" class="user-item" role="menuitem" @click="isOpen = false">
+          <Workflow class="user-item-icon" aria-hidden="true" />
+          <span>{{ $t('navigation.workflows') }}</span>
+        </NuxtLink>
+        <NuxtLink to="/cvs" class="user-item" role="menuitem" @click="isOpen = false">
+          <FileText class="user-item-icon" aria-hidden="true" />
+          <span>{{ $t('navigation.items.cvLibrary') }}</span>
+        </NuxtLink>
+        <NuxtLink to="/profile" class="user-item" role="menuitem" @click="isOpen = false">
+          <User class="user-item-icon" aria-hidden="true" />
+          <span>{{ $t('navigation.items.profile') }}</span>
+        </NuxtLink>
+        <NuxtLink to="/applications" class="user-item" role="menuitem" @click="isOpen = false">
+          <Briefcase class="user-item-icon" aria-hidden="true" />
+          <span>{{ $t('navigation.items.applications') }}</span>
+        </NuxtLink>
+        <NuxtLink to="/settings?tab=usage" class="user-item" role="menuitem" @click="isOpen = false">
+          <Coins class="user-item-icon" aria-hidden="true" />
+          <span>{{ $t('navigation.items.tokenUsage') }}</span>
+        </NuxtLink>
+        <NuxtLink to="/settings" class="user-item" role="menuitem" @click="isOpen = false">
+          <Settings class="user-item-icon" aria-hidden="true" />
+          <span>{{ $t('navigation.accountAnd2fa') }}</span>
+        </NuxtLink>
+        <NuxtLink
+          v-if="user.role === 'admin'"
+          to="/admin/pipelines"
+          class="user-item"
+          role="menuitem"
+          @click="isOpen = false"
+        >
+          <Shield class="user-item-icon" aria-hidden="true" />
+          <span>{{ $t('navigation.pipelineAdmin') }}</span>
+        </NuxtLink>
+      </div>
 
       <div class="user-divider" role="separator" />
 
-      <button type="button" class="user-item is-danger" role="menuitem" @click="handleLogout">
-        <LogOut class="user-item-icon" aria-hidden="true" />
-        <span>{{ $t('navigation.signOut') }}</span>
-      </button>
+      <div class="theme-row">
+        <span class="theme-label">Appearance</span>
+        <div class="theme-pills" role="radiogroup" aria-label="Color theme">
+          <button
+            v-for="opt in themeOptions"
+            :key="opt.value"
+            type="button"
+            role="radio"
+            :aria-checked="theme === opt.value"
+            :aria-label="opt.label"
+            :title="opt.label"
+            class="theme-pill"
+            :class="{ 'is-active': theme === opt.value }"
+            @click="setTheme(opt.value)"
+          >
+            <component :is="opt.icon" class="theme-icon" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <div class="user-divider" role="separator" />
+
+      <div class="user-group">
+        <button type="button" class="user-item is-danger" role="menuitem" @click="handleLogout">
+          <LogOut class="user-item-icon" aria-hidden="true" />
+          <span>{{ $t('navigation.signOut') }}</span>
+        </button>
+      </div>
     </div>
   </div>
 </template>
@@ -152,51 +173,52 @@ const handleLogout = async () => {
 .user-trigger {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
-  min-height: 2rem;
-  padding: 0.2rem 0.45rem 0.2rem 0.25rem;
-  border-radius: 3px;
-  border: 1px solid var(--border-hairline, #252a34);
-  background: transparent;
-  color: var(--ink-primary, #e6edf3);
+  gap: 0.5rem;
+  min-height: 2.4rem;
+  padding: 0.25rem 0.65rem 0.25rem 0.3rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-panel);
+  color: var(--ink-primary);
   cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
 }
 
 .user-trigger:hover,
 .user-trigger.is-open {
-  border-color: var(--border-strong, #363e4d);
-  background: var(--bg-elevated, #1b1f26);
+  border-color: var(--border-strong);
+  background: var(--bg-elevated);
 }
 
 .user-initials {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.85rem;
+  height: 1.85rem;
   flex: none;
-  border-radius: 2px;
-  background: var(--bg-active, #202731);
-  border: 1px solid var(--border-strong, #363e4d);
-  color: var(--ink-primary, #e6edf3);
-  font: 650 0.64rem/1 "JetBrains Mono", ui-monospace, monospace;
+  border-radius: 9999px;
+  background: var(--bg-active);
+  color: var(--brand-secondary-ink);
+  font-size: 0.72rem;
+  font-weight: 700;
 }
 
 .user-name {
   display: none;
-  max-width: 8rem;
+  max-width: 8.5rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.76rem;
-  font-weight: 500;
+  font-size: 0.84rem;
+  font-weight: 600;
 }
 
 .user-caret {
-  width: 0.8rem;
-  height: 0.8rem;
+  width: 0.85rem;
+  height: 0.85rem;
   flex: none;
-  color: var(--ink-muted, #8b949e);
+  color: var(--ink-muted);
   transition: transform 150ms ease;
 }
 
@@ -207,95 +229,154 @@ const handleLogout = async () => {
 .user-panel {
   position: absolute;
   right: 0;
-  top: calc(100% + 0.4rem);
+  top: calc(100% + 0.5rem);
   z-index: 60;
-  width: 15rem;
-  padding: 0.3rem 0;
-  border-radius: 3px;
-  border: 1px solid var(--border-strong, #363e4d);
-  background: var(--bg-panel, #14171c);
-  box-shadow: 0 12px 28px rgb(15 23 42 / 0.14);
+  width: 16.5rem;
+  padding: 0.4rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-float);
   text-align: left;
 }
 
 .user-identity {
-  padding: 0.5rem 0.8rem 0.6rem;
-  border-bottom: 1px solid var(--border-hairline, #252a34);
-  margin-bottom: 0.25rem;
+  padding: 0.55rem 0.7rem 0.7rem;
+  border-bottom: 1px solid var(--border-hairline);
+  margin-bottom: 0.3rem;
 }
 
 .user-fullname {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--ink-primary, #e6edf3);
-  font-size: 0.78rem;
-  font-weight: 600;
+  color: var(--ink-primary);
+  font-size: 0.875rem;
+  font-weight: 700;
 }
 
 .user-email {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--ink-muted, #8b949e);
-  font: 500 0.68rem/1.5 "JetBrains Mono", ui-monospace, monospace;
+  color: var(--ink-muted);
+  font-size: 0.76rem;
+  margin-top: 0.1rem;
 }
 
 .user-role {
   display: inline-block;
-  margin-top: 0.3rem;
-  padding: 0.05rem 0.3rem;
-  border-radius: 2px;
-  border: 1px solid var(--border-hairline, #252a34);
-  background: var(--bg-elevated, #1b1f26);
-  color: var(--ink-muted, #8b949e);
-  font: 600 0.58rem/1.5 "JetBrains Mono", ui-monospace, monospace;
+  margin-top: 0.4rem;
+  padding: 0.12rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  color: var(--ink-secondary);
+  font-size: 0.65rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
+}
+
+.user-group {
+  display: grid;
+  gap: 0.1rem;
 }
 
 .user-item {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.65rem;
   width: 100%;
-  padding: 0.45rem 0.8rem;
+  min-height: 2.35rem;
+  padding: 0.45rem 0.7rem;
   border: 0;
-  border-left: 2px solid transparent;
+  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--ink-secondary, #b1bac4);
-  font-size: 0.76rem;
+  color: var(--ink-secondary);
+  font-size: 0.84rem;
+  font-weight: 500;
   text-align: left;
   text-decoration: none;
   cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
 .user-item:hover {
-  background: var(--bg-elevated, #1b1f26);
-  border-left-color: var(--accent-teal, #2dd4bf);
-  color: var(--ink-primary, #e6edf3);
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
 }
 
 .user-item.is-danger {
-  color: var(--accent-coral, #f87171);
+  color: var(--accent-coral);
 }
 
 .user-item.is-danger:hover {
-  border-left-color: var(--accent-coral, #f87171);
-  background: var(--accent-coral-dim, rgba(239, 68, 68, 0.13));
+  background: var(--accent-coral-dim);
 }
 
 .user-item-icon {
-  width: 0.9rem;
-  height: 0.9rem;
+  width: 0.95rem;
+  height: 0.95rem;
   flex: none;
-  color: currentColor;
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
 .user-divider {
-  margin: 0.3rem 0;
-  border-top: 1px solid var(--border-hairline, #252a34);
+  margin: 0.35rem 0;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.theme-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.4rem 0.7rem;
+}
+
+.theme-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.theme-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.18rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+}
+
+.theme-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.theme-pill:hover {
+  color: var(--ink-primary);
+}
+
+.theme-pill.is-active {
+  background: var(--bg-panel);
+  color: var(--ink-primary);
+  box-shadow: var(--shadow-low);
+}
+
+.theme-icon {
+  width: 0.9rem;
+  height: 0.9rem;
 }
 
 @media (min-width: 768px) {

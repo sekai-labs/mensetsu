@@ -4,18 +4,16 @@ import { useRoute } from 'vue-router'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
 import { useInterviewEventsService } from '~/features/interviews/services/interview-events.service'
 import { useWorkflowService } from '~/services/workflow.service'
+import { useWorkspaceTheme } from '~/composables/useWorkspaceTheme'
 import AppHeader from '~/components/navigation/AppHeader.vue'
-import WorkspaceSidebar from '~/components/navigation/WorkspaceSidebar.vue'
+import AppSidebar from '~/components/navigation/AppSidebar.vue'
 import MobileNavigationDrawer from '~/components/navigation/MobileNavigationDrawer.vue'
 import type { WorkspaceResponse } from '~/features/interviews/models/interview.model'
 
+useWorkspaceTheme()
 const route = useRoute()
 const isMobileMenuOpen = ref(false)
 
-/**
- * Active workspace ID from the route's `id` param, normalized to a string and
- * empty when absent.
- */
 const workspaceId = computed(() => String(route.params.id || ''))
 
 const { getWorkspace } = useInterviewService()
@@ -33,22 +31,11 @@ const { data: runsData } = await useAsyncData(
   { watch: [workspaceId] }
 )
 
-/**
- * ID of the workspace's most recent workflow run (the first item of the
- * one-item latest-runs query), or `null` when none/not loaded.
- */
 const activeRunId = computed(() => {
   const latest = runsData.value?.items?.[0]
   return latest ? latest.id : null
 })
 
-/**
- * Extract an HTTP status code from a thrown/fetched error object.
- *
- * @param error Arbitrary error value; recognized shapes expose a numeric
- *   `statusCode` or `status` field.
- * @returns The numeric status, or `undefined` when absent or unrecognized.
- */
 const getErrorStatus = (error: unknown): number | undefined => {
   if (!error || typeof error !== 'object') return undefined
   if ('statusCode' in error && typeof error.statusCode === 'number') return error.statusCode
@@ -56,10 +43,6 @@ const getErrorStatus = (error: unknown): number | undefined => {
   return undefined
 }
 
-/**
- * Whether the workspace fetch failed with 403, used to render a
- * permission-denied state instead of the workspace shell.
- */
 const isForbidden = computed(() => getErrorStatus(workspaceError.value) === 403)
 
 const { currentPhase, progressPercent, status: sseStatus, isConnected, message } =
@@ -67,128 +50,124 @@ const { currentPhase, progressPercent, status: sseStatus, isConnected, message }
     refreshWorkspace()
   })
 
-/**
- * Status shown in the header: live SSE status wins, then the fetched
- * workspace's status, then `pending`.
- */
 const effectiveStatus = computed(() => sseStatus.value || workspace.value?.status || 'pending')
-/**
- * Progress percentage shown in the header (0–100): live SSE progress wins, then
- * the fetched workspace's progress, then 0.
- */
 const effectivePercent = computed(() => progressPercent.value || workspace.value?.progress_percent || 0)
-/**
- * Pipeline phase shown in the header: live SSE phase wins, then the fetched
- * workspace's phase, then `preparing_input`.
- */
 const effectivePhase = computed(() => currentPhase.value || workspace.value?.current_phase || 'preparing_input')
-/**
- * The fetched workspace record passed to child navigation components, or
- * `null` while loading/on failure.
- */
 const workspaceData = computed(() => workspace.value)
 </script>
 
 <template>
-  <div class="wb-shell">
+  <div class="wb-app-shell">
     <a class="skip-link" href="#main-content">{{ $t('common.skipToContent') }}</a>
 
-    <AppHeader
-      :workspace-id="isForbidden ? '' : workspaceId"
-      :workspace="workspaceData"
-      :status="effectiveStatus"
-      :current-phase="effectivePhase"
-      :progress-percent="effectivePercent"
-      :is-connected="isConnected"
-      :message="message"
-      :is-mobile-menu-open="isMobileMenuOpen"
-      :active-run-id="isForbidden ? null : activeRunId"
-      @toggle-mobile-menu="isMobileMenuOpen = !isMobileMenuOpen"
-    />
+    <div class="shell-rail">
+      <AppSidebar
+        :workspace-id="isForbidden ? '' : workspaceId"
+        :workspace="workspaceData"
+        :status="effectiveStatus"
+        :current-phase="effectivePhase"
+        :progress-percent="effectivePercent"
+        :is-connected="isConnected"
+        :message="message"
+        :active-run-id="isForbidden ? null : activeRunId"
+      />
+    </div>
 
-    <MobileNavigationDrawer
-      v-if="!isForbidden"
-      :is-open="isMobileMenuOpen"
-      :workspace-id="workspaceId"
-      :workspace="workspaceData"
-      :status="effectiveStatus"
-      @close="isMobileMenuOpen = false"
-    />
+    <div class="shell-column">
+      <AppHeader
+        :workspace-id="isForbidden ? '' : workspaceId"
+        :workspace="workspaceData"
+        :status="effectiveStatus"
+        :current-phase="effectivePhase"
+        :progress-percent="effectivePercent"
+        :is-connected="isConnected"
+        :message="message"
+        :is-mobile-menu-open="isMobileMenuOpen"
+        :active-run-id="isForbidden ? null : activeRunId"
+        @toggle-mobile-menu="isMobileMenuOpen = !isMobileMenuOpen"
+      />
 
-    <div class="workspace-frame">
-      <div v-if="!isForbidden" class="workspace-rail">
-        <WorkspaceSidebar
-          :workspace-id="workspaceId"
-          :workspace="workspaceData"
-          :status="effectiveStatus"
-        />
-      </div>
+      <MobileNavigationDrawer
+        v-if="!isForbidden"
+        :is-open="isMobileMenuOpen"
+        :workspace-id="workspaceId"
+        :workspace="workspaceData"
+        :status="effectiveStatus"
+        @close="isMobileMenuOpen = false"
+      />
 
       <main id="main-content" class="workspace-main">
         <slot />
       </main>
-    </div>
 
-    <footer class="wb-footer">
-      {{ $t('auth.workspaceFooter') }}
-    </footer>
+      <footer class="wb-footer">
+        {{ $t('auth.workspaceFooter') }}
+      </footer>
+    </div>
   </div>
 </template>
 
 <style scoped>
+.wb-app-shell {
+  min-height: 100vh;
+  display: flex;
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+}
+
+.shell-rail {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .shell-rail {
+    display: block;
+    flex: none;
+  }
+}
+
+.shell-column {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
 .skip-link {
-  position: absolute;
-  left: 1rem;
-  top: -3rem;
+  position: fixed;
+  left: 0.75rem;
+  top: 0.75rem;
   z-index: 80;
-  padding: 0.5rem 0.85rem;
-  border-radius: 3px;
-  background: var(--accent-teal);
-  color: var(--accent-teal-ink);
-  font-size: 0.8rem;
-  font-weight: 650;
+  padding: 0.6rem 1rem;
+  border-radius: var(--radius-md);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  font-size: 0.85rem;
+  font-weight: 600;
   text-decoration: none;
-  transition: top 150ms ease;
+  transform: translateY(-180%);
+  transition: transform 150ms ease;
 }
 
 .skip-link:focus {
-  top: 0.75rem;
-}
-
-.workspace-frame {
-  flex: 1;
-  display: flex;
-  align-items: stretch;
-  width: 100%;
-  min-width: 0;
-}
-
-.workspace-rail {
-  display: none;
-  flex: none;
-  background: var(--bg-panel);
-  border-right: 1px solid var(--border-hairline);
+  transform: translateY(0);
 }
 
 .workspace-main {
   flex: 1;
-  min-width: 0;
-  padding: clamp(1rem, 2vw, 1.5rem);
+  width: 100%;
+  max-width: 78rem;
+  margin: 0 auto;
+  padding: clamp(1.25rem, 3vw, 2.25rem);
 }
 
 .wb-footer {
   border-top: 1px solid var(--border-hairline);
-  background: var(--bg-panel);
-  padding: 0.85rem 1.25rem;
+  background: var(--bg-canvas);
+  padding: 1rem 1.25rem;
   text-align: center;
   color: var(--ink-muted);
-  font: 500 0.7rem/1.4 "JetBrains Mono", ui-monospace, monospace;
-  letter-spacing: 0.03em;
-}
-
-@media (min-width: 1024px) {
-  .workspace-rail {
-    display: flex;
-  }
+  font-size: 0.76rem;
 }
 </style>

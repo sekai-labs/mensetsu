@@ -62,36 +62,41 @@ const tone = computed(() => {
 .status-badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  border: 1px solid var(--border-hairline, #252a34);
-  border-radius: 2px;
-  background: var(--bg-elevated, #1b1f26);
-  color: var(--ink-muted, #8b949e);
-  font: 600 0.65rem/1.2 "JetBrains Mono", ui-monospace, monospace;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  gap: 0.4rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
   white-space: nowrap;
   user-select: none;
 }
 
 .status-dot {
-  width: 0.38rem;
-  height: 0.38rem;
+  width: 0.42rem;
+  height: 0.42rem;
   border-radius: 50%;
   flex: none;
   background: currentColor;
 }
 
 .is-ready {
-  color: var(--accent-teal, #2dd4bf);
-  border-color: var(--accent-teal-border, rgba(45, 212, 191, 0.38));
-  background: var(--accent-teal-dim, rgba(45, 212, 191, 0.12));
+  color: var(--accent-green-ink);
+  border-color: var(--accent-green-border);
+  background: var(--accent-green-dim);
+}
+
+.is-ready .status-dot {
+  background: var(--accent-green);
 }
 
 .is-processing {
-  color: var(--accent-amber, #fbbf24);
-  border-color: var(--accent-amber-border, rgba(251, 191, 36, 0.4));
-  background: var(--accent-amber-dim, rgba(245, 158, 11, 0.12));
+  color: var(--accent-amber);
+  border-color: var(--accent-amber-border);
+  background: var(--accent-amber-dim);
 }
 
 .is-processing .status-dot {
@@ -99,18 +104,18 @@ const tone = computed(() => {
 }
 
 .is-failed {
-  color: var(--accent-coral, #f87171);
-  border-color: var(--accent-coral-border, rgba(248, 113, 113, 0.42));
-  background: var(--accent-coral-dim, rgba(239, 68, 68, 0.13));
+  color: var(--accent-coral);
+  border-color: var(--accent-coral-border);
+  background: var(--accent-coral-dim);
 }
 
 .is-pending {
-  color: var(--ink-muted, #8b949e);
+  color: var(--ink-muted);
 }
 
-.size-xs { padding: 0.14rem 0.34rem; font-size: 0.6rem; }
-.size-sm { padding: 0.22rem 0.45rem; font-size: 0.65rem; }
-.size-md { padding: 0.3rem 0.6rem; font-size: 0.72rem; }
+.size-xs { padding: 0.2rem 0.55rem; font-size: 0.68rem; }
+.size-sm { padding: 0.28rem 0.7rem; font-size: 0.75rem; }
+.size-md { padding: 0.36rem 0.85rem; font-size: 0.8125rem; }
 
 @keyframes status-blink {
   0%, 100% { opacity: 1; }

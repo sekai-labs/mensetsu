@@ -2,14 +2,14 @@
 import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
-import { CheckCircle2, AlertCircle, Sparkles, AlertTriangle, Search } from 'lucide-vue-next'
+import { CheckCircle2, AlertCircle, Sparkles, AlertTriangle, ArrowRight } from 'lucide-vue-next'
+import AppSearchInput from '~/components/ui/AppSearchInput.vue'
 
 definePageMeta({
   layout: 'workspace',
 })
 
 const route = useRoute()
-/** Current interview workspace id from the route, stringified for the data key and requests. */
 const workspaceId = computed(() => String(route.params.id))
 const { getWorkspaceMatch } = useInterviewService()
 
@@ -21,18 +21,10 @@ const { data: match, pending: pendingMatch, error: errorMatch, refresh: refreshM
 const activeFilter = ref<'all' | 'strengths' | 'gaps' | 'wording' | 'risks'>('all')
 const searchQuery = ref<string>('')
 
-/**
- * Overall match ratio as a rounded whole percentage (0–100).
- * The API returns a 0–1 fraction; 0 is shown while data is absent.
- */
 const matchRatio = computed(() => {
   return match.value?.overall_match_ratio ? Math.round(match.value.overall_match_ratio * 100) : 0
 })
 
-/**
- * Strengths matching the case-insensitive search across skill, evidence quote and relevance.
- * Returns all strengths when the query is blank.
- */
 const filteredStrengths = computed(() => {
   const items = match.value?.strengths || []
   if (!searchQuery.value.trim()) return items
@@ -45,10 +37,6 @@ const filteredStrengths = computed(() => {
   )
 })
 
-/**
- * Gaps matching the case-insensitive search across skill, requirement quote and
- * recommended focus. Returns all gaps when the query is blank.
- */
 const filteredGaps = computed(() => {
   const items = match.value?.gaps || []
   if (!searchQuery.value.trim()) return items
@@ -61,10 +49,6 @@ const filteredGaps = computed(() => {
   )
 })
 
-/**
- * Resume wording suggestions matching the case-insensitive search across the
- * original bullet, improved bullet and rationale. Returns all when the query is blank.
- */
 const filteredWording = computed(() => {
   const items = match.value?.wording_improvements || []
   if (!searchQuery.value.trim()) return items
@@ -77,10 +61,6 @@ const filteredWording = computed(() => {
   )
 })
 
-/**
- * Likely interview questions / risks whose text contains the case-insensitive
- * search query. Returns all risks when the query is blank.
- */
 const filteredRisks = computed(() => {
   const items = match.value?.risks || []
   if (!searchQuery.value.trim()) return items
@@ -97,7 +77,8 @@ const filteredRisks = computed(() => {
         <p class="wb-page-lede">{{ $t('match.subtitle') }}</p>
       </div>
 
-      <div class="match-stamp" :data-state="matchRatio >= 70 ? 'supported' : 'caution'">
+      <div class="match-pill" :data-state="matchRatio >= 70 ? 'supported' : 'caution'">
+        <span class="match-dot" aria-hidden="true" />
         <span>{{ $t('overview.matchAlignment') }}</span>
         <strong>{{ matchRatio }}%</strong>
       </div>
@@ -142,17 +123,11 @@ const filteredRisks = computed(() => {
 
         <div class="search-field">
           <label class="sr-only" for="match-search">{{ $t('match.searchPlaceholder') }}</label>
-          <div class="search-input-wrap">
-            <Search class="search-icon" aria-hidden="true" />
-            <input
-              id="match-search"
-              v-model="searchQuery"
-              type="search"
-              :placeholder="$t('match.searchPlaceholder')"
-              class="wb-input search-input"
-              autocomplete="off"
-            >
-          </div>
+          <AppSearchInput
+            id="match-search"
+            v-model="searchQuery"
+            :placeholder="$t('match.searchPlaceholder')"
+          />
         </div>
       </section>
 
@@ -167,14 +142,12 @@ const filteredRisks = computed(() => {
             No matching strengths found.
           </div>
 
-          <ol v-else class="evidence-register">
-            <li v-for="(st, idx) in filteredStrengths" :key="idx" class="evidence-row" data-state="supported">
-              <span class="row-gutter" aria-hidden="true" />
-              <span class="row-index" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
+          <ul v-else class="evidence-register">
+            <li v-for="(st, idx) in filteredStrengths" :key="idx" class="evidence-row">
               <div class="row-body">
                 <div class="row-top">
                   <h3>{{ st.skill }}</h3>
-                  <span class="row-stamp is-supported">Match</span>
+                  <span class="row-pill is-supported">Match</span>
                 </div>
                 <div class="quote-block">
                   <span class="quote-label">{{ $t('match.resumeEvidence') }}</span>
@@ -183,7 +156,7 @@ const filteredRisks = computed(() => {
                 <p class="row-note"><span>{{ $t('match.roleRelevance') }}:</span> {{ st.relevance }}</p>
               </div>
             </li>
-          </ol>
+          </ul>
         </section>
 
         <section v-show="activeFilter === 'all' || activeFilter === 'gaps'" class="wb-panel" aria-labelledby="gaps-title">
@@ -196,16 +169,15 @@ const filteredRisks = computed(() => {
             No gaps found.
           </div>
 
-          <ol v-else class="evidence-register">
-            <li v-for="(gap, idx) in filteredGaps" :key="idx" class="evidence-row" data-state="gap">
-              <span class="row-gutter" aria-hidden="true" />
-              <span class="row-index" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
+          <ul v-else class="evidence-register">
+            <li v-for="(gap, idx) in filteredGaps" :key="idx" class="evidence-row">
               <div class="row-body">
                 <div class="row-top">
                   <h3>{{ gap.skill }}</h3>
-                  <span class="row-stamp is-gap" :data-mandatory="gap.importance === 'required' ? 'true' : 'false'">{{ gap.importance }}</span>
+                  <span class="row-pill is-gap">{{ gap.importance }}</span>
                   <NuxtLink :to="`/interviews/${encodeURIComponent(workspaceId)}/learning`" class="row-link">
-                    Study plan →
+                    <span>Study plan</span>
+                    <ArrowRight class="link-icon" aria-hidden="true" />
                   </NuxtLink>
                 </div>
                 <div class="quote-block">
@@ -217,7 +189,7 @@ const filteredRisks = computed(() => {
                 </p>
               </div>
             </li>
-          </ol>
+          </ul>
         </section>
 
         <section v-show="activeFilter === 'all' || activeFilter === 'wording'" class="wb-panel" aria-labelledby="wording-title">
@@ -230,9 +202,8 @@ const filteredRisks = computed(() => {
             No resume wording suggestions.
           </div>
 
-          <ol v-else class="evidence-register">
-            <li v-for="(w, idx) in filteredWording" :key="idx" class="wording-row">
-              <span class="row-index" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
+          <ul v-else class="evidence-register">
+            <li v-for="(w, idx) in filteredWording" :key="idx" class="evidence-row">
               <div class="wording-body">
                 <div class="wording-pair">
                   <div class="wording-cell is-original">
@@ -247,7 +218,7 @@ const filteredRisks = computed(() => {
                 <p class="row-note"><span>{{ $t('match.rationale') }}:</span> {{ w.rationale }}</p>
               </div>
             </li>
-          </ol>
+          </ul>
         </section>
 
         <section v-show="activeFilter === 'all' || activeFilter === 'risks'" class="wb-panel" aria-labelledby="risks-title">
@@ -260,12 +231,12 @@ const filteredRisks = computed(() => {
             No likely interview questions identified.
           </div>
 
-          <ol v-else class="evidence-register">
+          <ul v-else class="evidence-register">
             <li v-for="(risk, idx) in filteredRisks" :key="idx" class="risk-row">
-              <span class="row-index" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
+              <span class="risk-bullet" aria-hidden="true" />
               <p>{{ risk }}</p>
             </li>
-          </ol>
+          </ul>
         </section>
       </div>
     </template>
@@ -273,82 +244,92 @@ const filteredRisks = computed(() => {
 </template>
 
 <style scoped>
-.match-stamp {
+.match-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.45rem 0.7rem;
-  border-radius: 3px;
-  border: 1px solid var(--accent-teal-border);
-  background: var(--accent-teal-dim);
-  font: 600 0.7rem/1 "JetBrains Mono", ui-monospace, monospace;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--accent-green-border);
+  background: var(--accent-green-dim);
+  color: var(--accent-green-ink);
+  font-size: 0.84rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--accent-teal);
 }
 
-.match-stamp strong {
-  font-size: 1.15rem;
+.match-pill strong {
+  font-size: 1.05rem;
+  font-weight: 800;
 }
 
-.match-stamp[data-state="caution"] {
+.match-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--accent-green);
+}
+
+.match-pill[data-state="caution"] {
   border-color: var(--accent-amber-border);
   background: var(--accent-amber-dim);
   color: var(--accent-amber);
+}
+
+.match-pill[data-state="caution"] .match-dot {
+  background: var(--accent-amber);
 }
 
 .filter-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.85rem;
+  gap: 1rem;
   flex-wrap: wrap;
 }
 
 .filter-tabs {
   display: flex;
   flex-wrap: wrap;
-  border: 1px solid var(--border-hairline);
-  border-radius: 3px;
-  background: var(--bg-panel);
-  overflow: hidden;
+  gap: 0.4rem;
 }
 
 .filter-tab {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  min-height: 2.25rem;
-  padding: 0.3rem 0.65rem;
-  border: 0;
-  border-right: 1px solid var(--border-hairline);
-  background: transparent;
+  gap: 0.4rem;
+  min-height: 2.4rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-panel);
   color: var(--ink-muted);
-  font: 600 0.72rem/1.2 "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.82rem;
+  font-weight: 600;
   cursor: pointer;
-}
-
-.filter-tab:last-child {
-  border-right: 0;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
 
 .filter-tab:hover {
   background: var(--bg-elevated);
+  border-color: var(--border-strong);
   color: var(--ink-primary);
 }
 
 .filter-tab.is-active {
-  background: var(--bg-active);
-  color: var(--accent-teal);
+  background: var(--btn-primary-bg);
+  border-color: transparent;
+  color: var(--btn-primary-fg);
 }
 
 .filter-icon {
-  width: 0.85rem;
-  height: 0.85rem;
+  width: 0.9rem;
+  height: 0.9rem;
   flex: none;
 }
 
 .search-field {
-  width: min(100%, 19rem);
+  width: min(100%, 20rem);
 }
 
 .search-input-wrap {
@@ -357,27 +338,32 @@ const filteredRisks = computed(() => {
 
 .search-icon {
   position: absolute;
-  left: 0.65rem;
+  left: 0.85rem;
   top: 50%;
   transform: translateY(-50%);
-  width: 0.85rem;
-  height: 0.85rem;
+  width: 0.95rem;
+  height: 0.95rem;
   color: var(--ink-muted);
   pointer-events: none;
 }
 
 .search-input {
-  padding-left: 2rem;
+  padding-left: 2.35rem;
+  border-radius: var(--radius-pill);
 }
 
 .ledger-stack {
   display: grid;
-  gap: 1rem;
+  gap: 1.25rem;
 }
 
 .ledger-count {
+  padding: 0.18rem 0.6rem;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
   color: var(--ink-muted);
-  font: 500 0.68rem/1.2 "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -388,80 +374,52 @@ const filteredRisks = computed(() => {
 }
 
 .evidence-row {
-  display: grid;
-  grid-template-columns: 3px 2rem minmax(0, 1fr);
-  gap: 0.75rem;
-  padding: 0.85rem 1rem 0.85rem 0;
+  padding: 1.15rem 1.25rem;
   border-bottom: 1px solid var(--border-hairline);
-  align-items: stretch;
 }
 
 .evidence-row:last-child,
-.wording-row:last-child,
 .risk-row:last-child {
   border-bottom: 0;
-}
-
-.row-gutter {
-  background: var(--accent-teal);
-}
-
-.evidence-row[data-state="gap"] .row-gutter {
-  background: var(--accent-coral);
-}
-
-.wording-row,
-.risk-row {
-  display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr);
-  gap: 0.75rem;
-  padding: 0.85rem 1rem;
-  border-bottom: 1px solid var(--border-hairline);
-  align-items: start;
-}
-
-.row-index {
-  color: var(--ink-muted);
-  font: 600 0.7rem/1.4 "JetBrains Mono", ui-monospace, monospace;
-  padding-top: 0.1rem;
 }
 
 .row-body,
 .wording-body {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.7rem;
   min-width: 0;
 }
 
 .row-top {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.65rem;
   flex-wrap: wrap;
 }
 
 .row-top h3 {
   margin: 0;
-  font-size: 0.9rem;
-  font-weight: 650;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
   color: var(--ink-primary);
 }
 
-.row-stamp {
-  padding: 0.14rem 0.38rem;
-  border-radius: 2px;
-  font: 600 0.62rem/1.3 "JetBrains Mono", ui-monospace, monospace;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+.row-pill {
+  padding: 0.2rem 0.65rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: capitalize;
 }
 
-.row-stamp.is-supported {
-  background: var(--accent-teal-dim);
-  border: 1px solid var(--accent-teal-border);
-  color: var(--accent-teal);
+.row-pill.is-supported {
+  background: var(--accent-green-dim);
+  border: 1px solid var(--accent-green-border);
+  color: var(--accent-green-ink);
 }
 
-.row-stamp.is-gap {
+.row-pill.is-gap {
   background: var(--accent-coral-dim);
   border: 1px solid var(--accent-coral-border);
   color: var(--accent-coral);
@@ -469,126 +427,142 @@ const filteredRisks = computed(() => {
 
 .row-link {
   margin-left: auto;
-  color: var(--accent-teal);
-  font-size: 0.76rem;
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--brand-blue);
+  font-size: 0.82rem;
+  font-weight: 650;
   text-decoration: none;
 }
 
-.row-link:hover {
-  text-decoration: underline;
-}
+.row-link:hover { text-decoration: underline; }
+.link-icon { width: 0.85rem; height: 0.85rem; }
 
 .quote-block {
   display: grid;
-  gap: 0.2rem;
-  padding: 0.55rem 0.7rem;
-  border-radius: 2px;
-  border: 1px solid var(--border-hairline);
-  background: var(--bg-canvas);
+  gap: 0.3rem;
+  padding: 0.8rem 1rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
 }
 
 .quote-label {
   color: var(--ink-muted);
-  font: 600 0.6rem/1.2 "JetBrains Mono", ui-monospace, monospace;
-  letter-spacing: 0.05em;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .quote-block blockquote {
   margin: 0;
   color: var(--ink-secondary);
-  font-size: 0.8125rem;
-  line-height: 1.5;
+  font-size: 0.875rem;
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
 
 .row-note {
   margin: 0;
   color: var(--ink-muted);
-  font-size: 0.78rem;
-  line-height: 1.5;
+  font-size: 0.84rem;
+  line-height: 1.55;
 }
 
 .row-note span {
-  color: var(--ink-secondary);
-  font-weight: 600;
+  color: var(--ink-primary);
+  font-weight: 650;
 }
 
 .strategy-note {
   margin: 0;
-  padding: 0.55rem 0.7rem;
-  border-radius: 2px;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md);
   border: 1px solid var(--accent-amber-border);
   background: var(--accent-amber-dim);
   color: var(--ink-primary);
-  font-size: 0.78rem;
-  line-height: 1.5;
+  font-size: 0.84rem;
+  line-height: 1.55;
 }
 
 .strategy-note span {
   color: var(--accent-amber);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .wording-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.65rem;
+  gap: 0.85rem;
 }
 
 .wording-cell {
   display: grid;
-  gap: 0.25rem;
-  padding: 0.6rem 0.7rem;
-  border-radius: 2px;
+  gap: 0.35rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-hairline);
-  background: var(--bg-canvas);
+  background: var(--bg-elevated);
 }
 
 .wording-cell.is-original p {
   margin: 0;
   color: var(--ink-muted);
-  font-size: 0.78rem;
-  line-height: 1.5;
+  font-size: 0.84rem;
+  line-height: 1.55;
   text-decoration: line-through;
 }
 
 .wording-cell.is-suggested {
-  border-color: var(--accent-teal-border);
-  background: var(--accent-teal-dim);
+  border-color: var(--accent-green-border);
+  background: var(--accent-green-dim);
 }
 
 .wording-cell.is-suggested .quote-label {
-  color: var(--accent-teal);
+  color: var(--accent-green-ink);
 }
 
 .wording-cell.is-suggested p {
   margin: 0;
-  color: var(--ink-primary);
-  font-size: 0.8rem;
+  color: var(--accent-green-ink);
+  font-size: 0.86rem;
   font-weight: 500;
-  line-height: 1.5;
+  line-height: 1.55;
+}
+
+.risk-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.risk-bullet {
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-top: 0.5rem;
+  border-radius: 9999px;
+  background: var(--brand-blue);
+  flex: none;
 }
 
 .risk-row p {
   margin: 0;
   color: var(--ink-secondary);
-  font-size: 0.8125rem;
+  font-size: 0.9rem;
   line-height: 1.55;
 }
 
 .state-inline {
-  padding: 1rem;
+  padding: 1.25rem;
   color: var(--ink-muted);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
 }
 
-.analysis-loading {
-  display: grid;
-  gap: 0.75rem;
-}
-
+.analysis-loading { display: grid; gap: 0.85rem; }
 .loading-line { height: 0.9rem; }
 .loading-register { height: 7rem; }
 .loading-register.short { height: 4.5rem; }

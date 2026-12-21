@@ -152,7 +152,7 @@ describe('Workflow Execution Studio Components & Store Replaying Fixtures', () =
     expect(wrapper.text()).toContain('task.started')
     expect(wrapper.text()).toContain('task.completed')
 
-    const searchInput = wrapper.find('input[type="text"]')
+    const searchInput = wrapper.find('input[type="search"]')
     await searchInput.setValue('company-research')
 
     const listText = wrapper.find('.timeline-register').text()

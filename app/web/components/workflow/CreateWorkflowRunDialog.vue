@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { watchDebounced } from '@vueuse/core'
 import { X, Play, Loader2, Sparkles, Workflow } from 'lucide-vue-next'
+import AppSearchInput from '~/components/ui/AppSearchInput.vue'
 import type { CreateWorkflowRunPayload } from '~/services/workflow.service'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
 import type { WorkspaceResponse } from '~/features/interviews/models/interview.model'
@@ -85,7 +86,6 @@ watchDebounced(
   },
   { debounce: 250, maxWait: 500 }
 )
-
 
 /**
  * Switch the workflow type and point the workflow ID at the matching preset.
@@ -173,11 +173,10 @@ const handleSubmit = async () => {
           <label class="block text-xs font-medium text-[var(--ink-secondary)]">
             Target workspace
           </label>
-          <input
+          <AppSearchInput
             v-model="workspaceSearch"
-            type="search"
             placeholder="Search company or role"
-            class="wb-input mb-2"
+            class="mb-2"
           />
           <p v-if="workspaceLoading && !workspaces.length" class="py-2 text-xs text-[var(--ink-muted)]">
             Loading workspaces…

@@ -1199,7 +1199,6 @@ export function resolveDemoBackendRequest(
 ): DemoResponse | null {
   const path = rawPath.replace(/^\/+/, '').replace(/^api\/v1\//, '')
 
-  // Event streams must terminate quickly in demo mode so EventSource does not hang.
   if (path === `workflows/runs/${DEMO_RUN_ID}/events` && method === 'GET') {
     return {
       status: 200,

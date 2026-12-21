@@ -4,7 +4,7 @@ import { useAuthService } from '~/features/auth/services/auth.service'
 import AdminOAuthProviders from '~/components/admin/AdminOAuthProviders.vue'
 
 definePageMeta({
-  layout: 'default',
+  layout: 'admin',
 })
 
 const { user } = useAuthService()
@@ -425,16 +425,16 @@ const toggleProvider = async (p: AdminProvider) => {
 .sheet-heading p { margin-top: 0.2rem; color: var(--ink-muted); font-size: 0.8125rem; line-height: 1.5; }
 .primary-action {
   min-height: 2.35rem;
-  padding: 0.45rem 0.85rem;
-  border: 1px solid var(--accent-teal);
+  padding: 0.45rem 0.95rem;
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: var(--accent-teal);
-  color: var(--accent-teal-ink);
-  font-size: 0.78rem;
-  font-weight: 650;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  font-size: 0.82rem;
+  font-weight: 600;
   cursor: pointer;
 }
-.primary-action:hover:not(:disabled) { filter: brightness(1.06); }
+.primary-action:hover:not(:disabled) { background: var(--btn-primary-hover); }
 .primary-action:disabled { opacity: 0.45; cursor: not-allowed; }
 .feedback {
   margin: 0;

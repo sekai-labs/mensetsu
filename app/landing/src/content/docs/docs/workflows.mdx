@@ -1,0 +1,55 @@
+---
+title: Workflows and pipelines
+description: Execution modes, task lifecycle, retries, lease handling, and event schema contracts.
+---
+
+Research jobs run inside `mensetsu-worker` using LangGraph graphs backed by Redis checkpoints and a SurrealDB ledger.
+
+```mermaid
+flowchart LR
+  Norm["Normalize\nCV + JD"] --> Comp["Company\nresearch"]
+  Norm --> Job["Job\nanalysis"]
+  Norm --> Tech["Technical\nresearch"]
+  Comp --> Synth["Synthesis\n& gaps"]
+  Job --> Synth
+  Tech --> Synth
+  Synth --> Curr["Learning\npath"]
+  Curr --> Qs["Question\nbook"]
+  Qs --> Adv["Advisor\nreview"]
+```
+
+## Execution modes
+
+| Mode | Implementation | Behavior |
+| --- | --- | --- |
+| `static` | `static_workflow.py`, `static_*.py` | Fixed stage graph from normalization through synthesis, learning units, and questions. |
+| `dynamic` | `dynamic_workflow.py`, `dynamic_*.py` | A planner produces a validated DAG (max depth and cycle-checked). Tasks execute concurrently within limits and can revise the plan when evidence is missing. |
+| `hybrid` | `hybrid_workflow.py`, `hybrid_*.py` | Combines adaptive planning/revisions with structured curriculum and batched question generation. |
+
+## Task state rules
+
+Tasks live in SurrealDB (`workflow_task`) with run-scoped record IDs (`<run_id>__<task_id>`).
+
+- `save_task` refuses updates when the stored row is already in a terminal status (`completed`, `failed`, `blocked`, `cancelled`) unless the incoming status matches.
+- `attempt` increments monotonically across task-level and run-level retries.
+- Blocking categories (for example, missing permissions or invalid configuration) emit `task.blocked`; transient failures retry or emit `task.failed`.
+
+## Retries, budgets, and leases
+
+- **LLM calls:** Timeout is `90s`. HTTP statuses `408`, `409`, `425`, `429`, and `524` retry with delays of `5s` and `15s` (capped by `Retry-After` up to `20s`).
+- **Concurrency:** Enforced at four layers — global limit (`MAX_CONCURRENT_AGENTS`), per-run limit (`MAX_CONCURRENT_AGENTS_PER_RUN`), per-agent limit, and provider in-flight limit (`LLM_MAX_INFLIGHT`).
+- **Worker leases:** Each worker renews a Redis heartbeat every `WORKER_HEARTBEAT_INTERVAL_S`. If a worker stops renewing past `WORKER_LEASE_TTL_S`, another worker reclaims the message after `WORKER_MIN_IDLE_TIME_MS`.
+- **Advisor review:** Completed candidate deliverables pass through the `advisor` agent (`approve`, `revise`, or `block`) before the parent execution is marked `completed`.
+
+## Event schema contract
+
+All workflow events are defined as strict Pydantic models (`extra="forbid"`) in `server/intelligence/src/contracts/v1.py` and exported to `contracts/rest/schema/workflows.v1.json`.
+
+Regenerate the JSON schema after modifying any payload model:
+
+```bash
+cd server/intelligence
+PYTHONPATH=. uv run python src/contracts/export_schema.py
+```
+
+The TypeScript consumer in `app/web/test/workflow-contract.test.ts` validates real event fixtures against this file.

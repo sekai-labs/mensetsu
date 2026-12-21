@@ -8,7 +8,6 @@ export const isPublicAuthRoute = (path: string): boolean => {
   return path === '/login' || path === '/register'
 }
 
-
 /**
  * Sanitizes post-auth redirect paths to ensure same-origin relative navigation only.
  * Strictly rejects absolute URLs, protocol-relative targets (e.g. //evil.com, ///evil.com),
@@ -23,12 +22,10 @@ export const sanitizeRedirectPath = (targetRedirect?: string | null): string => 
     return '/dashboard'
   }
 
-  // Reject anything that doesn't start with a single forward slash or has backslashes
   if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) {
     return '/dashboard'
   }
 
-  // Check URL-decoded representation against obfuscated slashes/backslashes
   try {
     const decoded = decodeURIComponent(trimmed)
     if (!decoded.startsWith('/') || decoded.startsWith('//') || decoded.includes('\\')) {
@@ -38,7 +35,6 @@ export const sanitizeRedirectPath = (targetRedirect?: string | null): string => 
     return '/dashboard'
   }
 
-  // Parse against a fixed synthetic origin to verify no protocol or host escapes occur
   try {
     const dummyBase = 'https://mensetsu.local'
     const parsed = new URL(trimmed, dummyBase)

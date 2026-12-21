@@ -6,7 +6,6 @@ import {
 
 describe('Auth Contracts and Composable logic', () => {
 
-
   it('validates authentication route access logic with auth.util', () => {
     expect(isPublicAuthRoute('/')).toBe(false)
     expect(isPublicAuthRoute('/login')).toBe(true)

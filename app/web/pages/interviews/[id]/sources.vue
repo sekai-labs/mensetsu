@@ -5,7 +5,8 @@ import { useInterviewService } from '~/features/interviews/services/interview.se
 import type { SourceCitationResponseDto } from '~/features/interviews/models/interview.model'
 import EvidenceDrawer from '~/components/ui/EvidenceDrawer.vue'
 import { formatDisplayDate } from '~/utils/date'
-import { ArrowRight, RefreshCw, Search } from 'lucide-vue-next'
+import { ArrowRight, RefreshCw } from 'lucide-vue-next'
+import AppSearchInput from '~/components/ui/AppSearchInput.vue'
 
 definePageMeta({
   layout: 'workspace',
@@ -138,17 +139,13 @@ const hostLabel = (url?: string) => {
       <form class="qa-body" @submit.prevent="handleAskQa">
         <label class="sr-only" for="evidence-question">Ask about the sources</label>
         <div class="qa-row">
-          <div class="qa-input-wrap">
-            <Search class="qa-icon" aria-hidden="true" />
-            <input
-              id="evidence-question"
-              v-model="qaQuery"
-              type="text"
-              class="wb-input qa-input"
-              :placeholder="$t('sources.qaPlaceholder')"
-              autocomplete="off"
-            >
-          </div>
+          <AppSearchInput
+            id="evidence-question"
+            v-model="qaQuery"
+            type="text"
+            :placeholder="$t('sources.qaPlaceholder')"
+            aria-label="Ask about the sources"
+          />
           <button
             type="submit"
             class="wb-btn wb-btn-primary"

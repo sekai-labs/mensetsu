@@ -1,0 +1,27 @@
+---
+title: Review results
+description: Read match analysis, skill gaps, study plans, verified sources, and interview questions.
+---
+
+Once a workflow completes, your workspace populates five focused views:
+
+| View | Path | What you get |
+| --- | --- | --- |
+| Overview | `/interviews/:id/overview` | Role summary, workspace status, and objective editor |
+| Match | `/interviews/:id/match` | Verified CV-to-JD strengths, gaps, and role-fit breakdown |
+| Skills | `/interviews/:id/skills` | Skill matrix with status filters and search |
+| Learning | `/interviews/:id/learning` | Prerequisite-ordered study units and lessons |
+| Questions | `/interviews/:id/questions` | Targeted questions with answer outlines, pitfalls, and follow-ups |
+| Sources | `/interviews/:id/sources` | Cited evidence records and source Q&A |
+
+## Verify citations
+
+Every external claim about a company is linked to an evidence artifact containing:
+
+- `source_url` — the fetched page URL
+- `title` — page title at retrieval time
+- `retrieved_at` — timestamp
+- `snippet` — quoted supporting text
+- `confidence` — model confidence score
+
+Use the **Sources** tab to inspect the exact supporting quote before relying on any claim in an interview.

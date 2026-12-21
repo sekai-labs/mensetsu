@@ -25,9 +25,6 @@ public final class AuthViewModel: ObservableObject {
                 authState = .unauthenticated
             }
         } catch {
-            // The refresh token is preserved by AuthService for transient
-            // failures; explain the situation instead of implying bad
-            // credentials. Signing in again still works.
             errorMessage = "Couldn't reach the server to restore your session. Check your connection and try again."
             authState = .unauthenticated
         }

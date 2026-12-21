@@ -2,7 +2,6 @@
 import { ref, computed, onMounted } from 'vue'
 import {
   Coins,
-  Search,
   Filter,
   X,
   RefreshCw,
@@ -16,6 +15,8 @@ import { useUsageService } from '~/features/usage/services/usage.service'
 import type { DailyTokenUsageItem, TokenUsageFilterQuery } from '~/models/metrics.model'
 import TokenUsageDailyChart from '~/components/usage/TokenUsageDailyChart.vue'
 import { formatDisplayDateTime } from '~/utils/date'
+import AppSearchInput from '~/components/ui/AppSearchInput.vue'
+import AppTable from '~/components/ui/AppTable.vue'
 
 const { user } = useAuthService()
 const { getDailyTokenUsage, getTokenUsagePage } = useUsageService()
@@ -27,7 +28,6 @@ const { getDailyTokenUsage, getTokenUsagePage } = useUsageService()
  */
 const isAdmin = computed(() => user.value?.role === 'admin')
 
-// Analytics 30-day Chart State
 const analyticsItems = ref<DailyTokenUsageItem[]>([])
 const analyticsTotals = ref<TokenUsageTotals | null>(null)
 const analyticsLoading = ref(true)
@@ -58,7 +58,6 @@ const loadAnalytics = async () => {
   }
 }
 
-// Filters & Server-Side Search State
 const PAGE_SIZE = 25
 
 const search = ref('')
@@ -68,15 +67,12 @@ const fromDate = ref('')
 const toDate = ref('')
 const userId = ref('')
 
-// Active filter state used for queries
 const activeFilters = ref<TokenUsageFilterQuery>({})
 
-// 25-Row Cursor Pagination with Previous / Next
 const pageNumber = ref(1)
 const cursorStack = ref<Array<{ before_timestamp: string; before_event_id: string } | null>>([null])
 const nextCursor = ref<TokenUsageCursor | null>(null)
 
-// Table State
 const items = ref<TokenUsageRow[]>([])
 const totals = ref<TokenUsageTotals | null>(null)
 const tableLoading = ref(true)
@@ -221,7 +217,7 @@ onMounted(() => {
 
 <template>
   <div class="space-y-6">
-    <!-- Header Block -->
+
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-surface-border pb-4">
       <div>
         <div class="flex items-center gap-2">
@@ -258,7 +254,6 @@ onMounted(() => {
       </button>
     </div>
 
-    <!-- Scope Totals Overview Cards -->
     <section aria-labelledby="usage-totals-heading" class="grid grid-cols-2 gap-3 sm:grid-cols-4">
       <h3 id="usage-totals-heading" class="sr-only">Aggregate Token Totals</h3>
 
@@ -299,7 +294,6 @@ onMounted(() => {
       </div>
     </section>
 
-    <!-- 30-Day Daily Token Usage Chart -->
     <TokenUsageDailyChart
       :items="analyticsItems"
       :totals="analyticsTotals"
@@ -308,31 +302,25 @@ onMounted(() => {
       @retry="loadAnalytics"
     />
 
-    <!-- Filter & Server-side Search Controls -->
     <section
       class="rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-4"
       aria-label="Filter token records"
     >
       <form class="space-y-3" @submit.prevent="applyFilters">
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
-          <!-- Server Search -->
+
           <div class="sm:col-span-2">
             <label for="search-input" class="block text-[11px] font-medium uppercase tracking-wider text-[var(--ink-muted)] mb-1">
               {{ $t('common.search') }}
             </label>
-            <div class="relative">
-              <input
-                id="search-input"
-                v-model="search"
-                type="search"
-                :placeholder="$t('usage.filters.searchPlaceholder')"
-                class="wb-input pl-8 text-xs"
-              />
-              <Search class="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
-            </div>
+            <AppSearchInput
+              id="search-input"
+              v-model="search"
+              size="sm"
+              :placeholder="$t('usage.filters.searchPlaceholder')"
+            />
           </div>
 
-          <!-- Provider Filter -->
           <div>
             <label for="provider-filter" class="block text-[11px] font-medium uppercase tracking-wider text-[var(--ink-muted)] mb-1">
               {{ $t('usage.filters.provider') }}
@@ -346,7 +334,6 @@ onMounted(() => {
             />
           </div>
 
-          <!-- Agent Filter -->
           <div>
             <label for="agent-filter" class="block text-[11px] font-medium uppercase tracking-wider text-[var(--ink-muted)] mb-1">
               {{ $t('usage.filters.agent') }}
@@ -360,7 +347,6 @@ onMounted(() => {
             />
           </div>
 
-          <!-- Date From -->
           <div>
             <label for="from-date-filter" class="block text-[11px] font-medium uppercase tracking-wider text-[var(--ink-muted)] mb-1">
               {{ $t('usage.filters.fromDate') }}
@@ -373,7 +359,6 @@ onMounted(() => {
             />
           </div>
 
-          <!-- Date To -->
           <div>
             <label for="to-date-filter" class="block text-[11px] font-medium uppercase tracking-wider text-[var(--ink-muted)] mb-1">
               {{ $t('usage.filters.toDate') }}
@@ -386,7 +371,6 @@ onMounted(() => {
             />
           </div>
 
-          <!-- User ID Filter (ADMIN ONLY) -->
           <div v-if="isAdmin" class="sm:col-span-2 md:col-span-1">
             <label for="user-id-filter" class="block text-[11px] font-medium uppercase tracking-wider text-[var(--accent-blue)] mb-1">
               {{ $t('usage.filters.userId') }}
@@ -432,7 +416,6 @@ onMounted(() => {
       </form>
     </section>
 
-    <!-- Table Section with 25-row Previous/Next Cursor Pagination -->
     <section
       class="overflow-hidden rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-panel)]"
       aria-labelledby="token-records-title"
@@ -447,7 +430,6 @@ onMounted(() => {
           </p>
         </div>
 
-        <!-- Pagination Controls -->
         <nav aria-label="Pagination Navigation" class="flex items-center gap-2">
           <span class="text-xs text-[var(--ink-muted)] font-mono">
             {{ $t('usage.pagination.pageLabel', { page: pageNumber }) }}
@@ -479,7 +461,6 @@ onMounted(() => {
         </nav>
       </header>
 
-      <!-- Loading State -->
       <div v-if="tableLoading && items.length === 0" class="p-8 text-center" aria-live="polite">
         <div class="inline-flex items-center gap-2 text-xs text-[var(--ink-muted)]">
           <RefreshCw class="h-4 w-4 animate-spin text-[var(--accent-teal)]" aria-hidden="true" />
@@ -487,7 +468,6 @@ onMounted(() => {
         </div>
       </div>
 
-      <!-- Error State -->
       <div
         v-else-if="tableError"
         class="m-4 flex items-center justify-between rounded-[var(--radius-sm)] border border-[var(--accent-coral-border)] bg-[var(--accent-coral-dim)] p-3 text-xs text-[var(--accent-coral)]"
@@ -503,7 +483,6 @@ onMounted(() => {
         </button>
       </div>
 
-      <!-- Empty State -->
       <div
         v-else-if="!tableLoading && items.length === 0"
         class="p-10 text-center"
@@ -521,72 +500,67 @@ onMounted(() => {
         </button>
       </div>
 
-      <!-- Table -->
-      <div
+      <AppTable
         v-else
-        class="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent-teal)]"
-        role="region"
         aria-label="Token usage records table"
-        tabindex="0"
+        compact
       >
-        <table class="w-full min-w-[760px] border-collapse text-left text-xs">
-          <thead class="sticky top-0 z-10 bg-[var(--bg-chrome)] text-[10px] uppercase tracking-wider text-[var(--ink-muted)] border-b border-[var(--border-hairline)]">
+        <table class="min-w-[760px]">
+          <thead>
             <tr>
-              <th scope="col" class="px-3.5 py-2.5 font-medium">{{ $t('usage.table.time') }}</th>
-              <th v-if="isAdmin" scope="col" class="px-3.5 py-2.5 font-medium">{{ $t('usage.table.userId') }}</th>
-              <th scope="col" class="px-3.5 py-2.5 font-medium">{{ $t('usage.table.model') }}</th>
-              <th scope="col" class="px-3.5 py-2.5 font-medium">{{ $t('usage.table.agent') }}</th>
-              <th scope="col" class="px-3.5 py-2.5 text-right font-medium">{{ $t('usage.table.input') }}</th>
-              <th scope="col" class="px-3.5 py-2.5 text-right font-medium">{{ $t('usage.table.output') }}</th>
-              <th scope="col" class="px-3.5 py-2.5 text-right font-medium">{{ $t('usage.table.total') }}</th>
+              <th scope="col">{{ $t('usage.table.time') }}</th>
+              <th v-if="isAdmin" scope="col">{{ $t('usage.table.userId') }}</th>
+              <th scope="col">{{ $t('usage.table.model') }}</th>
+              <th scope="col">{{ $t('usage.table.agent') }}</th>
+              <th scope="col" class="is-numeric">{{ $t('usage.table.input') }}</th>
+              <th scope="col" class="is-numeric">{{ $t('usage.table.output') }}</th>
+              <th scope="col" class="is-numeric">{{ $t('usage.table.total') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-[var(--border-hairline)]">
+          <tbody>
             <tr
               v-for="item in items"
               :key="item.id"
-              class="hover:bg-[var(--bg-elevated)] transition-colors"
             >
-              <td class="whitespace-nowrap px-3.5 py-2.5 font-mono text-[11px] tabular-nums text-[var(--ink-muted)]">
+              <td class="whitespace-nowrap font-mono text-xs tabular-nums text-[var(--ink-muted)]">
                 {{ formatDisplayDateTime(item.timestamp) }}
               </td>
 
               <td
                 v-if="isAdmin"
-                class="max-w-44 truncate px-3.5 py-2.5 font-mono text-[11px] text-[var(--ink-muted)]"
+                class="max-w-44 truncate font-mono text-xs text-[var(--ink-muted)]"
                 :title="item.user_id || 'Unknown'"
               >
                 {{ item.user_id || '—' }}
               </td>
 
-              <td class="px-3.5 py-2.5">
+              <td>
                 <div class="font-medium text-[var(--ink-primary)]">{{ item.model_name }}</div>
                 <div class="text-[10px] text-[var(--ink-muted)] font-mono">{{ item.model_provider }}</div>
               </td>
 
-              <td class="px-3.5 py-2.5 font-mono text-[11px] text-[var(--ink-secondary)]">
+              <td class="font-mono text-xs text-[var(--ink-secondary)]">
                 <span class="rounded-[var(--radius-xs)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] px-1.5 py-0.5">
                   {{ item.agent_id }}
                 </span>
               </td>
 
-              <td class="px-3.5 py-2.5 text-right font-mono text-[11px] tabular-nums text-[var(--ink-muted)]">
+              <td class="is-numeric font-mono text-xs text-[var(--ink-muted)]">
                 {{ formatNumber(item.input_tokens) }}
               </td>
 
-              <td class="px-3.5 py-2.5 text-right font-mono text-[11px] tabular-nums text-[var(--ink-muted)]">
+              <td class="is-numeric font-mono text-xs text-[var(--ink-muted)]">
                 {{ formatNumber(item.output_tokens) }}
               </td>
 
-              <td class="px-3.5 py-2.5 text-right font-mono text-[11px] font-semibold tabular-nums text-[var(--ink-primary)]">
+              <td class="is-numeric font-mono text-xs font-semibold text-[var(--ink-primary)]">
                 {{ formatNumber(item.total_tokens) }}
               </td>
             </tr>
           </tbody>
         </table>
-      </div>
+      </AppTable>
 
-      <!-- Table Footer with row count & pagination -->
       <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] bg-[var(--bg-chrome)] px-4 py-3 text-xs text-[var(--ink-muted)] sm:px-5">
         <div>
           {{ $t('usage.pagination.summary', { count: items.length, total: formatNumber(totals?.request_count) }) }}

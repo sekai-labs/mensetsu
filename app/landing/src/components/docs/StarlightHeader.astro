@@ -1,0 +1,32 @@
+---
+import Search from '@astrojs/starlight/components/Search.astro';
+import { canonicalDocPath } from '~/data/docsNavigation';
+import { getWorkspaceLinks } from '~/data/workspace';
+
+const links = getWorkspaceLinks();
+const path = Astro.url.pathname.replace(/\/+$/, '') || '/';
+const isDocs = path === '/docs' || path.startsWith('/docs/');
+---
+
+<header class="ms-docs-header">
+  <div class="ms-docs-header-inner">
+    <a href="/" class="ms-docs-brand" aria-label="Mensetsu home">
+      <img src="/logo.svg" alt="" width="30" height="30" />
+      <span class="ms-docs-brand-name">Mensetsu<span class="ms-docs-brand-reading" lang="ja">面接</span></span>
+    </a>
+
+    <nav class="ms-docs-nav" aria-label="Main navigation">
+      <a href="/#how-it-works">How it works</a>
+      <a href="/#what-you-can-do">What you can do</a>
+      <a href={canonicalDocPath('/docs')} aria-current={isDocs ? 'page' : undefined}>Docs</a>
+    </nav>
+
+    <div class="ms-docs-right">
+      <div class="ms-docs-search">
+        <Search />
+      </div>
+      <a class="ms-docs-link" href={links.loginUrl}>Sign in</a>
+      <a class="ms-docs-cta" href={links.registerUrl}>Open workspace</a>
+    </div>
+  </div>
+</header>

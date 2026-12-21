@@ -211,31 +211,30 @@ const phaseDescription = computed(() => {
 .status-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  min-height: 2rem;
-  padding: 0.25rem 0.55rem;
-  border-radius: 3px;
-  border: 1px solid var(--accent-amber-border, rgba(251, 191, 36, 0.4));
-  background: var(--accent-amber-dim, rgba(245, 158, 11, 0.12));
-  color: var(--accent-amber, #fbbf24);
+  gap: 0.45rem;
+  min-height: 2.35rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--accent-amber-border);
+  background: var(--accent-amber-dim);
+  color: var(--accent-amber);
   cursor: pointer;
-  font: 600 0.65rem/1.2 "JetBrains Mono", ui-monospace, monospace;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  font-size: 0.76rem;
+  font-weight: 650;
 }
 
 .status-trigger:hover {
-  background: rgba(245, 158, 11, 0.2);
+  filter: brightness(0.97);
 }
 
 .status-trigger.is-failed {
-  border-color: var(--accent-coral-border, rgba(248, 113, 113, 0.42));
-  background: var(--accent-coral-dim, rgba(239, 68, 68, 0.13));
-  color: var(--accent-coral, #f87171);
+  border-color: var(--accent-coral-border);
+  background: var(--accent-coral-dim);
+  color: var(--accent-coral);
 }
 
 .status-trigger.is-open {
-  border-color: var(--ink-primary, #e6edf3);
+  border-color: var(--ink-primary);
 }
 
 .status-dot-wrap {
@@ -251,25 +250,21 @@ const phaseDescription = computed(() => {
   width: 0.45rem;
   height: 0.45rem;
   border-radius: 50%;
-  background: var(--accent-amber, #fbbf24);
+  background: var(--accent-amber);
 }
 
-.status-dot.is-failed {
-  background: var(--accent-coral, #f87171);
-}
+.status-dot.is-failed { background: var(--accent-coral); }
 
 .status-ping {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: var(--accent-amber, #fbbf24);
+  background: var(--accent-amber);
   opacity: 0.7;
   animation: status-ping 1.6s ease-out infinite;
 }
 
-.status-ping.is-failed {
-  background: var(--accent-coral, #f87171);
-}
+.status-ping.is-failed { background: var(--accent-coral); }
 
 .status-phase {
   max-width: 9rem;
@@ -279,38 +274,37 @@ const phaseDescription = computed(() => {
 }
 
 .status-percent {
-  padding: 0.06rem 0.25rem;
-  border-radius: 2px;
-  background: rgb(15 23 42 / 0.07);
-  font-size: 0.6rem;
+  padding: 0.08rem 0.4rem;
+  border-radius: var(--radius-pill);
+  background: rgb(38 38 38 / 8%);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
   font-variant-numeric: tabular-nums;
 }
 
 .status-chevron {
-  width: 0.75rem;
-  height: 0.75rem;
+  width: 0.8rem;
+  height: 0.8rem;
   flex: none;
   opacity: 0.8;
   transition: transform 150ms ease;
 }
 
-.status-chevron.is-open {
-  transform: rotate(180deg);
-}
+.status-chevron.is-open { transform: rotate(180deg); }
 
 .status-popover {
   position: absolute;
   right: 0;
-  top: calc(100% + 0.4rem);
+  top: calc(100% + 0.5rem);
   z-index: 50;
-  width: 21rem;
+  width: 22rem;
   max-width: calc(100vw - 2rem);
-  padding: 0.85rem;
-  border-radius: 3px;
-  background: var(--bg-panel, #14171c);
-  border: 1px solid var(--border-strong, #363e4d);
-  box-shadow: 0 16px 36px rgb(15 23 42 / 0.14);
-  color: var(--ink-primary, #e6edf3);
+  padding: 1rem;
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-float);
+  color: var(--ink-primary);
   text-align: left;
 }
 
@@ -319,47 +313,37 @@ const phaseDescription = computed(() => {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding-bottom: 0.55rem;
-  border-bottom: 1px solid var(--border-hairline, #252a34);
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--border-hairline);
 }
 
 .popover-title {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  font: 600 0.68rem/1.3 "JetBrains Mono", ui-monospace, monospace;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  gap: 0.45rem;
+  font-size: 0.84rem;
+  font-weight: 700;
 }
 
-.popover-icon {
-  width: 0.9rem;
-  height: 0.9rem;
-  color: var(--accent-teal, #2dd4bf);
-}
+.popover-icon { width: 0.95rem; height: 0.95rem; color: var(--brand-blue); }
 
 .popover-connection {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
-  color: var(--ink-muted, #8b949e);
-  font: 500 0.62rem/1.2 "JetBrains Mono", ui-monospace, monospace;
+  gap: 0.3rem;
+  color: var(--ink-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
 }
 
-.connection-icon {
-  width: 0.75rem;
-  height: 0.75rem;
-}
-
-.connection-icon.is-live {
-  color: var(--accent-teal, #2dd4bf);
-}
+.connection-icon { width: 0.8rem; height: 0.8rem; }
+.connection-icon.is-live { color: var(--accent-green); }
 
 .popover-progress {
   display: grid;
-  gap: 0.4rem;
-  padding: 0.65rem 0;
-  border-bottom: 1px solid var(--border-hairline, #252a34);
+  gap: 0.45rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border-hairline);
 }
 
 .progress-row {
@@ -367,57 +351,47 @@ const phaseDescription = computed(() => {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  font-size: 0.74rem;
+  font-size: 0.8rem;
 }
 
-.progress-label {
-  color: var(--ink-muted, #8b949e);
-}
-
-.progress-phase,
-.progress-percent {
-  font-weight: 600;
-  color: var(--ink-primary, #e6edf3);
-}
-
-.progress-percent {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-variant-numeric: tabular-nums;
-}
+.progress-label { color: var(--ink-muted); }
+.progress-phase, .progress-percent { font-weight: 650; color: var(--ink-primary); }
+.progress-percent { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
 .progress-track {
-  height: 0.35rem;
-  border-radius: 2px;
-  background: var(--bg-elevated, #1b1f26);
+  height: 0.45rem;
+  border-radius: 9999px;
+  background: var(--bg-elevated);
   overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
-  background: var(--accent-teal, #2dd4bf);
+  border-radius: 9999px;
+  background: var(--brand-blue);
 }
 
-.progress-fill.is-failed {
-  background: var(--accent-coral, #f87171);
-}
+.progress-fill.is-failed { background: var(--accent-coral); }
 
 .popover-detail {
-  padding: 0.6rem 0;
-  border-bottom: 1px solid var(--border-hairline, #252a34);
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--border-hairline);
 }
 
 .detail-label {
-  margin: 0 0 0.2rem;
-  color: var(--ink-muted, #8b949e);
-  font: 600 0.6rem/1.3 "JetBrains Mono", ui-monospace, monospace;
+  margin: 0 0 0.25rem;
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
 }
 
 .popover-detail p:last-child {
   margin: 0;
-  color: var(--ink-secondary, #b1bac4);
-  font-size: 0.74rem;
+  color: var(--ink-secondary);
+  font-size: 0.82rem;
   line-height: 1.5;
 }
 
@@ -426,33 +400,23 @@ const phaseDescription = computed(() => {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding-top: 0.6rem;
+  padding-top: 0.7rem;
 }
 
-.foot-note {
-  color: var(--ink-muted, #8b949e);
-  font: 500 0.62rem/1.2 "JetBrains Mono", ui-monospace, monospace;
-}
+.foot-note { color: var(--ink-muted); font-size: 0.74rem; }
 
 .foot-link {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  color: var(--accent-teal, #2dd4bf);
-  font-size: 0.72rem;
-  font-weight: 600;
+  color: var(--brand-blue);
+  font-size: 0.8rem;
+  font-weight: 650;
   text-decoration: none;
 }
 
-.foot-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.foot-icon {
-  width: 0.75rem;
-  height: 0.75rem;
-}
+.foot-link:hover { text-decoration: underline; }
+.foot-icon { width: 0.8rem; height: 0.8rem; }
 
 @keyframes status-ping {
   0% { transform: scale(1); opacity: 0.7; }
@@ -461,7 +425,6 @@ const phaseDescription = computed(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .status-ping { animation: none; }
-  .progress-fill,
-  .status-chevron { transition: none; }
+  .progress-fill, .status-chevron { transition: none; }
 }
 </style>

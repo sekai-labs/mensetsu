@@ -1,59 +1,128 @@
 ---
-import { canonicalDocPath } from '~/data/docsNavigation';
-import { getWorkspaceLinks } from '~/data/workspace';
+import { canonicalDocPath } from '../../data/docsNavigation';
+import { getWorkspaceLinks } from '../../data/workspace';
+import { landingTranslations, type LandingLocale } from '../../i18n/translations';
+import HeroIllustration from './HeroIllustration.astro';
 
-const links = getWorkspaceLinks();
+interface Props {
+  locale?: LandingLocale;
+}
+
+const { locale = 'en' } = Astro.props;
+const t = landingTranslations[locale].hero;
+const workspace = getWorkspaceLinks();
 ---
 
-<section class="folio-hero">
-  <div class="landing-shell folio-hero-grid">
-    <div class="folio-copy">
-      <h1>Prepare for the interview you’re actually having.</h1>
-      <p>
-        Bring one role, your experience, and company research into a workspace you can review. Follow the evidence,
-        decide what to study, and practice the questions that matter to that role.
-      </p>
-      <div class="folio-actions">
-        <a class="folio-action" href={links.registerUrl}>Open workspace</a>
-        <a class="folio-action folio-action-secondary" href={canonicalDocPath('/docs/prepare')}>See how to start</a>
+<section class="ms-hero" data-hero-root>
+  <div class="ms-hero-inner">
+    <div class="ms-hero-copy">
+      <h1 class="ms-hero-title">
+        <span class="ms-hero-rotator" data-hero-rotator>
+          {t.slides.map((slide, idx) => (
+            <span
+              class={`ms-hero-slide ${idx === 0 ? 'is-active' : ''}`}
+              data-hero-slide={idx}
+              aria-hidden={idx === 0 ? undefined : 'true'}
+            >
+              {slide.titleLead}{' '}
+              <span class="ms-hero-title-accent">{slide.titleAccent}</span>
+            </span>
+          ))}
+        </span>
+      </h1>
+
+      <p class="ms-hero-lede">{t.lede}</p>
+
+      <div class="ms-hero-actions">
+        <a class="rc-pill-cta" href={workspace.registerUrl}>
+          <span>{t.cta}</span>
+          <span class="rc-pill-arrow" aria-hidden="true">
+            <span class="rc-pill-arrow-track">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                <path
+                  d="M3.5 8h9m0 0L8.5 4m4 4-4 4"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                <path
+                  d="M3.5 8h9m0 0L8.5 4m4 4-4 4"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </span>
+          </span>
+        </a>
+
+        <a class="rc-pill-secondary" href={canonicalDocPath('/docs')}>
+          {t.previewLink}
+        </a>
       </div>
-      <p class="folio-caption">For candidates preparing for a role, and operators running their own instance.</p>
     </div>
 
-    <figure class="preparation-folio" aria-labelledby="folio-caption">
-      <figcaption id="folio-caption" class="folio-label">
-        <span>One preparation · one target role</span>
-        <strong>Illustrative workflow</strong>
-      </figcaption>
-      <ol class="folio-chain">
-        <li>
-          <span class="folio-node-label">You provide</span>
-          <strong>Role and résumé</strong>
-          <p>Set the company and role; paste or select résumé material.</p>
-        </li>
-        <li>
-          <span class="folio-node-label">You inspect</span>
-          <strong>Research and sources</strong>
-          <p>Review company findings alongside their source details.</p>
-        </li>
-        <li>
-          <span class="folio-node-label">You compare</span>
-          <strong>Experience and gaps</strong>
-          <p>Use the match analysis to see strengths and areas to explore.</p>
-        </li>
-        <li>
-          <span class="folio-node-label">You choose</span>
-          <strong>Study and practice</strong>
-          <p>Work through learning units and role-focused questions.</p>
-        </li>
-      </ol>
-      <details class="folio-fold">
-        <summary>How to read this foldout</summary>
-        <p class="folio-fold-panel">
-          This is a diagram of the product path, not a real candidate result. Your workspace contains your own inputs
-          and generated material; check cited sources before relying on company claims.
-        </p>
-      </details>
-    </figure>
+    <div class="ms-hero-visual">
+      <HeroIllustration />
+    </div>
   </div>
 </section>
+
+<script is:inline>
+  (() => {
+    const initHeroCycle = () => {
+      const root = document.querySelector('[data-hero-root]');
+      if (!root || root.dataset.bound === 'true') return;
+      root.dataset.bound = 'true';
+
+      const slides = Array.from(root.querySelectorAll('[data-hero-slide]'));
+      const scenes = Array.from(root.querySelectorAll('[data-scene]'));
+      if (slides.length < 2 || scenes.length < 2) return;
+
+      let active = 0;
+      let timer = null;
+
+      const setActive = (next) => {
+        active = next % slides.length;
+        slides.forEach((el, idx) => {
+          const on = idx === active;
+          el.classList.toggle('is-active', on);
+          if (on) el.removeAttribute('aria-hidden');
+          else el.setAttribute('aria-hidden', 'true');
+        });
+        scenes.forEach((el, idx) => {
+          el.classList.toggle('is-active', idx === active);
+        });
+      };
+
+      const startTimer = () => {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        stopTimer();
+        timer = window.setInterval(() => {
+          if (!document.hidden) setActive(active + 1);
+        }, 4200);
+      };
+
+      const stopTimer = () => {
+        if (timer !== null) {
+          window.clearInterval(timer);
+          timer = null;
+        }
+      };
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) stopTimer();
+        else startTimer();
+      });
+
+      startTimer();
+    };
+
+    initHeroCycle();
+    document.addEventListener('astro:after-swap', initHeroCycle);
+  })();
+</script>

@@ -120,7 +120,6 @@ const handleToggle = async () => {
     try {
       await refresh()
     } catch {
-      // Page-level error handles failed refresh.
     }
   }
   isToggling.value = false

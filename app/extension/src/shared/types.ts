@@ -36,7 +36,6 @@ export type {
 
 export type StoreAreaName = 'local' | 'session';
 
-
 export interface Settings {
   apiOrigin: string;
   linkedinOptIn: boolean;

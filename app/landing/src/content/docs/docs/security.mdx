@@ -1,0 +1,51 @@
+---
+title: Security boundaries
+description: Edge isolation, session cookies, SSRF validation, encryption at rest, and untrusted input handling.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## Edge and service isolation
+
+- **Public entry point:** Only `mensetsu-caddy` binds ports `9090` (or `80`) and `443`.
+- **Internal services:** `api`, `web`, `landing`, `intelligence`, and `searxng` use `expose:` only in `docker-compose.yml`.
+- **Internal RPC auth:** Calls between `api`, `intelligence`, and `worker` require `INTERNAL_SERVICE_TOKEN` in gRPC metadata.
+- **Response headers:** Caddy sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and strips the `Server` header.
+
+## Session and credential storage
+
+- Passwords are hashed with Argon2 in `server/api/src/contexts/identity/domain/hasher.rs`.
+- Browser sessions use an `HttpOnly`, `SameSite=Lax` cookie (`mensetsu_session_id`) referencing session state stored in Redis. Access and refresh JWTs stay on the server side.
+- User-supplied LLM API keys and OAuth client secrets are encrypted at rest with `ENCRYPTION_KEY` and never returned in plaintext from API responses.
+- `PROMETHEUS_METRICS_TOKEN` must be set to scrape `/metrics`; when empty, the endpoint returns unauthorized.
+
+## SSRF validation
+
+Both backends validate outbound URLs before connecting:
+
+- Rust: `server/api/src/shared/ssrf.rs`
+- Python: `server/intelligence/src/fetcher/ssrf_client.py`
+
+Blocked by default:
+
+- Non-`http`/`https` schemes
+- Loopback (`127.0.0.0/8`, `::1`)
+- RFC 1918 private networks (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`)
+- Link-local and cloud metadata (`169.254.169.254`, `fe80::/10`)
+
+The Python fetcher also pins resolved IPs in its custom transport (`_PinnedNetworkBackend`) to block DNS rebinding between validation and connection.
+
+## File uploads
+
+- Resume uploads are restricted to PDF files stored in the private MinIO bucket (`mensetsu-resumes`).
+- Anonymous bucket access is disabled by `infra/minio-init.sh`.
+- Download URLs are minted per request by the Rust API after checking ownership.
+- PDF extraction validates byte type, size limits, PDF magic header, and non-empty extracted text.
+
+## Untrusted input containment
+
+Text extracted from uploaded resumes and fetched web pages is sanitized and wrapped in explicit untrusted-content delimiters (`EXTERNAL_UNTRUSTED_CONTENT`) before entering model prompts, preventing embedded text from altering tool permissions or agent instructions.
+
+<Aside type="caution" title="Production checklist">
+  Before exposing an instance publicly: replace all sample passwords in `.env` and `docker-compose.yml`, remove host port bindings from `surrealdb` (`8000`) and `redis` (`6379`), set real HTTPS domains for Caddy, and confirm `NUXT_PUBLIC_DEMO_MODE=false`.
+</Aside>

@@ -31,7 +31,6 @@ describe('Admin Feature Utilities', () => {
     expect(calculateStepState('preparing_input', 'ready', 'ready')).toBe('completed')
     expect(calculateStepState('generating_lessons', 'ready', 'ready')).toBe('completed')
 
-
     expect(
       calculateStepState(
         'preparing_input',
@@ -58,7 +57,6 @@ describe('Admin Feature Utilities', () => {
         DEFAULT_PIPELINE_STEPS
       )
     ).toBe('pending')
-
 
     expect(
       calculateStepState(

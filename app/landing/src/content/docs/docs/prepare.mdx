@@ -1,0 +1,41 @@
+---
+title: Prepare an interview
+description: Create a workspace, attach a resume, and run a research pipeline.
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+Each interview target lives in its own **workspace** containing your resume, target company, role description, research evidence, skill graph, study plan, and question book.
+
+## Create a workspace
+
+<Steps>
+
+1. Sign in at `http://app.localhost:9090/login`.
+2. Open **Workspaces** and select **New workspace**.
+3. Upload your **PDF resume** (stored privately in MinIO; reused across workspaces).
+4. Enter the **company name**, **role title**, **job description**, and optional official URLs (careers page, engineering blog, job posting).
+5. Choose a workflow mode:
+   - **Static** — deterministic stage-by-stage research, synthesis, learning path, and questions.
+   - **Hybrid / Dynamic** — planner-driven research DAG with advisor review and revision loops.
+6. Select **Start** to enqueue the run on Redis for the Python intelligence worker.
+
+</Steps>
+
+<Aside type="tip" title="Better evidence starts with real URLs">
+  Providing the company's engineering blog or job posting URL helps the fetcher gather verified citations faster. All user-supplied URLs pass strict SSRF checks before fetching.
+</Aside>
+
+## Monitor progress
+
+Open the run view under **Workflows** to inspect:
+
+- Live **SSE event stream** of stage and agent activity
+- **Tool invocations** (search queries, fetched sources, saved evidence)
+- **Artifacts** generated for each stage with source URLs and confidence scores
+- **Execution logs** filterable by level, agent, and search query
+
+## Next steps
+
+- [Review results](/docs/results/)
+- [Workflows and pipelines](/docs/workflows/)

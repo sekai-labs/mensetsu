@@ -221,8 +221,6 @@ class NetworkManager(private val tokenStorage: TokenStorage) {
                             if (sessionEpoch != requestEpoch) {
                                 return@withLock null
                             }
-                            // Servers that do not rotate refresh tokens may echo
-                            // the existing one; never replace it with a blank.
                             saveRefreshToken(newRefresh.ifBlank { refreshToken })
                             setAccessToken(newAccess)
                         }
@@ -372,7 +370,6 @@ class NetworkManager(private val tokenStorage: TokenStorage) {
     private companion object {
         const val MAX_PDF_BYTES: Long = 5L * 1024 * 1024
     }
-
 
     fun getAuthApi(): AuthApi = AuthApi(basePath = getBaseUrl(), client = okHttpClient)
     fun getWorkspacesApi(): WorkspacesApi = WorkspacesApi(basePath = getBaseUrl(), client = okHttpClient)

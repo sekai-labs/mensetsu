@@ -1,46 +1,80 @@
 ---
 import { canonicalDocPath } from '~/data/docsNavigation';
 import { getWorkspaceLinks } from '~/data/workspace';
+import { LANDING_LOCALES, landingTranslations, type LandingLocale } from '~/i18n/translations';
 
+interface Props {
+  locale?: LandingLocale;
+}
+
+const { locale = 'en' } = Astro.props;
+const t = landingTranslations[locale];
 const links = getWorkspaceLinks();
 ---
 
 <footer class="site-footer">
   <div class="site-footer-inner">
-    <div class="site-footer-grid">
-      <div>
-        <h2>Mensetsu 面接</h2>
-        <p>Prepare for a technical interview with role-specific comparison, reviewable company research, and practical study material.</p>
+    <div class="site-footer-top">
+      <div class="site-footer-brand">
+        <p class="site-footer-wordmark">Mense<span>tsu.</span></p>
+        <p class="site-footer-summary">{t.footer.summary}</p>
+        <div class="site-footer-langs">
+          {LANDING_LOCALES.map((loc) => (
+            <a
+              href={loc.path}
+              class:list={['site-lang-pill', locale === loc.code && 'is-active']}
+              hreflang={loc.code}
+            >
+              {loc.name}
+            </a>
+          ))}
+        </div>
       </div>
-      <div>
-        <h2>For candidates</h2>
-        <ul>
-          <li><a href={canonicalDocPath('/docs')}>Start with the guides</a></li>
-          <li><a href={canonicalDocPath('/docs/prepare')}>Create a preparation</a></li>
-          <li><a href={canonicalDocPath('/docs/results')}>Use your results</a></li>
-          <li><a href={canonicalDocPath('/docs/account')}>Account and privacy</a></li>
-        </ul>
-      </div>
-      <div>
-        <h2>Run an instance</h2>
-        <ul>
-          <li><a href={canonicalDocPath('/docs/setup')}>Install and configure</a></li>
-          <li><a href={canonicalDocPath('/docs/operations')}>Operate and maintain</a></li>
-          <li><a href={canonicalDocPath('/docs/security')}>Data and security boundaries</a></li>
-        </ul>
-      </div>
-      <div>
-        <h2>Workspace</h2>
-        <ul>
-          <li><a href={links.loginUrl}>Sign in</a></li>
-          <li><a href={links.registerUrl}>Open workspace</a></li>
-          <li><a href={canonicalDocPath('/docs/architecture')}>System architecture</a></li>
-        </ul>
+
+      <div class="site-footer-columns">
+        <div>
+          <h2>{t.footer.docsTitle}</h2>
+          <ul>
+            <li><a href={canonicalDocPath('/docs')}>{t.footer.docsOverview}</a></li>
+            <li><a href={canonicalDocPath('/docs/prepare')}>{t.footer.docsPrepare}</a></li>
+            <li><a href={canonicalDocPath('/docs/setup')}>{t.footer.docsSetup}</a></li>
+            <li><a href={canonicalDocPath('/docs/security')}>{t.footer.docsSecurity}</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>{t.footer.workspaceTitle}</h2>
+          <ul>
+            <li><a href={links.loginUrl}>{t.nav.signIn}</a></li>
+            <li><a href={links.registerUrl}>{t.nav.openWorkspace}</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>{t.footer.openSourceTitle}</h2>
+          <ul>
+            <li>
+              <a class="site-footer-repo-link" href={links.githubUrl} target="_blank" rel="noopener noreferrer" aria-label={t.nav.githubLabel}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
+                </svg>
+                <span>GitHub</span>
+              </a>
+            </li>
+            <li>
+              <a class="site-footer-repo-link" href={links.codebergUrl} target="_blank" rel="noopener noreferrer" aria-label={t.nav.codebergLabel}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M11.98 2C6.47 2 2 6.48 2 12c0 3.74 2.06 7 5.1 8.71l4.38-11.08a.56.56 0 0 1 1.04 0l4.38 11.08A9.99 9.99 0 0 0 22 12c0-5.52-4.47-10-10.02-10Zm.02 9.45-3.2 8.21c1 .41 2.08.64 3.2.64s2.2-.23 3.2-.64l-3.2-8.21Z" />
+                </svg>
+                <span>Codeberg</span>
+              </a>
+            </li>
+          </ul>
+        </div>
       </div>
     </div>
+
     <div class="site-footer-bottom">
-      <span>Mensetsu (面接) · Interview preparation workspace</span>
-      <span>Generated material can be wrong. Check important claims against their sources.</span>
+      <span>{t.footer.bottomLeft}</span>
+      <span>{t.footer.bottomRight}</span>
     </div>
   </div>
 </footer>

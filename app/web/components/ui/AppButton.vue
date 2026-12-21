@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 interface Props {
   variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger'
   size?: 'xs' | 'sm' | 'md' | 'lg'
   type?: 'button' | 'submit' | 'reset'
+  to?: string
+  pill?: boolean
   disabled?: boolean
   loading?: boolean
 }
@@ -11,14 +15,12 @@ const props = withDefaults(defineProps<Props>(), {
   variant: 'primary',
   size: 'sm',
   type: 'button',
+  to: undefined,
+  pill: false,
   disabled: false,
   loading: false,
 })
 
-/**
- * CSS class for the button's visual variant (`primary`, `secondary`,
- * `outline`, `ghost`, or `danger`).
- */
 const variantClasses = computed(() => {
   switch (props.variant) {
     case 'primary':
@@ -34,9 +36,6 @@ const variantClasses = computed(() => {
   }
 })
 
-/**
- * CSS class for the button's size preset (`xs`, `sm`, `md`, or `lg`).
- */
 const sizeClasses = computed(() => {
   switch (props.size) {
     case 'xs':
@@ -52,11 +51,21 @@ const sizeClasses = computed(() => {
 </script>
 
 <template>
+  <NuxtLink
+    v-if="to"
+    :to="to"
+    class="app-btn"
+    :class="[variantClasses, sizeClasses, { 'is-pill': pill, 'is-disabled': disabled || loading }]"
+    :aria-disabled="disabled || loading ? 'true' : undefined"
+  >
+    <slot />
+  </NuxtLink>
   <button
+    v-else
     :type="type"
     :disabled="disabled || loading"
     class="app-btn"
-    :class="[variantClasses, sizeClasses]"
+    :class="[variantClasses, sizeClasses, { 'is-pill': pill }]"
   >
     <svg
       v-if="loading"
@@ -78,90 +87,120 @@ const sizeClasses = computed(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 3px;
+  gap: 0.45rem;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
   font-weight: 600;
   line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
   user-select: none;
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.app-btn.is-pill {
+  border-radius: var(--radius-pill);
 }
 
 .app-btn:focus-visible {
-  outline: 2px solid var(--accent-teal, #2dd4bf);
+  outline: 2px solid var(--brand-blue);
   outline-offset: 2px;
 }
 
-.app-btn:disabled {
-  opacity: 0.55;
+.app-btn:disabled,
+.app-btn.is-disabled {
+  opacity: 0.48;
   cursor: not-allowed;
+  pointer-events: none;
 }
 
 .app-btn-primary {
-  background: var(--accent-teal, #2dd4bf);
-  border: 1px solid var(--accent-teal, #2dd4bf);
-  color: var(--accent-teal-ink, #071312);
+  background: var(--btn-primary-bg);
+  border: 1px solid transparent;
+  color: var(--btn-primary-fg);
 }
 
 .app-btn-primary:hover:not(:disabled) {
-  background: var(--accent-teal-hover, #26bfa9);
-  border-color: var(--accent-teal-hover, #26bfa9);
+  background: var(--btn-primary-hover);
 }
 
 .app-btn-secondary {
-  background: var(--bg-active, #202731);
-  border: 1px solid var(--border-hairline, #252a34);
-  color: var(--ink-primary, #e6edf3);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  color: var(--ink-primary);
 }
 
 .app-btn-secondary:hover:not(:disabled) {
-  background: var(--bg-elevated, #1b1f26);
-  border-color: var(--border-strong, #363e4d);
+  background: var(--bg-active);
+  border-color: var(--border-strong);
 }
 
 .app-btn-outline {
-  background: var(--bg-elevated, #1b1f26);
-  border: 1px solid var(--border-strong, #363e4d);
-  color: var(--ink-primary, #e6edf3);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  color: var(--ink-primary);
 }
 
 .app-btn-outline:hover:not(:disabled) {
-  background: var(--bg-active, #202731);
-  border-color: var(--ink-muted, #8b949e);
+  background: var(--bg-elevated);
+  border-color: var(--ink-muted);
 }
 
 .app-btn-ghost {
   background: transparent;
   border: 1px solid transparent;
-  color: var(--ink-muted, #8b949e);
+  color: var(--ink-muted);
 }
 
 .app-btn-ghost:hover:not(:disabled) {
-  background: var(--bg-elevated, #1b1f26);
-  color: var(--ink-primary, #e6edf3);
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
 }
 
 .app-btn-danger {
-  background: var(--accent-coral-dim, rgba(239, 68, 68, 0.13));
-  border: 1px solid var(--accent-coral-border, rgba(248, 113, 113, 0.42));
-  color: var(--accent-coral, #f87171);
+  background: var(--accent-coral-dim);
+  border: 1px solid var(--accent-coral-border);
+  color: var(--accent-coral);
 }
 
 .app-btn-danger:hover:not(:disabled) {
-  background: rgba(239, 68, 68, 0.22);
+  filter: brightness(1.06);
 }
 
-.app-btn-xs { padding: 0.28rem 0.55rem; font-size: 0.72rem; gap: 0.3rem; min-height: 1.75rem; }
-.app-btn-sm { padding: 0.4rem 0.75rem; font-size: 0.78rem; gap: 0.4rem; min-height: 2.125rem; }
-.app-btn-md { padding: 0.5rem 0.95rem; font-size: 0.875rem; gap: 0.5rem; min-height: 2.375rem; }
-.app-btn-lg { padding: 0.65rem 1.2rem; font-size: 0.9375rem; gap: 0.55rem; min-height: 2.75rem; }
+.app-btn-xs {
+  min-height: 1.85rem;
+  padding: 0 0.65rem;
+  font-size: 0.74rem;
+}
+
+.app-btn-sm {
+  min-height: 2.2rem;
+  padding: 0 0.85rem;
+  font-size: 0.8rem;
+}
+
+.app-btn-md {
+  min-height: 2.4rem;
+  padding: 0 1rem;
+  font-size: 0.84rem;
+}
+
+.app-btn-lg {
+  min-height: 2.7rem;
+  padding: 0 1.25rem;
+  font-size: 0.9rem;
+}
 
 .app-btn-spinner {
-  width: 0.875rem;
-  height: 0.875rem;
-  animation: spin 0.9s linear infinite;
+  width: 0.9rem;
+  height: 0.9rem;
+  animation: app-btn-spin 0.8s linear infinite;
 }
 
-@keyframes spin {
-  to { transform: rotate(360deg); }
+@keyframes app-btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 </style>

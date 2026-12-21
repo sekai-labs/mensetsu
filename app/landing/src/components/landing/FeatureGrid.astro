@@ -1,25 +1,29 @@
 ---
+import { landingTranslations, type LandingLocale } from '../../i18n/translations';
+
+interface Props {
+  locale?: LandingLocale;
+}
+
+const { locale = 'en' } = Astro.props;
+const t = landingTranslations[locale].features;
 ---
 
-<section id="what-you-can-do" class="landing-section">
-  <div class="landing-shell">
-    <header class="landing-section-heading">
-      <h2 class="landing-heading">A preparation should leave you with useful next steps.</h2>
-      <p class="landing-lede">
-        Mensetsu brings related material together so you can inspect it, decide what matters, and keep preparing without
-        mistaking generated output for a hiring decision.
-      </p>
-    </header>
+<section class="rc-section" id="what-you-can-do">
+  <div class="rc-container">
+    <div class="rc-section-head">
+      <h2>{t.title}</h2>
+      <p>{t.lede}</p>
+    </div>
 
-    <dl class="evidence-register">
-      <dt>Research you can check</dt>
-      <dd><strong>Review company findings with source context.</strong> Open the available links and judge whether they support the point being made.</dd>
-      <dt>A role-specific comparison</dt>
-      <dd><strong>See strengths and gaps beside role requirements.</strong> Use the comparison to decide which examples or concepts need more work.</dd>
-      <dt>A plan you can act on</dt>
-      <dd><strong>Move from gaps to study and practice.</strong> Learning units and question pages give you material to work through at your own pace.</dd>
-      <dt>Your own workspace</dt>
-      <dd><strong>Keep each target role separate.</strong> Return to the relevant company, role, research, and preparation material in one place.</dd>
-    </dl>
+    <div class="rc-feature-grid">
+      {t.items.map((item) => (
+        <article class="rc-feature-card">
+          <span class="rc-feature-tag">{item.tag}</span>
+          <h3>{item.title}</h3>
+          <p>{item.description}</p>
+        </article>
+      ))}
+    </div>
   </div>
 </section>

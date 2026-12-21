@@ -163,7 +163,6 @@ const loadMoreToolOutput = async () => {
   }
 }
 
-
 /**
  * Artifacts belonging to the inspected execution, matched by
  * `agent_execution_id` or by the execution's `artifact_ids` list. Empty when no
@@ -228,7 +227,6 @@ const formatJson = (val: unknown) => {
         <X class="w-4 h-4" />
       </button>
     </div>
-
 
     <div class="flex-1 overflow-y-auto p-4 space-y-6 text-sm">
 
@@ -330,7 +328,6 @@ const formatJson = (val: unknown) => {
           </div>
         </div>
 
-
         <div v-if="execution.objective" class="space-y-1">
           <div class="text-xs text-[var(--ink-muted)] font-medium">Objective</div>
           <div class="p-2.5 bg-[var(--bg-canvas)] rounded-[var(--radius-sm)] border border-[var(--border-hairline)] text-xs leading-relaxed text-[var(--ink-secondary)]">
@@ -344,7 +341,6 @@ const formatJson = (val: unknown) => {
             {{ execution.public_summary }}
           </div>
         </div>
-
 
         <div class="space-y-2">
           <div class="text-xs font-medium text-[var(--ink-muted)] flex items-center gap-1.5">
@@ -436,19 +432,16 @@ const formatJson = (val: unknown) => {
             </button>
           </div>
 
-
           <div v-if="selectedTool" class="mt-4 p-3 border border-[var(--accent-teal-border)] rounded-[var(--radius-sm)] bg-[var(--bg-canvas)] space-y-3">
             <div class="text-xs font-semibold text-[var(--ink-primary)] flex items-center justify-between">
               <span>Tool: {{ selectedTool.tool_name }}</span>
               <span class="text-[10px] font-mono text-[var(--ink-muted)]">{{ selectedTool.id }}</span>
             </div>
 
-
             <div class="space-y-1">
               <span class="text-[10px] uppercase font-mono text-[var(--ink-muted)]">Input</span>
               <pre class="p-2 bg-[var(--bg-terminal)] border border-[var(--border-hairline)] text-[var(--ink-primary)] rounded-[var(--radius-xs)] text-[11px] font-mono overflow-x-auto max-h-36 leading-relaxed">{{ formatJson(selectedTool.sanitized_input) }}</pre>
             </div>
-
 
             <div class="space-y-1">
               <div class="flex items-center justify-between">
@@ -472,7 +465,6 @@ const formatJson = (val: unknown) => {
             </div>
           </div>
         </div>
-
 
         <div v-if="associatedArtifacts.length > 0" class="space-y-2">
           <div class="text-xs font-semibold text-[var(--ink-muted)] uppercase tracking-wider font-mono flex items-center gap-1.5">

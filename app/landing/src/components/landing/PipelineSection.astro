@@ -1,35 +1,33 @@
 ---
-import { canonicalDocPath } from '~/data/docsNavigation';
+import { landingTranslations, type LandingLocale } from '../../i18n/translations';
 
-const steps = [
-  { title: 'Set the target', text: 'Name the company and role. Add a job description, résumé, URLs, or notes where you have them.' },
-  { title: 'Review company material', text: 'Read the research with its available sources; treat it as something to verify, not unquestionable fact.' },
-  { title: 'Compare your experience', text: 'Inspect strengths, gaps, and role-related wording suggestions against the material you provided.' },
-  { title: 'Study and rehearse', text: 'Use the learning units and interview questions to decide what to revisit before the conversation.' },
-];
+interface Props {
+  locale?: LandingLocale;
+}
+
+const { locale = 'en' } = Astro.props;
+const t = landingTranslations[locale].pipeline;
 ---
 
-<section id="how-it-works" class="landing-section">
-  <div class="landing-shell">
-    <header class="landing-section-heading">
-      <h2 class="landing-heading">One preparation, in a sequence you can inspect.</h2>
-      <p class="landing-lede">
-        Keep the role in view as you move from your own experience to research, comparison, and practice. Generated
-        material is a starting point for your review—not a verdict on your fit.
-      </p>
-    </header>
+<section class="rc-section rc-section-grid-bg" id="how-it-works">
+  <div class="rc-container">
+    <div class="rc-section-head">
+      <h2>{t.title}</h2>
+      <p>{t.lede}</p>
+    </div>
 
-    <ol class="sequence-list">
-      {steps.map((step, index) => (
-        <li>
-          <span class="sequence-step">STEP {String(index + 1).padStart(2, '0')}</span>
+    <div class="rc-seq-grid">
+      {t.steps.map((step) => (
+        <article class="rc-seq-card">
+          <span class="rc-seq-num">{step.num}</span>
           <h3>{step.title}</h3>
-          <p>{step.text}</p>
-        </li>
+          <p>{step.description}</p>
+        </article>
       ))}
-    </ol>
-    <p class="architecture-note">
-      Need the candidate walkthrough? <a href={canonicalDocPath('/docs/prepare')}>Create your first preparation</a>.
+    </div>
+
+    <p class="rc-seq-link">
+      {t.guidePrompt} <a href="/docs/">{t.guideLink}</a>
     </p>
   </div>
 </section>

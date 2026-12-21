@@ -632,17 +632,18 @@ onMounted(() => {
   justify-content: center;
   gap: 0.45rem;
   flex: none;
-  min-height: 2.5rem;
-  padding: 0.45rem 0.9rem;
-  border: 1px solid var(--accent-teal);
+  min-height: 2.4rem;
+  padding: 0.45rem 1rem;
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: var(--accent-teal);
-  color: var(--accent-teal-ink);
-  font-size: 0.8rem;
-  font-weight: 650;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  font-size: 0.84rem;
+  font-weight: 600;
   cursor: pointer;
+  transition: background-color 140ms ease;
 }
-.upload-button:hover:not(:disabled) { filter: brightness(1.06); }
+.upload-button:hover:not(:disabled) { background: var(--btn-primary-hover); }
 .upload-button:disabled { opacity: 0.55; cursor: not-allowed; }
 .action-icon { width: 0.95rem; height: 0.95rem; flex: none; }
 .upload-register,
@@ -735,9 +736,17 @@ onMounted(() => {
 .loading-side { width: 5rem; justify-self: end; }
 .state-message { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin: 0.75rem 0; padding: 0.9rem 1rem; border: 1px solid var(--border-hairline); border-radius: var(--radius-md); background: var(--bg-canvas); color: var(--ink-secondary); font-size: 0.84rem; line-height: 1.5; }
 .state-error { border-color: var(--accent-coral-border); background: var(--accent-coral-dim); color: var(--accent-coral); }
-.state-empty { padding: 1.4rem 1rem; text-align: center; justify-content: center; }
-.empty-title { color: var(--ink-primary); font-weight: 600; font-size: 0.875rem; }
-.empty-hint { max-width: 32rem; margin-top: 0.3rem; font-size: 0.78rem; color: var(--ink-muted); }
+.state-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  text-align: center;
+  gap: 0.35rem;
+}
+.empty-title { margin: 0; color: var(--ink-primary); font-weight: 600; font-size: 0.875rem; }
+.empty-hint { margin: 0; max-width: 32rem; font-size: 0.78rem; color: var(--ink-muted); }
 .text-button { border: 0; background: none; padding: 0; color: var(--accent-teal); font-size: 0.78rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .delete-overlay { position: fixed; z-index: 60; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgb(15 23 42 / 0.32); }

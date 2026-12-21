@@ -17,8 +17,8 @@
     "ioredis": "^6.0.0",
     "isomorphic-dompurify": "^4.7.0",
     "lucide-vue-next": "^0.479.0",
-    "nuxt": "^4.5.2",
-    "vue": "^3.5.13",
+    "nuxt": "^4.7.1",
+    "vue": "^3.5.46",
     "vue-router": "^4.5.0"
   },
   "devDependencies": {

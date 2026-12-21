@@ -30,12 +30,6 @@ ENV NUXT_PUBLIC_DEMO_MODE=true
 
 COPY --from=builder /build/app/web/.output ./
 
-# Nitro's traced node_modules contains an incomplete `vue` package (only
-# package.json/server-renderer, no dist). Replace it with the full package so
-# `import 'vue'` from server/index.mjs resolves.
-RUN rm -rf /app/server/node_modules/vue
-COPY --from=builder /build/app/web/node_modules/vue ./server/node_modules/vue
-
 # Safety net: jsdom (isomorphic-dompurify) lazily requires `undici`, which
 # @vercel/nft cannot discover statically. nuxt.config.ts traceInclude pulls it
 # in; copying the top-level package guarantees the runtime resolution path

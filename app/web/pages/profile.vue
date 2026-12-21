@@ -3,11 +3,10 @@ import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
 import type { UpdateCandidateProfileRequestDto } from '~/features/interviews/models/interview.model'
+import { getUserInitials } from '~/utils/user-initials'
 import AppInput from '~/components/ui/AppInput.vue'
+import AppButton from '~/components/ui/AppButton.vue'
 import {
-  User,
-  Phone,
-  Briefcase,
   CheckCircle2,
   AlertCircle,
   Plus,
@@ -17,7 +16,7 @@ import {
 } from 'lucide-vue-next'
 
 definePageMeta({
-  layout: 'default',
+  layout: 'settings',
 })
 
 const { t } = useI18n()
@@ -29,37 +28,28 @@ const loadError = ref<string>('')
 const saveSuccess = ref<boolean>(false)
 const saveError = ref<string>('')
 
-// Read-only Identity Fields
 const identityName = ref<string>('')
 const identityEmail = ref<string>('')
 const identityRole = ref<string>('')
 
-// Editable Contact Fields
 const phone = ref<string>('')
 const location = ref<string>('')
 const linkedinUrl = ref<string>('')
 const githubUrl = ref<string>('')
 const portfolioUrl = ref<string>('')
 
-// Editable Job Targets
 const targetRole = ref<string>('')
 const targetLocations = ref<string[]>([])
 const requiredKeywords = ref<string[]>([])
 const excludedKeywords = ref<string[]>([])
 
-// Inputs for tag addition
 const newLocationInput = ref<string>('')
 const newRequiredInput = ref<string>('')
 const newExcludedInput = ref<string>('')
 
-// Validation regex & helpers
+const initials = computed(() => getUserInitials(identityName.value, identityEmail.value))
+
 const phoneRegex = /^[\d\s+\-.()]{7,20}$/
-/**
- * Validates an optional phone number as 7-20 allowed characters with at least 7 digits.
- *
- * @param val Raw phone input; blank is treated as valid because the field is optional.
- * @returns `true` when blank or well-formed, otherwise `false`.
- */
 const validatePhone = (val: string): boolean => {
   if (!val.trim()) return true
   const trimmed = val.trim()
@@ -68,12 +58,6 @@ const validatePhone = (val: string): boolean => {
   return digitCount >= 7
 }
 
-/**
- * Validates an optional HTTPS URL, rejecting credentials and overlong input.
- *
- * @param val Raw URL input; blank is treated as valid.
- * @returns `true` when blank or a credential-free `https:` URL, else `false`.
- */
 const validateHttpsUrl = (val: string): boolean => {
   if (!val.trim()) return true
   const trimmed = val.trim()
@@ -86,71 +70,34 @@ const validateHttpsUrl = (val: string): boolean => {
   }
 }
 
-/**
- * Validation message for the phone field, empty when valid or blank.
- *
- * @returns Translated error text or an empty string.
- */
 const phoneError = computed(() => {
   if (!phone.value.trim()) return ''
   return validatePhone(phone.value) ? '' : t('profile.errors.invalidPhone')
 })
 
-/**
- * Validation message for the location field.
- *
- * @returns Translated error text or an empty string.
- */
 const locationError = computed(() => {
   return location.value.trim().length <= 120 ? '' : t('profile.errors.locationTooLong')
 })
 
-/**
- * Validation message for the LinkedIn URL field.
- *
- * @returns Translated error text or an empty string.
- */
 const linkedinError = computed(() => {
   if (!linkedinUrl.value.trim()) return ''
   return validateHttpsUrl(linkedinUrl.value) ? '' : t('profile.errors.invalidHttpsUrl')
 })
 
-/**
- * Validation message for the GitHub URL field.
- *
- * @returns Translated error text or an empty string.
- */
 const githubError = computed(() => {
   if (!githubUrl.value.trim()) return ''
   return validateHttpsUrl(githubUrl.value) ? '' : t('profile.errors.invalidHttpsUrl')
 })
 
-/**
- * Validation message for the portfolio URL field.
- *
- * @returns Translated error text or an empty string.
- */
 const portfolioError = computed(() => {
   if (!portfolioUrl.value.trim()) return ''
   return validateHttpsUrl(portfolioUrl.value) ? '' : t('profile.errors.invalidHttpsUrl')
 })
 
-/**
- * Validation message for the target role field.
- *
- * @returns Translated error text or an empty string.
- */
 const targetRoleError = computed(() => {
   return targetRole.value.trim().length <= 120 ? '' : t('profile.errors.targetRoleTooLong')
 })
 
-// Overlap validation between required and excluded keywords (case-folded)
-/**
- * Detects case-folded overlap between required and excluded keywords.
- *
- * @returns Translated conflict message naming the first duplicate, or an
- * empty string when the sets are disjoint.
- */
 const keywordOverlapError = computed(() => {
   const reqFolded = new Set(requiredKeywords.value.map((k) => k.trim().toLowerCase()))
   for (const ex of excludedKeywords.value) {
@@ -161,11 +108,6 @@ const keywordOverlapError = computed(() => {
   return ''
 })
 
-/**
- * Whether every profile field currently passes client-side validation.
- *
- * @returns `true` when no field error is present, so the form may be saved.
- */
 const isValid = computed(() => {
   return (
     !phoneError.value &&
@@ -178,89 +120,46 @@ const isValid = computed(() => {
   )
 })
 
-/**
- * Adds the trimmed new-location input to `targetLocations`.
- *
- * Skips blanks, values over 80 chars, lists already at 20 entries, and
- * case-insensitive duplicates. Clears the input after adding.
- */
-const addTargetLocation = () => {
-  const val = newLocationInput.value.trim()
-  if (!val || val.length > 80 || targetLocations.value.length >= 20) return
-  const folded = val.toLowerCase()
-  if (!targetLocations.value.some((item) => item.toLowerCase() === folded)) {
-    targetLocations.value.push(val)
+const addTagToList = (list: string[], rawInput: string): string => {
+  const parts = rawInput
+    .split(',')
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0 && p.length <= 80)
+
+  for (const val of parts) {
+    if (list.length >= 20) break
+    const folded = val.toLowerCase()
+    if (!list.some((item) => item.toLowerCase() === folded)) {
+      list.push(val)
+    }
   }
-  newLocationInput.value = ''
+  return ''
 }
 
-/**
- * Removes a target location by index.
- *
- * @param idx Index into `targetLocations`.
- */
+const addTargetLocation = () => {
+  newLocationInput.value = addTagToList(targetLocations.value, newLocationInput.value)
+}
+
 const removeTargetLocation = (idx: number) => {
   targetLocations.value.splice(idx, 1)
 }
 
-/**
- * Adds the trimmed new required-keyword input to `requiredKeywords`.
- *
- * Skips blanks, values over 80 chars, lists at 20 entries, and
- * case-insensitive duplicates. Clears the input after adding.
- */
 const addRequiredKeyword = () => {
-  const val = newRequiredInput.value.trim()
-  if (!val || val.length > 80 || requiredKeywords.value.length >= 20) return
-  const folded = val.toLowerCase()
-  if (!requiredKeywords.value.some((item) => item.toLowerCase() === folded)) {
-    requiredKeywords.value.push(val)
-  }
-  newRequiredInput.value = ''
+  newRequiredInput.value = addTagToList(requiredKeywords.value, newRequiredInput.value)
 }
 
-/**
- * Removes a required keyword by index.
- *
- * @param idx Index into `requiredKeywords`.
- */
 const removeRequiredKeyword = (idx: number) => {
   requiredKeywords.value.splice(idx, 1)
 }
 
-/**
- * Adds the trimmed new excluded-keyword input to `excludedKeywords`.
- *
- * Skips blanks, values over 80 chars, lists at 20 entries, and
- * case-insensitive duplicates. Clears the input after adding.
- */
 const addExcludedKeyword = () => {
-  const val = newExcludedInput.value.trim()
-  if (!val || val.length > 80 || excludedKeywords.value.length >= 20) return
-  const folded = val.toLowerCase()
-  if (!excludedKeywords.value.some((item) => item.toLowerCase() === folded)) {
-    excludedKeywords.value.push(val)
-  }
-  newExcludedInput.value = ''
+  newExcludedInput.value = addTagToList(excludedKeywords.value, newExcludedInput.value)
 }
 
-/**
- * Removes an excluded keyword by index.
- *
- * @param idx Index into `excludedKeywords`.
- */
 const removeExcludedKeyword = (idx: number) => {
   excludedKeywords.value.splice(idx, 1)
 }
 
-/**
- * Loads identity and candidate profile data and seeds the editable fields.
- *
- * Runs both requests in parallel, copies array fields defensively, and maps
- * API errors into `loadError`; toggles `isLoading`.
- *
- * @returns Resolves when both requests settle.
- */
 const loadProfile = async () => {
   isLoading.value = true
   loadError.value = ''
@@ -292,15 +191,6 @@ const loadProfile = async () => {
   }
 }
 
-/**
- * Validates and saves the candidate profile.
- *
- * No-ops when the form is invalid or a save is already running. Builds the
- * request DTO (trimmed strings become `null` when blank), shows success for
- * 4 seconds, and exposes API errors via `saveError`.
- *
- * @returns Resolves after the save attempt.
- */
 const handleSave = async () => {
   if (!isValid.value || isSaving.value) return
 
@@ -344,456 +234,741 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="notebook-page">
-    <header class="page-heading">
+  <div class="profile-page">
+    <header class="page-head">
       <div>
         <h1>{{ $t('profile.title') }}</h1>
-        <p class="page-lede">{{ $t('profile.description') }}</p>
+        <p class="page-subtitle">{{ $t('profile.description') }}</p>
       </div>
+
+      <AppButton
+        v-if="!isLoading && !loadError"
+        variant="primary"
+        size="md"
+        :disabled="!isValid || isSaving"
+        :loading="isSaving"
+        @click="handleSave"
+      >
+        <span>{{ $t('common.save') }}</span>
+      </AppButton>
     </header>
 
-    <div v-if="isLoading" class="loading-register" role="status" aria-busy="true">
+    <div v-if="saveSuccess" class="banner banner-success" role="status">
+      <CheckCircle2 class="banner-icon" aria-hidden="true" />
+      <span>{{ $t('profile.saveSuccess') }}</span>
+    </div>
+
+    <div v-if="saveError" class="banner banner-error" role="alert">
+      <AlertCircle class="banner-icon" aria-hidden="true" />
+      <span>{{ saveError }}</span>
+    </div>
+
+    <div v-if="isLoading" class="skeleton-list" role="status" aria-busy="true">
       <span class="sr-only">{{ $t('profile.loading') }}</span>
-      <div v-for="n in 3" :key="n" class="loading-row">
-        <span class="loading-line loading-index"></span>
-        <span class="loading-line loading-main"></span>
-        <span class="loading-line loading-side"></span>
+      <div v-for="n in 3" :key="n" class="skeleton-row">
+        <div class="skeleton-left" />
+        <div class="skeleton-right" />
       </div>
     </div>
 
-    <div v-else-if="loadError" class="state-message state-error" role="alert">
-      <p>{{ loadError }}</p>
-      <button type="button" class="text-button" @click="loadProfile">
+    <div v-else-if="loadError" class="banner banner-error" role="alert">
+      <span>{{ loadError }}</span>
+      <button type="button" class="retry-btn" @click="loadProfile">
         {{ $t('common.retry') }}
       </button>
     </div>
 
-    <form v-else class="profile-form" @submit.prevent="handleSave">
-      <section class="form-sheet" aria-labelledby="identity-title">
-        <div class="sheet-heading">
-          <div class="sheet-title">
-            <User class="sheet-icon" aria-hidden="true" />
-            <div>
-              <h2 id="identity-title">{{ $t('profile.identityTitle') }}</h2>
-            </div>
-          </div>
-          <span class="read-only-chip">
-            <Lock class="action-icon" aria-hidden="true" />
-            {{ $t('profile.readOnlyIdentity') }}
-          </span>
+    <form v-else class="profile-sections" @submit.prevent="handleSave">
+      <section class="profile-section" aria-labelledby="identity-title">
+        <div class="section-aside">
+          <h2 id="identity-title">{{ $t('profile.identityTitle') }}</h2>
+          <p class="section-note">
+            <Lock class="inline-icon" aria-hidden="true" />
+            <span>{{ $t('profile.readOnlyIdentity') }}</span>
+          </p>
         </div>
 
-        <div class="field-grid">
-          <AppInput
-            :model-value="identityName"
-            :label="$t('profile.fullName')"
-            disabled
-          />
-          <AppInput
-            :model-value="identityEmail"
-            :label="$t('profile.email')"
-            disabled
-          />
-        </div>
-      </section>
-
-      <section class="form-sheet" aria-labelledby="contact-title">
-        <div class="sheet-heading">
-          <div class="sheet-title">
-            <Phone class="sheet-icon" aria-hidden="true" />
-            <div>
-              <h2 id="contact-title">{{ $t('profile.contactTitle') }}</h2>
+        <div class="section-content">
+          <div class="identity-card">
+            <span class="identity-avatar" aria-hidden="true">{{ initials }}</span>
+            <div class="identity-meta">
+              <div class="identity-name-row">
+                <strong class="identity-name">{{ identityName || 'Engineer' }}</strong>
+                <span v-if="identityRole" class="identity-role">{{ identityRole }}</span>
+              </div>
+              <span class="identity-email">{{ identityEmail }}</span>
             </div>
           </div>
         </div>
-
-        <div class="field-grid">
-          <AppInput
-            v-model="phone"
-            id="profile-phone"
-            :label="$t('profile.phone')"
-            :placeholder="$t('profile.phonePlaceholder')"
-            :error="phoneError"
-            :hint="$t('profile.phoneHint')"
-          />
-          <AppInput
-            v-model="location"
-            id="profile-location"
-            :label="$t('profile.location')"
-            :placeholder="$t('profile.locationPlaceholder')"
-            :error="locationError"
-          />
-        </div>
-
-        <div class="field-stack">
-          <AppInput
-            v-model="linkedinUrl"
-            id="profile-linkedin"
-            :label="$t('profile.linkedinUrl')"
-            placeholder="https://linkedin.com/in/username"
-            :error="linkedinError"
-          />
-          <AppInput
-            v-model="githubUrl"
-            id="profile-github"
-            :label="$t('profile.githubUrl')"
-            placeholder="https://github.com/username"
-            :error="githubError"
-          />
-          <AppInput
-            v-model="portfolioUrl"
-            id="profile-portfolio"
-            :label="$t('profile.portfolioUrl')"
-            placeholder="https://example.com"
-            :error="portfolioError"
-          />
-        </div>
       </section>
 
-      <section class="form-sheet" aria-labelledby="targets-title">
-        <div class="sheet-heading">
-          <div class="sheet-title">
-            <Briefcase class="sheet-icon" aria-hidden="true" />
-            <div>
-              <h2 id="targets-title">{{ $t('profile.targetsTitle') }}</h2>
+      <section class="profile-section" aria-labelledby="contact-title">
+        <div class="section-aside">
+          <h2 id="contact-title">{{ $t('profile.contactTitle') }}</h2>
+          <p class="section-hint">Used for application pre-fill and resume headers.</p>
+        </div>
+
+        <div class="section-content">
+          <div class="field-grid">
+            <AppInput
+              v-model="phone"
+              id="profile-phone"
+              :label="$t('profile.phone')"
+              :placeholder="$t('profile.phonePlaceholder')"
+              :error="phoneError"
+              :hint="$t('profile.phoneHint')"
+            />
+            <AppInput
+              v-model="location"
+              id="profile-location"
+              :label="$t('profile.location')"
+              :placeholder="$t('profile.locationPlaceholder')"
+              :error="locationError"
+            />
+            <AppInput
+              v-model="linkedinUrl"
+              id="profile-linkedin"
+              :label="$t('profile.linkedinUrl')"
+              placeholder="https://linkedin.com/in/username"
+              :error="linkedinError"
+            />
+            <AppInput
+              v-model="githubUrl"
+              id="profile-github"
+              :label="$t('profile.githubUrl')"
+              placeholder="https://github.com/username"
+              :error="githubError"
+            />
+            <div class="field-span-2">
+              <AppInput
+                v-model="portfolioUrl"
+                id="profile-portfolio"
+                :label="$t('profile.portfolioUrl')"
+                placeholder="https://example.com"
+                :error="portfolioError"
+              />
             </div>
           </div>
         </div>
+      </section>
 
-        <AppInput
-          v-model="targetRole"
-          id="profile-target-role"
-          :label="$t('profile.targetRole')"
-          :placeholder="$t('profile.targetRolePlaceholder')"
-          :error="targetRoleError"
-        />
-
-        <div class="tag-group">
-          <label class="tag-label" for="profile-new-location">
-            {{ $t('profile.targetLocations') }}
-            <span class="tag-count">({{ targetLocations.length }}/20)</span>
-          </label>
-          <div class="tag-add">
-            <input
-              id="profile-new-location"
-              v-model="newLocationInput"
-              type="text"
-              maxlength="80"
-              :placeholder="$t('profile.addLocationPlaceholder')"
-              @keydown.enter.prevent="addTargetLocation"
-            />
-            <button
-              type="button"
-              class="add-button"
-              :disabled="!newLocationInput.trim() || targetLocations.length >= 20"
-              @click="addTargetLocation"
-            >
-              <Plus class="action-icon" aria-hidden="true" />
-              <span>{{ $t('common.add') }}</span>
-            </button>
-          </div>
-          <div v-if="targetLocations.length > 0" class="tag-list">
-            <span v-for="(loc, idx) in targetLocations" :key="idx" class="tag is-location">
-              <span>{{ loc }}</span>
-              <button
-                type="button"
-                class="tag-remove"
-                :aria-label="`Remove ${loc}`"
-                @click="removeTargetLocation(idx)"
-              >
-                <X class="tag-icon" aria-hidden="true" />
-              </button>
-            </span>
-          </div>
+      <section class="profile-section" aria-labelledby="targets-title">
+        <div class="section-aside">
+          <h2 id="targets-title">{{ $t('profile.targetsTitle') }}</h2>
+          <p class="section-hint">Guides role matching and job discovery filters. Separate multiple entries with commas or Enter.</p>
         </div>
 
-        <div class="tag-group">
-          <label class="tag-label" for="profile-new-required">
-            {{ $t('profile.requiredKeywords') }}
-            <span class="tag-count">({{ requiredKeywords.length }}/20)</span>
-          </label>
-          <div class="tag-add">
-            <input
-              id="profile-new-required"
-              v-model="newRequiredInput"
-              type="text"
-              maxlength="80"
-              :placeholder="$t('profile.addKeywordPlaceholder')"
-              @keydown.enter.prevent="addRequiredKeyword"
-            />
-            <button
-              type="button"
-              class="add-button"
-              :disabled="!newRequiredInput.trim() || requiredKeywords.length >= 20"
-              @click="addRequiredKeyword"
-            >
-              <Plus class="action-icon" aria-hidden="true" />
-              <span>{{ $t('common.add') }}</span>
-            </button>
-          </div>
-          <div v-if="requiredKeywords.length > 0" class="tag-list">
-            <span v-for="(kw, idx) in requiredKeywords" :key="idx" class="tag is-required">
-              <span>{{ kw }}</span>
+        <div class="section-content">
+          <AppInput
+            v-model="targetRole"
+            id="profile-target-role"
+            :label="$t('profile.targetRole')"
+            :placeholder="$t('profile.targetRolePlaceholder')"
+            :error="targetRoleError"
+          />
+
+          <div class="tag-block">
+            <div class="tag-header">
+              <label class="tag-label" for="profile-new-location">
+                {{ $t('profile.targetLocations') }}
+              </label>
+              <span class="tag-count">{{ targetLocations.length }}/20</span>
+            </div>
+            <div class="tag-input-row">
+              <input
+                id="profile-new-location"
+                v-model="newLocationInput"
+                type="text"
+                maxlength="80"
+                :placeholder="$t('profile.addLocationPlaceholder')"
+                @keydown.enter.prevent="addTargetLocation"
+              />
               <button
                 type="button"
-                class="tag-remove"
-                :aria-label="`Remove ${kw}`"
-                @click="removeRequiredKeyword(idx)"
+                class="add-btn"
+                :disabled="!newLocationInput.trim() || targetLocations.length >= 20"
+                @click="addTargetLocation"
               >
-                <X class="tag-icon" aria-hidden="true" />
+                <Plus class="btn-icon" aria-hidden="true" />
+                <span>{{ $t('common.add') }}</span>
               </button>
-            </span>
+            </div>
+            <div v-if="targetLocations.length > 0" class="tag-list">
+              <span v-for="(loc, idx) in targetLocations" :key="idx" class="tag is-location">
+                <span>{{ loc }}</span>
+                <button
+                  type="button"
+                  class="tag-remove"
+                  :aria-label="`Remove ${loc}`"
+                  @click="removeTargetLocation(idx)"
+                >
+                  <X class="tag-icon" aria-hidden="true" />
+                </button>
+              </span>
+            </div>
           </div>
-        </div>
 
-        <div class="tag-group">
-          <label class="tag-label" for="profile-new-excluded">
-            {{ $t('profile.excludedKeywords') }}
-            <span class="tag-count">({{ excludedKeywords.length }}/20)</span>
-          </label>
-          <div class="tag-add">
-            <input
-              id="profile-new-excluded"
-              v-model="newExcludedInput"
-              type="text"
-              maxlength="80"
-              :placeholder="$t('profile.addExcludedPlaceholder')"
-              @keydown.enter.prevent="addExcludedKeyword"
-            />
-            <button
-              type="button"
-              class="add-button"
-              :disabled="!newExcludedInput.trim() || excludedKeywords.length >= 20"
-              @click="addExcludedKeyword"
-            >
-              <Plus class="action-icon" aria-hidden="true" />
-              <span>{{ $t('common.add') }}</span>
-            </button>
-          </div>
-          <div v-if="excludedKeywords.length > 0" class="tag-list">
-            <span v-for="(kw, idx) in excludedKeywords" :key="idx" class="tag is-excluded">
-              <span>{{ kw }}</span>
+          <div class="tag-block">
+            <div class="tag-header">
+              <label class="tag-label" for="profile-new-required">
+                {{ $t('profile.requiredKeywords') }}
+              </label>
+              <span class="tag-count">{{ requiredKeywords.length }}/20</span>
+            </div>
+            <div class="tag-input-row">
+              <input
+                id="profile-new-required"
+                v-model="newRequiredInput"
+                type="text"
+                maxlength="80"
+                :placeholder="$t('profile.addKeywordPlaceholder')"
+                @keydown.enter.prevent="addRequiredKeyword"
+              />
               <button
                 type="button"
-                class="tag-remove"
-                :aria-label="`Remove ${kw}`"
-                @click="removeExcludedKeyword(idx)"
+                class="add-btn"
+                :disabled="!newRequiredInput.trim() || requiredKeywords.length >= 20"
+                @click="addRequiredKeyword"
               >
-                <X class="tag-icon" aria-hidden="true" />
+                <Plus class="btn-icon" aria-hidden="true" />
+                <span>{{ $t('common.add') }}</span>
               </button>
-            </span>
+            </div>
+            <div v-if="requiredKeywords.length > 0" class="tag-list">
+              <span v-for="(kw, idx) in requiredKeywords" :key="idx" class="tag is-required">
+                <span>{{ kw }}</span>
+                <button
+                  type="button"
+                  class="tag-remove"
+                  :aria-label="`Remove ${kw}`"
+                  @click="removeRequiredKeyword(idx)"
+                >
+                  <X class="tag-icon" aria-hidden="true" />
+                </button>
+              </span>
+            </div>
           </div>
-        </div>
 
-        <div v-if="keywordOverlapError" class="state-message state-error" role="alert">
-          <AlertCircle class="action-icon" aria-hidden="true" />
-          <span>{{ keywordOverlapError }}</span>
+          <div class="tag-block">
+            <div class="tag-header">
+              <label class="tag-label" for="profile-new-excluded">
+                {{ $t('profile.excludedKeywords') }}
+              </label>
+              <span class="tag-count">{{ excludedKeywords.length }}/20</span>
+            </div>
+            <div class="tag-input-row">
+              <input
+                id="profile-new-excluded"
+                v-model="newExcludedInput"
+                type="text"
+                maxlength="80"
+                :placeholder="$t('profile.addExcludedPlaceholder')"
+                @keydown.enter.prevent="addExcludedKeyword"
+              />
+              <button
+                type="button"
+                class="add-btn"
+                :disabled="!newExcludedInput.trim() || excludedKeywords.length >= 20"
+                @click="addExcludedKeyword"
+              >
+                <Plus class="btn-icon" aria-hidden="true" />
+                <span>{{ $t('common.add') }}</span>
+              </button>
+            </div>
+            <div v-if="excludedKeywords.length > 0" class="tag-list">
+              <span v-for="(kw, idx) in excludedKeywords" :key="idx" class="tag is-excluded">
+                <span>{{ kw }}</span>
+                <button
+                  type="button"
+                  class="tag-remove"
+                  :aria-label="`Remove ${kw}`"
+                  @click="removeExcludedKeyword(idx)"
+                >
+                  <X class="tag-icon" aria-hidden="true" />
+                </button>
+              </span>
+            </div>
+          </div>
+
+          <div v-if="keywordOverlapError" class="banner banner-error" role="alert">
+            <AlertCircle class="banner-icon" aria-hidden="true" />
+            <span>{{ keywordOverlapError }}</span>
+          </div>
         </div>
       </section>
 
-      <div v-if="saveSuccess" class="state-message state-success" role="status">
-        <CheckCircle2 class="action-icon" aria-hidden="true" />
-        <span>{{ $t('profile.saveSuccess') }}</span>
-      </div>
-
-      <div v-if="saveError" class="state-message state-error" role="alert">
-        <AlertCircle class="action-icon" aria-hidden="true" />
-        <span>{{ saveError }}</span>
-      </div>
-
-      <div class="form-actions">
-        <button
+      <div class="bottom-bar">
+        <AppButton
           type="submit"
-          class="save-button"
+          variant="primary"
+          size="md"
           :disabled="!isValid || isSaving"
-          :aria-busy="isSaving"
+          :loading="isSaving"
         >
-          <Loader2 v-if="isSaving" class="action-icon is-spinning" aria-hidden="true" />
           <span>{{ $t('common.save') }}</span>
-        </button>
+        </AppButton>
       </div>
     </form>
   </div>
 </template>
 
 <style scoped>
-.notebook-page {
+.profile-page {
   display: grid;
-  gap: 1.15rem;
-  color: var(--ink-primary);
-  max-width: 78rem;
+  gap: 1.5rem;
+  max-width: 64rem;
   margin: 0 auto;
+  color: var(--ink-primary);
 }
-.page-heading {
+
+.page-head {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 1.25rem;
-  border-bottom: 1px solid var(--border-hairline);
-  padding-bottom: 1rem;
-}
-.page-heading h1 { font-size: 1.5rem; line-height: 1.2; font-weight: 650; letter-spacing: -0.02em; color: var(--ink-primary); }
-.page-lede { max-width: 64ch; margin-top: 0.35rem; color: var(--ink-secondary); font-size: 0.875rem; }
-.action-icon { width: 0.9rem; height: 0.9rem; flex: none; }
-.profile-form { display: grid; gap: 1rem; max-width: 58rem; }
-.form-sheet {
-  display: grid;
-  gap: 0.9rem;
-  padding: 1.05rem 1.15rem;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
-  background: var(--bg-panel);
-}
-.sheet-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: 1rem;
-  flex-wrap: wrap;
-  padding-bottom: 0.65rem;
+  padding-bottom: 1.1rem;
   border-bottom: 1px solid var(--border-hairline);
 }
-.sheet-title { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
-.sheet-icon { width: 1rem; height: 1rem; color: var(--accent-teal); flex: none; }
-.sheet-heading h2 { font-size: 1rem; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; color: var(--ink-primary); }
-.read-only-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
+
+.page-head h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.page-subtitle {
+  margin: 0.3rem 0 0;
   color: var(--ink-muted);
-  font: 600 0.6875rem/1.4 var(--font-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  font-size: 0.875rem;
+  max-width: 58ch;
 }
-.field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem 1rem; }
-.field-stack { display: grid; gap: 0.75rem; padding-top: 0.65rem; border-top: 1px solid var(--border-hairline); }
-.profile-form :deep(input) {
-  min-height: 2.5rem;
-  border-radius: var(--radius-sm);
-  background: var(--bg-canvas);
-  border-color: var(--border-hairline);
-  color: var(--ink-primary);
-  font-size: 0.84rem;
-}
-.profile-form :deep(input.border-rose-300) { border-color: var(--accent-coral); }
-.profile-form :deep(input:focus) { border-color: var(--accent-teal); box-shadow: none; outline: none; }
-.profile-form :deep(input:disabled) { background: var(--bg-chrome); opacity: 1; color: var(--ink-muted); }
-.tag-group { display: grid; gap: 0.45rem; padding-top: 0.65rem; border-top: 1px solid var(--border-hairline); }
-.tag-label { color: var(--ink-primary); font-size: 0.78rem; font-weight: 600; }
-.tag-count { color: var(--ink-muted); font: 500 0.6875rem/1.4 var(--font-mono); margin-left: 0.25rem; }
-.tag-add { display: flex; align-items: stretch; gap: 0.5rem; }
-.tag-add input {
-  flex: 1;
-  min-width: 0;
-  min-height: 2.5rem;
-  padding: 0.4rem 0.65rem;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  background: var(--bg-canvas);
-  color: var(--ink-primary);
-  font-size: 0.84rem;
-}
-.tag-add input::placeholder { color: var(--ink-muted); }
-.tag-add input:focus { border-color: var(--accent-teal); outline: none; }
-.add-button {
+
+.save-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.3rem;
-  flex: none;
-  min-height: 2.5rem;
-  padding: 0.35rem 0.7rem;
-  border: 1px solid var(--border-hairline);
+  gap: 0.45rem;
+  height: 2.35rem;
+  padding: 0 1rem;
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: var(--bg-canvas);
-  color: var(--ink-primary);
-  font-size: 0.75rem;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  font-size: 0.83rem;
   font-weight: 600;
   cursor: pointer;
+  flex: none;
+  transition: background-color 140ms ease;
 }
-.add-button:hover:not(:disabled) { border-color: var(--border-strong); background: var(--bg-elevated); }
-.add-button:disabled { opacity: 0.45; cursor: not-allowed; }
-.tag-list { display: flex; flex-wrap: wrap; gap: 0.4rem; padding-top: 0.2rem; }
-.tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.22rem 0.35rem 0.22rem 0.5rem;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-xs);
-  background: var(--bg-canvas);
-  color: var(--ink-primary);
-  font-size: 0.75rem;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
+
+.save-btn:hover:not(:disabled) {
+  background: var(--btn-primary-hover);
 }
-.tag.is-location { border-color: var(--border-strong); }
-.tag.is-required { border-color: var(--accent-teal-border); background: var(--accent-teal-dim); color: var(--accent-teal); }
-.tag.is-excluded { border-color: var(--accent-coral-border); background: var(--accent-coral-dim); color: var(--accent-coral); }
-.tag-remove { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 1.4rem; min-height: 1.4rem; padding: 0; border: 0; background: transparent; color: inherit; opacity: 0.75; cursor: pointer; }
-.tag-remove:hover { opacity: 1; }
-.tag-icon { width: 0.78rem; height: 0.78rem; }
-.state-message {
+
+.save-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-icon {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: none;
+}
+
+.is-spinning {
+  animation: spin 0.8s linear infinite;
+}
+
+.banner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.8rem;
-  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+}
+
+.banner-icon {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+
+.banner-success {
+  border-color: var(--accent-green-border);
+  background: var(--accent-green-dim);
+  color: var(--accent-green);
+  justify-content: flex-start;
+  font-weight: 500;
+}
+
+.banner-error {
+  border-color: var(--accent-coral-border);
+  background: var(--accent-coral-dim);
+  color: var(--accent-coral);
+  justify-content: flex-start;
+}
+
+.retry-btn {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.profile-sections {
+  display: grid;
+}
+
+.profile-section {
+  display: grid;
+  grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr);
+  gap: 1.5rem 2.25rem;
+  padding: 1.5rem 0;
+  border-bottom: 1px solid var(--border-hairline);
+  align-items: start;
+}
+
+.profile-section:first-child {
+  padding-top: 0.25rem;
+}
+
+.section-aside h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: var(--ink-primary);
+}
+
+.section-hint,
+.section-note {
+  margin: 0.3rem 0 0;
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.section-note {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.inline-icon {
+  width: 0.8rem;
+  height: 0.8rem;
+  flex: none;
+}
+
+.section-content {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.identity-card {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
   padding: 0.85rem 1rem;
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-md);
   background: var(--bg-panel);
-  color: var(--ink-secondary);
-  font-size: 0.84rem;
-  line-height: 1.5;
 }
-.state-error { border-color: var(--accent-coral-border); background: var(--accent-coral-dim); color: var(--accent-coral); }
-.state-success { border-color: var(--accent-teal-border); background: var(--accent-teal-dim); color: var(--accent-teal); font-weight: 600; }
-.form-actions { display: flex; justify-content: flex-end; padding-top: 0.25rem; }
-.save-button {
+
+.identity-avatar {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-active);
+  color: var(--brand-secondary-ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+  flex: none;
+}
+
+.identity-meta {
+  display: grid;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.identity-name-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.identity-name {
+  font-size: 0.92rem;
+  font-weight: 650;
+  color: var(--ink-primary);
+}
+
+.identity-role {
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  color: var(--ink-secondary);
+  font-size: 0.66rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.identity-email {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem 1rem;
+}
+
+.field-span-2 {
+  grid-column: span 2;
+}
+
+.section-content :deep(input) {
+  min-height: 2.4rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  border-color: var(--border-strong);
+  color: var(--ink-primary);
+  font-size: 0.85rem;
+}
+
+.section-content :deep(input.border-rose-300) {
+  border-color: var(--accent-coral);
+}
+
+.section-content :deep(input:focus) {
+  border-color: var(--brand-blue);
+  box-shadow: 0 0 0 3px var(--accent-teal-dim);
+  outline: none;
+}
+
+.tag-block {
+  display: grid;
+  gap: 0.45rem;
+  padding-top: 0.5rem;
+}
+
+.tag-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.tag-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.tag-count {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+}
+
+.tag-input-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.tag-input-row input {
+  flex: 1;
+  min-width: 0;
+  height: 2.4rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  color: var(--ink-primary);
+  font-size: 0.85rem;
+}
+
+.tag-input-row input::placeholder {
+  color: var(--ink-muted);
+}
+
+.tag-input-row input:focus {
+  border-color: var(--brand-blue);
+  box-shadow: 0 0 0 3px var(--accent-teal-dim);
+  outline: none;
+}
+
+.add-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
-  min-height: 2.55rem;
-  padding: 0.45rem 1rem;
-  border: 1px solid var(--accent-teal);
+  gap: 0.3rem;
+  height: 2.4rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  background: var(--accent-teal);
-  color: var(--accent-teal-ink);
-  font-size: 0.84rem;
-  font-weight: 650;
+  background: var(--bg-panel);
+  color: var(--ink-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex: none;
+}
+
+.add-btn:hover:not(:disabled) {
+  background: var(--bg-elevated);
+}
+
+.add-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.15rem;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.22rem 0.4rem 0.22rem 0.55rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--bg-panel);
+  color: var(--ink-primary);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.tag.is-required {
+  border-color: var(--accent-teal-border);
+  background: var(--accent-teal-dim);
+  color: var(--brand-blue);
+}
+
+.tag.is-excluded {
+  border-color: var(--accent-coral-border);
+  background: var(--accent-coral-dim);
+  color: var(--accent-coral);
+}
+
+.tag-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: inherit;
+  opacity: 0.75;
   cursor: pointer;
 }
-.save-button:hover:not(:disabled) { filter: brightness(1.06); }
-.save-button:disabled { opacity: 0.5; cursor: not-allowed; }
-.is-spinning { animation: spin 1s linear infinite; }
-.loading-register {
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
-  background: var(--bg-panel);
-  padding: 0.85rem 1rem 0;
+
+.tag-remove:hover {
+  opacity: 1;
 }
-.loading-row { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr) 6rem; gap: 0.85rem; align-items: center; padding: 0.95rem 0.1rem; border-bottom: 1px solid var(--border-hairline); }
-.loading-line { height: 0.75rem; border-radius: var(--radius-sm); background: linear-gradient(90deg, var(--bg-chrome) 25%, var(--bg-elevated) 50%, var(--bg-chrome) 75%); background-size: 200% 100%; animation: loading-sweep 1.4s ease-in-out infinite; }
-.loading-index { width: 1.4rem; }
-.loading-main { width: min(100%, 26rem); }
-.loading-side { width: 5rem; justify-self: end; }
-.text-button { border: 0; background: none; padding: 0; color: var(--accent-teal); font-size: 0.78rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-.notebook-page :focus-visible { outline: 2px solid var(--accent-teal); outline-offset: 2px; }
-@keyframes loading-sweep { to { background-position: -200% 0; } }
-@keyframes spin { to { transform: rotate(360deg); } }
-@media (max-width: 700px) {
-  .field-grid { grid-template-columns: minmax(0, 1fr); }
-  .tag-add { align-items: stretch; flex-direction: column; }
-  .add-button { min-height: 44px; }
+
+.tag-icon {
+  width: 0.78rem;
+  height: 0.78rem;
 }
-@media (max-width: 560px) {
-  .page-heading h1 { font-size: 1.35rem; }
-  .form-sheet { padding: 0.9rem; }
-  .save-button { width: 100%; min-height: 44px; }
-  .tag-remove { min-width: 44px; min-height: 44px; margin: -0.55rem -0.35rem -0.55rem 0; }
+
+.bottom-bar {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 1.25rem;
 }
-@media (prefers-reduced-motion: reduce) { .loading-line, .is-spinning { animation: none; } }
+
+.skeleton-list {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.skeleton-row {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: 2rem;
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.skeleton-left,
+.skeleton-right {
+  height: 3.5rem;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--bg-elevated) 25%, var(--bg-panel) 50%, var(--bg-elevated) 75%);
+  background-size: 200% 100%;
+  animation: sweep 1.4s ease-in-out infinite;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+@keyframes sweep {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 820px) {
+  .profile-section,
+  .skeleton-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+}
+
+@media (max-width: 600px) {
+  .page-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .field-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .field-span-2 {
+    grid-column: span 1;
+  }
+  .save-btn {
+    width: 100%;
+    height: 2.75rem;
+  }
+}
 </style>

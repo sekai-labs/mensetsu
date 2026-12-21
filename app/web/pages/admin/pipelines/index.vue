@@ -3,7 +3,7 @@ import { useAdminService } from '~/features/admin/services/admin.service'
 import StatusBadge from '~/components/ui/StatusBadge.vue'
 
 definePageMeta({
-  layout: 'default',
+  layout: 'admin',
 })
 
 const { listPipelines } = useAdminService()

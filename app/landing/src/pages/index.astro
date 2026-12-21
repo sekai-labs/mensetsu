@@ -3,17 +3,16 @@ import Layout from '../layouts/Layout.astro';
 import HeroSection from '../components/landing/HeroSection.astro';
 import PipelineSection from '../components/landing/PipelineSection.astro';
 import FeatureGrid from '../components/landing/FeatureGrid.astro';
-import ArchitectureSection from '../components/landing/ArchitectureSection.astro';
 import CTASection from '../components/landing/CTASection.astro';
+import { landingTranslations } from '../i18n/translations';
+
+const locale = 'en';
+const t = landingTranslations[locale];
 ---
 
-<Layout
-  title="Mensetsu | Interview preparation, with evidence you can inspect"
-  description="Prepare for a technical interview by comparing your experience with a target role, reviewing sourced company research, and planning what to study."
->
-  <HeroSection />
-  <PipelineSection />
-  <FeatureGrid />
-  <ArchitectureSection />
-  <CTASection />
+<Layout title={t.meta.title} description={t.meta.description} locale={locale}>
+  <HeroSection locale={locale} />
+  <PipelineSection locale={locale} />
+  <FeatureGrid locale={locale} />
+  <CTASection locale={locale} />
 </Layout>

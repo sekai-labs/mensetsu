@@ -9,8 +9,8 @@ import {
   GitFork,
   FileText,
   Filter,
-  Search,
 } from 'lucide-vue-next'
+import AppSearchInput from '~/components/ui/AppSearchInput.vue'
 import type { WorkflowEvent } from '~/models/generated/workflows.v1'
 
 const props = defineProps<{
@@ -165,54 +165,88 @@ const handleEventClick = (ev: WorkflowEvent) => {
       </div>
 
       <div class="timeline-search">
-        <input
+        <AppSearchInput
           v-model="searchQuery"
-          type="text"
+          size="sm"
           placeholder="Filter activity..."
-          class="search-input"
           aria-label="Filter activity"
         />
-        <Search class="search-icon" aria-hidden="true" />
       </div>
     </div>
 
-    <div class="timeline-register">
-      <div v-if="filteredEvents.length === 0" class="timeline-empty">
-        No activity matches your filters.
-      </div>
-
-      <div
-        v-for="ev in filteredEvents"
-        :key="ev.event_id || ev.seq"
-        class="timeline-row"
-        :class="hasSelectableTarget(ev) ? 'is-selectable' : ''"
-        :data-seq="ev.seq"
-        data-testid="timeline-event"
-        :role="hasSelectableTarget(ev) ? 'button' : undefined"
-        :tabindex="hasSelectableTarget(ev) ? 0 : undefined"
-        :aria-label="hasSelectableTarget(ev) ? `View event ${ev.seq}: ${ev.type}` : undefined"
-        @click="handleEventClick(ev)"
-        @keydown.enter.prevent="handleEventClick(ev)"
-        @keydown.space.prevent="handleEventClick(ev)"
-      >
-        <div class="timeline-seq">
-          <span>#{{ ev.seq }}</span>
-          <span class="timeline-time">{{ ev.ts ? ev.ts.slice(11, 19) : '' }}</span>
+    <div class="timeline-layout">
+      <div class="timeline-register">
+        <div v-if="filteredEvents.length === 0" class="timeline-empty">
+          No activity matches your filters.
         </div>
 
-        <div class="timeline-mark" :class="getEventTone(ev.type || '')">
-          <component :is="getEventIcon(ev.type || '')" class="timeline-mark-icon" aria-hidden="true" />
-        </div>
-
-        <div class="timeline-main">
-          <div class="timeline-head">
-            <span class="timeline-type">{{ ev.type }}</span>
-            <span v-if="ev.task_id" class="timeline-ref">task: {{ ev.task_id }}</span>
-            <span v-if="ev.execution_id" class="timeline-ref">exec: {{ ev.execution_id }}</span>
+        <div
+          v-for="ev in filteredEvents"
+          :key="ev.event_id || ev.seq"
+          class="timeline-row"
+          :class="hasSelectableTarget(ev) ? 'is-selectable' : ''"
+          :data-seq="ev.seq"
+          data-testid="timeline-event"
+          :role="hasSelectableTarget(ev) ? 'button' : undefined"
+          :tabindex="hasSelectableTarget(ev) ? 0 : undefined"
+          :aria-label="hasSelectableTarget(ev) ? `View event ${ev.seq}: ${ev.type}` : undefined"
+          @click="handleEventClick(ev)"
+          @keydown.enter.prevent="handleEventClick(ev)"
+          @keydown.space.prevent="handleEventClick(ev)"
+        >
+          <div class="timeline-seq">
+            <span>#{{ ev.seq }}</span>
+            <span class="timeline-time">{{ ev.ts ? ev.ts.slice(11, 19) : '' }}</span>
           </div>
-          <div class="timeline-payload">{{ JSON.stringify(ev.payload) }}</div>
+
+          <div class="timeline-mark" :class="getEventTone(ev.type || '')">
+            <component :is="getEventIcon(ev.type || '')" class="timeline-mark-icon" aria-hidden="true" />
+          </div>
+
+          <div class="timeline-main">
+            <div class="timeline-head">
+              <span class="timeline-type">{{ ev.type }}</span>
+              <span v-if="ev.task_id" class="timeline-ref">task: {{ ev.task_id }}</span>
+              <span v-if="ev.execution_id" class="timeline-ref">exec: {{ ev.execution_id }}</span>
+            </div>
+            <div class="timeline-payload">{{ JSON.stringify(ev.payload) }}</div>
+          </div>
         </div>
       </div>
+
+      <aside class="timeline-legend" aria-label="Timeline definitions">
+        <div class="legend-heading">Timeline definitions</div>
+        <div class="legend-items">
+          <div class="legend-entry">
+            <span class="legend-line is-teal" aria-hidden="true" />
+            <div>
+              <strong>Completed</strong>
+              <p>Task, tool, or workflow step finished successfully.</p>
+            </div>
+          </div>
+          <div class="legend-entry">
+            <span class="legend-line is-ink" aria-hidden="true" />
+            <div>
+              <strong>Lifecycle / Active</strong>
+              <p>Workflow started, agent assigned, or artifact emitted.</p>
+            </div>
+          </div>
+          <div class="legend-entry">
+            <span class="legend-line is-amber" aria-hidden="true" />
+            <div>
+              <strong>Retrying / Blocked</strong>
+              <p>Transient retry or dependency wait in progress.</p>
+            </div>
+          </div>
+          <div class="legend-entry">
+            <span class="legend-line is-rust" aria-hidden="true" />
+            <div>
+              <strong>Failed</strong>
+              <p>Step or tool execution terminated with an error.</p>
+            </div>
+          </div>
+        </div>
+      </aside>
     </div>
   </div>
 </template>
@@ -223,6 +257,65 @@ const handleEventClick = (ev: WorkflowEvent) => {
   flex-direction: column;
   gap: 0.75rem;
 }
+.timeline-layout {
+  display: grid;
+  gap: 0.85rem;
+  align-items: start;
+}
+@media (min-width: 56rem) {
+  .timeline-layout {
+    grid-template-columns: minmax(0, 1fr) 15rem;
+  }
+}
+.timeline-legend {
+  position: sticky;
+  top: 1rem;
+  padding: 0.85rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  display: grid;
+  gap: 0.65rem;
+}
+.legend-heading {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.legend-items {
+  display: grid;
+  gap: 0.55rem;
+}
+.legend-entry {
+  display: grid;
+  grid-template-columns: 0.9rem minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: start;
+}
+.legend-entry strong {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+.legend-entry p {
+  margin: 0.1rem 0 0;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+.legend-line {
+  width: 0.9rem;
+  height: 0.22rem;
+  border-radius: 9999px;
+  margin-top: 0.42rem;
+}
+.legend-line.is-teal { background: var(--accent-teal); }
+.legend-line.is-ink { background: var(--ink-muted); }
+.legend-line.is-amber { background: var(--accent-amber); }
+.legend-line.is-rust { background: var(--accent-coral); }
 .timeline-toolbar {
   display: flex;
   flex-wrap: wrap;

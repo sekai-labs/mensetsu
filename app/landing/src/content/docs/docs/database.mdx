@@ -1,0 +1,64 @@
+---
+title: Database and storage
+description: SurrealDB migrations, core tables, Redis usage, and MinIO object storage layout.
+---
+
+Mensetsu persists structured data in **SurrealDB v3**, ephemeral state and queues in **Redis Stack**, and PDF binaries in **MinIO**.
+
+## SurrealDB migrations
+
+Migrations live in `infra/migrations/` and run in canonical order on `mensetsu-api` startup:
+
+1. `001_initial_schema.surql` — base tables and relations
+2. `002_user_roles_and_llm_settings.surql` — user roles and encrypted LLM config
+3. `003_research_and_jd_intelligence.surql` — research and role analysis records
+4. `004_workflow_ledger_and_runs.surql` — workflow runs, tasks, artifacts, events
+5. `005_converge_with_schema_surql.surql` — schema convergence baseline
+6. `006_store_workspace_run_inputs.surql` — persisted run inputs
+7. `007_workflow_run_degraded.surql` — degraded run status support
+8. `008_llm_provider_routing_cutover.surql` — provider routing table cutover
+9. `009_workflow_run_hybrid_type.surql` — `hybrid` run type
+10. `010_resume_objects.surql` — MinIO object metadata for resumes
+11. `011_drop_resume_base64.surql` — removed legacy base64 PDF column
+12. `012_token_usage_event_index.surql` — token usage query index
+13. `013_run_idempotency.surql` — idempotency keys on workflow runs
+14. `014_cv_library.surql` — reusable owner-scoped CV library
+15. `015_saved_jobs_application_flow.surql` — saved jobs and prepared applications
+16. `016_application_dispatch_and_saved_job_index.surql` — dispatch queue and indexes
+17. `017_oauth_identity_providers.surql` — OAuth/OIDC providers, flows, and handoff codes
+18. `018_advisor_review_and_list_indexes.surql` — advisor review fields and list indexes
+19. `019_collection_pagination_indexes.surql` — keyset pagination indexes
+20. `020_pipeline_log_pagination.surql` — pipeline log pagination index
+21. `021_remove_duplicate_pipeline_log_index.surql` — cleanup of duplicate index
+
+`schema_migration` records every applied version. If `schema_migration` is empty while application tables already exist, `mensetsu-api` refuses to start rather than overwriting unknown data.
+
+## Core tables
+
+| Table | Purpose |
+| --- | --- |
+| `user` | Accounts, Argon2 password hash, `role` (`member` / `admin`), TOTP state |
+| `auth_session` | Active refresh sessions linked to `user` |
+| `workspace` | Target company, role title, status, current phase, progress percent |
+| `resume_upload` | PDF metadata, object key in MinIO, owner, upload status |
+| `workflow_run` | Run mode (`static`, `hybrid`, `dynamic`), status, plan revision, last sequence |
+| `workflow_task` | Run-scoped task (`<run_id>__<task_id>`), attempt count, dependencies, output |
+| `artifact` | Saved evidence, reports, learning units, questions, advisor reviews |
+| `execution_event` | Ordered event log (`seq`, `type`, `payload`) including `agent.model_usage` |
+| `pipeline_log` | Bounded operational logs streamed to admin views |
+| `job_application` | Prepared/approved/submitted application records and provenance |
+
+## Redis Stack
+
+Redis holds only ephemeral state:
+
+- **Nuxt sessions** (access and refresh tokens behind `mensetsu_session_id`)
+- **Redis Streams job queue** connecting `intelligence` to `worker`
+- **Worker lease heartbeats** (`mensetsu:worker:*:alive`)
+- **LangGraph checkpoints** with TTL controlled by `CHECKPOINT_TTL_MINUTES` (default `180`)
+
+## MinIO object storage
+
+- Bucket name comes from `S3_BUCKET` (default `mensetsu-resumes`).
+- `infra/minio-init.sh` sets anonymous access to `none`.
+- Objects are accessed using presigned URLs issued by `mensetsu-api` after owner checks.

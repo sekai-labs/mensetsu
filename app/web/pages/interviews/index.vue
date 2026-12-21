@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { watchDebounced } from '@vueuse/core'
-import { ArrowRight, Plus, Search } from 'lucide-vue-next'
+import { ArrowRight, Plus } from 'lucide-vue-next'
+import AppSearchInput from '~/components/ui/AppSearchInput.vue'
+import AppButton from '~/components/ui/AppButton.vue'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
 import type { WorkspaceStatus } from '~/features/interviews/models/interview.model'
 import StatusBadge from '~/components/ui/StatusBadge.vue'
@@ -99,26 +101,20 @@ const handlePreviousPage = () => {
         <p class="page-lede">{{ $t('workspaces.subtitle') }}</p>
       </div>
 
-      <NuxtLink to="/interviews/new" class="primary-action">
+      <AppButton to="/interviews/new" variant="primary" size="md">
         <Plus class="action-icon" aria-hidden="true" />
         <span>{{ $t('workspaces.newWorkspace') }}</span>
-      </NuxtLink>
+      </AppButton>
     </header>
 
     <section class="filter-bar" aria-label="Workspace filters">
       <div class="search-field">
         <label class="field-label" for="workspace-search">{{ $t('workspaces.searchLabel') }}</label>
-        <div class="search-input-wrap">
-          <Search class="search-icon" aria-hidden="true" />
-          <input
-            id="workspace-search"
-            v-model="searchQuery"
-            type="search"
-            class="search-input"
-            :placeholder="$t('workspaces.searchPlaceholder')"
-            autocomplete="off"
-          >
-        </div>
+        <AppSearchInput
+          id="workspace-search"
+          v-model="searchQuery"
+          :placeholder="$t('workspaces.searchPlaceholder')"
+        />
       </div>
 
       <div class="status-filter" role="group" :aria-label="$t('workspaces.filterLabel')">

@@ -1443,8 +1443,6 @@ public final class WorkspaceDetailViewModel: ObservableObject {
             return
         }
 
-        // Each tab is optional: a workspace must render even when match,
-        // dossier, questions or lessons have not been generated yet.
         async let matchResult = capture { try await service.getWorkspaceMatch(id: workspaceId) }
         async let companyResult = capture { try await service.getWorkspaceCompany(id: workspaceId) }
         async let questionsResult = capture { try await service.getWorkspaceQuestions(id: workspaceId) }

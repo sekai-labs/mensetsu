@@ -1,0 +1,45 @@
+---
+title: Mensetsu documentation
+description: Technical reference and operator guides for running and using Mensetsu.
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+Mensetsu is a self-hosted web application for interview preparation. You upload a PDF resume, add a target company, role title, and job description, and the backend stores sourced company notes, skill-gap comparisons, study units, and interview questions inside a workspace.
+
+Use these guides to install the stack, run it day to day, and trace how requests move through each service.
+
+## Guides
+
+<CardGrid>
+  <LinkCard
+    title="Install and configure"
+    description="Environment variables, Docker Compose startup, Caddy domains, and first user setup."
+    href="/docs/setup/"
+  />
+  <LinkCard
+    title="System architecture"
+    description="Network boundaries, ports, data ownership, and how each service communicates."
+    href="/docs/architecture/"
+  />
+  <LinkCard
+    title="Workflows and pipelines"
+    description="Static, hybrid, and dynamic execution modes, task states, retries, and lease handling."
+    href="/docs/workflows/"
+  />
+  <LinkCard
+    title="Operate and maintain"
+    description="Health checks, logs, restarts, backups, restores, and Caddy rate limits."
+    href="/docs/operations/"
+  />
+</CardGrid>
+
+## Default local URLs
+
+Caddy listens on host port `9090` and routes by hostname:
+
+| Host | Upstream | Purpose |
+| --- | --- | --- |
+| `http://localhost:9090` | `landing:80` | Static marketing site and documentation |
+| `http://app.localhost:9090` | `web:3000` | Nuxt 3 web application and Nitro proxy routes |
+| Internal only (`http://api:3000`) | `api:3000` | Rust HTTP API (not published to the host) |

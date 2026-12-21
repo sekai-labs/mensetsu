@@ -161,7 +161,6 @@ export const useInterviewService = () => {
   const getWorkspaceStats = async (): Promise<WorkspaceStatsDto> =>
     await request<WorkspaceStatsDto>('/api/v1/workspaces/stats')
 
-
   /**
    * Fetches a single workspace by id.
    *
@@ -390,7 +389,6 @@ export const useInterviewService = () => {
     )
   }
 
-
   /**
    * Fetches one learning unit/lesson within a workspace.
    *
@@ -467,7 +465,6 @@ export const useInterviewService = () => {
     )
   }
 
-
   /**
    * Fetches a single interview question within a workspace.
    *
@@ -532,7 +529,6 @@ export const useInterviewService = () => {
       body: { url, custom_title: customTitle },
     })
   }
-
 
   /**
    * Fetches all resume uploads for the current user, draining the cursor.

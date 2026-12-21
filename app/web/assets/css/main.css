@@ -6,29 +6,43 @@
   :root {
     color-scheme: light;
 
-    /* Calm workspace — white surfaces, navy ink, one blue accent */
-    --bg-canvas: #f6f8fb;
+    --bg-canvas: #fafafa;
     --bg-panel: #ffffff;
-    --bg-chrome: #ffffff;
-    --bg-elevated: #f2f6fc;
-    --bg-active: #e8f0fe;
-    --bg-terminal: #f8fafc;
+    --bg-chrome: #fafafa;
+    --bg-elevated: #f5f4f2;
+    --bg-active: #e6eefc;
+    --bg-hero: #d9e8f3;
+    --bg-terminal: #f5f4f2;
 
-    --border-hairline: #e2e8f0;
-    --border-strong: #cbd5e1;
+    --border-hairline: #ececec;
+    --border-strong: #d9d9d9;
 
-    --ink-primary: #0f172a;
-    --ink-secondary: #334155;
-    --ink-muted: #64748b;
+    --ink-primary: #262626;
+    --ink-secondary: #404040;
+    --ink-muted: #595959;
+    --ink-subtle: #6b6b6b;
 
-    /* `--accent-teal` keeps its historical name; its value is the primary blue. */
-    --accent-teal: #2563eb;
-    --accent-teal-hover: #1d4ed8;
+    --btn-primary-bg: #185cc0;
+    --btn-primary-hover: #164fa4;
+    --btn-primary-fg: #ffffff;
+
+    --brand-primary: #2b59c3;
+    --brand-blue: #185cc0;
+    --brand-secondary: #e6eefc;
+    --brand-secondary-ink: #1d3a73;
+
+    --accent-teal: #185cc0;
+    --accent-teal-hover: #164fa4;
     --accent-teal-ink: #ffffff;
-    --accent-teal-dim: #eff6ff;
-    --accent-teal-border: #bfdbfe;
+    --accent-teal-dim: #e6eefc;
+    --accent-teal-border: #bfd4f5;
 
-    --accent-coral: #dc2626;
+    --accent-green: #2d7a53;
+    --accent-green-ink: #04250e;
+    --accent-green-dim: #dcfae5;
+    --accent-green-border: #b5ecc8;
+
+    --accent-coral: #c70018;
     --accent-coral-dim: #fef2f2;
     --accent-coral-border: #fecaca;
 
@@ -40,40 +54,104 @@
     --accent-blue-dim: #f0f9ff;
     --accent-blue-border: #bae6fd;
 
-    /* Semantic aliases */
+    --shadow-low: 0 0.375rem 1.5rem rgb(38 38 38 / 6%);
+    --shadow-float: 0 1rem 1.875rem -1rem rgb(38 38 38 / 32%);
+    --shadow-media: 0 1.875rem 5rem -2.5rem rgb(38 38 38 / 24%);
+
     --bg-main: var(--bg-canvas);
     --surface-card: var(--bg-panel);
     --border-color: var(--border-hairline);
     --text-primary: var(--ink-primary);
     --text-muted: var(--ink-muted);
 
-    /* Shared primitives referenced by components and legacy utility classes */
-    --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
-    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-    --radius-xs: 2px;
-    --radius-sm: 3px;
-    --radius-md: 4px;
+    --font-sans: "Albert Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --font-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    --radius-xs: 0.375rem;
+    --radius-sm: 0.5rem;
+    --radius-md: 0.75rem;
+    --radius-lg: 1rem;
+    --radius-xl: 1.5rem;
+    --radius-pill: 9999px;
+    --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .dark {
+    color-scheme: dark;
+
+    --bg-canvas: #191a1c;
+    --bg-panel: #232529;
+    --bg-chrome: #191a1c;
+    --bg-elevated: #2c2f34;
+    --bg-active: #1f2c47;
+    --bg-hero: #112937;
+    --bg-terminal: #111214;
+
+    --border-hairline: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.16);
+
+    --ink-primary: #f2f3f5;
+    --ink-secondary: #d4d7dc;
+    --ink-muted: #9ca3ad;
+    --ink-subtle: #8b939f;
+
+    --btn-primary-bg: #8ab4f8;
+    --btn-primary-hover: #a8c7fa;
+    --btn-primary-fg: #111214;
+
+    --brand-primary: #8ab4f8;
+    --brand-blue: #8ab4f8;
+    --brand-secondary: #1f2c47;
+    --brand-secondary-ink: #cfdcf8;
+
+    --accent-teal: #8ab4f8;
+    --accent-teal-hover: #a8c7fa;
+    --accent-teal-ink: #111214;
+    --accent-teal-dim: rgba(138, 180, 248, 0.14);
+    --accent-teal-border: rgba(138, 180, 248, 0.32);
+
+    --accent-green: #3fc07a;
+    --accent-green-ink: #8ce5b2;
+    --accent-green-dim: #172a1d;
+    --accent-green-border: rgba(63, 192, 122, 0.34);
+
+    --accent-coral: #ff6568;
+    --accent-coral-dim: rgba(255, 101, 104, 0.14);
+    --accent-coral-border: rgba(255, 101, 104, 0.34);
+
+    --accent-amber: #fbbf24;
+    --accent-amber-dim: rgba(251, 191, 36, 0.14);
+    --accent-amber-border: rgba(251, 191, 36, 0.32);
+
+    --accent-blue: #38bdf8;
+    --accent-blue-dim: rgba(56, 189, 248, 0.14);
+    --accent-blue-border: rgba(56, 189, 248, 0.3);
+
+    --shadow-low: 0 0.375rem 1.5rem rgba(0, 0, 0, 0.28);
+    --shadow-float: 0 1rem 1.875rem -1rem rgba(0, 0, 0, 0.55);
+    --shadow-media: 0 1.875rem 5rem -2.5rem rgba(0, 0, 0, 0.6);
   }
 
   html {
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-feature-settings: "kern", "liga", "calt";
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     background-color: var(--bg-canvas);
     color: var(--ink-primary);
+    font-family: var(--font-sans);
   }
 
   body {
     background: var(--bg-canvas);
     color: var(--ink-primary);
-    font-family: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans);
     min-height: 100vh;
-    caret-color: var(--accent-teal);
+    caret-color: var(--brand-blue);
+    line-height: 1.5;
   }
 
   ::selection {
-    background-color: var(--accent-teal);
+    background-color: var(--brand-blue);
     color: var(--accent-teal-ink);
   }
 
@@ -86,7 +164,7 @@
   code,
   pre,
   kbd {
-    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: var(--font-mono);
   }
 
   a {
@@ -94,7 +172,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent-teal);
+    outline: 2px solid var(--brand-blue);
     outline-offset: 2px;
   }
 
@@ -114,38 +192,37 @@
   }
 }
 
-/* Browser scrollbar theming */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--bg-canvas);
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--border-hairline);
-  border-radius: 2px;
+  background: var(--border-strong);
+  border-radius: 999px;
+  border: 2px solid var(--bg-canvas);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--border-strong);
+  background: var(--ink-muted);
 }
 
-/* Shared workspace primitives */
 .wb-shell {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
   background: var(--bg-canvas);
   color: var(--ink-primary);
-  font-family: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
 }
 
 .wb-page {
   display: grid;
-  gap: 1.25rem;
+  gap: 1.5rem;
   min-width: 0;
 }
 
@@ -153,27 +230,27 @@
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 1.25rem;
   flex-wrap: wrap;
-  padding-bottom: 1rem;
+  padding-bottom: 1.25rem;
   border-bottom: 1px solid var(--border-hairline);
 }
 
 .wb-page-header h1 {
   margin: 0;
-  font-size: 1.375rem;
-  line-height: 1.2;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-size: clamp(1.6rem, 2.5vw, 2.15rem);
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.032em;
   color: var(--ink-primary);
 }
 
 .wb-page-lede {
-  margin: 0.35rem 0 0;
-  max-width: 68ch;
+  margin: 0.45rem 0 0;
+  max-width: 64ch;
   color: var(--ink-muted);
-  font-size: 0.875rem;
-  line-height: 1.5;
+  font-size: 0.9375rem;
+  line-height: 1.55;
 }
 
 .wb-section-head {
@@ -182,53 +259,54 @@
   justify-content: space-between;
   gap: 0.75rem;
   flex-wrap: wrap;
-  padding: 0.75rem 1rem;
-  background: var(--bg-elevated);
+  padding: 1rem 1.25rem;
+  background: var(--bg-panel);
   border-bottom: 1px solid var(--border-hairline);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
 
 .wb-section-head h2 {
   margin: 0;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -0.018em;
   color: var(--ink-primary);
 }
 
 .wb-telemetry-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  background: var(--bg-panel);
-  border: 1px solid var(--border-hairline);
-  border-radius: 3px;
+  gap: 0.85rem;
 }
 
 .wb-telemetry-cell {
   display: flex;
   align-items: center;
-  gap: 0.7rem;
+  gap: 0.85rem;
   min-width: 0;
-  padding: 0.75rem 0.95rem;
-  border-right: 1px solid var(--border-hairline);
-}
-
-.wb-telemetry-cell:last-child {
-  border-right: 0;
+  padding: 1rem 1.15rem;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-low);
 }
 
 .wb-telemetry-label {
   display: block;
-  font: 600 0.65rem/1.2 "JetBrains Mono", ui-monospace, monospace;
-  letter-spacing: 0.06em;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-muted);
 }
 
 .wb-telemetry-value {
   display: block;
-  margin-top: 0.2rem;
-  font-size: 0.875rem;
-  font-weight: 600;
+  margin-top: 0.25rem;
+  font-size: 1rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--ink-primary);
   overflow-wrap: anywhere;
@@ -238,7 +316,9 @@
   min-width: 0;
   background: var(--bg-panel);
   border: 1px solid var(--border-hairline);
-  border-radius: 3px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-low);
+  overflow: hidden;
 }
 
 .wb-btn {
@@ -246,36 +326,37 @@
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  min-height: 2.25rem;
-  padding: 0.4rem 0.8rem;
-  border-radius: 3px;
-  font-size: 0.8125rem;
+  min-height: 2.35rem;
+  padding: 0.45rem 1rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
   font-weight: 600;
   line-height: 1.2;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 
 .wb-btn-primary {
-  background: var(--accent-teal);
-  border: 1px solid var(--accent-teal);
-  color: var(--accent-teal-ink);
+  background: var(--btn-primary-bg);
+  border: 1px solid transparent;
+  color: var(--btn-primary-fg);
+  box-shadow: var(--shadow-low);
 }
 
 .wb-btn-primary:hover:not(:disabled) {
-  background: var(--accent-teal-hover);
-  border-color: var(--accent-teal-hover);
+  background: var(--btn-primary-hover);
+  box-shadow: var(--shadow-float);
 }
 
 .wb-btn-outline {
-  background: var(--bg-elevated);
+  background: var(--bg-panel);
   border: 1px solid var(--border-strong);
   color: var(--ink-primary);
 }
 
 .wb-btn-outline:hover:not(:disabled) {
-  background: var(--bg-active);
+  background: var(--bg-elevated);
   border-color: var(--ink-muted);
 }
 
@@ -297,7 +378,7 @@
 }
 
 .wb-btn-danger:hover:not(:disabled) {
-  background: rgba(239, 68, 68, 0.2);
+  filter: brightness(0.96);
 }
 
 .wb-btn:disabled {
@@ -308,14 +389,14 @@
 .wb-select,
 .wb-textarea {
   width: 100%;
-  background: var(--bg-canvas);
+  background: var(--bg-panel);
   border: 1px solid var(--border-strong);
-  border-radius: 3px;
-  padding: 0.5rem 0.7rem;
+  border-radius: var(--radius-md);
+  padding: 0.62rem 0.85rem;
   color: var(--ink-primary);
-  font-size: 0.8125rem;
-  line-height: 1.45;
-  transition: border-color 150ms ease;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
 }
 
 .wb-input::placeholder,
@@ -327,21 +408,22 @@
 .wb-select:focus,
 .wb-textarea:focus {
   outline: none;
-  border-color: var(--accent-teal);
+  border-color: var(--brand-blue);
+  box-shadow: 0 0 0 3px var(--accent-teal-dim);
 }
 
 .wb-mono {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
 .wb-state {
-  padding: 0.9rem 1rem;
+  padding: 1rem 1.25rem;
   border: 1px solid var(--border-hairline);
-  border-radius: 3px;
+  border-radius: var(--radius-lg);
   background: var(--bg-panel);
   color: var(--ink-secondary);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
 }
 
 .wb-state-error {
@@ -351,16 +433,16 @@
 }
 
 .wb-state-success {
-  border-color: var(--accent-teal-border);
-  background: var(--accent-teal-dim);
-  color: var(--accent-teal);
+  border-color: var(--accent-green-border);
+  background: var(--accent-green-dim);
+  color: var(--accent-green-ink);
 }
 
 .wb-skeleton {
-  background: linear-gradient(90deg, var(--bg-panel) 25%, var(--bg-elevated) 50%, var(--bg-panel) 75%);
+  background: linear-gradient(90deg, var(--bg-elevated) 25%, var(--bg-panel) 50%, var(--bg-elevated) 75%);
   background-size: 200% 100%;
   animation: wb-shimmer 1.4s ease-in-out infinite;
-  border-radius: 2px;
+  border-radius: var(--radius-sm);
 }
 
 @keyframes wb-shimmer {
@@ -368,15 +450,9 @@
   100% { background-position: -200% 0; }
 }
 
-@media (max-width: 850px) {
+@media (max-width: 900px) {
   .wb-telemetry-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .wb-telemetry-cell:nth-child(2) {
-    border-right: 0;
-  }
-  .wb-telemetry-cell:nth-child(-n+2) {
-    border-bottom: 1px solid var(--border-hairline);
   }
 }
 
@@ -384,23 +460,11 @@
   .wb-telemetry-strip {
     grid-template-columns: minmax(0, 1fr);
   }
-  .wb-telemetry-cell,
-  .wb-telemetry-cell:nth-child(2) {
-    border-right: 0;
-    border-bottom: 1px solid var(--border-hairline);
-  }
-  .wb-telemetry-cell:last-child {
-    border-bottom: 0;
-  }
   .wb-btn {
     min-height: 44px;
   }
 }
 
-/*
- * Compatibility layer mapping legacy Tailwind utility classes inside .wb-shell / .notebook-shell
- * so every surface resolves through the shared palette instead of raw slate/indigo utilities.
- */
 .wb-shell .bg-white,
 .wb-shell .bg-slate-50,
 .wb-shell .bg-slate-50\/50,
@@ -472,14 +536,14 @@
 .wb-shell .text-indigo-500,
 .wb-shell .text-indigo-400,
 .wb-shell .text-indigo-300 {
-  color: var(--accent-teal);
+  color: var(--brand-blue);
 }
 
 .wb-shell .bg-indigo-700,
 .wb-shell .bg-indigo-600,
 .wb-shell .bg-indigo-500 {
-  background-color: var(--accent-teal);
-  color: var(--accent-teal-ink);
+  background-color: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
 }
 
 .wb-shell .bg-indigo-50,
@@ -500,18 +564,18 @@
 .wb-shell .text-emerald-700,
 .wb-shell .text-emerald-600,
 .wb-shell .text-emerald-400 {
-  color: var(--accent-teal);
+  color: var(--accent-green);
 }
 
 .wb-shell .bg-emerald-50,
 .wb-shell .bg-emerald-950\/40 {
-  background-color: var(--accent-teal-dim);
+  background-color: var(--accent-green-dim);
 }
 
 .wb-shell .border-emerald-200,
 .wb-shell .border-emerald-300,
 .wb-shell .border-emerald-800 {
-  border-color: var(--accent-teal-border);
+  border-color: var(--accent-green-border);
 }
 
 .wb-shell .text-rose-700,
@@ -551,5 +615,5 @@
 }
 
 .wb-shell .stroke-indigo-400 {
-  stroke: var(--accent-teal);
+  stroke: var(--brand-blue);
 }

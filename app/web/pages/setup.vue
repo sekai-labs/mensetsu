@@ -415,16 +415,16 @@ const handleInitialize = async () => {
   width: 100%;
   min-height: 44px;
   padding: 0.6rem 0.9rem;
-  border: 1px solid var(--accent-teal);
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: var(--accent-teal);
-  color: var(--accent-teal-ink);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
   font-size: 0.88rem;
-  font-weight: 650;
+  font-weight: 600;
   cursor: pointer;
-  transition: filter 0.15s ease;
+  transition: background-color 140ms ease;
 }
-.primary-action:hover:not(:disabled) { filter: brightness(1.06); }
+.primary-action:hover:not(:disabled) { background: var(--btn-primary-hover); }
 .primary-action:disabled { opacity: 0.55; cursor: not-allowed; }
 .action-note { color: var(--ink-muted); font-size: 0.75rem; line-height: 1.45; text-align: center; }
 .spinner { width: 0.85rem; height: 0.85rem; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite; }

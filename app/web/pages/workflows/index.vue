@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
+import AppSearchInput from '~/components/ui/AppSearchInput.vue'
+import AppButton from '~/components/ui/AppButton.vue'
+import AppTable from '~/components/ui/AppTable.vue'
 import {
   Workflow,
   Plus,
-  Search,
   Filter,
   ArrowRight,
   Sparkles,
@@ -58,7 +60,6 @@ const {
 )
 
 const isCreateDialogOpen = ref(false)
-
 
 /**
  * Current page of workflow runs, defaulting to an empty list.
@@ -186,10 +187,10 @@ const handlePrevPage = () => {
           <span>{{ $t('navigation.workflowRuns') }}</span>
           <strong>{{ $t('workflows.showingRuns', { count: runs.length }) }}</strong>
         </div>
-        <button type="button" class="primary-action" @click="isCreateDialogOpen = true">
+        <AppButton variant="primary" size="md" @click="isCreateDialogOpen = true">
           <Plus class="action-icon" aria-hidden="true" />
           <span>{{ $t('workflows.newRun') }}</span>
-        </button>
+        </AppButton>
       </div>
     </header>
 
@@ -219,16 +220,12 @@ const handlePrevPage = () => {
       </div>
 
       <div class="filter-search">
-        <Search class="filter-icon" aria-hidden="true" />
         <label class="sr-only" for="workflow-search">{{ $t('workflows.searchPlaceholder') }}</label>
-        <input
+        <AppSearchInput
           id="workflow-search"
           v-model="searchQuery"
-          type="search"
-          autocomplete="off"
           :placeholder="$t('workflows.searchPlaceholder')"
-          class="search-input"
-        >
+        />
       </div>
     </section>
 
@@ -264,13 +261,8 @@ const handlePrevPage = () => {
         <span class="register-count">{{ $t('workflows.showingRuns', { count: filteredRuns.length }) }}</span>
       </div>
 
-      <div
-        class="register-scroll"
-        role="region"
-        aria-label="Workflow runs"
-        tabindex="0"
-      >
-        <table class="run-register">
+      <AppTable aria-label="Workflow runs">
+        <table>
           <thead>
             <tr>
               <th scope="col" class="cell-index">#</th>
@@ -357,7 +349,7 @@ const handlePrevPage = () => {
             </tr>
           </tbody>
         </table>
-      </div>
+      </AppTable>
 
       <div class="register-footer">
         <span>{{ $t('workflows.showingRuns', { count: filteredRuns.length }) }}</span>

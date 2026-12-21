@@ -26,10 +26,6 @@ const emit = defineEmits<{
 }>()
 
 const fallbackId = useId()
-/**
- * Resolved `id` used to link the label and input: the supplied `id` when
- * present, otherwise a stable generated fallback.
- */
 const inputId = computed(() => props.id || `input-${fallbackId}`)
 </script>
 
@@ -73,7 +69,7 @@ const inputId = computed(() => props.id || `input-${fallbackId}`)
 .app-input-field {
   width: 100%;
   display: grid;
-  gap: 0.35rem;
+  gap: 0.4rem;
 }
 
 .app-input-head {
@@ -85,13 +81,13 @@ const inputId = computed(() => props.id || `input-${fallbackId}`)
 
 .app-input-label {
   display: block;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--ink-secondary, #b1bac4);
+  color: var(--ink-secondary);
 }
 
 .app-input-required {
-  color: var(--accent-coral, #f87171);
+  color: var(--accent-coral);
   margin-left: 0.15rem;
 }
 
@@ -102,60 +98,62 @@ const inputId = computed(() => props.id || `input-${fallbackId}`)
 .app-input-control {
   display: block;
   width: 100%;
-  min-height: 2.35rem;
-  padding: 0.45rem 0.75rem;
-  border-radius: 3px;
-  border: 1px solid var(--border-strong, #363e4d);
-  background: var(--bg-canvas, #111217);
-  color: var(--ink-primary, #e6edf3);
-  font-size: 0.8125rem;
-  transition: border-color 150ms ease;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-panel);
+  color: var(--ink-primary);
+  font-size: 0.875rem;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .app-input-control.has-suffix {
-  padding-right: 2.25rem;
+  padding-right: 2.5rem;
 }
 
 .app-input-control::placeholder {
-  color: var(--ink-muted, #8b949e);
+  color: var(--ink-muted);
 }
 
 .app-input-control:focus {
   outline: none;
-  border-color: var(--accent-teal, #2dd4bf);
+  border-color: var(--brand-blue);
+  box-shadow: 0 0 0 3px var(--accent-teal-dim);
 }
 
 .app-input-control:disabled {
-  background: var(--bg-panel, #14171c);
+  background: var(--bg-elevated);
   opacity: 0.6;
 }
 
 .app-input-control.has-error {
-  border-color: var(--accent-coral-border, rgba(248, 113, 113, 0.42));
+  border-color: var(--accent-coral-border);
 }
 
 .app-input-control.has-error:focus {
-  border-color: var(--accent-coral, #f87171);
+  border-color: var(--accent-coral);
+  box-shadow: 0 0 0 3px var(--accent-coral-dim);
 }
 
 .app-input-suffix {
   position: absolute;
   inset: 0 0 0 auto;
-  padding-right: 0.65rem;
+  padding-right: 0.75rem;
   display: flex;
   align-items: center;
-  color: var(--ink-muted, #8b949e);
+  color: var(--ink-muted);
 }
 
 .app-input-error {
   margin: 0;
-  font-size: 0.72rem;
-  color: var(--accent-coral, #f87171);
+  font-size: 0.78rem;
+  color: var(--accent-coral);
 }
 
 .app-input-hint {
   margin: 0;
-  font-size: 0.72rem;
-  color: var(--ink-muted, #8b949e);
+  font-size: 0.78rem;
+  color: var(--ink-muted);
 }
 </style>

@@ -5,7 +5,6 @@ import {
   HelpCircle,
   ExternalLink,
   ShieldCheck,
-  Search,
   Filter,
   Layers,
   ChevronDown,
@@ -13,6 +12,7 @@ import {
   CheckCircle,
 } from 'lucide-vue-next'
 import { safeExternalHttpUrl } from '~/utils/safe-external-url'
+import AppSearchInput from '~/components/ui/AppSearchInput.vue'
 import type { Artifact, ArtifactType } from '~/models/generated/workflows.v1'
 
 const props = defineProps<{
@@ -139,14 +139,12 @@ const getTypeConfig = (type?: ArtifactType) => {
       </div>
 
       <div class="artifacts-search">
-        <input
+        <AppSearchInput
           v-model="searchQuery"
-          type="text"
+          size="sm"
           placeholder="Search artifacts..."
-          class="search-input"
           aria-label="Search artifacts"
         />
-        <Search class="search-icon" aria-hidden="true" />
       </div>
     </div>
 

@@ -13,54 +13,43 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/*
- * Engineering Field Notebook
- *
- * Warm indexed-paper ground, dark green-charcoal ink, restrained teal for
- * supported or verified information, rust for gaps and errors, and amber for
- * in-progress or caution states. The scale is deliberately quiet: content
- * carries the hierarchy, colour only reinforces it.
- */
+val Paper = Color(0xFFF6F8FB)
+val PaperRaised = Color(0xFFFFFFFF)
+val PaperRecessed = Color(0xFFF2F6FC)
+val Rule = Color(0xFFE2E8F0)
 
-val Paper = Color(0xFFF7F2E7)
-val PaperRaised = Color(0xFFFCF8F0)
-val PaperRecessed = Color(0xFFEFE8DA)
-val Rule = Color(0xFFD5CBB8)
+val Ink = Color(0xFF0F172A)
+val InkMuted = Color(0xFF64748B)
 
-val Ink = Color(0xFF1D2923)
-val InkMuted = Color(0xFF4B5A51)
+val FieldTeal = Color(0xFF2563EB)
+val FieldTealDeep = Color(0xFF1D4ED8)
+val FieldTealSoft = Color(0xFFEFF6FF)
 
-val FieldTeal = Color(0xFF0E5E55)
-val FieldTealDeep = Color(0xFF083B35)
-val FieldTealSoft = Color(0xFFD8E9E2)
+val FieldRust = Color(0xFFDC2626)
+val FieldRustDeep = Color(0xFF991B1B)
+val FieldRustSoft = Color(0xFFFEF2F2)
 
-val FieldRust = Color(0xFF9A3828)
-val FieldRustDeep = Color(0xFF5A1F14)
-val FieldRustSoft = Color(0xFFF3D9D3)
+val FieldAmber = Color(0xFFB45309)
+val FieldAmberDeep = Color(0xFF78350F)
+val FieldAmberSoft = Color(0xFFFFFBEB)
 
-val FieldAmber = Color(0xFF7A4E0A)
-val FieldAmberDeep = Color(0xFF4C3005)
-val FieldAmberSoft = Color(0xFFF4E5C7)
+val NightPaper = Color(0xFF0F172A)
+val NightPaperRaised = Color(0xFF1E293B)
+val NightPaperRecessed = Color(0xFF334155)
+val NightRule = Color(0xFF475569)
 
-val NightPaper = Color(0xFF141A17)
-val NightPaperRaised = Color(0xFF1C241F)
-val NightPaperRecessed = Color(0xFF26302A)
-val NightRule = Color(0xFF3B4740)
+val NightInk = Color(0xFFF8FAFC)
+val NightInkMuted = Color(0xFF94A3B8)
 
-val NightInk = Color(0xFFEEE8DB)
-val NightInkMuted = Color(0xFFBCC6BD)
+val NightTeal = Color(0xFF60A5FA)
+val NightTealSoft = Color(0xFF1E3A8A)
 
-val NightTeal = Color(0xFF7BC7B4)
-val NightTealSoft = Color(0xFF17443C)
+val NightRust = Color(0xFFF87171)
+val NightRustSoft = Color(0xFF7F1D1D)
 
-val NightRust = Color(0xFFE8A090)
-val NightRustSoft = Color(0xFF55251D)
+val NightAmber = Color(0xFFFBBF24)
+val NightAmberSoft = Color(0xFF78350F)
 
-val NightAmber = Color(0xFFE5BD72)
-val NightAmberSoft = Color(0xFF46330E)
-
-// Kept as aliases so existing screens inherit the notebook palette without a
-// second colour vocabulary.
 val PrimaryIndigo = FieldTeal
 val PrimaryLightIndigo = FieldTealSoft
 val PrimaryDarkIndigo = FieldTealDeep
@@ -68,8 +57,8 @@ val PrimaryDarkIndigo = FieldTealDeep
 val Slate900 = Ink
 val Slate700 = InkMuted
 val Slate600 = InkMuted
-val Slate500 = Color(0xFF66736A)
-val Slate400 = Color(0xFF8B968E)
+val Slate500 = Color(0xFF64748B)
+val Slate400 = Color(0xFF94A3B8)
 val Slate200 = Rule
 val Slate100 = PaperRecessed
 
