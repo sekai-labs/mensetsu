@@ -199,12 +199,15 @@ open class ResumeUploadsAPI {
 
     /**
 
+     - parameter limit: (query)  (optional)
+     - parameter cursor: (query)  (optional)
+     - parameter q: (query)  (optional)
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
     @discardableResult
-    open class func listResumeUploads(apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: [ResumeUploadItemDto]?, _ error: Error?) -> Void)) -> RequestTask {
-        return listResumeUploadsWithRequestBuilder().execute(apiResponseQueue) { result in
+    open class func listResumeUploads(limit: Int? = nil, cursor: String? = nil, q: String? = nil, apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: ResumeUploadPageResponseDto?, _ error: Error?) -> Void)) -> RequestTask {
+        return listResumeUploadsWithRequestBuilder(limit: limit, cursor: cursor, q: q).execute(apiResponseQueue) { result in
             switch result {
             case let .success(response):
                 completion(response.body, nil)
@@ -219,14 +222,22 @@ open class ResumeUploadsAPI {
      - Bearer Token:
        - type: http
        - name: bearerAuth
-     - returns: RequestBuilder<[ResumeUploadItemDto]> 
+     - parameter limit: (query)  (optional)
+     - parameter cursor: (query)  (optional)
+     - parameter q: (query)  (optional)
+     - returns: RequestBuilder<ResumeUploadPageResponseDto> 
      */
-    open class func listResumeUploadsWithRequestBuilder() -> RequestBuilder<[ResumeUploadItemDto]> {
+    open class func listResumeUploadsWithRequestBuilder(limit: Int? = nil, cursor: String? = nil, q: String? = nil) -> RequestBuilder<ResumeUploadPageResponseDto> {
         let localVariablePath = "/api/v1/resume-uploads"
         let localVariableURLString = MensetsuContractsAPI.basePath + localVariablePath
         let localVariableParameters: [String: Any]? = nil
 
-        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
+            "limit": (wrappedValue: limit?.encodeToJSON(), isExplode: true),
+            "cursor": (wrappedValue: cursor?.encodeToJSON(), isExplode: true),
+            "q": (wrappedValue: q?.encodeToJSON(), isExplode: true),
+        ])
 
         let localVariableNillableHeaders: [String: Any?] = [
             :
@@ -234,7 +245,7 @@ open class ResumeUploadsAPI {
 
         let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
 
-        let localVariableRequestBuilder: RequestBuilder<[ResumeUploadItemDto]>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
+        let localVariableRequestBuilder: RequestBuilder<ResumeUploadPageResponseDto>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
 
         return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
     }

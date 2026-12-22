@@ -22,11 +22,17 @@ import com.squareup.moshi.JsonClass
 /**
  * 
  *
- * Values: agentPeriodActivity,agentPeriodCompleted,agentPeriodFailed,agentPeriodStarted,agentPeriodModel_usage,artifactPeriodCreated,checkpointPeriodCreated,delegationPeriodAccepted,delegationPeriodCompleted,delegationPeriodFailed,delegationPeriodRequested,delegationPeriodStarted,evidencePeriodSaved,executionPeriodResumed,findingPeriodSaved,planPeriodCreated,planPeriodRevised,taskPeriodAdded,taskPeriodBlocked,taskPeriodCompleted,taskPeriodFailed,taskPeriodQueued,taskPeriodRemoved,taskPeriodRetrying,taskPeriodStarted,toolPeriodCompleted,toolPeriodFailed,toolPeriodStarted,workerPeriodRecovered,workflowPeriodCancelled,workflowPeriodCompleted,workflowPeriodCreated,workflowPeriodFailed,workflowPeriodRetrying,workflowPeriodStarted
+ * Values: advisorPeriodReplan_requested,advisorPeriodReviewed,agentPeriodActivity,agentPeriodCompleted,agentPeriodFailed,agentPeriodStarted,agentPeriodModel_usage,artifactPeriodCreated,checkpointPeriodCreated,delegationPeriodAccepted,delegationPeriodCompleted,delegationPeriodFailed,delegationPeriodRequested,delegationPeriodStarted,evidencePeriodSaved,executionPeriodResumed,findingPeriodSaved,planPeriodCreated,planPeriodRevised,taskPeriodAdded,taskPeriodBlocked,taskPeriodCompleted,taskPeriodFailed,taskPeriodQueued,taskPeriodRemoved,taskPeriodRetrying,taskPeriodStarted,toolPeriodCompleted,toolPeriodFailed,toolPeriodStarted,workerPeriodRecovered,workflowPeriodCancelled,workflowPeriodCompleted,workflowPeriodCreated,workflowPeriodFailed,workflowPeriodRetrying,workflowPeriodStarted
  */
 
 @JsonClass(generateAdapter = false)
 enum class ExecutionEventType(val value: kotlin.String) {
+
+    @Json(name = "advisor.replan_requested")
+    advisorPeriodReplan_requested("advisor.replan_requested"),
+
+    @Json(name = "advisor.reviewed")
+    advisorPeriodReviewed("advisor.reviewed"),
 
     @Json(name = "agent.activity")
     agentPeriodActivity("agent.activity"),

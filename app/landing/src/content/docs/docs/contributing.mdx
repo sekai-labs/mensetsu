@@ -1,0 +1,80 @@
+---
+title: Contributing
+description: Running tests, measuring coverage, linting, and regenerating schemas.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+## Isolated test infrastructure
+
+Backend tests use `docker-compose.test.yml` so they do not touch your main Compose data:
+
+- SurrealDB: `http://127.0.0.1:18000` / `ws://127.0.0.1:18000`
+- Redis: `redis://127.0.0.1:16380`
+
+```bash
+docker compose -f docker-compose.test.yml up -d --wait
+```
+
+Stop the test containers when finished:
+
+```bash
+docker compose -f docker-compose.test.yml down
+```
+
+## Run tests
+
+<Tabs>
+  <TabItem label="Web & Landing">
+    ```bash
+    cd app/web && bun run test
+    cd app/landing && bun run check && bun run test && bun run build
+    ```
+  </TabItem>
+  <TabItem label="Rust API">
+    Run integration tests single-threaded against the isolated SurrealDB port:
+
+    ```bash
+    cd server/api
+    SURREAL_URL=ws://127.0.0.1:18000 cargo test -- --test-threads=1
+    ```
+  </TabItem>
+  <TabItem label="Python Intelligence">
+    ```bash
+    cd server/intelligence
+    uv run ruff check .
+    COVERAGE_CORE=sysmon \
+      TEST_SURREAL_URL=http://127.0.0.1:18000 \
+      TEST_REDIS_URL=redis://127.0.0.1:16380 \
+      uv run --with pytest-cov pytest --cov=src --cov-report=term-missing -q
+    ```
+  </TabItem>
+</Tabs>
+
+## Current test coverage
+
+| Service | Line coverage | Tests |
+| --- | --- | --- |
+| `server/intelligence` (Python) | `97%` (`7,820` statements) | `259 passed` |
+| `server/api` (Rust) | `90.66%` (`15,210` lines; `91.40%` excl. `main.rs`) | `170 passed` |
+
+## Regenerate workflow schema
+
+After changing Pydantic models in `server/intelligence/src/contracts/v1.py`:
+
+```bash
+cd server/intelligence
+PYTHONPATH=. uv run python src/contracts/export_schema.py
+```
+
+Commit the updated `contracts/rest/schema/workflows.v1.json` in the same change and run `cd app/web && bun run test` to confirm `test/workflow-contract.test.ts` stays green.
+
+## Shared UI components in `app/web`
+
+Before creating a new button, text field, or search box, reuse the components under `app/web/components/ui/`:
+
+- `AppButton.vue` — button variants and loading states
+- `AppInput.vue` — labeled form input with hint, error, and suffix slot
+- `AppSearchInput.vue` — flexbox search field with aligned leading icon and optional clear button
+- `StatusBadge.vue` — status badges for workspaces, runs, and tasks
+- `MarkdownRenderer.vue` — markdown renderer for notes and answers

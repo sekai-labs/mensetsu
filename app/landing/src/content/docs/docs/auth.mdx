@@ -1,0 +1,21 @@
+---
+title: Authentication and OAuth
+description: Session architecture, JWT handling, TOTP 2FA, and OAuth/OIDC provider setup.
+---
+
+## How browser auth works
+
+`app/web` never sends JWTs directly to browser JavaScript or calls the Rust API from the client:
+
+1. The browser posts credentials to Nuxt Nitro routes (`/api/auth/login`, `/api/auth/register`, `/api/auth/login-2fa`).
+2. Nitro forwards the request server-side to `http://api:3000` (`NUXT_API_BASE_SERVER`).
+3. Tokens are stored in the server session (backed by Redis) and the browser receives an `HttpOnly`, `SameSite=Lax` session cookie (`mensetsu_session_id`).
+4. Subsequent calls go through `/api/backend/*`, which attaches the bearer token server-side and refreshes it automatically when expired.
+
+## OAuth / OIDC providers
+
+Administrators can configure OAuth/OIDC providers in **Admin → Settings**:
+
+- Set `OAUTH_WEB_CALLBACK_URL` in `.env` to `https://<app-domain>/auth/callback` (or `http://app.localhost:9090/auth/callback` locally).
+- Provider client secrets are encrypted at rest with `ENCRYPTION_KEY`.
+- Discovery and token endpoints pass SSRF validation before requests are made.

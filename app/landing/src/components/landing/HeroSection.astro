@@ -1,103 +1,221 @@
 ---
-import { getWorkspaceLinks } from '~/data/workspace';
-import Button from '../ui/Button.astro';
-import Badge from '../ui/Badge.astro';
+import { getWorkspaceLinks } from '../../data/workspace';
+import { landingTranslations, type LandingLocale } from '../../i18n/translations';
 
-const links = getWorkspaceLinks();
+interface Props {
+  locale?: LandingLocale;
+}
+
+const { locale = 'en' } = Astro.props;
+const t = landingTranslations[locale].hero;
+const workspace = getWorkspaceLinks();
+
+const lottieSources = [
+  '/lottie/Recruitment.lottie',
+  '/lottie/Interview.lottie',
+  '/lottie/Hired.lottie',
+];
 ---
 
-<section class="relative pt-12 pb-16 sm:pt-20 sm:pb-24 border-b border-slate-200 dark:border-slate-800 overflow-hidden">
-  <div class="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] pointer-events-none"></div>
+<section class="ms-hero-band" data-hero-root aria-label={t.ariaTitle}>
+  <div class="ms-container">
+    <div class="ms-hero-folder-wrap">
+      <div class="ms-folder-back" aria-hidden="true"></div>
+      <div class="ms-folder-paper" aria-hidden="true"></div>
 
-  <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-    <!-- Top Badges -->
-    <div class="flex flex-wrap items-center gap-2">
-      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-indigo-200 dark:border-indigo-900 bg-indigo-50/70 dark:bg-indigo-950/40 text-xs font-mono font-medium text-indigo-700 dark:text-indigo-300">
-        <span class="w-1.5 h-1.5 rounded-full bg-indigo-600 dark:bg-indigo-400"></span>
-        <span>Self-Hosted & Contained</span>
-      </div>
-      <Badge variant="evidence" confidence={0.95} source="Citation Provenance First" />
-      <Badge variant="info">SurrealDB Multi-Model Graph</Badge>
-    </div>
+      <div class="ms-hero-stage">
+        <h1 class="sr-only">{t.ariaTitle}</h1>
 
-    <!-- Main Headline & Subtitle -->
-    <div class="space-y-6 max-w-4xl">
-      <h1 class="text-4xl sm:text-6xl font-bold tracking-tight text-slate-900 dark:text-white leading-[1.12]">
-        Evidence-backed preparation for <span class="text-indigo-600 dark:text-indigo-400">technical interviews</span>.
-      </h1>
-      <p class="text-base sm:text-xl text-slate-600 dark:text-slate-300 leading-relaxed max-w-3xl">
-        Mensetsu brings your résumé, target role, and verified company research into a single workspace. It connects every requirement to cited sources, identifies concrete experience gaps, and builds an actionable learning path and interview practice.
-      </p>
-    </div>
-
-    <!-- Call to Action Buttons -->
-    <div class="flex flex-wrap items-center gap-4 pt-2">
-      <Button href={links.registerUrl} size="lg" variant="primary">
-        <span>Launch Workspace</span>
-        <span class="ml-1.5">↗</span>
-      </Button>
-
-      <Button href="/docs" size="lg" variant="outline">
-        <span>Read Documentation</span>
-      </Button>
-
-      <Button href="/docs/setup" size="lg" variant="ghost">
-        <span>Local Quickstart</span>
-      </Button>
-    </div>
-
-    <!-- Interactive Evidence Teaser Card -->
-    <div class="mt-8 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-7 shadow-xs space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-        <div class="flex items-center gap-2">
-          <span class="text-xs font-mono font-bold uppercase tracking-wider text-slate-500">
-            Sample Workspace Evidence Match
-          </span>
-          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-            Verified Pipeline Output
-          </span>
-        </div>
-        <div class="flex items-center gap-2 text-xs font-mono text-slate-500">
-          <span>Run: #wk_9812a</span>
-          <span>•</span>
-          <Badge variant="evidence" confidence={0.95} source="CV & JD Grounding" />
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
-        <!-- Requirement Column -->
-        <div class="space-y-1.5">
-          <div class="font-mono text-slate-400 uppercase tracking-wider text-[11px]">Target Role Requirement</div>
-          <div class="text-sm font-semibold text-slate-800 dark:text-slate-200">
-            Distributed Systems & Consensus
+        <div class="ms-hero-inner">
+          <div class="ms-hero-word-row ms-hero-word-top">
+            <div class="ms-word-reel" data-reel="top">
+              {t.slides.map((slide, idx) => (
+                <div
+                  class={`ms-word-item ${idx === 0 ? 'is-active' : ''}`}
+                  data-reel-item={idx}
+                  aria-hidden={idx === 0 ? undefined : 'true'}
+                >
+                  <span class="ms-hero-ghost" aria-hidden="true">{slide.topWord}</span>
+                  <span class="ms-hero-display">{slide.topWord}</span>
+                </div>
+              ))}
+            </div>
           </div>
-          <p class="text-slate-600 dark:text-slate-400 text-xs">
-            "Experience with multi-region replication, fault tolerance, and consensus protocols (Raft/Paxos)."
-          </p>
+
+          <div class="ms-hero-center-grid">
+            <aside class="ms-hero-side-note ms-hero-side-left">
+              <div class="ms-hero-side-copy">
+                <strong>{t.leftNoteTitle}</strong>
+                <span>{t.leftNoteText}</span>
+              </div>
+              <svg class="ms-hero-connector ms-hero-connector-left" viewBox="0 0 112 48" fill="none" aria-hidden="true">
+                <path d="M 0 24 H 72 L 101 8" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.25" />
+                <circle cx="105" cy="6" r="3.5" fill="#1D4ED8" />
+                <circle cx="105" cy="6" r="6" stroke="#1D4ED8" stroke-opacity="0.3" />
+              </svg>
+            </aside>
+
+            <div class="ms-hero-lottie-wrap" aria-hidden="true">
+              <canvas
+                class="ms-hero-lottie-canvas"
+                data-hero-lottie
+                data-sources={JSON.stringify(lottieSources)}
+              ></canvas>
+            </div>
+
+            <aside class="ms-hero-side-note ms-hero-side-right">
+              <svg class="ms-hero-connector ms-hero-connector-right" viewBox="0 0 112 48" fill="none" aria-hidden="true">
+                <path d="M 112 24 H 40 L 11 40" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.25" />
+                <circle cx="7" cy="42" r="3.5" fill="#1D4ED8" />
+                <circle cx="7" cy="42" r="6" stroke="#1D4ED8" stroke-opacity="0.3" />
+              </svg>
+              <div class="ms-hero-side-copy">
+                <strong>{t.rightNoteTitle}</strong>
+                <span>{t.rightNoteText}</span>
+              </div>
+            </aside>
+          </div>
+
+          <div class="ms-hero-word-row ms-hero-word-bottom">
+            <div class="ms-word-reel ms-word-reel-bottom" data-reel="bottom">
+              {t.slides.map((slide, idx) => (
+                <div
+                  class={`ms-word-item ${idx === 0 ? 'is-active' : ''}`}
+                  data-reel-item={idx}
+                  aria-hidden={idx === 0 ? undefined : 'true'}
+                >
+                  <span class="ms-hero-ghost" aria-hidden="true">{slide.bottomWord}</span>
+                  <span class="ms-hero-display ms-hero-display-accent">{slide.bottomWord}</span>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
 
-        <!-- Evidence Column -->
-        <div class="space-y-1.5">
-          <div class="font-mono text-slate-400 uppercase tracking-wider text-[11px]">Parsed CV Evidence</div>
-          <div class="text-sm font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
-            <span>✓ Evidence Tagged (Page 2, L14-19)</span>
+        <div class="ms-hero-folder-footer">
+          <div class="ms-hero-captions">
+            {t.slides.map((slide, idx) => (
+              <div
+                class={`ms-hero-caption ${idx === 0 ? 'is-active' : ''}`}
+                data-hero-caption={idx}
+                aria-hidden={idx === 0 ? undefined : 'true'}
+              >
+                <p class="ms-hero-caption-title">{slide.captionTitle}</p>
+                <p class="ms-hero-caption-text">{slide.captionText}</p>
+              </div>
+            ))}
           </div>
-          <p class="text-slate-600 dark:text-slate-400 text-xs font-mono bg-slate-50 dark:bg-slate-850 p-2 rounded border border-slate-200 dark:border-slate-700">
-            "Engineered distributed log replication using Raft in Rust; maintained 99.99% availability across 3 AZs."
-          </p>
-        </div>
 
-        <!-- Actionable Gap & Learning Path -->
-        <div class="space-y-1.5">
-          <div class="font-mono text-slate-400 uppercase tracking-wider text-[11px]">Identified Gap & Next Step</div>
-          <div class="text-sm font-semibold text-amber-700 dark:text-amber-400">
-            Partial Match: Multi-Region Failover
+          <div class="ms-hero-cutout-cta">
+            <a class="ms-btn-primary ms-hero-cta-btn" href={workspace.loginUrl}>
+              <span>{t.cta}</span>
+              <span class="ms-hero-cta-arrow" aria-hidden="true">→</span>
+            </a>
           </div>
-          <p class="text-slate-600 dark:text-slate-400 text-xs">
-            Syllabus Module 04 auto-generated: "Cross-region partition tolerance & consensus edge cases".
-          </p>
         </div>
       </div>
     </div>
   </div>
 </section>
+
+<script>
+  import { DotLottie } from '@lottiefiles/dotlottie-web';
+
+  DotLottie.setWasmUrl('/lottie/dotlottie-player.wasm');
+
+  const initHero = () => {
+    const root = document.querySelector('[data-hero-root]');
+    if (!root || root.getAttribute('data-bound') === 'true') return;
+    root.setAttribute('data-bound', 'true');
+
+    const topItems = Array.from(root.querySelectorAll('[data-reel="top"] [data-reel-item]'));
+    const bottomItems = Array.from(root.querySelectorAll('[data-reel="bottom"] [data-reel-item]'));
+    const captions = Array.from(root.querySelectorAll('[data-hero-caption]'));
+    const canvas = root.querySelector('[data-hero-lottie]') as HTMLCanvasElement | null;
+
+    let sources: string[] = ['/lottie/Recruitment.lottie'];
+    if (canvas?.dataset.sources) {
+      try {
+        sources = JSON.parse(canvas.dataset.sources);
+      } catch {}
+    }
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let player: DotLottie | null = null;
+    if (canvas) {
+      player = new DotLottie({
+        canvas,
+        src: sources[0],
+        autoplay: !reducedMotion,
+        loop: !reducedMotion,
+      });
+    }
+
+    if (topItems.length < 2) return;
+
+    let active = 0;
+    let timer: number | null = null;
+
+    const rollGroup = (items: Element[], prevIdx: number, nextIdx: number) => {
+      items.forEach((el, i) => {
+        el.classList.remove('is-leaving');
+        if (i === prevIdx) {
+          el.classList.remove('is-active');
+          el.classList.add('is-leaving');
+          el.setAttribute('aria-hidden', 'true');
+        } else if (i === nextIdx) {
+          el.classList.add('is-active');
+          el.removeAttribute('aria-hidden');
+        } else {
+          el.classList.remove('is-active');
+          el.setAttribute('aria-hidden', 'true');
+        }
+      });
+    };
+
+    const showSlide = (next: number) => {
+      const nextIdx = (next + topItems.length) % topItems.length;
+      if (nextIdx === active) return;
+      const prevIdx = active;
+      active = nextIdx;
+
+      rollGroup(topItems, prevIdx, nextIdx);
+      rollGroup(bottomItems, prevIdx, nextIdx);
+      rollGroup(captions, prevIdx, nextIdx);
+
+      if (player && sources[nextIdx]) {
+        player.load({
+          src: sources[nextIdx],
+          autoplay: !reducedMotion,
+          loop: !reducedMotion,
+        });
+      }
+    };
+
+    const stopTimer = () => {
+      if (timer !== null) {
+        window.clearInterval(timer);
+        timer = null;
+      }
+    };
+
+    const startTimer = () => {
+      if (reducedMotion) return;
+      stopTimer();
+      timer = window.setInterval(() => {
+        if (!root.isConnected) {
+          stopTimer();
+          return;
+        }
+        if (!document.hidden) showSlide(active + 1);
+      }, 4200);
+    };
+
+    root.addEventListener('mouseenter', stopTimer);
+    root.addEventListener('mouseleave', startTimer);
+    startTimer();
+  };
+
+  initHero();
+  document.addEventListener('astro:after-swap', initHero);
+</script>

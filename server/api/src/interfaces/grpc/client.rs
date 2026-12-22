@@ -68,6 +68,19 @@ pub struct GrpcClient {
 }
 
 impl GrpcClient {
+    /// Builds a gRPC client and opens the persistent bidirectional control stream
+    /// to the Intelligence service used for all request/response commands.
+    ///
+    /// # Arguments
+    /// - `config`: application configuration providing `INTELLIGENCE_GRPC_ENDPOINT`
+    ///   and the `INTERNAL_SERVICE_TOKEN` used as the bearer credential.
+    ///
+    /// # Returns
+    /// A connected client with an established control stream and shared pending-request map.
+    ///
+    /// # Errors
+    /// Returns an error if configuration validation fails, the endpoint URL or
+    /// auth metadata is malformed, or the initial connection/stream setup fails.
     pub async fn connect(config: &AppConfig) -> Result<Self> {
         config.validate().map_err(AppError::Internal)?;
 
@@ -102,6 +115,20 @@ impl GrpcClient {
         })
     }
 
+    /// Establishes one bidirectional `StreamControl` channel and spawns a reader
+    /// task that routes response envelopes to their waiting callers by correlation ID.
+    ///
+    /// # Arguments
+    /// - `endpoint`: streaming endpoint to connect to.
+    /// - `auth_header_value`: bearer metadata attached to every request.
+    /// - `pending_requests`: shared map from correlation ID to the sender awaiting the response.
+    ///
+    /// # Returns
+    /// The sender half of the command channel feeding the newly opened stream.
+    ///
+    /// # Errors
+    /// Returns an error when the TCP/TLS connection or the initial `stream_control`
+    /// handshake fails.
     async fn open_control_channel(
         endpoint: &Endpoint,
         auth_header_value: &MetadataValue<Ascii>,
@@ -159,6 +186,14 @@ impl GrpcClient {
         Ok(command_tx)
     }
 
+    /// Re-opens the control stream and swaps in the fresh command sender, serialized
+    /// by a mutex so concurrent failures trigger only one reconnect.
+    ///
+    /// # Returns
+    /// `Ok(())` once the replacement stream is installed.
+    ///
+    /// # Errors
+    /// Returns an error if reopening the control channel fails; the old sender is left untouched.
     pub async fn reconnect(&self) -> Result<()> {
         let _guard = self.reconnect_lock.lock().await;
         let command_tx = Self::open_control_channel(
@@ -171,6 +206,25 @@ impl GrpcClient {
         Ok(())
     }
 
+    /// Sends one command over the control stream, waits for the terminal response
+    /// envelope, and maps its HTTP-style status onto the application error model.
+    ///
+    /// Retries once after reconnecting if the command channel is closed. Payload
+    /// fragments and binary chunks are accumulated across envelopes; the whole
+    /// exchange is bounded by a 30-second timeout. Status `200`/`201` yield `Ok`;
+    /// `400` → `Validation`, `404` → `NotFound`, `409` → `Conflict`,
+    /// `503` → `ServiceUnavailable`, and any other code → `ExternalService`.
+    ///
+    /// # Arguments
+    /// - `command_oneof`: command variant plus its protobuf payload to execute remotely.
+    ///
+    /// # Returns
+    /// The aggregated terminal envelope, including concatenated JSON payload and binary data.
+    ///
+    /// # Errors
+    /// Returns an error when the stream cannot be sent to even after reconnect, the
+    /// stream closes without a terminal envelope, the 30-second deadline elapses, or
+    /// the remote status code indicates failure.
     async fn send_command(
         &self,
         command_oneof: control_command::Command,
@@ -258,6 +312,17 @@ impl GrpcClient {
         }
     }
 
+    /// Executes a command and deserializes the aggregated JSON payload into `T`.
+    ///
+    /// # Arguments
+    /// - `command_oneof`: command to send to the Intelligence service.
+    ///
+    /// # Returns
+    /// The decoded payload matching the expected response contract.
+    ///
+    /// # Errors
+    /// Propagates command failures and returns an error if the payload does not
+    /// conform to `T`'s schema (the raw payload is logged for diagnosis).
     async fn execute_json<T: DeserializeOwned>(
         &self,
         command_oneof: control_command::Command,
@@ -269,6 +334,13 @@ impl GrpcClient {
         })
     }
 
+    /// Fetches every workflow definition registered with the Intelligence service.
+    ///
+    /// # Returns
+    /// The full list of available workflow definitions.
+    ///
+    /// # Errors
+    /// Returns an error if the command fails or the response payload is malformed.
     pub async fn list_workflows(&self) -> Result<Vec<WorkflowDefinition>> {
         self.execute_json(control_command::Command::ListWorkflows(
             ListWorkflowsCommand {},
@@ -276,6 +348,21 @@ impl GrpcClient {
         .await
     }
 
+    /// Lists workflow runs filtered by IDs, workspace, status, and run type.
+    ///
+    /// # Arguments
+    /// - `run_ids`: optional explicit set of run IDs to restrict the result to.
+    /// - `workspace_id`: optional workspace scope.
+    /// - `status`: optional run status filter.
+    /// - `run_type`: optional run type filter.
+    /// - `limit`: maximum number of runs to return.
+    /// - `cursor`: opaque pagination cursor from a previous page, if any.
+    ///
+    /// # Returns
+    /// One page of runs together with the cursor for the next page.
+    ///
+    /// # Errors
+    /// Returns an error if the command fails or the response payload is malformed.
     pub async fn list_runs(
         &self,
         run_ids: Vec<String>,
@@ -296,6 +383,17 @@ impl GrpcClient {
         .await
     }
 
+    /// Looks up a single workflow run by its identifier.
+    ///
+    /// # Arguments
+    /// - `run_id`: identifier of the run to fetch.
+    ///
+    /// # Returns
+    /// The requested workflow run.
+    ///
+    /// # Errors
+    /// Returns `NotFound` when the run does not exist, or another error if the
+    /// command fails or the payload is malformed.
     pub async fn get_run(&self, run_id: &str) -> Result<WorkflowRun> {
         self.execute_json(control_command::Command::GetRun(GetRunCommand {
             run_id: run_id.to_string(),
@@ -303,6 +401,19 @@ impl GrpcClient {
         .await
     }
 
+    /// Creates a new workflow run from the supplied job/application details.
+    ///
+    /// # Arguments
+    /// - `payload`: creation payload including workspace/user/workflow identity,
+    ///   company and role metadata, resume text or upload reference, and optional LLM config.
+    /// - `idempotency_key`: optional caller-supplied key that lets the backend deduplicate retries.
+    ///
+    /// # Returns
+    /// The newly created workflow run as reported by the Intelligence service.
+    ///
+    /// # Errors
+    /// Returns an error if the command fails, the payload is invalid, or the response
+    /// does not match the run contract.
     pub async fn create_run(
         &self,
         payload: &CreateRunPayload,
@@ -334,6 +445,17 @@ impl GrpcClient {
         .await
     }
 
+    /// Submits an additional user prompt to resume a run's planning phase.
+    ///
+    /// # Arguments
+    /// - `run_id`: run to resume.
+    /// - `payload`: resume request containing the follow-up prompt.
+    ///
+    /// # Returns
+    /// The raw JSON result produced by the resumed plan step.
+    ///
+    /// # Errors
+    /// Returns an error if the run is unknown, the command fails, or the payload is malformed.
     pub async fn resume_plan(
         &self,
         run_id: &str,
@@ -346,6 +468,17 @@ impl GrpcClient {
         .await
     }
 
+    /// Requests cancellation of a workflow run.
+    ///
+    /// # Arguments
+    /// - `run_id`: identifier of the run to cancel.
+    ///
+    /// # Returns
+    /// The run in its post-cancellation state.
+    ///
+    /// # Errors
+    /// Returns `NotFound` for an unknown run, or another error if the command
+    /// fails or the response is malformed.
     pub async fn cancel_run(&self, run_id: &str) -> Result<WorkflowRun> {
         self.execute_json(control_command::Command::CancelRun(CancelRunCommand {
             run_id: run_id.to_string(),
@@ -353,6 +486,18 @@ impl GrpcClient {
         .await
     }
 
+    /// Fetches a single task belonging to a workflow run.
+    ///
+    /// # Arguments
+    /// - `run_id`: run that owns the task.
+    /// - `task_id`: identifier of the task within that run.
+    ///
+    /// # Returns
+    /// The requested workflow task.
+    ///
+    /// # Errors
+    /// Returns `NotFound` if the run or task does not exist, or another error if
+    /// the command fails or the response is malformed.
     pub async fn get_task(&self, run_id: &str, task_id: &str) -> Result<WorkflowTask> {
         self.execute_json(control_command::Command::GetTask(GetTaskCommand {
             run_id: run_id.to_string(),
@@ -361,13 +506,44 @@ impl GrpcClient {
         .await
     }
 
-    pub async fn list_agents(&self, run_id: &str) -> Result<Vec<AgentExecution>> {
+    /// Lists agent executions for a run, newest page first.
+    ///
+    /// # Arguments
+    /// - `run_id`: run whose agent executions are listed.
+    /// - `cursor`: opaque pagination cursor from a previous page, if any.
+    /// - `limit`: maximum number of executions to return.
+    ///
+    /// # Returns
+    /// One page of agent executions and the next-page cursor.
+    ///
+    /// # Errors
+    /// Returns an error if the command fails or the response payload is malformed.
+    pub async fn list_agents(
+        &self,
+        run_id: &str,
+        cursor: Option<String>,
+        limit: u32,
+    ) -> Result<AgentExecutionsPageResponse> {
         self.execute_json(control_command::Command::ListAgents(ListAgentsCommand {
             run_id: run_id.to_string(),
+            cursor,
+            limit,
         }))
         .await
     }
 
+    /// Fetches one agent execution within a run.
+    ///
+    /// # Arguments
+    /// - `run_id`: run that owns the execution.
+    /// - `execution_id`: identifier of the agent execution.
+    ///
+    /// # Returns
+    /// The requested agent execution.
+    ///
+    /// # Errors
+    /// Returns `NotFound` if the run or execution does not exist, or another error
+    /// if the command fails or the response is malformed.
     pub async fn get_agent(&self, run_id: &str, execution_id: &str) -> Result<AgentExecution> {
         self.execute_json(control_command::Command::GetAgent(GetAgentCommand {
             run_id: run_id.to_string(),
@@ -376,6 +552,19 @@ impl GrpcClient {
         .await
     }
 
+    /// Lists tool invocations made by one agent execution.
+    ///
+    /// # Arguments
+    /// - `run_id`: run that owns the execution.
+    /// - `execution_id`: agent execution whose tool calls are listed.
+    /// - `cursor`: opaque pagination cursor from a previous page, if any.
+    /// - `limit`: maximum number of invocations to return.
+    ///
+    /// # Returns
+    /// One page of tool invocations and the next-page cursor.
+    ///
+    /// # Errors
+    /// Returns an error if the command fails or the response payload is malformed.
     pub async fn list_agent_tools(
         &self,
         run_id: &str,
@@ -394,6 +583,20 @@ impl GrpcClient {
         .await
     }
 
+    /// Reads a window of captured output for a tool invocation.
+    ///
+    /// # Arguments
+    /// - `run_id`: run that owns the invocation.
+    /// - `tool_invocation_id`: invocation whose output is read.
+    /// - `offset`: byte or character offset into the stored output.
+    /// - `limit`: maximum amount of output to return.
+    ///
+    /// # Returns
+    /// The requested output slice along with its pagination metadata.
+    ///
+    /// # Errors
+    /// Returns an error if the invocation is unknown, the command fails, or the
+    /// response payload is malformed.
     pub async fn get_tool_output(
         &self,
         run_id: &str,
@@ -412,24 +615,77 @@ impl GrpcClient {
         .await
     }
 
-    pub async fn list_delegations(&self, run_id: &str) -> Result<Vec<Delegation>> {
+    /// Lists task delegations (hand-offs between agents) for a run.
+    ///
+    /// # Arguments
+    /// - `run_id`: run whose delegations are listed.
+    /// - `cursor`: opaque pagination cursor from a previous page, if any.
+    /// - `limit`: maximum number of delegations to return.
+    ///
+    /// # Returns
+    /// One page of delegations and the next-page cursor.
+    ///
+    /// # Errors
+    /// Returns an error if the command fails or the response payload is malformed.
+    pub async fn list_delegations(
+        &self,
+        run_id: &str,
+        cursor: Option<String>,
+        limit: u32,
+    ) -> Result<DelegationsPageResponse> {
         self.execute_json(control_command::Command::ListDelegations(
             ListDelegationsCommand {
                 run_id: run_id.to_string(),
+                cursor,
+                limit,
             },
         ))
         .await
     }
 
-    pub async fn list_artifacts(&self, run_id: &str) -> Result<Vec<Artifact>> {
+    /// Lists artifacts produced by a run.
+    ///
+    /// # Arguments
+    /// - `run_id`: run whose artifacts are listed.
+    /// - `cursor`: opaque pagination cursor from a previous page, if any.
+    /// - `limit`: maximum number of artifacts to return.
+    ///
+    /// # Returns
+    /// One page of artifacts and the next-page cursor.
+    ///
+    /// # Errors
+    /// Returns an error if the command fails or the response payload is malformed.
+    pub async fn list_artifacts(
+        &self,
+        run_id: &str,
+        cursor: Option<String>,
+        limit: u32,
+    ) -> Result<ArtifactsPageResponse> {
         self.execute_json(control_command::Command::ListArtifacts(
             ListArtifactsCommand {
                 run_id: run_id.to_string(),
+                cursor,
+                limit,
             },
         ))
         .await
     }
 
+    /// Retrieves a filtered page of run logs.
+    ///
+    /// # Arguments
+    /// - `run_id`: run whose logs are read.
+    /// - `cursor`: opaque pagination cursor from a previous page, if any.
+    /// - `limit`: maximum number of log entries to return.
+    /// - `severity`: optional minimum/exact severity filter.
+    /// - `task_id`: optional filter to a single task.
+    /// - `execution_id`: optional filter to a single agent execution.
+    ///
+    /// # Returns
+    /// One page of log entries and the next-page cursor.
+    ///
+    /// # Errors
+    /// Returns an error if the command fails or the response payload is malformed.
     pub async fn get_logs(
         &self,
         run_id: &str,
@@ -450,6 +706,16 @@ impl GrpcClient {
         .await
     }
 
+    /// Fetches the task dependency graph for a run.
+    ///
+    /// # Arguments
+    /// - `run_id`: run whose task graph is requested.
+    ///
+    /// # Returns
+    /// Nodes and edges describing task dependencies.
+    ///
+    /// # Errors
+    /// Returns an error if the run is unknown, the command fails, or the payload is malformed.
     pub async fn get_task_graph(&self, run_id: &str) -> Result<TaskGraphResponse> {
         self.execute_json(control_command::Command::GetTaskGraph(
             GetTaskGraphCommand {
@@ -459,6 +725,16 @@ impl GrpcClient {
         .await
     }
 
+    /// Fetches the agent delegation graph for a run.
+    ///
+    /// # Arguments
+    /// - `run_id`: run whose delegation graph is requested.
+    ///
+    /// # Returns
+    /// Nodes and edges describing which agents delegated work to which others.
+    ///
+    /// # Errors
+    /// Returns an error if the run is unknown, the command fails, or the payload is malformed.
     pub async fn get_delegation_graph(&self, run_id: &str) -> Result<DelegationGraphResponse> {
         self.execute_json(control_command::Command::GetDelegationGraph(
             GetDelegationGraphCommand {
@@ -468,6 +744,18 @@ impl GrpcClient {
         .await
     }
 
+    /// Replays persisted run events after a sequence number, for SSE catch-up.
+    ///
+    /// # Arguments
+    /// - `run_id`: run whose event history is read.
+    /// - `after_seq`: exclusive lower bound; only events with a greater sequence are returned.
+    /// - `limit`: maximum number of events to return.
+    ///
+    /// # Returns
+    /// One page of historical events and the next-page cursor.
+    ///
+    /// # Errors
+    /// Returns an error if the command fails or the response payload is malformed.
     pub async fn get_events_history(
         &self,
         run_id: &str,
@@ -484,6 +772,23 @@ impl GrpcClient {
         .await
     }
 
+    /// Opens a live workflow-event stream and adapts it into Server-Sent Events.
+    ///
+    /// Subscribes after `after_seq`, then forwards each frame as an SSE event whose
+    /// ID is the frame sequence, whose event name is the frame type, and whose data
+    /// is the raw JSON payload. The stream terminates at the first terminal frame or
+    /// on a transport error, both treated as a clean end of stream.
+    ///
+    /// # Arguments
+    /// - `run_id`: run to subscribe to.
+    /// - `after_seq`: resume point; events at or before this sequence are skipped by the backend.
+    ///
+    /// # Returns
+    /// A stream of SSE events that never yields an error item.
+    ///
+    /// # Errors
+    /// Returns an error if the streaming endpoint cannot be connected or the
+    /// subscription RPC cannot be established.
     pub async fn stream_run_events(
         &self,
         run_id: String,

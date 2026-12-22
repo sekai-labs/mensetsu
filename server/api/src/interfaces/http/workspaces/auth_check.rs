@@ -1,5 +1,21 @@
 use crate::shared::error::AppError;
 
+/// Ensures the given user owns the workspace, guarding all workspace-scoped operations.
+///
+/// Normalizes ids by stripping the `workspace:` prefix and backticks, then looks up the record
+/// (falling back to a direct `workspace` table query) to compare its owner with the caller.
+///
+/// # Arguments
+/// * `db` - SurrealDB client used to load the workspace record.
+/// * `ws_id` - Workspace identifier, optionally prefixed with `workspace:`.
+/// * `user_id` - Id of the authenticated user expected to own the workspace.
+///
+/// # Returns
+/// `Ok(())` when ownership is confirmed, enabling the caller to proceed.
+///
+/// # Errors
+/// Returns `NotFound` when the workspace does not exist, `Forbidden` when the caller is not the
+/// owner, and `Database` when the lookup query fails.
 pub async fn verify_workspace_owner(
     db: &crate::contexts::workspace::infrastructure::db::Db,
     ws_id: &str,

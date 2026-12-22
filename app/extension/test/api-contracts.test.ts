@@ -5,7 +5,14 @@ import { createApi } from '../src/services/api.js';
 import { createMemoryStore } from '../src/services/storage.js';
 import { normalizeApiOrigin, OriginError } from '../src/shared/api-origin.js';
 import { OUTCOME } from '../src/shared/constants.js';
-import type { FetchInit, FetchResponse } from '../src/shared/types.js';
+import type { ApiClient, FetchInit, FetchResponse } from '../src/shared/types.js';
+
+interface MockHttp {
+  api: ApiClient;
+  requests: CapturedRequest[];
+}
+
+type MockResponseFactory = (url: string) => FetchResponse | undefined;
 
 interface CapturedRequest extends FetchInit {
   url: string;
@@ -49,7 +56,7 @@ describe('Rust API Contract and Security Integration', () => {
   });
 
   describe('Contract Endpoint Paths and DTO Shapes', () => {
-    function setupMockHttp(): { api: ReturnType<typeof createApi>; requests: CapturedRequest[] } {
+    function setupMockHttp(responseForUrl?: MockResponseFactory): MockHttp {
       const requests: CapturedRequest[] = [];
       const store = createMemoryStore({
         local: {
@@ -68,6 +75,8 @@ describe('Rust API Contract and Security Integration', () => {
 
       const mockFetch = async (url: string, options: FetchInit = {}): Promise<FetchResponse> => {
         requests.push({ url, ...options, bodyParsed: options.body ? JSON.parse(options.body) as Record<string, unknown> : null });
+        const response = responseForUrl?.(url);
+        if (response) return response;
 
         if (url.endsWith('/download')) {
           return {
@@ -108,11 +117,50 @@ describe('Rust API Contract and Security Integration', () => {
       await api.listResumes();
       await api.downloadResume('res_123');
 
-      assert.strictEqual(requests[0].url, 'https://api.mensetsu.example/api/v1/resume-uploads');
+      assert.strictEqual(requests[0].url, 'https://api.mensetsu.example/api/v1/resume-uploads?limit=100');
       assert.strictEqual(requests[0].method, 'GET');
-
       assert.strictEqual(requests[1].url, 'https://api.mensetsu.example/api/v1/resume-uploads/res_123/download');
       assert.strictEqual(requests[1].method, 'GET');
+    });
+
+    it('loads all resume pages with opaque cursors', async () => {
+      const { api, requests } = setupMockHttp((url) => {
+        const cursor = new URL(url).searchParams.get('cursor');
+        const page = cursor
+          ? { items: [{ upload_id: 'upload-2', filename: 'second.pdf' }], next_cursor: null }
+          : { items: [{ upload_id: 'upload-1', filename: 'first.pdf' }], next_cursor: 'resume-next' };
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          text: async () => JSON.stringify(page)
+        };
+      });
+      const resumes = await api.listResumes();
+      assert.deepStrictEqual(resumes.map(({ uploadId }) => uploadId), ['upload-1', 'upload-2']);
+      assert.strictEqual(new URL(requests[0].url).searchParams.get('limit'), '100');
+      assert.strictEqual(new URL(requests[1].url).searchParams.get('cursor'), 'resume-next');
+    });
+
+    it('looks up an application by exact canonical URL without paging', async () => {
+      const canonicalUrl = 'https://linkedin.com/jobs/view/123?trk=extension';
+      const { api, requests } = setupMockHttp(() => ({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        text: async () => JSON.stringify({
+          items: [{ id: 'existing-application', canonical_url: canonicalUrl }],
+          next_cursor: null,
+          total_count: 1
+        })
+      }));
+      const application = await api.findApplicationByCanonicalUrl(canonicalUrl);
+      assert.strictEqual(application?.id, 'existing-application');
+      assert.strictEqual(requests.length, 1);
+      const requestUrl = new URL(requests[0].url);
+      assert.strictEqual(requestUrl.searchParams.get('canonical_url'), canonicalUrl);
+      assert.strictEqual(requestUrl.searchParams.get('limit'), '1');
+      assert.strictEqual(requestUrl.searchParams.has('cursor'), false);
     });
 
     it('calls POST /api/v1/applications/{id}/approve with revision only', async () => {
@@ -192,18 +240,19 @@ describe('Rust API Contract and Security Integration', () => {
           headers: new Headers({ 'content-type': 'application/json' }),
           text: async () => JSON.stringify({
             items: [{ id: 'saved_job:1', status: 'awaiting_approval' }],
-            next_cursor: 'saved_job:1'
+            next_cursor: 'opaque-signed-cursor',
+            total_count: 2
           })
         };
       };
 
       const api = createApi({ store, fetchImpl: mockFetch });
-      const result = await api.listSavedJobs('cursor_1', 25);
+      const result = await api.listSavedJobs('cursor_1', 25, 'platform engineer');
       await api.listSavedJobs();
 
       assert.strictEqual(
         requests[0].url,
-        'https://api.mensetsu.example/api/v1/saved-jobs?cursor=cursor_1&limit=25'
+        'https://api.mensetsu.example/api/v1/saved-jobs?cursor=cursor_1&limit=25&q=platform+engineer'
       );
       assert.strictEqual(requests[0].method, 'GET');
       assert.strictEqual(requests[0].body, undefined);
@@ -211,8 +260,8 @@ describe('Rust API Contract and Security Integration', () => {
         requests[1].url,
         'https://api.mensetsu.example/api/v1/saved-jobs'
       );
-      assert.deepStrictEqual(result.items.map((item) => item.id), ['saved_job:1']);
-      assert.strictEqual(result.next_cursor, 'saved_job:1');
+      assert.strictEqual(result.next_cursor, 'opaque-signed-cursor');
+      assert.strictEqual(result.total_count, 2);
     });
 
     it('normalizes a missing next_cursor to null', async () => {
@@ -231,7 +280,7 @@ describe('Rust API Contract and Security Integration', () => {
         ok: true,
         status: 200,
         headers: new Headers({ 'content-type': 'application/json' }),
-        text: async () => JSON.stringify({ items: [] })
+        text: async () => JSON.stringify({ items: [], total_count: 0 })
       });
 
       const api = createApi({ store, fetchImpl: mockFetch });

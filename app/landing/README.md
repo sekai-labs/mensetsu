@@ -12,14 +12,13 @@ and no API credentials. Sign-in and workspace actions are plain links to `PUBLIC
 | Concern | Choice |
 | --- | --- |
 | Framework | Astro 7, static `output: 'static'` (scripts run Astro under Bun) |
-| Styling | Tailwind CSS v4 via `@tailwindcss/vite`, typography plugin |
-| Icons | `@lucide/astro` |
-| Tests | Vitest (unit checks for navigation, workspace URLs, content invariants, OAuth facts) |
+| Styling | Tailwind CSS v4 via `@tailwindcss/vite`; design tokens and component styles in `src/styles/global.css` |
+| Tests | Vitest (navigation, table of contents, workspace URLs, canonical paths) |
 | Runtime | nginx serving the prerendered `dist/` directory |
 | Port | Container `80`, host `3002` in `docker-compose.yml` |
 
-`trailingSlash: 'always'` keeps every route canonical (`/docs/setup/`). nginx resolves directory indexes and falls
-back to `404.html`.
+Astro builds directory routes with `trailingSlash: 'always'`; navigation and canonical metadata use the slash-terminated
+URL (for example, `/docs/setup/`). nginx redirects slashless `/docs` paths to that canonical URL with HTTP 308.
 
 ---
 
@@ -30,7 +29,7 @@ app/landing/
 ├── astro.config.mjs             Static Astro, Tailwind v4, site URL, port 3000
 ├── Dockerfile                   Bun build stage + nginx static runtime
 ├── nginx.conf                   Clean-URL, 404, security headers, asset caching
-├── package.json                 Astro, Tailwind, Lucide, Vitest
+├── package.json                 Astro, Tailwind, Vitest
 ├── bun.lock                     Bun dependency lockfile
 ├── tsconfig.json                Strict TypeScript configuration
 ├── vitest.config.ts             Node-environment unit tests
@@ -46,11 +45,12 @@ app/landing/
 ├── src/
 │   ├── components/
 │   │   ├── landing/             Hero, pipeline, feature grid, architecture, CTA
-│   │   ├── docs/                Sidebar, breadcrumb, pager
+│   │   ├── docs/                Sidebar, table of contents, breadcrumb, pager
 │   │   ├── navigation/          Header and footer
-│   │   └── ui/                  Badge, button, callout, code block
+│   │   └── ui/                  Callout and code block
 │   ├── data/
 │   │   ├── docsNavigation.ts    Documentation tree, search, adjacent links
+│   │   ├── docsToc.ts           Heading ids and table-of-contents extraction
 │   │   └── workspace.ts         PUBLIC_WORKSPACE_URL resolver
 │   ├── layouts/
 │   │   ├── DocsLayout.astro
@@ -59,22 +59,24 @@ app/landing/
 │   │   ├── index.astro
 │   │   ├── 404.astro
 │   │   └── docs/
-│   │       ├── index.astro                 System overview
+│   │       ├── index.astro                 Guide index by reader task
+│   │       ├── prepare/index.astro         Create a preparation
+│   │       ├── results/index.astro         Review results and practice
+│   │       ├── account/index.astro         Account, files, and privacy
 │   │       ├── setup/index.astro           Local setup and deployment
-│   │       ├── workflows/index.astro       Product workflows and pipeline
+│   │       ├── workflows/index.astro       Preparation run behavior
 │   │       ├── architecture/index.astro    API and service architecture
-│   │       ├── modules/index.astro         Module tree and ownership
-│   │       ├── auth/index.astro            Authentication and OAuth setup
-│   │       ├── metrics/index.astro         Metrics and usage
-│   │       ├── security/index.astro        Security and privacy boundaries
+│   │       ├── modules/index.astro         Repository map and ownership
+│   │       ├── auth/index.astro            Sign-in configuration
+│   │       ├── metrics/index.astro         Usage and token records
+│   │       ├── security/index.astro        Data and security boundaries
 │   │       ├── operations/index.astro      Operations and maintenance
 │   │       └── contributing/index.astro    Contributing guide
 │   └── styles/
 │       └── global.css           Tailwind import, theme tokens, base styles
 └── test/
-    ├── content-integrity.test.ts
     ├── docs-navigation.test.ts
-    ├── oauth-facts.test.ts
+    ├── docs-toc.test.ts
     └── workspace-url.test.ts
 ```
 
@@ -126,11 +128,17 @@ curl -fsS http://localhost:3002/ >/dev/null
 ## 5. Routing Verification
 
 ```bash
-for path in / /docs/ /docs/setup/ /docs/workflows/ /docs/architecture/ \
+for path in / /docs/ /docs/prepare/ /docs/results/ /docs/account/ \
+            /docs/setup/ /docs/workflows/ /docs/architecture/ \
             /docs/modules/ /docs/auth/ /docs/metrics/ /docs/security/ \
             /docs/operations/ /docs/contributing/; do
   code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:3002${path}")
-  printf '%-28s %s\n' "$path" "$code"
+  test "$code" = "200"
+done
+
+for path in /docs /docs/setup /docs/workflows; do
+  code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:3002${path}")
+  test "$code" = "308"
 done
 ```
 

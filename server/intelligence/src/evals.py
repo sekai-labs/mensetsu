@@ -37,13 +37,33 @@ class RunOutputValidation:
 
     @property
     def passed(self) -> bool:
+        """Return whether every collected metric passed.
+
+        Returns:
+            True when all metrics passed, including skipped/degraded ones that
+            were recorded as passing.
+        """
         return all(metric.passed for metric in self.metrics)
 
     @property
     def failures(self) -> tuple[EvalMetricResult, ...]:
+        """Return the metrics that did not pass.
+
+        Returns:
+            A tuple of failing ``EvalMetricResult`` objects, in report order.
+        """
         return tuple(metric for metric in self.metrics if not metric.passed)
 
     def raise_if_invalid(self, *, context: str = "workflow run") -> None:
+        """Raise a single aggregated error when any metric failed.
+
+        Args:
+            context: Prefix used in the error message to identify the caller.
+
+        Raises:
+            OutputQualityError: If at least one metric failed; the message
+                lists each failing metric and its reason.
+        """
         if self.passed:
             return
         details = "; ".join(
@@ -52,22 +72,62 @@ class RunOutputValidation:
         raise OutputQualityError(f"{context} failed output quality validation: {details}")
 
     def __iter__(self) -> Iterator[EvalMetricResult]:
+        """Iterate over the report's metrics in order.
+
+        Returns:
+            An iterator over the contained metrics.
+        """
         return iter(self.metrics)
 
     def __len__(self) -> int:
+        """Return the number of metrics in the report.
+
+        Returns:
+            The metric count.
+        """
         return len(self.metrics)
 
     def __getitem__(self, index: int) -> EvalMetricResult:
+        """Return the metric at ``index`` for sequence-style access.
+
+        Args:
+            index: Zero-based metric index.
+
+        Returns:
+            The selected metric.
+
+        Raises:
+            IndexError: If ``index`` is out of range.
+        """
         return self.metrics[index]
 
 
 def _field(value: Any, name: str, default: Any = None) -> Any:
+    """Read a named attribute from a mapping or object.
+
+    Args:
+        value: Mapping or object to read from.
+        name: Field or attribute name.
+        default: Returned when the key/attribute is absent.
+
+    Returns:
+        The field value, or ``default`` if unavailable.
+    """
     if isinstance(value, Mapping):
         return value.get(name, default)
     return getattr(value, name, default)
 
 
 def _mapping(value: Any) -> dict[str, Any]:
+    """Convert a mapping or pydantic-style model into a plain dict.
+
+    Args:
+        value: Mapping, model with ``model_dump``, or any other object.
+
+    Returns:
+        A shallow dict copy; an empty dict for unsupported values or
+        non-dict dumps.
+    """
     if isinstance(value, Mapping):
         return dict(value)
     if hasattr(value, "model_dump"):
@@ -77,6 +137,15 @@ def _mapping(value: Any) -> dict[str, Any]:
 
 
 def _missing_reason(reasons: Mapping[str, Any] | None, key: str) -> str | None:
+    """Return a non-empty degradation reason for ``key``, if recorded.
+
+    Args:
+        reasons: Mapping of output name to recorded failure reason, or None.
+        key: Output identifier to look up.
+
+    Returns:
+        The stripped reason string, or ``None`` when absent or blank.
+    """
     if not reasons:
         return None
     reason = reasons.get(key)
@@ -84,18 +153,50 @@ def _missing_reason(reasons: Mapping[str, Any] | None, key: str) -> str | None:
 
 
 def _iter_items(value: Any) -> list[Any]:
+    """Materialize an optional sequence as a list.
+
+    Args:
+        value: Any sequence, or ``None``.
+
+    Returns:
+        A list of the items; empty when ``value`` is falsy.
+    """
     return list(value or [])
 
 
 def _normalise_text(value: Any) -> str:
+    """Casefold and collapse whitespace for comparison keys.
+
+    Args:
+        value: Any value to normalize; ``None`` becomes an empty string.
+
+    Returns:
+        A lowercase, single-spaced comparison string.
+    """
     return " ".join(str(value or "").casefold().split())
 
 
 def _normalise_skill(value: Any) -> str:
+    """Normalize a skill identifier, treating hyphens/underscores as spaces.
+
+    Args:
+        value: Skill name or slug.
+
+    Returns:
+        The normalized skill key used for set membership checks.
+    """
     return _normalise_text(str(value or "").replace("-", " ").replace("_", " "))
 
 
 def _skill_keys(skills: Sequence[Any]) -> set[str]:
+    """Collect all normalized names and slugs for a set of skills.
+
+    Args:
+        skills: Skill objects or mappings with ``name`` and/or ``slug``.
+
+    Returns:
+        The set of non-empty normalized skill identifiers.
+    """
     keys: set[str] = set()
     for skill in skills:
         for field_name in ("name", "slug"):
@@ -106,6 +207,18 @@ def _skill_keys(skills: Sequence[Any]) -> set[str]:
 
 
 def _provenance_problem(artifact: Any) -> str | None:
+    """Check that an evidence artifact carries complete provenance.
+
+    Requires non-empty ``source_url``, ``title``, and ``snippet`` fields plus a
+    confidence in ``[0, 1]``.
+
+    Args:
+        artifact: Evidence artifact object or mapping.
+
+    Returns:
+        A human-readable problem description, or ``None`` when provenance is
+        valid.
+    """
     artifact_id = str(_field(artifact, "id") or "<unknown>")
     provenance = _field(artifact, "evidence")
     if provenance is None:
@@ -133,6 +246,21 @@ def _citation_metric(
     evidence_artifacts: Sequence[Any],
     missing_research: Mapping[str, Any] | None,
 ) -> EvalMetricResult:
+    """Validate that company claims and stack items cite known provenance.
+
+    A missing dossier passes only when a company-research failure was
+    recorded. Otherwise every claim must have evidence IDs that resolve to
+    artifacts with complete provenance.
+
+    Args:
+        company: Company dossier object/mapping, or None when absent.
+        evidence_artifacts: Known evidence artifacts to resolve references
+            against.
+        missing_research: Recorded research degradation reasons, if any.
+
+    Returns:
+        The ``citation_provenance`` metric with pass state, score, and reason.
+    """
     company_data = _mapping(company) if company else {}
     if not company_data:
         reason = _missing_reason(missing_research, "company")
@@ -158,6 +286,12 @@ def _citation_metric(
     checked_references = 0
 
     def check_reference(evidence_id: Any, label: str) -> None:
+        """Record problems for one evidence reference.
+
+        Args:
+            evidence_id: ID that should resolve to a known artifact.
+            label: Human-readable location of the reference for messages.
+        """
         nonlocal checked_references
         checked_references += 1
         key = str(evidence_id or "").strip()
@@ -208,6 +342,18 @@ def _citation_metric(
 def _question_metric(
     questions: Sequence[Any], missing_outputs: Mapping[str, Any] | None
 ) -> EvalMetricResult:
+    """Validate that interview questions are non-empty and unique.
+
+    A missing question bank passes only when a generation failure was
+    recorded.
+
+    Args:
+        questions: Interview question objects or mappings.
+        missing_outputs: Recorded generation degradation reasons, if any.
+
+    Returns:
+        The ``question_quality`` metric with pass state, score, and reason.
+    """
     if not questions:
         reason = _missing_reason(missing_outputs, "interview question bank")
         if reason:
@@ -251,6 +397,22 @@ def _skill_metric(
     relations: Sequence[Any],
     missing_outputs: Mapping[str, Any] | None,
 ) -> EvalMetricResult:
+    """Validate that all skill references resolve to curriculum nodes.
+
+    Detects relations or question skill references when no skills exist, and
+    unknown skill names otherwise. A missing curriculum passes only when a
+    recorded generation failure explains it.
+
+    Args:
+        questions: Interview questions whose ``skills_tested`` are checked.
+        skills: Curriculum skill nodes providing the valid name/slug set.
+        relations: Directed skill relations whose endpoints are checked.
+        missing_outputs: Recorded generation degradation reasons, if any.
+
+    Returns:
+        The ``skill_reference_integrity`` metric with pass state, score, and
+        reason.
+    """
     if not skills:
         question_skill_refs = any(
             _iter_items(_field(question, "skills_tested")) for question in questions
@@ -284,6 +446,12 @@ def _skill_metric(
     references = 0
 
     def check_skill(value: Any, label: str) -> None:
+        """Record problems for one referenced skill.
+
+        Args:
+            value: Skill name or slug referenced by the output.
+            label: Human-readable location of the reference for messages.
+        """
         nonlocal references
         references += 1
         key = _normalise_skill(value)
@@ -315,10 +483,30 @@ def _skill_metric(
 
 
 def _is_complements(relation: Any) -> bool:
+    """Return whether a relation represents a non-prerequisite companion link.
+
+    Args:
+        relation: Relation object or mapping; a missing ``relation`` field is
+            treated as ``"prerequisite"``.
+
+    Returns:
+        True when the normalized relation type is ``"complements"``.
+    """
     return _normalise_text(_field(relation, "relation", "prerequisite")) == COMPLEMENTS_RELATION
 
 
 def _prerequisite_metric(relations: Sequence[Any]) -> EvalMetricResult:
+    """Check that directed prerequisite relations form a DAG.
+
+    Complements relations and edges with empty endpoints are ignored.
+
+    Args:
+        relations: Skill relation objects or mappings.
+
+    Returns:
+        The ``prerequisite_graph_acyclic`` metric; passes trivially when there
+        are no directed prerequisite edges.
+    """
     adjacency: dict[str, list[str]] = {}
     for relation in relations:
         if _is_complements(relation):
@@ -339,6 +527,15 @@ def _prerequisite_metric(relations: Sequence[Any]) -> EvalMetricResult:
     state: dict[str, int] = {}
 
     def visit(node: str) -> bool:
+        """Depth-first visit that detects back edges (cycles).
+
+        Args:
+            node: Adjacency key currently being explored.
+
+        Returns:
+            True when the subtree from ``node`` is acyclic, False when a cycle
+            is reached.
+        """
         state[node] = 1
         for neighbour in adjacency.get(node, []):
             if state.get(neighbour) == 1:
@@ -379,6 +576,21 @@ def validate_run_outputs(
     Missing company research, interview questions, or curriculum skills pass
     only when the workflow records the corresponding degradation reason.
     Present outputs are validated for provenance, references, and structure.
+
+    Args:
+        company: Company dossier to validate, or None when absent.
+        evidence_artifacts: Evidence artifacts available for citation checks.
+        questions: Interview questions to validate.
+        skills: Curriculum skill nodes to validate references against.
+        relations: Skill relations to check for dangling refs and cycles.
+        missing_research: Recorded research degradation reasons (e.g.
+            ``company``), used to accept absent research.
+        missing_outputs: Recorded generation degradation reasons, used to
+            accept absent question bank/curriculum output.
+
+    Returns:
+        A ``RunOutputValidation`` containing the four metric results in a
+        fixed order.
     """
 
     safe_questions = _iter_items(questions)

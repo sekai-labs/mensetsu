@@ -295,13 +295,21 @@ pub async fn get_workflow_run_agent(configuration: &configuration::Configuration
     }
 }
 
-pub async fn get_workflow_run_artifacts(configuration: &configuration::Configuration, run_id: &str) -> Result<Vec<models::Artifact>, Error<GetWorkflowRunArtifactsError>> {
+pub async fn get_workflow_run_artifacts(configuration: &configuration::Configuration, run_id: &str, cursor: Option<&str>, limit: Option<i32>) -> Result<models::ArtifactsPageResponse, Error<GetWorkflowRunArtifactsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_run_id = run_id;
+    let p_query_cursor = cursor;
+    let p_query_limit = limit;
 
     let uri_str = format!("{}/api/v1/workflows/runs/{run_id}/artifacts", configuration.base_path, run_id=crate::apis::urlencode(p_path_run_id));
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
+    if let Some(ref param_value) = p_query_cursor {
+        req_builder = req_builder.query(&[("cursor", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_limit {
+        req_builder = req_builder.query(&[("limit", &param_value.to_string())]);
+    }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
@@ -324,8 +332,8 @@ pub async fn get_workflow_run_artifacts(configuration: &configuration::Configura
         let content = resp.text().await?;
         match content_type {
             ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
-            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::Artifact&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::Artifact&gt;`")))),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ArtifactsPageResponse`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ArtifactsPageResponse`")))),
         }
     } else {
         let content = resp.text().await?;
@@ -373,13 +381,21 @@ pub async fn get_workflow_run_delegation_graph(configuration: &configuration::Co
     }
 }
 
-pub async fn get_workflow_run_delegations(configuration: &configuration::Configuration, run_id: &str) -> Result<Vec<models::Delegation>, Error<GetWorkflowRunDelegationsError>> {
+pub async fn get_workflow_run_delegations(configuration: &configuration::Configuration, run_id: &str, cursor: Option<&str>, limit: Option<i32>) -> Result<models::DelegationsPageResponse, Error<GetWorkflowRunDelegationsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_run_id = run_id;
+    let p_query_cursor = cursor;
+    let p_query_limit = limit;
 
     let uri_str = format!("{}/api/v1/workflows/runs/{run_id}/delegations", configuration.base_path, run_id=crate::apis::urlencode(p_path_run_id));
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
+    if let Some(ref param_value) = p_query_cursor {
+        req_builder = req_builder.query(&[("cursor", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_limit {
+        req_builder = req_builder.query(&[("limit", &param_value.to_string())]);
+    }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
@@ -402,8 +418,8 @@ pub async fn get_workflow_run_delegations(configuration: &configuration::Configu
         let content = resp.text().await?;
         match content_type {
             ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
-            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::Delegation&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::Delegation&gt;`")))),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::DelegationsPageResponse`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DelegationsPageResponse`")))),
         }
     } else {
         let content = resp.text().await?;
@@ -597,7 +613,7 @@ pub async fn get_workflow_run_task(configuration: &configuration::Configuration,
     }
 }
 
-pub async fn get_workflow_run_tool_output(configuration: &configuration::Configuration, run_id: &str, tool_invocation_id: &str, offset: Option<i64>, limit: Option<i64>) -> Result<models::ToolOutputResponse, Error<GetWorkflowRunToolOutputError>> {
+pub async fn get_workflow_run_tool_output(configuration: &configuration::Configuration, run_id: &str, tool_invocation_id: &str, offset: Option<i32>, limit: Option<i32>) -> Result<models::ToolOutputResponse, Error<GetWorkflowRunToolOutputError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_run_id = run_id;
     let p_path_tool_invocation_id = tool_invocation_id;
@@ -693,13 +709,21 @@ pub async fn list_workflow_run_agent_tools(configuration: &configuration::Config
     }
 }
 
-pub async fn list_workflow_run_agents(configuration: &configuration::Configuration, run_id: &str) -> Result<Vec<models::AgentExecution>, Error<ListWorkflowRunAgentsError>> {
+pub async fn list_workflow_run_agents(configuration: &configuration::Configuration, run_id: &str, cursor: Option<&str>, limit: Option<i32>) -> Result<models::AgentExecutionsPageResponse, Error<ListWorkflowRunAgentsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_run_id = run_id;
+    let p_query_cursor = cursor;
+    let p_query_limit = limit;
 
     let uri_str = format!("{}/api/v1/workflows/runs/{run_id}/agents", configuration.base_path, run_id=crate::apis::urlencode(p_path_run_id));
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
+    if let Some(ref param_value) = p_query_cursor {
+        req_builder = req_builder.query(&[("cursor", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_limit {
+        req_builder = req_builder.query(&[("limit", &param_value.to_string())]);
+    }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
@@ -722,8 +746,8 @@ pub async fn list_workflow_run_agents(configuration: &configuration::Configurati
         let content = resp.text().await?;
         match content_type {
             ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
-            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::AgentExecution&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::AgentExecution&gt;`")))),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::AgentExecutionsPageResponse`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::AgentExecutionsPageResponse`")))),
         }
     } else {
         let content = resp.text().await?;

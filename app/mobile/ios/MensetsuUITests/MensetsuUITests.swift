@@ -187,7 +187,6 @@ final class MensetsuUITests: XCTestCase {
         pdfCreateButton.tap()
         XCTAssertTrue(app.staticTexts[pdfCompany].waitForExistence(timeout: 30.0), "PDF workspace should appear in the list")
 
-
         let logoutBtn = app.buttons["logout_button"]
         XCTAssertTrue(logoutBtn.exists)
         logoutBtn.tap()

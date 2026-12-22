@@ -20,9 +20,10 @@ import okhttp3.Call
 import okhttp3.HttpUrl
 
 import org.mensetsu.contracts.models.AgentExecution
-import org.mensetsu.contracts.models.Artifact
-import org.mensetsu.contracts.models.Delegation
+import org.mensetsu.contracts.models.AgentExecutionsPageResponse
+import org.mensetsu.contracts.models.ArtifactsPageResponse
 import org.mensetsu.contracts.models.DelegationGraphResponse
+import org.mensetsu.contracts.models.DelegationsPageResponse
 import org.mensetsu.contracts.models.EventsHistoryPageResponse
 import org.mensetsu.contracts.models.LogsPageResponse
 import org.mensetsu.contracts.models.RunsPageResponse
@@ -286,7 +287,9 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
      * 
      * 
      * @param runId 
-     * @return kotlin.collections.List<Artifact>
+     * @param cursor  (optional)
+     * @param limit  (optional)
+     * @return ArtifactsPageResponse
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      * @throws UnsupportedOperationException If the API returns an informational or redirection response
@@ -295,11 +298,11 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun getWorkflowRunArtifacts(runId: kotlin.String) : kotlin.collections.List<Artifact> {
-        val localVarResponse = getWorkflowRunArtifactsWithHttpInfo(runId = runId)
+    fun getWorkflowRunArtifacts(runId: kotlin.String, cursor: kotlin.String? = null, limit: kotlin.Int? = null) : ArtifactsPageResponse {
+        val localVarResponse = getWorkflowRunArtifactsWithHttpInfo(runId = runId, cursor = cursor, limit = limit)
 
         return when (localVarResponse.responseType) {
-            ResponseType.Success -> (localVarResponse as Success<*>).data as kotlin.collections.List<Artifact>
+            ResponseType.Success -> (localVarResponse as Success<*>).data as ArtifactsPageResponse
             ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
             ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
             ResponseType.ClientError -> {
@@ -318,16 +321,18 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
      * 
      * 
      * @param runId 
-     * @return ApiResponse<kotlin.collections.List<Artifact>?>
+     * @param cursor  (optional)
+     * @param limit  (optional)
+     * @return ApiResponse<ArtifactsPageResponse?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun getWorkflowRunArtifactsWithHttpInfo(runId: kotlin.String) : ApiResponse<kotlin.collections.List<Artifact>?> {
-        val localVariableConfig = getWorkflowRunArtifactsRequestConfig(runId = runId)
+    fun getWorkflowRunArtifactsWithHttpInfo(runId: kotlin.String, cursor: kotlin.String?, limit: kotlin.Int?) : ApiResponse<ArtifactsPageResponse?> {
+        val localVariableConfig = getWorkflowRunArtifactsRequestConfig(runId = runId, cursor = cursor, limit = limit)
 
-        return request<Unit, kotlin.collections.List<Artifact>>(
+        return request<Unit, ArtifactsPageResponse>(
             localVariableConfig
         )
     }
@@ -336,11 +341,21 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
      * To obtain the request config of the operation getWorkflowRunArtifacts
      *
      * @param runId 
+     * @param cursor  (optional)
+     * @param limit  (optional)
      * @return RequestConfig
      */
-    fun getWorkflowRunArtifactsRequestConfig(runId: kotlin.String) : RequestConfig<Unit> {
+    fun getWorkflowRunArtifactsRequestConfig(runId: kotlin.String, cursor: kotlin.String?, limit: kotlin.Int?) : RequestConfig<Unit> {
         val localVariableBody = null
-        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (cursor != null) {
+                    put("cursor", listOf(cursor.toString()))
+                }
+                if (limit != null) {
+                    put("limit", listOf(limit.toString()))
+                }
+            }
         val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
         localVariableHeaders["Accept"] = "application/json"
 
@@ -432,7 +447,9 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
      * 
      * 
      * @param runId 
-     * @return kotlin.collections.List<Delegation>
+     * @param cursor  (optional)
+     * @param limit  (optional)
+     * @return DelegationsPageResponse
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      * @throws UnsupportedOperationException If the API returns an informational or redirection response
@@ -441,11 +458,11 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun getWorkflowRunDelegations(runId: kotlin.String) : kotlin.collections.List<Delegation> {
-        val localVarResponse = getWorkflowRunDelegationsWithHttpInfo(runId = runId)
+    fun getWorkflowRunDelegations(runId: kotlin.String, cursor: kotlin.String? = null, limit: kotlin.Int? = null) : DelegationsPageResponse {
+        val localVarResponse = getWorkflowRunDelegationsWithHttpInfo(runId = runId, cursor = cursor, limit = limit)
 
         return when (localVarResponse.responseType) {
-            ResponseType.Success -> (localVarResponse as Success<*>).data as kotlin.collections.List<Delegation>
+            ResponseType.Success -> (localVarResponse as Success<*>).data as DelegationsPageResponse
             ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
             ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
             ResponseType.ClientError -> {
@@ -464,16 +481,18 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
      * 
      * 
      * @param runId 
-     * @return ApiResponse<kotlin.collections.List<Delegation>?>
+     * @param cursor  (optional)
+     * @param limit  (optional)
+     * @return ApiResponse<DelegationsPageResponse?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun getWorkflowRunDelegationsWithHttpInfo(runId: kotlin.String) : ApiResponse<kotlin.collections.List<Delegation>?> {
-        val localVariableConfig = getWorkflowRunDelegationsRequestConfig(runId = runId)
+    fun getWorkflowRunDelegationsWithHttpInfo(runId: kotlin.String, cursor: kotlin.String?, limit: kotlin.Int?) : ApiResponse<DelegationsPageResponse?> {
+        val localVariableConfig = getWorkflowRunDelegationsRequestConfig(runId = runId, cursor = cursor, limit = limit)
 
-        return request<Unit, kotlin.collections.List<Delegation>>(
+        return request<Unit, DelegationsPageResponse>(
             localVariableConfig
         )
     }
@@ -482,11 +501,21 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
      * To obtain the request config of the operation getWorkflowRunDelegations
      *
      * @param runId 
+     * @param cursor  (optional)
+     * @param limit  (optional)
      * @return RequestConfig
      */
-    fun getWorkflowRunDelegationsRequestConfig(runId: kotlin.String) : RequestConfig<Unit> {
+    fun getWorkflowRunDelegationsRequestConfig(runId: kotlin.String, cursor: kotlin.String?, limit: kotlin.Int?) : RequestConfig<Unit> {
         val localVariableBody = null
-        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (cursor != null) {
+                    put("cursor", listOf(cursor.toString()))
+                }
+                if (limit != null) {
+                    put("limit", listOf(limit.toString()))
+                }
+            }
         val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
         localVariableHeaders["Accept"] = "application/json"
 
@@ -858,7 +887,7 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun getWorkflowRunToolOutput(runId: kotlin.String, toolInvocationId: kotlin.String, offset: kotlin.Long? = null, limit: kotlin.Long? = null) : ToolOutputResponse {
+    fun getWorkflowRunToolOutput(runId: kotlin.String, toolInvocationId: kotlin.String, offset: kotlin.Int? = null, limit: kotlin.Int? = null) : ToolOutputResponse {
         val localVarResponse = getWorkflowRunToolOutputWithHttpInfo(runId = runId, toolInvocationId = toolInvocationId, offset = offset, limit = limit)
 
         return when (localVarResponse.responseType) {
@@ -890,7 +919,7 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun getWorkflowRunToolOutputWithHttpInfo(runId: kotlin.String, toolInvocationId: kotlin.String, offset: kotlin.Long?, limit: kotlin.Long?) : ApiResponse<ToolOutputResponse?> {
+    fun getWorkflowRunToolOutputWithHttpInfo(runId: kotlin.String, toolInvocationId: kotlin.String, offset: kotlin.Int?, limit: kotlin.Int?) : ApiResponse<ToolOutputResponse?> {
         val localVariableConfig = getWorkflowRunToolOutputRequestConfig(runId = runId, toolInvocationId = toolInvocationId, offset = offset, limit = limit)
 
         return request<Unit, ToolOutputResponse>(
@@ -907,7 +936,7 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
      * @param limit  (optional)
      * @return RequestConfig
      */
-    fun getWorkflowRunToolOutputRequestConfig(runId: kotlin.String, toolInvocationId: kotlin.String, offset: kotlin.Long?, limit: kotlin.Long?) : RequestConfig<Unit> {
+    fun getWorkflowRunToolOutputRequestConfig(runId: kotlin.String, toolInvocationId: kotlin.String, offset: kotlin.Int?, limit: kotlin.Int?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
@@ -1026,7 +1055,9 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
      * 
      * 
      * @param runId 
-     * @return kotlin.collections.List<AgentExecution>
+     * @param cursor  (optional)
+     * @param limit  (optional)
+     * @return AgentExecutionsPageResponse
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      * @throws UnsupportedOperationException If the API returns an informational or redirection response
@@ -1035,11 +1066,11 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun listWorkflowRunAgents(runId: kotlin.String) : kotlin.collections.List<AgentExecution> {
-        val localVarResponse = listWorkflowRunAgentsWithHttpInfo(runId = runId)
+    fun listWorkflowRunAgents(runId: kotlin.String, cursor: kotlin.String? = null, limit: kotlin.Int? = null) : AgentExecutionsPageResponse {
+        val localVarResponse = listWorkflowRunAgentsWithHttpInfo(runId = runId, cursor = cursor, limit = limit)
 
         return when (localVarResponse.responseType) {
-            ResponseType.Success -> (localVarResponse as Success<*>).data as kotlin.collections.List<AgentExecution>
+            ResponseType.Success -> (localVarResponse as Success<*>).data as AgentExecutionsPageResponse
             ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
             ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
             ResponseType.ClientError -> {
@@ -1058,16 +1089,18 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
      * 
      * 
      * @param runId 
-     * @return ApiResponse<kotlin.collections.List<AgentExecution>?>
+     * @param cursor  (optional)
+     * @param limit  (optional)
+     * @return ApiResponse<AgentExecutionsPageResponse?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun listWorkflowRunAgentsWithHttpInfo(runId: kotlin.String) : ApiResponse<kotlin.collections.List<AgentExecution>?> {
-        val localVariableConfig = listWorkflowRunAgentsRequestConfig(runId = runId)
+    fun listWorkflowRunAgentsWithHttpInfo(runId: kotlin.String, cursor: kotlin.String?, limit: kotlin.Int?) : ApiResponse<AgentExecutionsPageResponse?> {
+        val localVariableConfig = listWorkflowRunAgentsRequestConfig(runId = runId, cursor = cursor, limit = limit)
 
-        return request<Unit, kotlin.collections.List<AgentExecution>>(
+        return request<Unit, AgentExecutionsPageResponse>(
             localVariableConfig
         )
     }
@@ -1076,11 +1109,21 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
      * To obtain the request config of the operation listWorkflowRunAgents
      *
      * @param runId 
+     * @param cursor  (optional)
+     * @param limit  (optional)
      * @return RequestConfig
      */
-    fun listWorkflowRunAgentsRequestConfig(runId: kotlin.String) : RequestConfig<Unit> {
+    fun listWorkflowRunAgentsRequestConfig(runId: kotlin.String, cursor: kotlin.String?, limit: kotlin.Int?) : RequestConfig<Unit> {
         val localVariableBody = null
-        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (cursor != null) {
+                    put("cursor", listOf(cursor.toString()))
+                }
+                if (limit != null) {
+                    put("limit", listOf(limit.toString()))
+                }
+            }
         val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
         localVariableHeaders["Accept"] = "application/json"
 

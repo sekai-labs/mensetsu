@@ -43,14 +43,49 @@ struct DispatchApplicationRow {
     status: String,
 }
 
+/// Processes one batch of due application-dispatch rows across all workspaces.
+///
+/// # Arguments
+/// * `state` - Application state providing the database, gRPC client, and LLM config resolution.
+///
+/// # Returns
+/// The number of dispatches successfully delivered to the intelligence service.
+///
+/// # Errors
+/// Returns a database error while loading rows or a delivery/recording error that prevents further
+/// processing of the batch.
 pub async fn drain_once(state: &AppState) -> Result<usize> {
     drain_dispatch_batch(state, None).await
 }
 
+/// Processes one batch of due application-dispatch rows limited to a single workspace.
+///
+/// # Arguments
+/// * `state` - Application state providing the database, gRPC client, and LLM config resolution.
+/// * `workspace_id` - Workspace whose pending dispatches should be drained.
+///
+/// # Returns
+/// The number of dispatches successfully delivered for that workspace.
+///
+/// # Errors
+/// Returns a database error or a delivery/recording failure encountered while draining.
 pub async fn drain_once_for_workspace(state: &AppState, workspace_id: &str) -> Result<usize> {
     drain_dispatch_batch(state, Some(workspace_id)).await
 }
 
+/// Loads up to [`DISPATCH_BATCH_SIZE`] due or expired-lease dispatches, claims each one, and
+/// attempts delivery, recording failures for later retry.
+///
+/// # Arguments
+/// * `state` - Application state used for database access and delivery.
+/// * `workspace_id` - Optional workspace filter; `None` drains all workspaces.
+///
+/// # Returns
+/// The count of rows whose delivery completed and was acknowledged.
+///
+/// # Errors
+/// Returns a database error for unreadable/malformed rows and propagates failures from claiming or
+/// recording failed dispatches.
 async fn drain_dispatch_batch(state: &AppState, workspace_id: Option<&str>) -> Result<usize> {
     let query = if workspace_id.is_some() {
         "SELECT id, workspace_id, user_id, application_id, attempts, due_at FROM application_dispatch WHERE workspace_id=type::record('workspace',$workspace_id) AND ((state='pending' AND due_at<=time::now()) OR (state='leased' AND lease_until<=time::now())) ORDER BY due_at ASC LIMIT $limit;"
@@ -97,6 +132,13 @@ async fn drain_dispatch_batch(state: &AppState, workspace_id: Option<&str>) -> R
     Ok(delivered)
 }
 
+/// Starts a background task that drains dispatch work every five seconds for the process lifetime.
+///
+/// Errors are logged rather than propagated, so transient database or intelligence outages do not
+/// stop the worker. Missed ticks are delayed instead of coalesced to avoid request bursts.
+///
+/// # Arguments
+/// * `state` - Application state owned by the spawned task.
 pub fn spawn_dispatcher(state: AppState) {
     tokio::spawn(async move {
         let mut ticker = tokio::time::interval(std::time::Duration::from_secs(5));
@@ -119,6 +161,20 @@ pub fn spawn_dispatcher(state: AppState) {
     });
 }
 
+/// Atomically leases a due dispatch row for this worker, preventing concurrent delivery.
+///
+/// Writes a fresh lease token and expiry ([`DISPATCH_LEASE_SECONDS`] ahead) only while the row is
+/// still pending and due or has an expired lease.
+///
+/// # Arguments
+/// * `state` - Application state providing the database client.
+/// * `row` - Dispatch row previously read as due.
+///
+/// # Returns
+/// `Some(claim)` when the lease was acquired, or `None` when another worker won the row.
+///
+/// # Errors
+/// Returns a database error when the lease update fails.
 async fn claim_dispatch(state: &AppState, row: DispatchRow) -> Result<Option<ClaimedDispatch>> {
     let token = Uuid::new_v4().to_string();
     let lease_until = Utc::now() + chrono::Duration::seconds(DISPATCH_LEASE_SECONDS);
@@ -142,6 +198,23 @@ async fn claim_dispatch(state: &AppState, row: DispatchRow) -> Result<Option<Cla
     Ok(Some(ClaimedDispatch { row, token }))
 }
 
+/// Builds the intelligence workflow payload for a leased dispatch, submits it, and acknowledges
+/// delivery.
+///
+/// Only applications in the `submitted` state are dispatched; the created run uses the
+/// `interview-preparation-hybrid` workflow with the applicant's resolved LLM configuration.
+///
+/// # Arguments
+/// * `state` - Application state providing the database, gRPC client, and LLM resolution.
+/// * `claim` - Leased dispatch being delivered.
+///
+/// # Returns
+/// `true` when the run was created and the dispatch marked delivered, or `false` when the lease
+/// was lost before acknowledgement.
+///
+/// # Errors
+/// Returns `Conflict` for a missing or non-submitted application, and database/gRPC errors for
+/// lookup, config resolution, or run creation failures.
 async fn deliver_claim(state: &AppState, claim: &ClaimedDispatch) -> Result<bool> {
     let app_id = clean_id(&claim.row.application_id);
     let uid = clean_id(&claim.row.user_id);
@@ -196,6 +269,21 @@ async fn deliver_claim(state: &AppState, claim: &ClaimedDispatch) -> Result<bool
     mark_delivered(state, claim, &run.id).await
 }
 
+/// Marks a leased dispatch as delivered, recording the created run id and clearing lease fields.
+///
+/// The update is conditional on the lease token so a worker whose lease expired cannot overwrite
+/// another worker's claim.
+///
+/// # Arguments
+/// * `state` - Application state providing the database client.
+/// * `claim` - Lease that is being acknowledged.
+/// * `run_id` - Id of the intelligence run created for this dispatch.
+///
+/// # Returns
+/// `true` when the row was updated, `false` when the lease was no longer held (logged as a warning).
+///
+/// # Errors
+/// Returns a database error when the update query fails.
 async fn mark_delivered(state: &AppState, claim: &ClaimedDispatch, run_id: &str) -> Result<bool> {
     let mut result = state
         .db
@@ -221,6 +309,22 @@ async fn mark_delivered(state: &AppState, claim: &ClaimedDispatch, run_id: &str)
     Ok(true)
 }
 
+/// Returns a failed dispatch to the pending queue with exponential backoff and a truncated error.
+///
+/// The attempt count is incremented, the delay is `5 * 2^attempts` seconds capped at
+/// [`DISPATCH_MAX_BACKOFF_SECONDS`] (300 s), and the last error is limited to 1024 characters. The
+/// update only applies while the lease token still matches; a lost lease is logged and ignored.
+///
+/// # Arguments
+/// * `state` - Application state providing the database client.
+/// * `claim` - Lease that failed delivery.
+/// * `error` - Failure to persist for operator visibility and later diagnosis.
+///
+/// # Returns
+/// `Ok(())` once the retry has been scheduled or the lost lease has been detected.
+///
+/// # Errors
+/// Returns a database error when the rescheduling update fails.
 async fn record_failure(state: &AppState, claim: &ClaimedDispatch, error: &AppError) -> Result<()> {
     let attempts = claim.row.attempts.saturating_add(1);
     let exponent = attempts.clamp(0, 6) as u32;

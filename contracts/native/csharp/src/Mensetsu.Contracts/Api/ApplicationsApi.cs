@@ -115,9 +115,13 @@ namespace Mensetsu.Contracts.Api
         /// 
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
+        /// <param name="canonicalUrl">Exact canonical URL filter used for duplicate lookup. (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IListApplicationsApiResponse"/>&gt;</returns>
-        Task<IListApplicationsApiResponse> ListApplicationsAsync(System.Threading.CancellationToken cancellationToken = default);
+        Task<IListApplicationsApiResponse> ListApplicationsAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, Option<string> canonicalUrl = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 
@@ -125,9 +129,13 @@ namespace Mensetsu.Contracts.Api
         /// <remarks>
         /// 
         /// </remarks>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
+        /// <param name="canonicalUrl">Exact canonical URL filter used for duplicate lookup. (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IListApplicationsApiResponse"/>?&gt;</returns>
-        Task<IListApplicationsApiResponse?> ListApplicationsOrDefaultAsync(System.Threading.CancellationToken cancellationToken = default);
+        Task<IListApplicationsApiResponse?> ListApplicationsOrDefaultAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, Option<string> canonicalUrl = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 
@@ -308,13 +316,19 @@ namespace Mensetsu.Contracts.Api
     /// <summary>
     /// The <see cref="IListApplicationsApiResponse"/>
     /// </summary>
-    public interface IListApplicationsApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<List<JobApplicationResponseDto>?>
+    public interface IListApplicationsApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<Mensetsu.Contracts.Model.JobApplicationPageResponseDto?>
     {
         /// <summary>
         /// Returns true if the response is 200 Ok
         /// </summary>
         /// <returns></returns>
         bool IsOk { get; }
+
+        /// <summary>
+        /// Returns true if the response is 400 BadRequest
+        /// </summary>
+        /// <returns></returns>
+        bool IsBadRequest { get; }
     }
 
     /// <summary>
@@ -1463,14 +1477,39 @@ namespace Mensetsu.Contracts.Api
             partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
         }
 
+        partial void FormatListApplications(ref Option<int> limit, ref Option<string> cursor, ref Option<string> q, ref Option<string> canonicalUrl);
+
+        /// <summary>
+        /// Validates the request parameters
+        /// </summary>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        /// <param name="canonicalUrl"></param>
+        /// <returns></returns>
+        private void ValidateListApplications(Option<string> cursor, Option<string> q, Option<string> canonicalUrl)
+        {
+            if (cursor.IsSet && cursor.Value == null)
+                throw new ArgumentNullException(nameof(cursor));
+
+            if (q.IsSet && q.Value == null)
+                throw new ArgumentNullException(nameof(q));
+
+            if (canonicalUrl.IsSet && canonicalUrl.Value == null)
+                throw new ArgumentNullException(nameof(canonicalUrl));
+        }
+
         /// <summary>
         /// Processes the server response
         /// </summary>
         /// <param name="apiResponseLocalVar"></param>
-        private void AfterListApplicationsDefaultImplementation(IListApplicationsApiResponse apiResponseLocalVar)
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        /// <param name="canonicalUrl"></param>
+        private void AfterListApplicationsDefaultImplementation(IListApplicationsApiResponse apiResponseLocalVar, Option<int> limit, Option<string> cursor, Option<string> q, Option<string> canonicalUrl)
         {
             bool suppressDefaultLog = false;
-            AfterListApplications(ref suppressDefaultLog, apiResponseLocalVar);
+            AfterListApplications(ref suppressDefaultLog, apiResponseLocalVar, limit, cursor, q, canonicalUrl);
             if (!suppressDefaultLog)
                 Logger.LogInformation("{0,-9} | {1} | {3}", (apiResponseLocalVar.DownloadedAt - apiResponseLocalVar.RequestedAt).TotalSeconds, apiResponseLocalVar.StatusCode, apiResponseLocalVar.Path);
         }
@@ -1480,7 +1519,11 @@ namespace Mensetsu.Contracts.Api
         /// </summary>
         /// <param name="suppressDefaultLog"></param>
         /// <param name="apiResponseLocalVar"></param>
-        partial void AfterListApplications(ref bool suppressDefaultLog, IListApplicationsApiResponse apiResponseLocalVar);
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        /// <param name="canonicalUrl"></param>
+        partial void AfterListApplications(ref bool suppressDefaultLog, IListApplicationsApiResponse apiResponseLocalVar, Option<int> limit, Option<string> cursor, Option<string> q, Option<string> canonicalUrl);
 
         /// <summary>
         /// Logs exceptions that occur while retrieving the server response
@@ -1488,10 +1531,14 @@ namespace Mensetsu.Contracts.Api
         /// <param name="exceptionLocalVar"></param>
         /// <param name="pathFormatLocalVar"></param>
         /// <param name="pathLocalVar"></param>
-        private void OnErrorListApplicationsDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar)
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        /// <param name="canonicalUrl"></param>
+        private void OnErrorListApplicationsDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, Option<int> limit, Option<string> cursor, Option<string> q, Option<string> canonicalUrl)
         {
             bool suppressDefaultLogLocalVar = false;
-            OnErrorListApplications(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar);
+            OnErrorListApplications(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, limit, cursor, q, canonicalUrl);
             if (!suppressDefaultLogLocalVar)
                 Logger.LogError(exceptionLocalVar, "An error occurred while sending the request to the server.");
         }
@@ -1503,18 +1550,26 @@ namespace Mensetsu.Contracts.Api
         /// <param name="exceptionLocalVar"></param>
         /// <param name="pathFormatLocalVar"></param>
         /// <param name="pathLocalVar"></param>
-        partial void OnErrorListApplications(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar);
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        /// <param name="canonicalUrl"></param>
+        partial void OnErrorListApplications(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, Option<int> limit, Option<string> cursor, Option<string> q, Option<string> canonicalUrl);
 
         /// <summary>
         ///  
         /// </summary>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
+        /// <param name="canonicalUrl">Exact canonical URL filter used for duplicate lookup. (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IListApplicationsApiResponse"/>&gt;</returns>
-        public async Task<IListApplicationsApiResponse?> ListApplicationsOrDefaultAsync(System.Threading.CancellationToken cancellationToken = default)
+        public async Task<IListApplicationsApiResponse?> ListApplicationsOrDefaultAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, Option<string> canonicalUrl = default, System.Threading.CancellationToken cancellationToken = default)
         {
             try
             {
-                return await ListApplicationsAsync(cancellationToken).ConfigureAwait(false);
+                return await ListApplicationsAsync(limit, cursor, q, canonicalUrl, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception)
             {
@@ -1526,14 +1581,22 @@ namespace Mensetsu.Contracts.Api
         ///  
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
+        /// <param name="canonicalUrl">Exact canonical URL filter used for duplicate lookup. (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IListApplicationsApiResponse"/>&gt;</returns>
-        public async Task<IListApplicationsApiResponse> ListApplicationsAsync(System.Threading.CancellationToken cancellationToken = default)
+        public async Task<IListApplicationsApiResponse> ListApplicationsAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, Option<string> canonicalUrl = default, System.Threading.CancellationToken cancellationToken = default)
         {
             UriBuilder uriBuilderLocalVar = new UriBuilder();
 
             try
             {
+                ValidateListApplications(cursor, q, canonicalUrl);
+
+                FormatListApplications(ref limit, ref cursor, ref q, ref canonicalUrl);
+
                 using (HttpRequestMessage httpRequestMessageLocalVar = new HttpRequestMessage())
                 {
                     uriBuilderLocalVar.Host = HttpClient.BaseAddress!.Host;
@@ -1542,6 +1605,22 @@ namespace Mensetsu.Contracts.Api
                     uriBuilderLocalVar.Path = HttpClient.BaseAddress.AbsolutePath == "/"
                         ? "/api/v1/applications"
                         : string.Concat(HttpClient.BaseAddress.AbsolutePath, "/api/v1/applications");
+
+                    System.Collections.Specialized.NameValueCollection parseQueryStringLocalVar = System.Web.HttpUtility.ParseQueryString(string.Empty);
+
+                    if (limit.IsSet)
+                        parseQueryStringLocalVar["limit"] = ClientUtils.ParameterToString(limit.Value);
+
+                    if (cursor.IsSet)
+                        parseQueryStringLocalVar["cursor"] = ClientUtils.ParameterToString(cursor.Value);
+
+                    if (q.IsSet)
+                        parseQueryStringLocalVar["q"] = ClientUtils.ParameterToString(q.Value);
+
+                    if (canonicalUrl.IsSet)
+                        parseQueryStringLocalVar["canonical_url"] = ClientUtils.ParameterToString(canonicalUrl.Value);
+
+                    uriBuilderLocalVar.Query = parseQueryStringLocalVar.ToString();
 
                     List<TokenBase> tokenBaseLocalVars = new List<TokenBase>();
                     httpRequestMessageLocalVar.RequestUri = uriBuilderLocalVar.Uri;
@@ -1579,7 +1658,7 @@ namespace Mensetsu.Contracts.Api
                             }
                         }
 
-                        AfterListApplicationsDefaultImplementation(apiResponseLocalVar);
+                        AfterListApplicationsDefaultImplementation(apiResponseLocalVar, limit, cursor, q, canonicalUrl);
 
                         Events.ExecuteOnListApplications(apiResponseLocalVar);
 
@@ -1593,7 +1672,7 @@ namespace Mensetsu.Contracts.Api
             }
             catch(Exception e)
             {
-                OnErrorListApplicationsDefaultImplementation(e, "/api/v1/applications", uriBuilderLocalVar.Path);
+                OnErrorListApplicationsDefaultImplementation(e, "/api/v1/applications", uriBuilderLocalVar.Path, limit, cursor, q, canonicalUrl);
                 Events.ExecuteOnErrorListApplications(e);
                 throw;
             }
@@ -1653,11 +1732,11 @@ namespace Mensetsu.Contracts.Api
             /// Deserializes the response if the response is 200 Ok
             /// </summary>
             /// <returns></returns>
-            public List<JobApplicationResponseDto>? Ok()
+            public Mensetsu.Contracts.Model.JobApplicationPageResponseDto? Ok()
             {
                 // This logic may be modified with the AsModel.mustache template
                 return IsOk
-                    ? System.Text.Json.JsonSerializer.Deserialize<List<JobApplicationResponseDto>>(RawContent, _jsonSerializerOptions)
+                    ? System.Text.Json.JsonSerializer.Deserialize<Mensetsu.Contracts.Model.JobApplicationPageResponseDto>(RawContent, _jsonSerializerOptions)
                     : null;
             }
 
@@ -1666,7 +1745,7 @@ namespace Mensetsu.Contracts.Api
             /// </summary>
             /// <param name="result"></param>
             /// <returns></returns>
-            public bool TryOk([NotNullWhen(true)]out List<JobApplicationResponseDto>? result)
+            public bool TryOk([NotNullWhen(true)]out Mensetsu.Contracts.Model.JobApplicationPageResponseDto? result)
             {
                 result = null;
 
@@ -1680,6 +1759,12 @@ namespace Mensetsu.Contracts.Api
 
                 return result != null;
             }
+
+            /// <summary>
+            /// Returns true if the response is 400 BadRequest
+            /// </summary>
+            /// <returns></returns>
+            public bool IsBadRequest => 400 == (int)StatusCode;
 
             private void OnDeserializationErrorDefaultImplementation(Exception exception, HttpStatusCode httpStatusCode)
             {

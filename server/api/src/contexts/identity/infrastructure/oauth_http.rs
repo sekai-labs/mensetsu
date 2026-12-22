@@ -32,6 +32,17 @@ const ALLOWED_ID_TOKEN_ALGORITHMS: &[Algorithm] = &[
 /// trait so provider configuration logic is testable without live DNS.
 #[async_trait]
 pub trait EndpointValidator: Send + Sync {
+    /// Ensures a server-fetched endpoint URL is safe against SSRF (public
+    /// address, allowlist rules) without issuing a logical request.
+    ///
+    /// # Arguments
+    /// * `url` - Endpoint URL to validate.
+    ///
+    /// # Returns
+    /// `Ok(())` when the URL resolves only to permitted addresses.
+    ///
+    /// # Errors
+    /// Returns a forbidden/external error when the URL is unsafe or unresolvable.
     async fn validate_endpoint(&self, url: &str) -> Result<()>;
 }
 
@@ -71,10 +82,30 @@ pub struct OAuthHttpClient {
 }
 
 impl OAuthHttpClient {
+    /// Creates a client that only reaches hosts permitted by the SSRF
+    /// allowlist.
+    ///
+    /// # Arguments
+    /// * `allowlist` - Extra allowed hosts alongside the always-allowed rules.
+    ///
+    /// # Returns
+    /// A stateless HTTP client wrapper.
     pub fn new(allowlist: Vec<String>) -> Self {
         Self { allowlist }
     }
 
+    /// Builds a reqwest client pinned to the pre-resolved addresses of a host,
+    /// preventing DNS-rebinding SSRF.
+    ///
+    /// # Arguments
+    /// * `url` - Target URL whose host is pinned.
+    /// * `addresses` - Addresses previously verified for the host.
+    ///
+    /// # Returns
+    /// A client configured with the host-to-address override.
+    ///
+    /// # Errors
+    /// Returns a forbidden error when the URL has no host.
     fn client_for(&self, url: &Url, addresses: &[std::net::SocketAddr]) -> Result<Client> {
         let host = url
             .host_str()
@@ -82,6 +113,18 @@ impl OAuthHttpClient {
         build_safe_client(host, addresses)
     }
 
+    /// Fetches and parses a JSON document from an SSRF-validated endpoint,
+    /// enforcing timeouts, content type, success status, and a size cap.
+    ///
+    /// # Arguments
+    /// * `raw_url` - Endpoint URL to GET.
+    ///
+    /// # Returns
+    /// The parsed JSON body.
+    ///
+    /// # Errors
+    /// Returns external-service errors for unsafe URLs, network failures,
+    /// non-success statuses, non-JSON content, oversized bodies, or invalid JSON.
     async fn fetch_json(&self, raw_url: &str) -> Result<serde_json::Value> {
         let (url, addresses) = resolve_and_verify_url(raw_url, true, &self.allowlist).await?;
         let client = self.client_for(&url, &addresses)?;
@@ -120,6 +163,20 @@ impl OAuthHttpClient {
             .map_err(|_| AppError::ExternalService("OAuth endpoint returned invalid JSON".into()))
     }
 
+    /// POSTs an `application/x-www-form-urlencoded` body to an SSRF-validated
+    /// URL and parses either a JSON or form-encoded token response.
+    ///
+    /// # Arguments
+    /// * `raw_url` - Token endpoint URL.
+    /// * `form` - Form fields to submit.
+    /// * `bearer` - Optional bearer token for the request.
+    ///
+    /// # Returns
+    /// The response body as a JSON object.
+    ///
+    /// # Errors
+    /// Returns external-service errors for unsafe URLs, network/invalid issues,
+    /// non-success statuses, or unparseable bodies.
     async fn post_form_json(
         &self,
         raw_url: &str,
@@ -176,6 +233,20 @@ impl OAuthHttpClient {
         }
     }
 
+    /// GETs a JSON document with a bearer token from an SSRF-validated URL,
+    /// using a caller-supplied Accept header.
+    ///
+    /// # Arguments
+    /// * `raw_url` - Userinfo endpoint URL.
+    /// * `access_token` - Provider access token.
+    /// * `extra_accept` - Accept header value (GitHub media type or JSON).
+    ///
+    /// # Returns
+    /// The parsed JSON body.
+    ///
+    /// # Errors
+    /// Returns external-service errors for unsafe URLs, network failures,
+    /// non-success statuses, or invalid JSON.
     async fn get_userinfo_json(
         &self,
         raw_url: &str,
@@ -208,6 +279,18 @@ impl OAuthHttpClient {
             .map_err(|_| AppError::ExternalService("OAuth userinfo returned invalid JSON".into()))
     }
 
+    /// Reads a response body while enforcing the 1 MiB maximum, rejecting
+    /// oversized provider responses to bound memory use.
+    ///
+    /// # Arguments
+    /// * `response` - Reqwest response to consume.
+    ///
+    /// # Returns
+    /// The raw body bytes.
+    ///
+    /// # Errors
+    /// Returns external-service errors when the body cannot be read or exceeds
+    /// the maximum size.
     async fn read_limited(&self, response: reqwest::Response) -> Result<Vec<u8>> {
         let body = response
             .bytes()
@@ -224,6 +307,16 @@ impl OAuthHttpClient {
     /// Discovers OIDC metadata from an issuer and re-validates every endpoint
     /// returned by the discovery document. Discovery-supplied URLs are never
     /// trusted merely because the issuer was validated.
+    ///
+    /// # Arguments
+    /// * `issuer` - Configured issuer URL, normalized before use.
+    ///
+    /// # Returns
+    /// Resolved endpoints plus the normalized issuer.
+    ///
+    /// # Errors
+    /// Returns validation for an empty issuer, external errors for unsafe or
+    /// mismatched discovery data, and network/parse failures.
     pub async fn discover(&self, issuer: &str) -> Result<ResolvedOAuthEndpoints> {
         let normalized_issuer = normalize_issuer(issuer);
         if normalized_issuer.is_empty() {
@@ -280,6 +373,16 @@ impl OAuthHttpClient {
     /// Resolves the endpoints used for a provider. OIDC providers use live
     /// discovery; manual OAuth2 providers use admin-configured endpoints, all
     /// re-validated against SSRF rules before use.
+    ///
+    /// # Arguments
+    /// * `provider` - Provider configuration to resolve.
+    ///
+    /// # Returns
+    /// Concrete authorization, token, userinfo, email, JWKS, and issuer values.
+    ///
+    /// # Errors
+    /// Returns validation when required endpoints are missing and external
+    /// errors when discovery or endpoint validation fails.
     pub async fn resolve_endpoints(
         &self,
         provider: &OAuthProviderConfig,
@@ -347,6 +450,23 @@ impl OAuthHttpClient {
         })
     }
 
+    /// Exchanges an authorization code for provider tokens using PKCE and the
+    /// client secret, surfacing provider `error` responses as external errors.
+    ///
+    /// # Arguments
+    /// * `provider` - Provider config supplying the client id.
+    /// * `client_secret` - Decrypted client secret.
+    /// * `endpoints` - Resolved token endpoint.
+    /// * `code` - Authorization code from the callback.
+    /// * `code_verifier` - PKCE verifier matching the original challenge.
+    /// * `redirect_uri` - Redirect URI used in the authorization request.
+    ///
+    /// # Returns
+    /// The parsed token response containing at least an access token.
+    ///
+    /// # Errors
+    /// Returns external errors when the provider rejects the exchange, the
+    /// response lacks an access token, or the body is malformed.
     pub async fn exchange_code(
         &self,
         provider: &OAuthProviderConfig,
@@ -399,6 +519,20 @@ impl OAuthHttpClient {
         Ok(response)
     }
 
+    /// Fetches the provider userinfo document, adapting the URL and Accept
+    /// header for GitHub and Facebook quirks.
+    ///
+    /// # Arguments
+    /// * `provider` - Provider config determining request shape.
+    /// * `endpoints` - Resolved userinfo endpoint.
+    /// * `access_token` - Provider access token.
+    ///
+    /// # Returns
+    /// The raw userinfo JSON.
+    ///
+    /// # Errors
+    /// Returns external errors for unsafe URLs, non-success responses, or
+    /// invalid JSON.
     pub async fn fetch_userinfo(
         &self,
         provider: &OAuthProviderConfig,
@@ -428,6 +562,19 @@ impl OAuthHttpClient {
         self.get_userinfo_json(&url, access_token, accept).await
     }
 
+    /// Fetches GitHub's email list, including verification flags, for choosing
+    /// a verified primary address.
+    ///
+    /// # Arguments
+    /// * `endpoints` - Resolved endpoints including the email endpoint.
+    /// * `access_token` - GitHub access token.
+    ///
+    /// # Returns
+    /// The array of email entries.
+    ///
+    /// # Errors
+    /// Returns validation when no email endpoint is configured and external
+    /// errors when the response is not an array or the request fails.
     pub async fn fetch_github_emails(
         &self,
         endpoints: &ResolvedOAuthEndpoints,
@@ -445,6 +592,21 @@ impl OAuthHttpClient {
             .ok_or_else(|| AppError::ExternalService("GitHub email response was invalid".into()))
     }
 
+    /// Verifies an OIDC ID token against the provider JWKS with an algorithm
+    /// allowlist, then validates its issuer, audience, expiry, and nonce claims.
+    ///
+    /// # Arguments
+    /// * `provider` - Provider config supplying issuer and client id.
+    /// * `endpoints` - Resolved issuer and JWKS URI.
+    /// * `token` - Compact ID token from the token response.
+    /// * `expected_nonce` - Nonce bound to the authorization flow.
+    ///
+    /// # Returns
+    /// The validated subject, email, verification flag, and display name.
+    ///
+    /// # Errors
+    /// Returns unauthorized for a bad header/algorithm/signature or failed
+    /// claims, and external/validation errors for missing or invalid JWKS.
     pub async fn validate_id_token(
         &self,
         provider: &OAuthProviderConfig,
@@ -508,12 +670,34 @@ impl OAuthHttpClient {
 
 #[async_trait]
 impl EndpointValidator for OAuthHttpClient {
+    /// Validates an endpoint by resolving it under the SSRF rules and discarding
+    /// the result.
+    ///
+    /// # Arguments
+    /// * `url` - Endpoint URL to check.
+    ///
+    /// # Returns
+    /// `Ok(())` when the URL is permitted.
+    ///
+    /// # Errors
+    /// Propagates the SSRF resolver's forbidden/external error.
     async fn validate_endpoint(&self, url: &str) -> Result<()> {
         let _ = resolve_and_verify_url(url, true, &self.allowlist).await?;
         Ok(())
     }
 }
 
+/// Parses an `application/x-www-form-urlencoded` body into a map, percent-
+/// decoding keys and values.
+///
+/// # Arguments
+/// * `body` - Raw form-encoded response body.
+///
+/// # Returns
+/// The decoded key/value pairs.
+///
+/// # Errors
+/// Returns an external-service error when a component is not valid UTF-8.
 fn parse_form_body(body: &str) -> Result<HashMap<String, String>> {
     let mut pairs = HashMap::new();
     for pair in body.split('&') {
@@ -525,6 +709,13 @@ fn parse_form_body(body: &str) -> Result<HashMap<String, String>> {
     Ok(pairs)
 }
 
+/// Converts a single ASCII hex digit to its numeric value.
+///
+/// # Arguments
+/// * `byte` - Candidate digit byte.
+///
+/// # Returns
+/// The value 0-15, or `None` when the byte is not a hex digit.
 fn hex_nibble(byte: u8) -> Option<u8> {
     match byte {
         b'0'..=b'9' => Some(byte - b'0'),
@@ -534,6 +725,17 @@ fn hex_nibble(byte: u8) -> Option<u8> {
     }
 }
 
+/// Decodes percent escapes and `+` as space in a form component. Malformed
+/// escapes are preserved literally, while invalid UTF-8 is rejected.
+///
+/// # Arguments
+/// * `raw` - Percent-encoded component.
+///
+/// # Returns
+/// The decoded string.
+///
+/// # Errors
+/// Returns an external-service error when the decoded bytes are not UTF-8.
 fn percent_decode(raw: &str) -> Result<String> {
     let bytes = raw.as_bytes();
     let mut output = Vec::with_capacity(bytes.len());
@@ -571,18 +773,23 @@ mod form_encoding_tests {
     use super::{parse_form_body, percent_decode};
 
     #[test]
+    /// Verifies plus signs, percent escapes, and multi-byte UTF-8 decode
+    /// correctly.
     fn decodes_plus_percent_escapes_and_utf8() {
         assert_eq!(percent_decode("a+b%20c%2Fd").unwrap(), "a b c/d");
         assert_eq!(percent_decode("caf%C3%A9").unwrap(), "café");
     }
 
     #[test]
+    /// Ensures malformed escapes, including multi-byte input, are preserved
+    /// without panicking.
     fn malformed_percent_escape_with_unicode_does_not_panic() {
         assert_eq!(percent_decode("%€x").unwrap(), "%€x");
         assert_eq!(percent_decode("%").unwrap(), "%");
     }
 
     #[test]
+    /// Confirms invalid UTF-8 escapes error while valid form bodies parse.
     fn rejects_decoded_invalid_utf8() {
         assert!(percent_decode("%FF").is_err());
         assert!(parse_form_body("error=%FF").is_err());
@@ -597,11 +804,47 @@ mod form_encoding_tests {
 /// login/link state machine testable without live provider traffic.
 #[async_trait]
 pub trait OAuthProviderClient: Send + Sync {
+    /// Checks that an endpoint URL is safe to contact (SSRF validation).
+    ///
+    /// # Arguments
+    /// * `url` - Endpoint URL to validate.
+    ///
+    /// # Returns
+    /// `Ok(())` when the URL is permitted.
+    ///
+    /// # Errors
+    /// Returns forbidden/external errors for unsafe or unresolvable URLs.
     async fn validate_endpoint(&self, url: &str) -> Result<()>;
+    /// Resolves concrete endpoints for a provider, discovering OIDC metadata as
+    /// needed.
+    ///
+    /// # Arguments
+    /// * `provider` - Provider configuration.
+    ///
+    /// # Returns
+    /// The resolved endpoint set.
+    ///
+    /// # Errors
+    /// Returns validation/external errors when endpoints are missing or unsafe.
     async fn resolve_endpoints(
         &self,
         provider: &OAuthProviderConfig,
     ) -> Result<ResolvedOAuthEndpoints>;
+    /// Exchanges an authorization code (with PKCE) for provider tokens.
+    ///
+    /// # Arguments
+    /// * `provider` - Provider configuration.
+    /// * `client_secret` - Decrypted client secret.
+    /// * `endpoints` - Resolved endpoints.
+    /// * `code` - Authorization code.
+    /// * `code_verifier` - PKCE verifier.
+    /// * `redirect_uri` - Redirect URI used in the request.
+    ///
+    /// # Returns
+    /// The token response, including any ID token.
+    ///
+    /// # Errors
+    /// Returns external errors when the exchange fails or the response is bad.
     async fn exchange_code(
         &self,
         provider: &OAuthProviderConfig,
@@ -611,17 +854,54 @@ pub trait OAuthProviderClient: Send + Sync {
         code_verifier: &str,
         redirect_uri: &str,
     ) -> Result<TokenEndpointResponse>;
+    /// Fetches the provider's userinfo JSON.
+    ///
+    /// # Arguments
+    /// * `provider` - Provider configuration.
+    /// * `endpoints` - Resolved endpoints.
+    /// * `access_token` - Provider access token.
+    ///
+    /// # Returns
+    /// The raw userinfo JSON.
+    ///
+    /// # Errors
+    /// Returns external errors on request or parse failure.
     async fn fetch_userinfo(
         &self,
         provider: &OAuthProviderConfig,
         endpoints: &ResolvedOAuthEndpoints,
         access_token: &str,
     ) -> Result<serde_json::Value>;
+    /// Fetches GitHub's email list with verification flags.
+    ///
+    /// # Arguments
+    /// * `endpoints` - Resolved endpoints including the email endpoint.
+    /// * `access_token` - GitHub access token.
+    ///
+    /// # Returns
+    /// The email entry array.
+    ///
+    /// # Errors
+    /// Returns validation/external errors when the endpoint is missing or the
+    /// response is invalid.
     async fn fetch_github_emails(
         &self,
         endpoints: &ResolvedOAuthEndpoints,
         access_token: &str,
     ) -> Result<Vec<serde_json::Value>>;
+    /// Verifies and validates an OIDC ID token.
+    ///
+    /// # Arguments
+    /// * `provider` - Provider configuration.
+    /// * `endpoints` - Resolved issuer/JWKS endpoints.
+    /// * `token` - Compact ID token.
+    /// * `expected_nonce` - Nonce bound to the flow.
+    ///
+    /// # Returns
+    /// The validated identity claims.
+    ///
+    /// # Errors
+    /// Returns unauthorized/external errors when verification or claims fail.
     async fn validate_id_token(
         &self,
         provider: &OAuthProviderConfig,
@@ -633,10 +913,30 @@ pub trait OAuthProviderClient: Send + Sync {
 
 #[async_trait]
 impl OAuthProviderClient for OAuthHttpClient {
+    /// Delegates endpoint validation to the SSRF-aware [`EndpointValidator`].
+    ///
+    /// # Arguments
+    /// * `url` - Endpoint URL to check.
+    ///
+    /// # Returns
+    /// `Ok(())` when permitted.
+    ///
+    /// # Errors
+    /// Propagates SSRF validation failures.
     async fn validate_endpoint(&self, url: &str) -> Result<()> {
         <Self as EndpointValidator>::validate_endpoint(self, url).await
     }
 
+    /// Delegates to the inherent endpoint-resolution implementation.
+    ///
+    /// # Arguments
+    /// * `provider` - Provider configuration to resolve.
+    ///
+    /// # Returns
+    /// The resolved endpoint set.
+    ///
+    /// # Errors
+    /// Propagates discovery/validation failures.
     async fn resolve_endpoints(
         &self,
         provider: &OAuthProviderConfig,
@@ -644,6 +944,21 @@ impl OAuthProviderClient for OAuthHttpClient {
         OAuthHttpClient::resolve_endpoints(self, provider).await
     }
 
+    /// Delegates to the inherent code-exchange implementation.
+    ///
+    /// # Arguments
+    /// * `provider` - Provider configuration.
+    /// * `client_secret` - Decrypted client secret.
+    /// * `endpoints` - Resolved endpoints.
+    /// * `code` - Authorization code.
+    /// * `code_verifier` - PKCE verifier.
+    /// * `redirect_uri` - Redirect URI used in the request.
+    ///
+    /// # Returns
+    /// The parsed token response.
+    ///
+    /// # Errors
+    /// Propagates exchange/parse failures.
     async fn exchange_code(
         &self,
         provider: &OAuthProviderConfig,
@@ -665,6 +980,18 @@ impl OAuthProviderClient for OAuthHttpClient {
         .await
     }
 
+    /// Delegates to the inherent userinfo fetch implementation.
+    ///
+    /// # Arguments
+    /// * `provider` - Provider configuration.
+    /// * `endpoints` - Resolved endpoints.
+    /// * `access_token` - Provider access token.
+    ///
+    /// # Returns
+    /// The raw userinfo JSON.
+    ///
+    /// # Errors
+    /// Propagates request/parse failures.
     async fn fetch_userinfo(
         &self,
         provider: &OAuthProviderConfig,
@@ -674,6 +1001,17 @@ impl OAuthProviderClient for OAuthHttpClient {
         OAuthHttpClient::fetch_userinfo(self, provider, endpoints, access_token).await
     }
 
+    /// Delegates to the inherent GitHub email-list implementation.
+    ///
+    /// # Arguments
+    /// * `endpoints` - Resolved endpoints.
+    /// * `access_token` - GitHub access token.
+    ///
+    /// # Returns
+    /// The email entry array.
+    ///
+    /// # Errors
+    /// Propagates validation/request failures.
     async fn fetch_github_emails(
         &self,
         endpoints: &ResolvedOAuthEndpoints,
@@ -682,6 +1020,19 @@ impl OAuthProviderClient for OAuthHttpClient {
         OAuthHttpClient::fetch_github_emails(self, endpoints, access_token).await
     }
 
+    /// Delegates to the inherent ID-token validation implementation.
+    ///
+    /// # Arguments
+    /// * `provider` - Provider configuration.
+    /// * `endpoints` - Resolved endpoints.
+    /// * `token` - Compact ID token.
+    /// * `expected_nonce` - Nonce bound to the flow.
+    ///
+    /// # Returns
+    /// The validated identity claims.
+    ///
+    /// # Errors
+    /// Propagates signature/claim validation failures.
     async fn validate_id_token(
         &self,
         provider: &OAuthProviderConfig,

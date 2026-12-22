@@ -49,8 +49,9 @@ namespace Mensetsu.Contracts.Model
         /// <param name="outputData">outputData</param>
         /// <param name="required">required</param>
         /// <param name="status">status</param>
+        /// <param name="supersededInRevision">supersededInRevision</param>
         [JsonConstructor]
-        public WorkflowTask(string assignedAgent, string createdAt, string id, string name, string runId, string taskType, string updatedAt, Option<long?> addedInRevision = default, Option<long?> attempt = default, Option<List<string>?> dependencies = default, Option<string?> error = default, Option<List<string>?> executionIds = default, Option<Object?> inputData = default, Option<Object?> outputData = default, Option<bool?> required = default, Option<TaskStatus?> status = default)
+        public WorkflowTask(string assignedAgent, string createdAt, string id, string name, string runId, string taskType, string updatedAt, Option<long?> addedInRevision = default, Option<long?> attempt = default, Option<List<string>?> dependencies = default, Option<string?> error = default, Option<List<string>?> executionIds = default, Option<Object?> inputData = default, Option<Object?> outputData = default, Option<bool?> required = default, Option<TaskStatus?> status = default, Option<long?> supersededInRevision = default)
         {
             AssignedAgent = assignedAgent;
             CreatedAt = createdAt;
@@ -68,6 +69,7 @@ namespace Mensetsu.Contracts.Model
             OutputDataOption = outputData;
             RequiredOption = required;
             StatusOption = status;
+            SupersededInRevisionOption = supersededInRevision;
             OnCreated();
         }
 
@@ -233,6 +235,19 @@ namespace Mensetsu.Contracts.Model
         public bool? Required { get { return this.RequiredOption; } set { this.RequiredOption = new(value); } }
 
         /// <summary>
+        /// Used to track the state of SupersededInRevision
+        /// </summary>
+        [JsonIgnore]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public Option<long?> SupersededInRevisionOption { get; private set; }
+
+        /// <summary>
+        /// Gets or Sets SupersededInRevision
+        /// </summary>
+        [JsonPropertyName("superseded_in_revision")]
+        public long? SupersededInRevision { get { return this.SupersededInRevisionOption; } set { this.SupersededInRevisionOption = new(value); } }
+
+        /// <summary>
         /// Returns the string presentation of the object
         /// </summary>
         /// <returns>String presentation of the object</returns>
@@ -256,6 +271,7 @@ namespace Mensetsu.Contracts.Model
             sb.Append("  OutputData: ").Append(OutputData).Append("\n");
             sb.Append("  Required: ").Append(Required).Append("\n");
             sb.Append("  Status: ").Append(Status).Append("\n");
+            sb.Append("  SupersededInRevision: ").Append(SupersededInRevision).Append("\n");
             sb.Append("}\n");
             return sb.ToString();
         }
@@ -309,6 +325,7 @@ namespace Mensetsu.Contracts.Model
             Option<Object?> outputData = default;
             Option<bool?> required = default;
             Option<TaskStatus?> status = default;
+            Option<long?> supersededInRevision = default;
 
             while (utf8JsonReader.Read())
             {
@@ -374,6 +391,9 @@ namespace Mensetsu.Contracts.Model
                             string? statusRawValue = utf8JsonReader.GetString();
                             if (statusRawValue != null)
                                 status = new Option<TaskStatus?>(TaskStatusValueConverter.FromStringOrDefault(statusRawValue));
+                            break;
+                        case "superseded_in_revision":
+                            supersededInRevision = new Option<long?>(utf8JsonReader.TokenType == JsonTokenType.Null ? (long?)null : utf8JsonReader.GetInt64());
                             break;
                         default:
                             break;
@@ -447,7 +467,7 @@ namespace Mensetsu.Contracts.Model
             if (status.IsSet && status.Value == null)
                 throw new ArgumentNullException(nameof(status), "Property is not nullable for class WorkflowTask.");
 
-            return new WorkflowTask(assignedAgent.Value!, createdAt.Value!, id.Value!, name.Value!, runId.Value!, taskType.Value!, updatedAt.Value!, addedInRevision, attempt, dependencies, error, executionIds, inputData, outputData, required, status);
+            return new WorkflowTask(assignedAgent.Value!, createdAt.Value!, id.Value!, name.Value!, runId.Value!, taskType.Value!, updatedAt.Value!, addedInRevision, attempt, dependencies, error, executionIds, inputData, outputData, required, status, supersededInRevision);
         }
 
         /// <summary>
@@ -561,6 +581,11 @@ namespace Mensetsu.Contracts.Model
                 var statusRawValue = TaskStatusValueConverter.ToJsonValue(workflowTask.Status!.Value);
                 writer.WriteString("status", statusRawValue);
             }
+            if (workflowTask.SupersededInRevisionOption.IsSet)
+                if (workflowTask.SupersededInRevisionOption.Value != null)
+                    writer.WriteNumber("superseded_in_revision", workflowTask.SupersededInRevisionOption.Value!.Value);
+                else
+                    writer.WriteNull("superseded_in_revision");
         }
     }
 }

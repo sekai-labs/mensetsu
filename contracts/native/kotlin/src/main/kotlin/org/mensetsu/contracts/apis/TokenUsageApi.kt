@@ -47,7 +47,7 @@ class TokenUsageApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
     }
 
     /**
-     * GET /api/v1/admin/usage/tokens/daily
+     * GET /api/v1/admin/analytics/tokens/daily
      * 
      * 
      * @return DailyTokenUsageResponseDto
@@ -78,7 +78,7 @@ class TokenUsageApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
     }
 
     /**
-     * GET /api/v1/admin/usage/tokens/daily
+     * GET /api/v1/admin/analytics/tokens/daily
      * 
      * 
      * @return ApiResponse<DailyTokenUsageResponseDto?>
@@ -108,7 +108,7 @@ class TokenUsageApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
         return RequestConfig(
             method = RequestMethod.GET,
-            path = "/api/v1/admin/usage/tokens/daily",
+            path = "/api/v1/admin/analytics/tokens/daily",
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -285,7 +285,7 @@ class TokenUsageApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
     }
 
     /**
-     * GET /api/v1/usage/tokens/daily
+     * GET /api/v1/analytics/tokens/daily
      * 
      * 
      * @return DailyTokenUsageResponseDto
@@ -316,7 +316,7 @@ class TokenUsageApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
     }
 
     /**
-     * GET /api/v1/usage/tokens/daily
+     * GET /api/v1/analytics/tokens/daily
      * 
      * 
      * @return ApiResponse<DailyTokenUsageResponseDto?>
@@ -346,7 +346,7 @@ class TokenUsageApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
         return RequestConfig(
             method = RequestMethod.GET,
-            path = "/api/v1/usage/tokens/daily",
+            path = "/api/v1/analytics/tokens/daily",
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

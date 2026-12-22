@@ -73,4 +73,3 @@ export async function confirmWebApplication(api: ApplicationHandoffApi, applicat
   return unwrapApplication(await api.reconcileApplication(applicationId, { submitted: true }));
 }
 
-

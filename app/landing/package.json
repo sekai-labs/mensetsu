@@ -13,15 +13,20 @@
   },
   "dependencies": {
     "@astrojs/check": "^0.9.4",
-    "@lucide/astro": "^1.72.0",
-    "@tailwindcss/typography": "^0.5.16",
+    "@astrojs/starlight": "^0.43.3",
+    "@lottiefiles/dotlottie-web": "^0.84.0",
     "@tailwindcss/vite": "^4.1.17",
     "astro": "^7.4.12",
+    "astro-mermaid": "^2.2.2",
+    "mermaid": "^11",
+    "svg-pan-zoom": "^3.6.2",
     "tailwindcss": "^4.1.17",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6"
+    "@iconify-json/line-md": "^1.2.16",
+    "@types/node": "^26.6.6",
+    "@types/svg-pan-zoom": "^3.3.0"
   }
 }

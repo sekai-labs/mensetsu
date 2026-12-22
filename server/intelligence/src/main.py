@@ -14,6 +14,18 @@ logger = logging.getLogger("mensetsu.intelligence.server")
 
 
 def create_grpc_server() -> grpc.aio.Server:
+    """Build the configured async gRPC server with auth and 64 MB limits.
+
+    Validates the internal service token first so the process fails closed
+    if it is missing, then registers the control, streaming, and health
+    services behind the auth interceptor.
+
+    Returns:
+        An initialized but not yet started server.
+
+    Raises:
+        RuntimeError: If the internal service token is unset or blank.
+    """
     from src.orchestration.auth import get_internal_token
 
     get_internal_token()
@@ -38,6 +50,15 @@ def create_grpc_server() -> grpc.aio.Server:
 
 
 async def serve_grpc():
+    """Run the gRPC server until termination, then stop gracefully.
+
+    Binds ``INTELLIGENCE_HOST``/``INTELLIGENCE_PORT`` (default ``0.0.0.0:50051``)
+    on an insecure port and waits for shutdown. A cancellation triggers a
+    five-second graceful drain.
+
+    Raises:
+        RuntimeError: If the internal service token is missing.
+    """
     host = os.environ.get("INTELLIGENCE_HOST", "0.0.0.0")
     port = int(os.environ.get("INTELLIGENCE_PORT", "50051"))
     bind_addr = f"{host}:{port}"
@@ -57,6 +78,7 @@ async def serve_grpc():
 
 
 def main():
+    """Entry point that runs the async gRPC service on a new event loop."""
     asyncio.run(serve_grpc())
 
 

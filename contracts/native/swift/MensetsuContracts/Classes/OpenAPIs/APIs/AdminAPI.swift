@@ -56,6 +56,64 @@ open class AdminAPI {
 
     /**
 
+     - parameter workspaceId: (path)  
+     - parameter limit: (query)  (optional)
+     - parameter cursor: (query)  (optional)
+     - parameter q: (query)  (optional)
+     - parameter apiResponseQueue: The queue on which api response is dispatched.
+     - parameter completion: completion handler to receive the data and the error objects
+     */
+    @discardableResult
+    open class func getPipelineLogs(workspaceId: String, limit: Int? = nil, cursor: String? = nil, q: String? = nil, apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: AdminPipelineLogsResponseDto?, _ error: Error?) -> Void)) -> RequestTask {
+        return getPipelineLogsWithRequestBuilder(workspaceId: workspaceId, limit: limit, cursor: cursor, q: q).execute(apiResponseQueue) { result in
+            switch result {
+            case let .success(response):
+                completion(response.body, nil)
+            case let .failure(error):
+                completion(nil, error)
+            }
+        }
+    }
+
+    /**
+     - GET /api/v1/admin/pipelines/{workspace_id}/logs
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter workspaceId: (path)  
+     - parameter limit: (query)  (optional)
+     - parameter cursor: (query)  (optional)
+     - parameter q: (query)  (optional)
+     - returns: RequestBuilder<AdminPipelineLogsResponseDto> 
+     */
+    open class func getPipelineLogsWithRequestBuilder(workspaceId: String, limit: Int? = nil, cursor: String? = nil, q: String? = nil) -> RequestBuilder<AdminPipelineLogsResponseDto> {
+        var localVariablePath = "/api/v1/admin/pipelines/{workspace_id}/logs"
+        let workspaceIdPreEscape = "\(APIHelper.mapValueToPathItem(workspaceId))"
+        let workspaceIdPostEscape = workspaceIdPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{workspace_id}", with: workspaceIdPostEscape, options: .literal, range: nil)
+        let localVariableURLString = MensetsuContractsAPI.basePath + localVariablePath
+        let localVariableParameters: [String: Any]? = nil
+
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
+            "limit": (wrappedValue: limit?.encodeToJSON(), isExplode: true),
+            "cursor": (wrappedValue: cursor?.encodeToJSON(), isExplode: true),
+            "q": (wrappedValue: q?.encodeToJSON(), isExplode: true),
+        ])
+
+        let localVariableNillableHeaders: [String: Any?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<AdminPipelineLogsResponseDto>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
+    }
+
+    /**
+
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
@@ -92,6 +150,59 @@ open class AdminAPI {
         let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
 
         let localVariableRequestBuilder: RequestBuilder<[AdminProviderDto]>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
+    }
+
+    /**
+
+     - parameter limit: (query)  (optional)
+     - parameter cursor: (query)  (optional)
+     - parameter q: (query)  (optional)
+     - parameter apiResponseQueue: The queue on which api response is dispatched.
+     - parameter completion: completion handler to receive the data and the error objects
+     */
+    @discardableResult
+    open class func listPipelines(limit: Int? = nil, cursor: String? = nil, q: String? = nil, apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: AdminPipelineListResponseDto?, _ error: Error?) -> Void)) -> RequestTask {
+        return listPipelinesWithRequestBuilder(limit: limit, cursor: cursor, q: q).execute(apiResponseQueue) { result in
+            switch result {
+            case let .success(response):
+                completion(response.body, nil)
+            case let .failure(error):
+                completion(nil, error)
+            }
+        }
+    }
+
+    /**
+     - GET /api/v1/admin/pipelines
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter limit: (query)  (optional)
+     - parameter cursor: (query)  (optional)
+     - parameter q: (query)  (optional)
+     - returns: RequestBuilder<AdminPipelineListResponseDto> 
+     */
+    open class func listPipelinesWithRequestBuilder(limit: Int? = nil, cursor: String? = nil, q: String? = nil) -> RequestBuilder<AdminPipelineListResponseDto> {
+        let localVariablePath = "/api/v1/admin/pipelines"
+        let localVariableURLString = MensetsuContractsAPI.basePath + localVariablePath
+        let localVariableParameters: [String: Any]? = nil
+
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
+            "limit": (wrappedValue: limit?.encodeToJSON(), isExplode: true),
+            "cursor": (wrappedValue: cursor?.encodeToJSON(), isExplode: true),
+            "q": (wrappedValue: q?.encodeToJSON(), isExplode: true),
+        ])
+
+        let localVariableNillableHeaders: [String: Any?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<AdminPipelineListResponseDto>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
 
         return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
     }

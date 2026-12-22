@@ -25,6 +25,7 @@ public final class AuthViewModel: ObservableObject {
                 authState = .unauthenticated
             }
         } catch {
+            errorMessage = "Couldn't reach the server to restore your session. Check your connection and try again."
             authState = .unauthenticated
         }
         isLoading = false

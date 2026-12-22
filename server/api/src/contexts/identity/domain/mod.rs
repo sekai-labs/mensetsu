@@ -14,12 +14,27 @@ use crate::shared::error::{AppError, Result};
 pub struct UserId(pub String);
 
 impl Default for UserId {
+    /// Generates a fresh random UUID-based identifier, used when constructing
+    /// a new user aggregate.
+    ///
+    /// # Returns
+    /// A `UserId` wrapping a random v4 UUID string.
     fn default() -> Self {
         Self(Uuid::new_v4().to_string())
     }
 }
 
 impl std::fmt::Display for UserId {
+    /// Formats the user identifier as its inner string.
+    ///
+    /// # Arguments
+    /// * `f` - Destination formatter.
+    ///
+    /// # Returns
+    /// The formatter result.
+    ///
+    /// # Errors
+    /// Propagates formatter write errors.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.0)
     }
@@ -29,12 +44,26 @@ impl std::fmt::Display for UserId {
 pub struct SessionId(pub String);
 
 impl Default for SessionId {
+    /// Generates a fresh random UUID-based identifier for a new session.
+    ///
+    /// # Returns
+    /// A `SessionId` wrapping a random v4 UUID string.
     fn default() -> Self {
         Self(Uuid::new_v4().to_string())
     }
 }
 
 impl std::fmt::Display for SessionId {
+    /// Formats the session identifier as its inner string.
+    ///
+    /// # Arguments
+    /// * `f` - Destination formatter.
+    ///
+    /// # Returns
+    /// The formatter result.
+    ///
+    /// # Errors
+    /// Propagates formatter write errors.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.0)
     }
@@ -44,6 +73,18 @@ impl std::fmt::Display for SessionId {
 pub struct Email(pub String);
 
 impl Email {
+    /// Parses and canonicalizes a raw email address by trimming surrounding
+    /// whitespace and lowercasing it, then applying a lightweight shape check.
+    ///
+    /// # Arguments
+    /// * `raw` - User-supplied email string.
+    ///
+    /// # Returns
+    /// The normalized [`Email`] value object.
+    ///
+    /// # Errors
+    /// Returns [`AppError::Validation`] if the address lacks `@`, a dot, or is
+    /// shorter than five characters.
     pub fn new(raw: impl Into<String>) -> Result<Self> {
         let s = raw.into().trim().to_lowercase();
         if !s.contains('@') || !s.contains('.') || s.len() < 5 {
@@ -52,12 +93,26 @@ impl Email {
         Ok(Self(s))
     }
 
+    /// Borrows the normalized email address as a string slice.
+    ///
+    /// # Returns
+    /// The lowercased, trimmed address.
     pub fn as_str(&self) -> &str {
         &self.0
     }
 }
 
 impl std::fmt::Display for Email {
+    /// Formats the email address as its normalized inner string.
+    ///
+    /// # Arguments
+    /// * `f` - Destination formatter.
+    ///
+    /// # Returns
+    /// The formatter result.
+    ///
+    /// # Errors
+    /// Propagates formatter write errors.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.0)
     }
@@ -72,6 +127,16 @@ pub enum UserStatus {
 }
 
 impl std::fmt::Display for UserStatus {
+    /// Renders the account status as its lowercase snake_case token.
+    ///
+    /// # Arguments
+    /// * `f` - Destination formatter.
+    ///
+    /// # Returns
+    /// The formatter result.
+    ///
+    /// # Errors
+    /// Propagates formatter write errors.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Active => write!(f, "active"),
@@ -89,6 +154,16 @@ pub enum UserRole {
 }
 
 impl std::fmt::Display for UserRole {
+    /// Renders the role as its lowercase snake_case token for persistence.
+    ///
+    /// # Arguments
+    /// * `f` - Destination formatter.
+    ///
+    /// # Returns
+    /// The formatter result.
+    ///
+    /// # Errors
+    /// Propagates formatter write errors.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Admin => write!(f, "admin"),
@@ -113,6 +188,20 @@ pub struct User {
 }
 
 impl User {
+    /// Builds a new active user with a generated id, trimmed non-empty name,
+    /// and timestamps set to now. 2FA is disabled until explicitly enrolled.
+    ///
+    /// # Arguments
+    /// * `email` - Already-validated email value object.
+    /// * `name` - Display name; surrounding whitespace is trimmed.
+    /// * `password_hash` - Encoded password hash (or OAuth-only marker).
+    /// * `role` - Authorization role assigned at creation.
+    ///
+    /// # Returns
+    /// The constructed [`User`] aggregate.
+    ///
+    /// # Errors
+    /// Returns [`AppError::Validation`] when the trimmed name is empty.
     pub fn new(email: Email, name: String, password_hash: String, role: UserRole) -> Result<Self> {
         let trimmed_name = name.trim().to_string();
         if trimmed_name.is_empty() {
@@ -149,6 +238,18 @@ pub struct AuthSession {
 }
 
 impl AuthSession {
+    /// Creates a new session for a user, expiring `ttl_seconds` from now and
+    /// recording optional client fingerprint metadata.
+    ///
+    /// # Arguments
+    /// * `user_id` - Owner of the session.
+    /// * `refresh_token_hash` - Hash of the session's refresh token.
+    /// * `ttl_seconds` - Lifetime of the session in seconds.
+    /// * `user_agent` - Optional client user agent.
+    /// * `ip_address` - Optional client IP address.
+    ///
+    /// # Returns
+    /// A non-revoked session with generated id and timestamps.
     pub fn new(
         user_id: UserId,
         refresh_token_hash: String,
@@ -171,6 +272,11 @@ impl AuthSession {
         }
     }
 
+    /// Reports whether the session may still be used: not revoked and not past
+    /// its expiry instant.
+    ///
+    /// # Returns
+    /// `true` for a usable session, `false` if revoked or expired.
     pub fn is_active(&self) -> bool {
         !self.revoked && self.expires_at > Utc::now()
     }

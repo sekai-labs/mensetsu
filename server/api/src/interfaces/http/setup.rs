@@ -28,6 +28,13 @@ pub struct InitializeSetupRequestDto {
     pub platform_llm_base_url: Option<String>,
 }
 
+/// Builds the router for first-run platform setup endpoints.
+///
+/// # Arguments
+/// * `state` - Application state shared with the status and initialize handlers.
+///
+/// # Returns
+/// A router exposing `GET /api/v1/setup/status` and `POST /api/v1/setup/initialize`.
 pub fn setup_routes(state: AppState) -> Router {
     Router::new()
         .route("/api/v1/setup/status", get(get_setup_status))
@@ -45,6 +52,17 @@ pub fn setup_routes(state: AppState) -> Router {
         (status = 200, description = "Setup status", body = SetupStatusResponseDto)
     )
 )]
+/// Reports whether the platform has been initialized and whether at least one admin exists.
+///
+/// # Arguments
+/// * `state` - Application state providing the SurrealDB client.
+///
+/// # Returns
+/// JSON with `is_initialized` (the `system_config:initialized` flag, defaulting to false) and
+/// `has_admin` derived from an admin user count.
+///
+/// # Errors
+/// Returns a database error if either the config flag or admin count query fails.
 pub async fn get_setup_status(
     State(state): State<AppState>,
 ) -> Result<Json<SetupStatusResponseDto>, AppError> {
@@ -90,6 +108,24 @@ pub async fn get_setup_status(
         (status = 400, description = "Validation error")
     )
 )]
+/// Performs one-time platform initialization by creating the first admin user and optionally a
+/// platform-wide LLM provider.
+///
+/// Rejects the call once `system_config:initialized` is true, hashes the admin password with
+/// Argon2, upserts the admin user, and, when both provider and API key are supplied, encrypts the
+/// key and stores the provider. Finally marks the platform as initialized. This operation is not
+/// transactional across steps.
+///
+/// # Arguments
+/// * `state` - Application state providing the database and encryption key.
+/// * `payload` - Validated admin credentials and optional default LLM provider settings.
+///
+/// # Returns
+/// `201 Created` with the initialized status, admin user id, and admin email.
+///
+/// # Errors
+/// Returns `Conflict` when already initialized, validation/domain errors for bad credentials, and
+/// `Database`/`Internal` errors for persistence or encryption failures.
 pub async fn initialize_setup(
     State(state): State<AppState>,
     Json(payload): Json<InitializeSetupRequestDto>,

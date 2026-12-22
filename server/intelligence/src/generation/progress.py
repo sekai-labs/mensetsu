@@ -15,6 +15,22 @@ async def log_pipeline_step(
     details: dict | None = None,
     execution_id: str | None = None,
 ) -> None:
+    """Persist a single pipeline log line for a workspace.
+
+    Generates a unique log id, normalizes the workspace id, and upserts a
+    ``pipeline_log`` row; the execution id defaults to ``exec_<workspace>``.
+
+    Args:
+        workspace_id: Workspace the step belongs to.
+        step: Pipeline phase/step name.
+        level: Log severity label (for example ``info`` or ``error``).
+        message: Human-readable log message.
+        details: Optional structured context stored with the entry.
+        execution_id: Execution grouping; defaults to the workspace execution.
+
+    Raises:
+        Exception: Propagates SurrealDB persistence failures.
+    """
     clean_ws = str(workspace_id).replace("workspace:", "").replace("`", "").strip()
     exec_id = execution_id or f"exec_{clean_ws}"
     log_id = f"log_{uuid.uuid4().hex[:12]}"
@@ -36,6 +52,15 @@ async def log_pipeline_step(
 
 
 async def workspace_is_ready(workspace_id: str, db: SurrealDirectClient | None = None) -> bool:
+    """Report whether a workspace has already reached the ``ready`` state.
+
+    Args:
+        workspace_id: Workspace id, optionally prefixed with ``workspace:``.
+        db: Client override; the module-level client is used when omitted.
+
+    Returns:
+        True only if the workspace row exists and its status is ``ready``.
+    """
     client = db or db_client
     clean_ws = str(workspace_id).replace("workspace:", "").replace("`", "").strip()
     res = await client.execute_query(
@@ -53,6 +78,26 @@ async def update_workspace_progress(
     error_message: str | None = None,
     db: SurrealDirectClient | None = None,
 ) -> None:
+    """Update workspace and execution progress for a pipeline phase.
+
+    Clamps ``percent`` to 0-100 and derives status: ``failed`` for a failed
+    phase, ``ready`` at completion, otherwise ``processing``. A workspace
+    already marked ready is never regressed (early return). The workspace
+    row is merged with phase/progress, and the companion execution row is
+    upserted with step counts, an optional error, and a completion time for
+    terminal phases.
+
+    Args:
+        workspace_id: Workspace to update.
+        phase: Current pipeline phase name; must be in the known step order
+            to advance the completed-step counter.
+        percent: Progress percentage (clamped to 0-100).
+        error_message: Failure detail persisted when provided.
+        db: Client override; the module-level client is used when omitted.
+
+    Raises:
+        Exception: Propagates SurrealDB read/write failures.
+    """
     client = db or db_client
     clean_ws = str(workspace_id).replace("workspace:", "").replace("`", "").strip()
     percent = max(0, min(100, int(percent)))

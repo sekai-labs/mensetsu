@@ -48,6 +48,23 @@ class FaultyModel(ScriptedToolCallingFakeModel):
         from src.agents.schemas import AGENT_OUTPUT_SCHEMAS, AgentTaskOutput
 
         curr_agent = current_agent_id_var.get()
+        if curr_agent == "advisor":
+            msg = AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "AdvisorReview",
+                        "args": {
+                            "verdict": "approve",
+                            "issue": "none",
+                            "reason": "Approved.",
+                        },
+                        "id": "tc_advisor_faulty",
+                        "type": "tool_call",
+                    }
+                ],
+            )
+            return ChatResult(generations=[ChatGeneration(message=msg)])
         from src.agents.schemas import CategoryQuestionBatchOutput
 
         if curr_agent == "interview-generation":

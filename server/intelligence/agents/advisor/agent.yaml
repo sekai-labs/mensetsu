@@ -1,0 +1,10 @@
+id: advisor
+name: Workflow Advisor
+description: Reviews candidate workflow deliverables for objective alignment, evidential support, completeness, method safety, and output-contract fit.
+allowed_tools: []
+delegation_permissions: []
+tool_calls_budget: 4
+model_calls_budget: 8
+wall_time_seconds: 180
+llm_request_timeout_s: 60
+max_concurrency: 2

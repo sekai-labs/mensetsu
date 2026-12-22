@@ -1,40 +1,92 @@
 ---
+import { ClientRouter } from 'astro:transitions';
 import Header from '../components/navigation/Header.astro';
 import Footer from '../components/navigation/Footer.astro';
+import { landingTranslations, type LandingLocale } from '../i18n/translations';
 import '../styles/global.css';
 
 interface Props {
   title?: string;
   description?: string;
+  noindex?: boolean;
+  locale?: LandingLocale;
 }
 
 const {
-  title = 'Mensetsu | Evidence-Backed Technical Interview Workspace',
-  description = 'Self-hosted, evidence-backed preparation for technical interviews. Connects claims to verifiable sources, identifies experience gaps, and builds structured learning paths.',
+  locale = 'en',
+  title = landingTranslations[locale].meta.title,
+  description = landingTranslations[locale].meta.description,
+  noindex = false,
 } = Astro.props;
+
+const canonicalPath = Astro.url.pathname === '/' ? '/' : `${Astro.url.pathname.replace(/\/+$/, '')}/`;
+const canonicalUrl = new URL(canonicalPath, Astro.site).toString();
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={locale}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
+    {noindex ? (
+      <meta name="robots" content="noindex" />
+    ) : (
+      <>
+        <link rel="canonical" href={canonicalUrl} />
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="Mensetsu" />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:url" content={canonicalUrl} />
+        <meta name="twitter:card" content="summary" />
+        <meta name="twitter:title" content={title} />
+        <meta name="twitter:description" content={description} />
+      </>
+    )}
+    <meta name="theme-color" content="#F7F6F2" />
     <title>{title}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/logo.svg" />
+    <script is:inline>
+      (() => {
+        const applyTheme = () => {
+          const saved = localStorage.getItem('starlight-theme');
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          const theme = saved === 'dark' || saved === 'light' ? saved : (prefersDark ? 'dark' : 'light');
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.classList.toggle('dark', theme === 'dark');
+        };
+        applyTheme();
+        document.addEventListener('astro:after-swap', applyTheme);
+      })();
+    </script>
+    <ClientRouter />
   </head>
-  <body class="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 selection:bg-indigo-600 selection:text-white">
-    <Header />
-    <main class="flex-1 w-full" id="main-content">
+  <body class="site-shell">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <Header locale={locale} />
+    <main class="flex-1 w-full" id="main-content" tabindex="-1">
       <slot />
     </main>
-    <Footer />
+    <Footer locale={locale} />
+    <script is:inline>
+      (() => {
+        const syncNav = () => {
+          const nav = document.querySelector('[data-site-nav]');
+          if (!nav) return;
+          nav.dataset.scrolled = window.scrollY > 12 ? 'true' : 'false';
+        };
+        syncNav();
+        window.addEventListener('scroll', syncNav, { passive: true });
+        document.addEventListener('astro:after-swap', syncNav);
+      })();
+    </script>
   </body>
 </html>

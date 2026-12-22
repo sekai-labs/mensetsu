@@ -1,19 +1,15 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { useI18n } from 'vue-i18n'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
 import type { SeniorityLevel } from '~/models/common.model'
 import type { CreateWorkspaceRequest, ResumeUploadItemDto } from '~/features/interviews/models/interview.model'
-import AppButton from '~/components/ui/AppButton.vue'
-import AppInput from '~/components/ui/AppInput.vue'
-import { Building2, Briefcase, FileText, Link2, UploadCloud, ChevronRight, Check } from 'lucide-vue-next'
+import { Briefcase, FileText, Link2, UploadCloud, ChevronRight, Check } from 'lucide-vue-next'
 
 definePageMeta({
   layout: 'default',
 })
 
-const { t } = useI18n()
 const router = useRouter()
 const {
   createWorkspace,
@@ -59,12 +55,12 @@ const fetchLibraryCvs = async () => {
       if (apiErr.statusCode === 401) {
         libraryError.value = 'Session expired. Please sign in to view your CV library.'
       } else if (apiErr.statusCode === 409) {
-        libraryError.value = 'Conflict loading CV library. Please refresh.'
+        libraryError.value = 'Could not load your CVs. Refresh the page and try again.'
       } else {
-        libraryError.value = apiErr.data?.error?.message || apiErr.message || 'Failed to load CV library.'
+        libraryError.value = apiErr.data?.error?.message || apiErr.message || 'Could not load your CVs.'
       }
     } else {
-      libraryError.value = 'Failed to load CV library.'
+      libraryError.value = 'Could not load your CVs.'
     }
   } finally {
     isLoadingLibrary.value = false
@@ -108,28 +104,29 @@ const seniorityLevels: Array<{ value: SeniorityLevel; label: string; desc: strin
 ]
 
 const isCurrentResumeValid = computed(() => {
-  if (resumeMode.value === 'paste') {
-    return resumeText.value.trim().length > 0
-  }
-  if (resumeMode.value === 'upload') {
-    return resumeFile.value !== null
-  }
-  if (resumeMode.value === 'library') {
-    return selectedLibraryUploadId.value.trim().length > 0
-  }
+  if (resumeMode.value === 'paste') return resumeText.value.trim().length > 0
+  if (resumeMode.value === 'upload') return resumeFile.value !== null
+  if (resumeMode.value === 'library') return selectedLibraryUploadId.value.trim().length > 0
   return false
 })
 
 const hasResume = computed(() => isCurrentResumeValid.value)
-
 const step1Valid = computed(() => companyName.value.trim().length > 0 && roleTitle.value.trim().length > 0)
-const step2Valid = computed(() => true)
 const step3Valid = computed(() => isCurrentResumeValid.value)
-const step4Valid = computed(() => true)
+const canSubmit = computed(() => step1Valid.value && isCurrentResumeValid.value && !isSubmitting.value)
 
-const canSubmit = computed(() => {
-  return step1Valid.value && isCurrentResumeValid.value && !isSubmitting.value
-})
+const canNavigateToStep = (step: number) => {
+  if (step <= currentStep.value) return true
+  if (step > 1 && !step1Valid.value) return false
+  if (step > 3 && !isCurrentResumeValid.value) return false
+  return true
+}
+
+const goToStep = (step: number) => {
+  if (!canNavigateToStep(step)) return
+  errorMessage.value = ''
+  currentStep.value = step
+}
 
 const validateAndSetFile = (file: File) => {
   const isPdfMime = file.type === 'application/pdf'
@@ -146,7 +143,6 @@ const validateAndSetFile = (file: File) => {
     errorMessage.value = 'File size exceeds maximum limit of 5 MiB.'
     return
   }
-
   errorMessage.value = ''
   resumeFile.value = file
 }
@@ -167,19 +163,14 @@ const handleDrop = (e: DragEvent) => {
   const files = e.dataTransfer?.files
   if (!files || files.length === 0) return
   const file = files[0]
-  if (file) {
-    validateAndSetFile(file)
-  }
+  if (file) validateAndSetFile(file)
 }
 
 const handleFileUpload = (e: Event) => {
   const target = e.target
-  if (!target || !(target instanceof HTMLInputElement) || !target.files || target.files.length === 0) {
-    return
-  }
+  if (!target || !(target instanceof HTMLInputElement) || !target.files || target.files.length === 0) return
   const file = target.files[0]
-  if (!file) return
-  validateAndSetFile(file)
+  if (file) validateAndSetFile(file)
 }
 
 const goToNextStep = () => {
@@ -198,9 +189,7 @@ const goToNextStep = () => {
     return
   }
   errorMessage.value = ''
-  if (currentStep.value < 4) {
-    currentStep.value += 1
-  }
+  if (currentStep.value < 4) currentStep.value += 1
 }
 
 const handleSubmit = async () => {
@@ -234,9 +223,7 @@ const handleSubmit = async () => {
 
     if (resumeMode.value === 'upload') {
       const file = resumeFile.value
-      if (!file) {
-        throw new Error('Please select a resume PDF file.')
-      }
+      if (!file) throw new Error('Select a PDF resume.')
 
       const presignRes = await createResumeUpload({
         filename: file.name,
@@ -248,13 +235,11 @@ const handleSubmit = async () => {
 
       const completeRes = await completeResumeUpload(presignRes.upload_id)
       if (completeRes.status !== 'completed') {
-        throw new Error('Résumé upload was not confirmed by storage.')
+        throw new Error('The upload could not be confirmed. Try again.')
       }
       resumeUploadId = completeRes.upload_id
     } else if (resumeMode.value === 'library') {
-      if (!selectedLibraryUploadId.value) {
-        throw new Error('Please select a CV from your library.')
-      }
+      if (!selectedLibraryUploadId.value) throw new Error('Select a CV from your library.')
       resumeUploadId = selectedLibraryUploadId.value
     }
 
@@ -277,9 +262,9 @@ const handleSubmit = async () => {
     if (err && typeof err === 'object') {
       const apiErr = err as { data?: { error?: { message?: string } }; message?: string }
       errorMessage.value =
-        apiErr.data?.error?.message || apiErr.message || 'Failed to create workspace. Please check inputs.'
+        apiErr.data?.error?.message || apiErr.message || 'Could not create the workspace. Check the fields and try again.'
     } else {
-      errorMessage.value = 'Failed to create workspace. Please check inputs.'
+      errorMessage.value = 'Could not create the workspace. Check the fields and try again.'
     }
   } finally {
     isSubmitting.value = false
@@ -288,119 +273,87 @@ const handleSubmit = async () => {
 </script>
 
 <template>
-  <div class="max-w-4xl mx-auto py-8 px-4 sm:px-6">
-    <div class="mb-8 border-b border-slate-200 dark:border-slate-800 pb-5">
-      <div class="flex items-center gap-2 mb-2">
-        <span class="px-2.5 py-0.5 text-xs font-mono font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 rounded">
-          {{ $t('wizard.badge') }}
+  <div class="wizard-page">
+    <header class="wb-page-header">
+      <div>
+        <h1>{{ $t('wizard.title') }}</h1>
+        <p class="wb-page-lede">{{ $t('wizard.description') }}</p>
+      </div>
+      <span class="step-pill">Step {{ currentStep }} of 4</span>
+    </header>
+
+    <nav class="step-rail" role="group" aria-label="Preparation steps">
+      <button
+        type="button"
+        class="step-tab"
+        :class="{ 'is-active': currentStep === 1, 'is-complete': step1Valid && currentStep !== 1 }"
+        :aria-current="currentStep === 1 ? 'step' : undefined"
+        @click="goToStep(1)"
+      >
+        <span class="step-number">
+          <Check v-if="step1Valid && currentStep !== 1" class="step-check" aria-hidden="true" />
+          <span v-else>1</span>
         </span>
-        <span class="text-xs text-slate-500 dark:text-slate-400">{{ $t('wizard.subtitle') }}</span>
-      </div>
-      <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-        {{ $t('wizard.title') }}
-      </h1>
-      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-        {{ $t('wizard.description') }}
-      </p>
+        <span class="step-label">{{ $t('wizard.step1') }}</span>
+      </button>
 
-      <div class="mt-6 flex items-center gap-2 sm:gap-4 overflow-x-auto pb-2 text-xs font-medium text-slate-700 dark:text-slate-300">
-        <button
-          type="button"
-          @click="currentStep = 1"
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-colors shrink-0"
-          :class="[
-            currentStep === 1
-              ? 'bg-indigo-600 text-white font-semibold shadow-xs'
-              : (step1Valid ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40' : 'hover:bg-slate-100 dark:hover:bg-slate-800')
-          ]"
-        >
-          <span class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-mono border"
-            :class="currentStep === 1 ? 'border-white' : (step1Valid ? 'border-emerald-500' : 'border-slate-400')">
-            <Check v-if="step1Valid && currentStep !== 1" class="w-3 h-3" />
-            <span v-else>1</span>
-          </span>
-          <span>{{ $t('wizard.step1') }}</span>
-        </button>
+      <button
+        type="button"
+        class="step-tab"
+        :class="{ 'is-active': currentStep === 2 }"
+        :aria-current="currentStep === 2 ? 'step' : undefined"
+        :disabled="!canNavigateToStep(2)"
+        @click="goToStep(2)"
+      >
+        <span class="step-number">2</span>
+        <span class="step-label">{{ $t('wizard.step2') }}</span>
+      </button>
 
-        <span class="text-slate-300 dark:text-slate-700">/</span>
+      <button
+        type="button"
+        class="step-tab"
+        :class="{ 'is-active': currentStep === 3, 'is-complete': step3Valid && currentStep !== 3 }"
+        :aria-current="currentStep === 3 ? 'step' : undefined"
+        :disabled="!canNavigateToStep(3)"
+        @click="goToStep(3)"
+      >
+        <span class="step-number">
+          <Check v-if="step3Valid && currentStep !== 3" class="step-check" aria-hidden="true" />
+          <span v-else>3</span>
+        </span>
+        <span class="step-label">{{ $t('wizard.step3') }}</span>
+      </button>
 
-        <button
-          type="button"
-          @click="currentStep = 2"
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-colors shrink-0"
-          :class="[
-            currentStep === 2
-              ? 'bg-indigo-600 text-white font-semibold shadow-xs'
-              : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
-          ]"
-        >
-          <span class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-mono border border-current">
-            2
-          </span>
-          <span>{{ $t('wizard.step2') }}</span>
-        </button>
+      <button
+        type="button"
+        class="step-tab"
+        :class="{ 'is-active': currentStep === 4 }"
+        :aria-current="currentStep === 4 ? 'step' : undefined"
+        :disabled="!canNavigateToStep(4)"
+        @click="goToStep(4)"
+      >
+        <span class="step-number">4</span>
+        <span class="step-label">{{ $t('wizard.step4') }}</span>
+      </button>
+    </nav>
 
-        <span class="text-slate-300 dark:text-slate-700">/</span>
+    <p v-if="errorMessage" class="wb-state wb-state-error" role="alert">
+      {{ errorMessage }}
+    </p>
 
-        <button
-          type="button"
-          @click="currentStep = 3"
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-colors shrink-0"
-          :class="[
-            currentStep === 3
-              ? 'bg-indigo-600 text-white font-semibold shadow-xs'
-              : (step3Valid ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40' : 'hover:bg-slate-100 dark:hover:bg-slate-800')
-          ]"
-        >
-          <span class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-mono border"
-            :class="currentStep === 3 ? 'border-white' : (step3Valid ? 'border-emerald-500' : 'border-slate-400')">
-            <Check v-if="step3Valid && currentStep !== 3" class="w-3 h-3" />
-            <span v-else>3</span>
-          </span>
-          <span>{{ $t('wizard.step3') }}</span>
-        </button>
-
-        <span class="text-slate-300 dark:text-slate-700">/</span>
-
-        <button
-          type="button"
-          @click="currentStep = 4"
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-colors shrink-0"
-          :class="[
-            currentStep === 4
-              ? 'bg-indigo-600 text-white font-semibold shadow-xs'
-              : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
-          ]"
-        >
-          <span class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-mono border border-current">
-            4
-          </span>
-          <span>{{ $t('wizard.step4') }}</span>
-        </button>
-      </div>
-    </div>
-
-    <div v-if="errorMessage" class="mb-6 p-4 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs flex items-start gap-2">
-      <span class="font-bold">Error:</span>
-      <span>{{ errorMessage }}</span>
-    </div>
-
-    <form @submit.prevent="handleSubmit" class="space-y-6">
-      <div v-show="currentStep === 1" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 shadow-xs space-y-6">
-        <div>
-          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
-            <Building2 class="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-            <span>{{ $t('wizard.step1') }}</span>
-          </h2>
-          <p class="text-xs text-slate-500 mt-1">
-            {{ $t('wizard.subtitle') }}
-          </p>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <form class="wizard-form" @submit.prevent="handleSubmit">
+      <section v-show="currentStep === 1" class="step-sheet" aria-labelledby="step-1-title">
+        <header class="sheet-header">
           <div>
-            <label for="company-name" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              {{ $t('wizard.companyName') }} <span class="text-rose-500">*</span>
+            <h2 id="step-1-title">{{ $t('wizard.step1') }}</h2>
+            <p>{{ $t('wizard.subtitle') }}</p>
+          </div>
+        </header>
+
+        <div class="field-grid">
+          <div class="field">
+            <label class="field-label" for="company-name">
+              {{ $t('wizard.companyName') }} <span class="required-mark" aria-hidden="true">*</span>
             </label>
             <input
               id="company-name"
@@ -408,13 +361,13 @@ const handleSubmit = async () => {
               type="text"
               required
               :placeholder="$t('wizard.companyNamePlaceholder')"
-              class="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded-lg px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
+              class="wb-input"
+            >
           </div>
 
-          <div>
-            <label for="role-title" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              {{ $t('wizard.roleTitle') }} <span class="text-rose-500">*</span>
+          <div class="field">
+            <label class="field-label" for="role-title">
+              {{ $t('wizard.roleTitle') }} <span class="required-mark" aria-hidden="true">*</span>
             </label>
             <input
               id="role-title"
@@ -422,362 +375,680 @@ const handleSubmit = async () => {
               type="text"
               required
               :placeholder="$t('wizard.roleTitlePlaceholder')"
-              class="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded-lg px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
+              class="wb-input"
+            >
           </div>
         </div>
 
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
-            {{ $t('wizard.seniorityLevel') }}
-          </label>
-          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
+        <fieldset class="seniority-field">
+          <legend class="field-label">{{ $t('wizard.seniorityLevel') }}</legend>
+          <div class="seniority-grid">
             <button
               v-for="lvl in seniorityLevels"
               :key="lvl.value"
               type="button"
+              class="seniority-option"
+              :class="{ 'is-selected': seniority === lvl.value }"
+              :aria-pressed="seniority === lvl.value"
               @click="seniority = lvl.value"
-              class="p-2.5 rounded-lg border text-left transition-all"
-              :class="[
-                seniority === lvl.value
-                  ? 'border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/60 ring-1 ring-indigo-600'
-                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 hover:border-slate-300 dark:hover:border-slate-700'
-              ]"
             >
-              <div class="text-xs font-semibold" :class="seniority === lvl.value ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-900 dark:text-white'">
-                {{ lvl.label }}
-              </div>
-              <div class="text-[10px] text-slate-500 dark:text-slate-400">
-                {{ lvl.desc }}
-              </div>
+              <span class="option-label">{{ lvl.label }}</span>
+              <span class="option-desc">{{ lvl.desc }}</span>
             </button>
           </div>
-        </div>
+        </fieldset>
 
-        <div class="flex justify-end pt-4 border-t border-slate-100 dark:border-slate-800">
+        <footer class="sheet-footer">
+          <span class="sheet-hint">Company name and role title are required to continue.</span>
           <button
             type="button"
             data-testid="wizard-continue"
-            @click="goToNextStep"
+            class="wb-btn wb-btn-primary"
             :disabled="!step1Valid"
-            class="px-4 py-2 rounded-lg bg-indigo-600 text-white font-medium text-xs hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center gap-1.5 shadow-sm"
+            @click="goToNextStep"
           >
             <span>{{ $t('wizard.continueSources') }}</span>
-            <ChevronRight class="w-3.5 h-3.5" />
+            <ChevronRight class="action-icon" aria-hidden="true" />
           </button>
-        </div>
-      </div>
+        </footer>
+      </section>
 
-      <div v-show="currentStep === 2" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 shadow-xs space-y-6">
-        <div>
-          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
-            <Link2 class="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-            <span>{{ $t('wizard.sourcesTitle') }}</span>
-          </h2>
-          <p class="text-xs text-slate-500 mt-1">
-            {{ $t('wizard.sourcesDesc') }}
-          </p>
-        </div>
+      <section v-show="currentStep === 2" class="step-sheet" aria-labelledby="step-2-title">
+        <header class="sheet-header">
+          <div>
+            <div class="title-row">
+              <h2 id="step-2-title">{{ $t('wizard.sourcesTitle') }}</h2>
+              <span class="optional-tag">Optional</span>
+            </div>
+            <p>{{ $t('wizard.sourcesDesc') }}</p>
+          </div>
+          <Link2 class="sheet-icon" aria-hidden="true" />
+        </header>
 
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-            {{ $t('wizard.urlsLabel') }}
-          </label>
+        <div class="field">
+          <label class="field-label" for="wizard-urls">{{ $t('wizard.urlsLabel') }}</label>
           <textarea
+            id="wizard-urls"
             data-testid="urls-text"
             v-model="urlsInput"
-            rows="3"
+            rows="4"
             placeholder="https://blog.cloudflare.com/&#10;https://stripe.com/blog/engineering"
-            class="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded-lg p-3 text-xs font-mono text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            class="wb-textarea is-mono"
           ></textarea>
         </div>
 
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-            {{ $t('wizard.notesLabel') }}
-          </label>
+        <div class="field">
+          <label class="field-label" for="wizard-notes">{{ $t('wizard.notesLabel') }}</label>
           <textarea
+            id="wizard-notes"
             v-model="notes"
-            rows="2"
+            rows="3"
             :placeholder="$t('wizard.notesPlaceholder')"
-            class="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded-lg p-3 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            class="wb-textarea"
           ></textarea>
         </div>
 
-        <div class="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
-          <button
-            type="button"
-            @click="currentStep = 1"
-            class="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition"
-          >
+        <footer class="sheet-footer">
+          <button type="button" class="wb-btn wb-btn-ghost" @click="currentStep = 1">
             ← {{ $t('common.back') }}
           </button>
           <button
             type="button"
             data-testid="wizard-continue"
+            class="wb-btn wb-btn-primary"
             @click="goToNextStep"
-            class="px-4 py-2 rounded-lg bg-indigo-600 text-white font-medium text-xs hover:bg-indigo-500 transition flex items-center gap-1.5 shadow-sm"
           >
             <span>{{ $t('wizard.continueResume') }}</span>
-            <ChevronRight class="w-3.5 h-3.5" />
+            <ChevronRight class="action-icon" aria-hidden="true" />
           </button>
-        </div>
-      </div>
+        </footer>
+      </section>
 
-      <div v-show="currentStep === 3" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 shadow-xs space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <section v-show="currentStep === 3" class="step-sheet" aria-labelledby="step-3-title">
+        <header class="sheet-header">
           <div>
-            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
-              <FileText class="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              <span>{{ $t('wizard.resumeTitle') }}</span>
-              <span class="text-rose-500 text-xs">*</span>
+            <h2 id="step-3-title">
+              {{ $t('wizard.resumeTitle') }}
+              <span class="required-mark" aria-hidden="true">*</span>
             </h2>
-            <p class="text-xs text-slate-500 mt-1">
-              {{ $t('wizard.resumeDesc') }}
-            </p>
+            <p>{{ $t('wizard.resumeDesc') }}</p>
           </div>
 
-          <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-xs">
+          <div class="mode-switch" role="group" aria-label="Resume input mode">
             <button
               type="button"
+              class="mode-button"
+              :class="{ 'is-active': resumeMode === 'paste' }"
+              :aria-pressed="resumeMode === 'paste'"
               @click="setResumeMode('paste')"
-              class="px-2.5 py-1 rounded-md transition-colors"
-              :class="resumeMode === 'paste' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white font-medium shadow-2xs' : 'text-slate-600 dark:text-slate-400'"
             >
               {{ $t('wizard.plainText') }}
             </button>
             <button
               type="button"
+              class="mode-button"
+              :class="{ 'is-active': resumeMode === 'upload' }"
+              :aria-pressed="resumeMode === 'upload'"
               @click="setResumeMode('upload')"
-              class="px-2.5 py-1 rounded-md transition-colors"
-              :class="resumeMode === 'upload' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white font-medium shadow-2xs' : 'text-slate-600 dark:text-slate-400'"
             >
               {{ $t('wizard.pdfUpload') }}
             </button>
             <button
               type="button"
+              class="mode-button"
               data-testid="wizard-resume-mode-library"
+              :class="{ 'is-active': resumeMode === 'library' }"
+              :aria-pressed="resumeMode === 'library'"
               @click="setResumeMode('library')"
-              class="px-2.5 py-1 rounded-md transition-colors"
-              :class="resumeMode === 'library' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white font-medium shadow-2xs' : 'text-slate-600 dark:text-slate-400'"
             >
               {{ $t('wizard.fromLibrary') }}
             </button>
           </div>
-        </div>
+        </header>
 
-        <div v-if="resumeMode === 'paste'" class="space-y-2">
+        <div v-if="resumeMode === 'paste'" class="field">
+          <label class="field-label" for="wizard-resume-text">{{ $t('wizard.resumeTitle') }}</label>
           <textarea
+            id="wizard-resume-text"
             data-testid="resume-text"
             v-model="resumeText"
-            rows="8"
+            rows="10"
             :placeholder="$t('wizard.resumePlaceholder')"
-            class="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded-lg p-3 text-xs font-mono text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            class="wb-textarea is-mono"
           ></textarea>
         </div>
 
-        <div v-else-if="resumeMode === 'upload'" class="space-y-2">
+        <div v-else-if="resumeMode === 'upload'" class="field">
           <div
-            class="border-2 border-dashed transition rounded-lg p-8 flex flex-col items-center justify-center text-center cursor-pointer"
-            :class="[
-              isDragging
-                ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/30 ring-2 ring-indigo-400'
-                : 'border-slate-300 dark:border-slate-700 hover:border-indigo-500 bg-slate-50/50 dark:bg-slate-850/50'
-            ]"
+            class="dropzone"
+            :class="{ 'is-dragging': isDragging }"
             @dragover="handleDragOver"
             @dragleave="handleDragLeave"
             @drop="handleDrop"
           >
             <input
-              type="file"
-              accept=".pdf,application/pdf"
-              @change="handleFileUpload"
-              class="hidden"
               id="resume-upload"
               data-testid="resume-file-input"
-            />
-            <label for="resume-upload" class="cursor-pointer w-full h-full flex flex-col items-center justify-center">
-              <UploadCloud
-                class="w-10 h-10 mb-2 transition-colors"
-                :class="isDragging ? 'text-indigo-600 dark:text-indigo-400 scale-110' : 'text-slate-400'"
-              />
-              <span v-if="resumeFileName" class="text-xs font-mono font-medium text-indigo-600 dark:text-indigo-400">
-                {{ resumeFileName }}
-              </span>
-              <span v-else class="text-xs font-medium text-slate-600 dark:text-slate-300">
-                {{ $t('wizard.dropzone') }}
-              </span>
-              <span class="text-[11px] text-slate-400 mt-1">{{ $t('wizard.dropzoneLimit') }}</span>
+              type="file"
+              accept=".pdf,application/pdf"
+              class="sr-only"
+              @change="handleFileUpload"
+            >
+            <label for="resume-upload" class="dropzone-label">
+              <UploadCloud class="dropzone-icon" aria-hidden="true" />
+              <span v-if="resumeFileName" class="dropzone-file">{{ resumeFileName }}</span>
+              <span v-else class="dropzone-title">{{ $t('wizard.dropzone') }}</span>
+              <span class="dropzone-hint">{{ $t('wizard.dropzoneLimit') }}</span>
             </label>
           </div>
         </div>
 
-        <div v-else class="space-y-4">
-          <div v-if="isLoadingLibrary" class="p-8 border border-slate-200 dark:border-slate-800 rounded-lg flex flex-col items-center justify-center text-slate-500 gap-2">
-            <div class="animate-spin rounded-full h-5 w-5 border-2 border-indigo-600 border-t-transparent" />
-            <span class="text-xs">{{ $t('wizard.loadingLibrary') }}</span>
+        <div v-else class="field">
+          <p class="field-label">{{ $t('wizard.selectCvFromLibrary') }}</p>
+
+          <div v-if="isLoadingLibrary" class="state-inline" role="status">
+            {{ $t('wizard.loadingLibrary') }}
           </div>
 
-          <div v-else-if="libraryError" role="alert" class="p-4 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between">
+          <div v-else-if="libraryError" class="wb-state wb-state-error" role="alert">
             <span>{{ libraryError }}</span>
-            <button
-              type="button"
-              @click="fetchLibraryCvs"
-              class="ml-3 px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white font-medium transition"
-            >
-              {{ $t('common.retry') }}
-            </button>
+            <button type="button" class="wb-btn wb-btn-outline" @click="fetchLibraryCvs">{{ $t('common.retry') }}</button>
           </div>
 
-          <div v-else-if="libraryCvs.length === 0" class="p-8 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-lg text-center space-y-2">
-            <FileText class="w-8 h-8 mx-auto text-slate-400" />
-            <p class="text-xs text-slate-600 dark:text-slate-300 font-medium">
-              {{ $t('wizard.noLibraryCvs') }}
-            </p>
-            <p class="text-[11px] text-slate-400">
-              {{ $t('wizard.uploadCvFirst') }}
-            </p>
-            <div class="pt-2 flex items-center justify-center gap-3">
-              <button
-                type="button"
-                @click="setResumeMode('upload')"
-                class="px-3 py-1.5 rounded-md bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-500 transition"
-              >
+          <div v-else-if="libraryCvs.length === 0" class="empty-library">
+            <FileText class="empty-icon" aria-hidden="true" />
+            <p class="empty-title">{{ $t('wizard.noLibraryCvs') }}</p>
+            <p class="empty-hint">{{ $t('wizard.uploadCvFirst') }}</p>
+            <div class="empty-actions">
+              <button type="button" class="wb-btn wb-btn-primary" @click="setResumeMode('upload')">
                 {{ $t('wizard.pdfUpload') }}
               </button>
-              <NuxtLink
-                to="/cvs"
-                class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
-              >
-                {{ $t('navigation.items.cvLibrary') }} →
-              </NuxtLink>
+              <NuxtLink to="/cvs" class="text-link">{{ $t('navigation.items.cvLibrary') }} →</NuxtLink>
             </div>
           </div>
 
-          <div v-else class="space-y-3">
-            <p class="text-xs text-slate-600 dark:text-slate-400">
-              {{ $t('wizard.selectCvFromLibrary') }}
-            </p>
-            <fieldset class="space-y-2">
-              <legend class="sr-only">{{ $t('wizard.selectCvFromLibrary') }}</legend>
-              <div
-                v-for="cv in libraryCvs"
-                :key="cv.upload_id"
-                class="flex items-center justify-between p-3 rounded-lg border transition-all cursor-pointer select-none"
-                :class="selectedLibraryUploadId === cv.upload_id
-                  ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/30 ring-1 ring-indigo-500'
-                  : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 bg-white dark:bg-slate-850'"
-                @click="selectedLibraryUploadId = cv.upload_id"
-              >
-                <label :for="`cv-${cv.upload_id}`" class="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
-                  <input
-                    type="radio"
-                    :id="`cv-${cv.upload_id}`"
-                    name="library-cv"
-                    :value="cv.upload_id"
-                    v-model="selectedLibraryUploadId"
-                    class="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-slate-300 dark:border-slate-700"
-                  />
-                  <FileText class="w-4 h-4 text-slate-400 shrink-0" />
-                  <div class="truncate">
-                    <div class="text-xs font-medium text-slate-900 dark:text-white truncate">
-                      {{ cv.filename }}
-                    </div>
-                    <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                      {{ formatBytes(cv.size_bytes) }} • {{ formatDate(cv.created_at) }}
-                    </div>
-                  </div>
-                </label>
-                <span
-                  v-if="selectedLibraryUploadId === cv.upload_id"
-                  class="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 shrink-0"
+          <fieldset v-else class="library-list">
+            <legend class="sr-only">{{ $t('wizard.selectCvFromLibrary') }}</legend>
+            <div
+              v-for="cv in libraryCvs"
+              :key="cv.upload_id"
+              class="library-row"
+              :class="{ 'is-selected': selectedLibraryUploadId === cv.upload_id }"
+              @click="selectedLibraryUploadId = cv.upload_id"
+            >
+              <label :for="`cv-${cv.upload_id}`" class="library-label">
+                <input
+                  :id="`cv-${cv.upload_id}`"
+                  v-model="selectedLibraryUploadId"
+                  type="radio"
+                  name="library-cv"
+                  :value="cv.upload_id"
+                  class="library-radio"
                 >
-                  {{ $t('wizard.selectedCv') }}
+                <FileText class="library-icon" aria-hidden="true" />
+                <span class="library-text">
+                  <span class="library-name">{{ cv.filename }}</span>
+                  <span class="library-meta">{{ formatBytes(cv.size_bytes) }} · {{ formatDate(cv.created_at) }}</span>
                 </span>
-              </div>
-            </fieldset>
-          </div>
+              </label>
+              <span v-if="selectedLibraryUploadId === cv.upload_id" class="selected-stamp">{{ $t('wizard.selectedCv') }}</span>
+            </div>
+          </fieldset>
         </div>
 
-        <div class="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
-          <button
-            type="button"
-            @click="currentStep = 2"
-            class="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition"
-          >
+        <footer class="sheet-footer">
+          <button type="button" class="wb-btn wb-btn-ghost" @click="currentStep = 2">
             ← {{ $t('common.back') }}
           </button>
           <button
             type="button"
             data-testid="wizard-continue"
-            @click="goToNextStep"
+            class="wb-btn wb-btn-primary"
             :disabled="!step3Valid"
-            class="px-4 py-2 rounded-lg bg-indigo-600 text-white font-medium text-xs hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center gap-1.5 shadow-sm"
+            @click="goToNextStep"
           >
             <span>{{ $t('wizard.continueJd') }}</span>
-            <ChevronRight class="w-3.5 h-3.5" />
+            <ChevronRight class="action-icon" aria-hidden="true" />
           </button>
-        </div>
-      </div>
+        </footer>
+      </section>
 
-      <div v-show="currentStep === 4" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 shadow-xs space-y-6">
-        <div>
-          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
-            <Briefcase class="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-            <span>{{ $t('wizard.jdTitle') }}</span>
-          </h2>
-          <p class="text-xs text-slate-500 mt-1">
-            {{ $t('wizard.jdDesc') }}
-          </p>
-        </div>
+      <section v-show="currentStep === 4" class="step-sheet" aria-labelledby="step-4-title">
+        <header class="sheet-header">
+          <div>
+            <h2 id="step-4-title">{{ $t('wizard.jdTitle') }}</h2>
+            <p>{{ $t('wizard.jdDesc') }}</p>
+          </div>
+          <Briefcase class="sheet-icon" aria-hidden="true" />
+        </header>
 
-        <div>
+        <div class="field">
+          <label class="field-label" for="wizard-jd">{{ $t('wizard.jdTitle') }}</label>
           <textarea
+            id="wizard-jd"
             data-testid="jd-text"
             v-model="jdText"
-            rows="8"
+            rows="10"
             :placeholder="$t('wizard.jdPlaceholder')"
-            class="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded-lg p-3 text-xs font-mono text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            class="wb-textarea is-mono"
           ></textarea>
         </div>
 
-        <div class="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-850/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
-          <div class="space-y-0.5">
-            <div class="font-semibold text-slate-900 dark:text-white">
-              {{ companyName || 'Company' }} — {{ roleTitle || 'Role' }}
-            </div>
-            <div class="text-[11px] text-slate-500">
-              Seniority: <span class="capitalize">{{ seniority }}</span> • Resume: <span :class="hasResume ? 'text-emerald-600 font-medium' : 'text-rose-500'">{{ hasResume ? 'Provided' : 'Missing' }}</span>
-            </div>
+        <div class="review-sheet">
+          <div>
+            <p class="review-title">{{ companyName || 'Company' }} · {{ roleTitle || 'Role' }}</p>
+            <p class="review-meta">
+              Seniority: <span>{{ seniority }}</span>
+              <span aria-hidden="true">·</span>
+              Resume:
+              <span :class="hasResume ? 'is-ok' : 'is-missing'">{{ hasResume ? 'Added' : 'Not added' }}</span>
+            </p>
           </div>
-          <button
-            type="button"
-            @click="currentStep = 1"
-            class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
-          >
-            {{ $t('common.edit') }}
-          </button>
+          <button type="button" class="wb-btn wb-btn-outline" @click="currentStep = 1">{{ $t('common.edit') }}</button>
         </div>
 
-        <div class="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
-          <button
-            type="button"
-            @click="currentStep = 3"
-            class="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition"
-          >
+        <footer class="sheet-footer">
+          <button type="button" class="wb-btn wb-btn-ghost" @click="currentStep = 3">
             ← {{ $t('common.back') }}
           </button>
           <button
             type="submit"
             data-testid="wizard-submit"
+            class="wb-btn wb-btn-primary"
             :disabled="!canSubmit"
-            class="px-6 py-2.5 rounded-lg bg-indigo-600 text-white font-semibold text-xs hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center gap-2 shadow-sm"
           >
-            <span v-if="isSubmitting" class="animate-spin w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full"></span>
+            <span v-if="isSubmitting" class="submit-spinner" aria-hidden="true"></span>
             <span>{{ isSubmitting ? $t('wizard.submitting') : $t('wizard.submit') }}</span>
           </button>
-        </div>
-      </div>
+        </footer>
+      </section>
     </form>
   </div>
 </template>
+
+<style scoped>
+.wizard-page {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 62rem;
+  margin: 0 auto;
+  color: var(--ink-primary);
+}
+
+.step-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--radius-pill);
+  background: var(--bg-active);
+  color: var(--brand-secondary-ink);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.step-rail {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.step-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 3rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-panel);
+  color: var(--ink-muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.step-tab:hover:not(:disabled) {
+  background: var(--bg-elevated);
+  border-color: var(--border-strong);
+  color: var(--ink-primary);
+}
+
+.step-tab.is-active {
+  border-color: var(--brand-blue);
+  background: var(--bg-active);
+  color: var(--brand-secondary-ink);
+}
+
+.step-tab.is-complete {
+  color: var(--ink-primary);
+}
+
+.step-tab:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.step-number {
+  display: grid;
+  place-items: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 9999px;
+  flex: none;
+  background: var(--bg-elevated);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.step-tab.is-active .step-number {
+  background: var(--brand-blue);
+  color: var(--accent-teal-ink);
+}
+
+.step-tab.is-complete .step-number {
+  background: var(--accent-green-dim);
+  color: var(--accent-green);
+}
+
+.step-check {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.step-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.step-sheet {
+  display: grid;
+  gap: 1.35rem;
+  padding: clamp(1.35rem, 3vw, 2rem);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-low);
+}
+
+.sheet-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.optional-tag {
+  padding: 0.16rem 0.55rem;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  color: var(--ink-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.sheet-header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink-primary);
+}
+
+.sheet-header p {
+  margin: 0.3rem 0 0;
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.sheet-icon {
+  width: 1.3rem;
+  height: 1.3rem;
+  color: var(--brand-blue);
+  flex: none;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.field-label {
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: var(--ink-secondary);
+}
+
+.required-mark { color: var(--accent-coral); }
+.is-mono { font-family: var(--font-mono); font-size: 0.84rem; }
+
+.seniority-field {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.seniority-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.seniority-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.seniority-option:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-elevated);
+}
+
+.seniority-option.is-selected {
+  border-color: var(--brand-blue);
+  background: var(--bg-active);
+}
+
+.option-label { font-size: 0.875rem; font-weight: 700; }
+.option-desc { font-size: 0.76rem; color: var(--ink-muted); }
+
+.mode-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+}
+
+.mode-button {
+  min-height: 2.2rem;
+  padding: 0.35rem 0.85rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.mode-button.is-active {
+  background: var(--bg-panel);
+  color: var(--ink-primary);
+  box-shadow: var(--shadow-low);
+}
+
+.dropzone {
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-canvas);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.dropzone.is-dragging {
+  border-color: var(--brand-blue);
+  background: var(--bg-active);
+}
+
+.dropzone-label {
+  display: grid;
+  justify-items: center;
+  gap: 0.45rem;
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+  cursor: pointer;
+}
+
+.dropzone-icon { width: 2rem; height: 2rem; color: var(--brand-blue); }
+.dropzone-title, .dropzone-file { font-size: 0.92rem; font-weight: 650; color: var(--ink-primary); }
+.dropzone-hint { font-size: 0.8rem; color: var(--ink-muted); }
+
+.empty-library {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 2rem 1.25rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  text-align: center;
+}
+
+.empty-icon { width: 1.85rem; height: 1.85rem; color: var(--ink-muted); }
+.empty-title { margin: 0; font-size: 0.95rem; font-weight: 650; }
+.empty-hint { margin: 0; font-size: 0.84rem; color: var(--ink-muted); }
+.empty-actions { display: flex; align-items: center; gap: 1rem; margin-top: 0.5rem; flex-wrap: wrap; }
+
+.library-list {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.library-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  cursor: pointer;
+}
+
+.library-row.is-selected {
+  border-color: var(--brand-blue);
+  background: var(--bg-active);
+}
+
+.library-label { display: flex; align-items: center; gap: 0.7rem; cursor: pointer; min-width: 0; }
+.library-icon { width: 1.05rem; height: 1.05rem; color: var(--brand-blue); flex: none; }
+.library-text { display: grid; min-width: 0; }
+.library-name { font-size: 0.875rem; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library-meta { font-size: 0.76rem; color: var(--ink-muted); }
+.selected-stamp {
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--radius-pill);
+  background: var(--accent-green-dim);
+  color: var(--accent-green-ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.review-sheet {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1rem 1.15rem;
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+}
+
+.review-title { margin: 0; font-size: 0.95rem; font-weight: 700; color: var(--ink-primary); }
+.review-meta { margin: 0.25rem 0 0; display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; font-size: 0.82rem; color: var(--ink-muted); }
+.review-meta .is-ok { color: var(--accent-green); font-weight: 700; }
+.review-meta .is-missing { color: var(--accent-coral); font-weight: 700; }
+
+.sheet-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.sheet-hint { font-size: 0.82rem; color: var(--ink-muted); }
+.action-icon { width: 1rem; height: 1rem; flex: none; }
+.text-link { color: var(--brand-blue); font-size: 0.84rem; font-weight: 600; text-decoration: none; }
+.text-link:hover { text-decoration: underline; }
+.state-inline { padding: 1rem; color: var(--ink-muted); font-size: 0.875rem; }
+
+.submit-spinner {
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 780px) {
+  .step-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .field-grid { grid-template-columns: minmax(0, 1fr); }
+  .seniority-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+</style>

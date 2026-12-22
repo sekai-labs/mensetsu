@@ -159,12 +159,16 @@ open class ApplicationsAPI {
 
     /**
 
+     - parameter limit: (query)  (optional)
+     - parameter cursor: (query)  (optional)
+     - parameter q: (query)  (optional)
+     - parameter canonicalUrl: (query) Exact canonical URL filter used for duplicate lookup. (optional)
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
     @discardableResult
-    open class func listApplications(apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: [JobApplicationResponseDto]?, _ error: Error?) -> Void)) -> RequestTask {
-        return listApplicationsWithRequestBuilder().execute(apiResponseQueue) { result in
+    open class func listApplications(limit: Int? = nil, cursor: String? = nil, q: String? = nil, canonicalUrl: String? = nil, apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: JobApplicationPageResponseDto?, _ error: Error?) -> Void)) -> RequestTask {
+        return listApplicationsWithRequestBuilder(limit: limit, cursor: cursor, q: q, canonicalUrl: canonicalUrl).execute(apiResponseQueue) { result in
             switch result {
             case let .success(response):
                 completion(response.body, nil)
@@ -179,14 +183,24 @@ open class ApplicationsAPI {
      - Bearer Token:
        - type: http
        - name: bearerAuth
-     - returns: RequestBuilder<[JobApplicationResponseDto]> 
+     - parameter limit: (query)  (optional)
+     - parameter cursor: (query)  (optional)
+     - parameter q: (query)  (optional)
+     - parameter canonicalUrl: (query) Exact canonical URL filter used for duplicate lookup. (optional)
+     - returns: RequestBuilder<JobApplicationPageResponseDto> 
      */
-    open class func listApplicationsWithRequestBuilder() -> RequestBuilder<[JobApplicationResponseDto]> {
+    open class func listApplicationsWithRequestBuilder(limit: Int? = nil, cursor: String? = nil, q: String? = nil, canonicalUrl: String? = nil) -> RequestBuilder<JobApplicationPageResponseDto> {
         let localVariablePath = "/api/v1/applications"
         let localVariableURLString = MensetsuContractsAPI.basePath + localVariablePath
         let localVariableParameters: [String: Any]? = nil
 
-        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
+            "limit": (wrappedValue: limit?.encodeToJSON(), isExplode: true),
+            "cursor": (wrappedValue: cursor?.encodeToJSON(), isExplode: true),
+            "q": (wrappedValue: q?.encodeToJSON(), isExplode: true),
+            "canonical_url": (wrappedValue: canonicalUrl?.encodeToJSON(), isExplode: true),
+        ])
 
         let localVariableNillableHeaders: [String: Any?] = [
             :
@@ -194,7 +208,7 @@ open class ApplicationsAPI {
 
         let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
 
-        let localVariableRequestBuilder: RequestBuilder<[JobApplicationResponseDto]>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
+        let localVariableRequestBuilder: RequestBuilder<JobApplicationPageResponseDto>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
 
         return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
     }

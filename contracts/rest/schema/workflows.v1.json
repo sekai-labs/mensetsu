@@ -1,5 +1,346 @@
 {
   "$defs": {
+    "AdvisorReplanRequestedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "event_id": {
+          "title": "Event Id",
+          "type": "string"
+        },
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "seq": {
+          "title": "Seq",
+          "type": "integer"
+        },
+        "ts": {
+          "format": "date-time",
+          "title": "Ts",
+          "type": "string"
+        },
+        "task_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Task Id"
+        },
+        "execution_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Execution Id"
+        },
+        "parent_execution_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Execution Id"
+        },
+        "tool_invocation_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tool Invocation Id"
+        },
+        "correlation_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Correlation Id"
+        },
+        "trace_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Trace Id"
+        },
+        "type": {
+          "const": "advisor.replan_requested",
+          "default": "advisor.replan_requested",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/AdvisorReplanRequestedPayload"
+        }
+      },
+      "required": [
+        "event_id",
+        "run_id",
+        "seq",
+        "payload"
+      ],
+      "title": "AdvisorReplanRequestedEvent",
+      "type": "object"
+    },
+    "AdvisorReplanRequestedPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "execution_id": {
+          "title": "Execution Id",
+          "type": "string"
+        },
+        "agent_id": {
+          "title": "Agent Id",
+          "type": "string"
+        },
+        "target_stage": {
+          "enum": [
+            "research",
+            "job",
+            "synthesis",
+            "curriculum",
+            "questions",
+            "plan"
+          ],
+          "title": "Target Stage",
+          "type": "string"
+        },
+        "attempt": {
+          "title": "Attempt",
+          "type": "integer"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "execution_id",
+        "agent_id",
+        "target_stage",
+        "attempt",
+        "reason"
+      ],
+      "title": "AdvisorReplanRequestedPayload",
+      "type": "object"
+    },
+    "AdvisorReviewedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "event_id": {
+          "title": "Event Id",
+          "type": "string"
+        },
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "seq": {
+          "title": "Seq",
+          "type": "integer"
+        },
+        "ts": {
+          "format": "date-time",
+          "title": "Ts",
+          "type": "string"
+        },
+        "task_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Task Id"
+        },
+        "execution_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Execution Id"
+        },
+        "parent_execution_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Execution Id"
+        },
+        "tool_invocation_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tool Invocation Id"
+        },
+        "correlation_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Correlation Id"
+        },
+        "trace_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Trace Id"
+        },
+        "type": {
+          "const": "advisor.reviewed",
+          "default": "advisor.reviewed",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/AdvisorReviewedPayload"
+        }
+      },
+      "required": [
+        "event_id",
+        "run_id",
+        "seq",
+        "payload"
+      ],
+      "title": "AdvisorReviewedEvent",
+      "type": "object"
+    },
+    "AdvisorReviewedPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "execution_id": {
+          "title": "Execution Id",
+          "type": "string"
+        },
+        "agent_id": {
+          "title": "Agent Id",
+          "type": "string"
+        },
+        "verdict": {
+          "enum": [
+            "approve",
+            "revise",
+            "block"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        },
+        "issue": {
+          "enum": [
+            "none",
+            "off_objective",
+            "unsupported_claim",
+            "incomplete",
+            "unsafe_method",
+            "output_mismatch"
+          ],
+          "title": "Issue",
+          "type": "string"
+        },
+        "target_stage": {
+          "anyOf": [
+            {
+              "enum": [
+                "research",
+                "job",
+                "synthesis",
+                "curriculum",
+                "questions",
+                "plan"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Stage"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "execution_id",
+        "agent_id",
+        "verdict",
+        "issue",
+        "reason"
+      ],
+      "title": "AdvisorReviewedPayload",
+      "type": "object"
+    },
     "AgentActivityEvent": {
       "additionalProperties": false,
       "properties": {
@@ -442,6 +783,35 @@
       "title": "AgentExecution",
       "type": "object"
     },
+    "AgentExecutionsPageResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/AgentExecution"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Next Cursor"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "AgentExecutionsPageResponse",
+      "type": "object"
+    },
     "AgentFailedEvent": {
       "additionalProperties": false,
       "properties": {
@@ -866,6 +1236,67 @@
         "model": {
           "title": "Model",
           "type": "string"
+        },
+        "stage": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stage"
+        },
+        "context_measurement": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context Measurement"
+        },
+        "wall_time_budget_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Wall Time Budget Ms"
+        },
+        "model_calls_budget": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Calls Budget"
+        },
+        "tool_calls_budget": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tool Calls Budget"
         }
       },
       "required": [
@@ -982,6 +1413,17 @@
             }
           ],
           "title": "Content"
+        },
+        "review_status": {
+          "default": "approved",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected",
+            "superseded"
+          ],
+          "title": "Review Status",
+          "type": "string"
         },
         "created_at": {
           "format": "date-time",
@@ -1157,6 +1599,35 @@
         "title"
       ],
       "title": "ArtifactCreatedPayload",
+      "type": "object"
+    },
+    "ArtifactsPageResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/Artifact"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Next Cursor"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "ArtifactsPageResponse",
       "type": "object"
     },
     "CheckpointCreatedEvent": {
@@ -2266,6 +2737,35 @@
       "title": "DelegationStartedPayload",
       "type": "object"
     },
+    "DelegationsPageResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/Delegation"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Next Cursor"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "DelegationsPageResponse",
+      "type": "object"
+    },
     "EventsHistoryPageResponse": {
       "additionalProperties": false,
       "properties": {
@@ -2273,6 +2773,8 @@
           "items": {
             "discriminator": {
               "mapping": {
+                "advisor.replan_requested": "#/$defs/AdvisorReplanRequestedEvent",
+                "advisor.reviewed": "#/$defs/AdvisorReviewedEvent",
                 "agent.activity": "#/$defs/AgentActivityEvent",
                 "agent.completed": "#/$defs/AgentCompletedEvent",
                 "agent.failed": "#/$defs/AgentFailedEvent",
@@ -2416,6 +2918,12 @@
               },
               {
                 "$ref": "#/$defs/WorkerRecoveredEvent"
+              },
+              {
+                "$ref": "#/$defs/AdvisorReviewedEvent"
+              },
+              {
+                "$ref": "#/$defs/AdvisorReplanRequestedEvent"
               }
             ]
           },
@@ -3825,13 +4333,174 @@
           "type": "string"
         },
         "blocked_by_task_id": {
-          "title": "Blocked By Task Id",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Blocked By Task Id"
+        },
+        "agent_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Agent Id"
+        },
+        "attempt": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attempt"
+        },
+        "attempts": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attempts"
+        },
+        "can_retry": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Can Retry"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "category": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Category"
+        },
+        "allowed_tools": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Allowed Tools"
+        },
+        "delegation_permissions": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Delegation Permissions"
+        },
+        "last_strategy": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Strategy"
+        },
+        "partial_output_available": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Partial Output Available"
+        },
+        "needs": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Needs"
+        },
+        "unit_failures": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit Failures"
         }
       },
       "required": [
-        "task_id",
-        "blocked_by_task_id"
+        "task_id"
       ],
       "title": "TaskBlockedPayload",
       "type": "object"
@@ -4216,6 +4885,18 @@
         "added_in_revision": {
           "title": "Added In Revision",
           "type": "integer"
+        },
+        "superseded_in_revision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Superseded In Revision"
         },
         "execution_ids": {
           "items": {
@@ -6467,6 +7148,23 @@
           "title": "Plan Revision",
           "type": "integer"
         },
+        "final_revision_target": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Final Revision Target"
+        },
+        "final_revisions_used": {
+          "default": 0,
+          "title": "Final Revisions Used",
+          "type": "integer"
+        },
         "progress": {
           "$ref": "#/$defs/WorkflowProgress"
         },
@@ -6755,6 +7453,18 @@
           "default": 1,
           "title": "Added In Revision",
           "type": "integer"
+        },
+        "superseded_in_revision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Superseded In Revision"
         },
         "execution_ids": {
           "items": {

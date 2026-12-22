@@ -1,0 +1,75 @@
+---
+import type { DocHeading } from '../../data/docsToc';
+
+interface Props {
+  headings: DocHeading[];
+}
+
+const { headings } = Astro.props;
+---
+
+<nav class="docs-toc-rail" aria-labelledby="docs-toc-title">
+  <p class="docs-toc-title" id="docs-toc-title">On this page</p>
+  <ul class="docs-toc-list">
+    {headings.map((heading) => (
+      <li>
+        <a href={`#${heading.id}`} data-doc-toc-link data-doc-toc-target={heading.id}>
+          {heading.text}
+        </a>
+      </li>
+    ))}
+  </ul>
+</nav>
+
+<script>
+  const links = Array.from(
+    document.querySelectorAll<HTMLAnchorElement>('[data-doc-toc-link]'),
+  );
+  if (links.length > 0) {
+    const headings = Array.from(
+      document.querySelectorAll<HTMLElement>('.docs-article h2[id]'),
+    );
+    const setActive = (id: string) => {
+      for (const link of links) {
+        if (link.dataset.docTocTarget === id) {
+          link.setAttribute('aria-current', 'location');
+        } else {
+          link.removeAttribute('aria-current');
+        }
+      }
+    };
+
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const offset = window.scrollY + 112;
+      let current = headings[0]?.id ?? '';
+      for (const heading of headings) {
+        if (heading.getBoundingClientRect().top + window.scrollY <= offset) {
+          current = heading.id;
+        }
+      }
+      if (current) setActive(current);
+    };
+    const schedule = () => {
+      if (frame === 0) frame = window.requestAnimationFrame(update);
+    };
+
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+
+    for (const link of links) {
+      link.addEventListener('click', () => {
+        const id = link.dataset.docTocTarget;
+        const heading = id ? document.getElementById(id) : null;
+        if (heading) {
+          heading.setAttribute('tabindex', '-1');
+          heading.focus({ preventScroll: true });
+        }
+        link.closest('details')?.removeAttribute('open');
+      });
+    }
+
+    update();
+  }
+</script>

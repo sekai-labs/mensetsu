@@ -1,3 +1,13 @@
+/// Normalizes a SurrealDB record ID into its bare key form.
+///
+/// Trims whitespace, strips an optional `table:` prefix (whatever text precedes the
+/// first colon), and removes surrounding backticks or angle brackets.
+///
+/// # Arguments
+/// - `raw`: record ID as returned by the database or received from a client.
+///
+/// # Returns
+/// The bare identifier without table qualification or quoting.
 pub fn clean_record_id(raw: &str) -> String {
     let s = raw.trim().trim_matches('`');
     let s = s.split_once(':').map_or(s, |(_, id)| id);
@@ -5,6 +15,14 @@ pub fn clean_record_id(raw: &str) -> String {
         .to_string()
 }
 
+/// Recursively rewrites the named string fields of a JSON value into bare record IDs.
+///
+/// Traverses arrays and objects at any depth; only the listed field names are
+/// rewritten, so URL strings containing colons under other keys are left intact.
+///
+/// # Arguments
+/// - `value`: JSON value to mutate in place.
+/// - `fields`: field names whose string values should be cleaned via [`clean_record_id`].
 pub fn normalize_record_fields(value: &mut serde_json::Value, fields: &[&str]) {
     match value {
         serde_json::Value::Array(items) => {
@@ -27,6 +45,8 @@ pub fn normalize_record_fields(value: &mut serde_json::Value, fields: &[&str]) {
 mod tests {
     use super::*;
 
+    /// Verifies table prefixes, backticks, and angle brackets are stripped from
+    /// record IDs while bare IDs are unchanged.
     #[test]
     fn strips_table_prefix_and_backticks() {
         assert_eq!(
@@ -38,6 +58,8 @@ mod tests {
         assert_eq!(clean_record_id("run_abc"), "run_abc");
     }
 
+    /// Verifies named fields are cleaned inside arrays and objects while unrelated
+    /// fields (such as URLs) are preserved.
     #[test]
     fn normalizes_named_fields_in_arrays_and_objects() {
         let mut v = serde_json::json!([

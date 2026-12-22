@@ -12,17 +12,21 @@ import AnyCodable
 
 public struct SavedJobsPageResponseDto: Codable, JSONEncodable, Hashable {
 
+    public static let totalCountRule = NumericRule<Int64>(minimum: 0, exclusiveMinimum: false, maximum: nil, exclusiveMaximum: false, multipleOf: nil)
     public var items: [SavedJobResponseDto]
     public var nextCursor: String?
+    public var totalCount: Int64
 
-    public init(items: [SavedJobResponseDto], nextCursor: String? = nil) {
+    public init(items: [SavedJobResponseDto], nextCursor: String? = nil, totalCount: Int64) {
         self.items = items
         self.nextCursor = nextCursor
+        self.totalCount = totalCount
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case items
         case nextCursor = "next_cursor"
+        case totalCount = "total_count"
     }
 
     // Encodable protocol methods
@@ -31,6 +35,7 @@ public struct SavedJobsPageResponseDto: Codable, JSONEncodable, Hashable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(items, forKey: .items)
         try container.encodeIfPresent(nextCursor, forKey: .nextCursor)
+        try container.encode(totalCount, forKey: .totalCount)
     }
 }
 

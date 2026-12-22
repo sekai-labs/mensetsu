@@ -7,19 +7,15 @@ job_queue = RedisStreamJobQueue()
 set_event_publisher(job_queue.publish_event)
 
 
-class _LedgerProxy:
-    def __getattr__(self, name):
-        from src.agents.runtime import current_ledger_var
-
-        ctx_ledger = current_ledger_var.get()
-        target = ctx_ledger if ctx_ledger is not None else default_ledger
-        return getattr(target, name)
-
-
-ledger = _LedgerProxy()
-
-
 def get_ledger() -> SurrealLedgerRepository:
+    """Return the ledger bound to the current execution context.
+
+    Agent tool calls may run with a context-local ledger; outside such a
+    context this falls back to the module-level :data:`default_ledger`.
+
+    Returns:
+        The context ledger when set, otherwise the process default.
+    """
     from src.agents.runtime import current_ledger_var
 
     ctx_ledger = current_ledger_var.get()
@@ -42,6 +38,7 @@ DEFINITIONS = [
             "evidence-evaluator",
             "curriculum",
             "interview-generation",
+            "advisor",
         ],
     ),
     WorkflowDefinition(
@@ -60,6 +57,7 @@ DEFINITIONS = [
             "evidence-evaluator",
             "curriculum",
             "interview-generation",
+            "advisor",
         ],
     ),
     WorkflowDefinition(
@@ -76,8 +74,8 @@ DEFINITIONS = [
             "technical-research",
             "systems-deep-dive",
             "evidence-evaluator",
-            "curriculum",
             "interview-generation",
+            "advisor",
         ],
     ),
 ]

@@ -1,5 +1,5 @@
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     routing::{get, post},
     Json, Router,
@@ -7,11 +7,15 @@ use axum::{
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use utoipa::ToSchema;
+use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
 use crate::{
-    interfaces::http::{extractors::authenticated_user::AuthenticatedUser, workspaces::AppState},
+    interfaces::http::{
+        extractors::authenticated_user::AuthenticatedUser,
+        pagination::{decode_cursor, encode_cursor, filter_fingerprint, PageCursor, PageQuery},
+        workspaces::AppState,
+    },
     shared::{error::AppError, Result},
 };
 
@@ -23,6 +27,10 @@ pub enum ApplicationSite {
     Linkedin,
 }
 impl ApplicationSite {
+    /// Returns the stable snake_case identifier persisted in `site` and emitted in API responses.
+    ///
+    /// # Returns
+    /// `"greenhouse"`, `"topcv"`, or `"linkedin"`.
     fn as_str(self) -> &'static str {
         match self {
             Self::Greenhouse => "greenhouse",
@@ -30,6 +38,10 @@ impl ApplicationSite {
             Self::Linkedin => "linkedin",
         }
     }
+    /// Returns the hostnames accepted for job URLs belonging to this site.
+    ///
+    /// # Returns
+    /// The static hostname slice used for URL validation and canonicalization.
     fn hosts(self) -> &'static [&'static str] {
         match self {
             Self::Greenhouse => &["boards.greenhouse.io", "job-boards.greenhouse.io"],
@@ -91,7 +103,52 @@ pub enum BlockReasonCode {
     Captcha,
     FormChanged,
 }
+
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct ApplicationListQuery {
+    pub limit: Option<u32>,
+    pub cursor: Option<String>,
+    pub q: Option<String>,
+    /// Exact canonical URL filter used for duplicate lookup.
+    pub canonical_url: Option<String>,
+}
+
+impl ApplicationListQuery {
+    /// Validates the optional exact canonical-URL filter and splits the query into the shared
+    /// pagination parameters and that filter.
+    ///
+    /// # Returns
+    /// A [`PageQuery`] carrying `limit`/`cursor`/`q` plus the `canonical_url` when supplied.
+    ///
+    /// # Errors
+    /// Returns a validation error when `canonical_url` is present but empty or longer than 2048 bytes.
+    fn into_parts(self) -> Result<(PageQuery, Option<String>)> {
+        let canonical_url = match self.canonical_url {
+            Some(value) if value.trim().is_empty() => {
+                return Err(AppError::Validation("canonical_url cannot be empty".into()))
+            }
+            Some(value) if value.len() > 2048 => {
+                return Err(AppError::Validation("canonical_url is too long".into()))
+            }
+            value => value,
+        };
+        Ok((
+            PageQuery {
+                limit: self.limit,
+                cursor: self.cursor,
+                q: self.q,
+            },
+            canonical_url,
+        ))
+    }
+}
 impl BlockReasonCode {
+    /// Returns the stable snake_case code persisted in `reason_code` for a blocked application.
+    ///
+    /// # Returns
+    /// One of `missing_required_field`, `unsupported_form`, `login_required`, `captcha`, or
+    /// `form_changed`.
     fn as_str(&self) -> &'static str {
         match self {
             Self::MissingRequiredField => "missing_required_field",
@@ -148,6 +205,13 @@ pub struct JobApplicationResponseDto {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct JobApplicationPageResponseDto {
+    pub items: Vec<JobApplicationResponseDto>,
+    pub next_cursor: Option<String>,
+    pub total_count: u64,
+}
 #[derive(Debug, Deserialize)]
 struct UploadRow {
     user_id: String,
@@ -162,6 +226,10 @@ struct ProfileRow {
     portfolio_url: Option<String>,
 }
 
+/// Builds the Axum router for every application endpoint under `/api/v1/applications`.
+///
+/// # Returns
+/// A router wired to `state`; all routes require an authenticated user via [`AuthenticatedUser`].
 pub fn application_routes(state: AppState) -> Router {
     Router::new()
         .route(
@@ -187,6 +255,23 @@ pub fn application_routes(state: AppState) -> Router {
         .with_state(state)
 }
 
+/// Normalizes a job-posting URL into the stable canonical HTTPS form used for identity and
+/// duplicate detection.
+///
+/// Tracking query strings, fragments, credentials, and non-default ports are discarded; the
+/// path is reduced to the site-specific stable job path (board/job ID for Greenhouse,
+/// `viec-lam` slug for TopCV, `/jobs/view/{id}` for LinkedIn).
+///
+/// # Arguments
+/// * `site` — the source site the URL must belong to.
+/// * `raw` — the user-supplied absolute URL (at most 2048 characters).
+///
+/// # Returns
+/// The canonical URL string without a trailing slash.
+///
+/// # Errors
+/// Returns a validation error for an unparsable URL, wrong scheme, disallowed host, embedded
+/// credentials or port, or a path that does not identify a stable job.
 fn canonical_url(site: ApplicationSite, raw: &str) -> Result<String> {
     if raw.chars().count() > 2048 {
         return Err(AppError::Validation(
@@ -279,6 +364,20 @@ fn canonical_url(site: ApplicationSite, raw: &str) -> Result<String> {
     url.set_fragment(None);
     Ok(url.to_string().trim_end_matches('/').to_string())
 }
+/// Validates that a submitted confirmation URL points at the same canonical job and limits the
+/// allowed path suffix (Greenhouse allows `/confirmation`, other sites allow none).
+///
+/// # Arguments
+/// * `site` — the application's source site, which determines the allowed suffix.
+/// * `raw` — the confirmation URL supplied by the caller.
+/// * `canonical_job_url` — the stored canonical job URL the confirmation must match.
+///
+/// # Returns
+/// The normalized confirmation URL with query string, fragment, and trailing slash removed.
+///
+/// # Errors
+/// Returns a validation error when either URL is unparsable, the confirmation URL canonicalizes
+/// to a different job, the suffix is unsupported, or the host cannot be normalized.
 fn validated_confirmation_url(
     site: ApplicationSite,
     raw: &str,
@@ -313,6 +412,22 @@ fn validated_confirmation_url(
     Ok(url.to_string().trim_end_matches('/').to_string())
 }
 
+/// Chooses and validates the confirmation URL to persist for a recorded submission.
+///
+/// Email applications may omit the confirmation URL; web applications must provide one.
+///
+/// # Arguments
+/// * `application_method` — how the application was submitted; `None` is treated as web.
+/// * `site` — source site used to validate the URL.
+/// * `canonical_job_url` — canonical job URL the confirmation must match.
+/// * `confirmation_url` — caller-supplied confirmation URL, if any.
+///
+/// # Returns
+/// `None` for email applications without a URL, otherwise the validated confirmation URL.
+///
+/// # Errors
+/// Returns a validation error when a web application omits the URL or when a supplied URL fails
+/// [`validated_confirmation_url`].
 fn confirmation_url_for_result(
     application_method: Option<ApplicationMethod>,
     site: ApplicationSite,
@@ -333,6 +448,17 @@ fn confirmation_url_for_result(
         )?))
     }
 }
+/// Validates a contact email address for storage on an application.
+///
+/// # Arguments
+/// * `email` — candidate address; surrounding whitespace is ignored.
+///
+/// # Returns
+/// `Ok(())` when the trimmed address has a local part, a dotted domain, no whitespace, no
+/// duplicate `@`, no leading/trailing/double dots, and is at most 254 bytes.
+///
+/// # Errors
+/// Returns a validation error when the address is empty, too long, or structurally invalid.
 pub(crate) fn validate_email(email: &str) -> Result<()> {
     let trimmed = email.trim();
     if trimmed.is_empty() || trimmed.len() > 254 {
@@ -357,6 +483,20 @@ pub(crate) fn validate_email(email: &str) -> Result<()> {
     Ok(())
 }
 
+/// Validates the required free-text fields and the application-method/email consistency of a
+/// prepare request.
+///
+/// # Arguments
+/// * `p` — the prepare request whose `company_name`, `role_title`, `job_description`, method,
+///   and contact email are checked.
+///
+/// # Returns
+/// `Ok(())` when company/role/JD are non-blank and within 200/200/30000 characters and the email
+/// policy holds.
+///
+/// # Errors
+/// Returns a validation error for blank or oversized text, a missing/invalid email for the email
+/// method, or a valid contact email paired with the web method.
 fn validate_text(p: &PrepareApplicationRequestDto) -> Result<()> {
     if p.company_name.trim().is_empty()
         || p.role_title.trim().is_empty()
@@ -383,6 +523,21 @@ fn validate_text(p: &PrepareApplicationRequestDto) -> Result<()> {
     Ok(())
 }
 
+/// Resolves the effective application method and contact email, preferring a valid email already
+/// captured on the saved job.
+///
+/// # Arguments
+/// * `requested_method` — method selected by the caller.
+/// * `requested_email` — email supplied in the request, if any.
+/// * `saved_email` — email previously stored on the matching saved job, if any.
+///
+/// # Returns
+/// The effective method and, for email applications, the validated recipient address.
+///
+/// # Errors
+/// Returns a conflict when a valid saved email exists but the web method was requested or a
+/// different recipient was supplied; returns a validation error when the email method lacks a
+/// valid address.
 fn resolve_direct_contact_email(
     requested_method: ApplicationMethod,
     requested_email: Option<&str>,
@@ -431,6 +586,17 @@ fn resolve_direct_contact_email(
     }
 }
 
+/// Enforces that a repeated prepare request matches the existing application's revision.
+///
+/// # Arguments
+/// * `existing_revision` — revision hash stored on the existing application.
+/// * `requested_revision` — revision hash computed from the incoming request.
+///
+/// # Returns
+/// `Ok(())` when both revisions are identical, making the operation an idempotent retry.
+///
+/// # Errors
+/// Returns a conflict when the revisions differ, meaning the details changed.
 fn ensure_same_application_revision(
     existing_revision: &str,
     requested_revision: &str,
@@ -444,6 +610,17 @@ fn ensure_same_application_revision(
     }
 }
 
+/// Verifies that a guarded application write actually affected a row.
+///
+/// # Arguments
+/// * `rows` — rows returned by the state-changing query.
+///
+/// # Returns
+/// `Ok(())` when at least one row was written.
+///
+/// # Errors
+/// Returns a conflict when the result is empty, indicating the application state changed
+/// concurrently or was not eligible for the transition.
 fn require_application_write(rows: &[serde_json::Value]) -> Result<()> {
     if rows.is_empty() {
         Err(AppError::Conflict(
@@ -453,10 +630,24 @@ fn require_application_write(rows: &[serde_json::Value]) -> Result<()> {
         Ok(())
     }
 }
+/// Strips any SurrealDB record wrapper (such as `job_application:`) from an identifier.
+///
+/// # Returns
+/// The bare UUID string suitable for binding into queries.
 pub(crate) fn clean_id(id: &str) -> String {
     crate::shared::record_id::clean_record_id(id)
 }
 
+/// Converts a raw `job_application` row into the response DTO, normalizing record identifiers.
+///
+/// # Arguments
+/// * `value` — JSON object retrieved from SurrealDB, including the joined resume filename.
+///
+/// # Returns
+/// The DTO with `id`, `resume_upload_id`, and `workspace_id` reduced by [`clean_id`].
+///
+/// # Errors
+/// Returns a database error when the row does not match the DTO shape.
 pub(crate) fn application_response_from_value(
     value: serde_json::Value,
 ) -> Result<JobApplicationResponseDto> {
@@ -468,6 +659,19 @@ pub(crate) fn application_response_from_value(
     Ok(response)
 }
 
+/// Loads a single application by ID, scoped to its owning user.
+///
+/// # Arguments
+/// * `state` — application state providing the SurrealDB client.
+/// * `id` — application record ID, with or without a `job_application:` prefix.
+/// * `uid` — authenticated owner's user ID.
+///
+/// # Returns
+/// The application DTO when it exists and belongs to `uid`.
+///
+/// # Errors
+/// Returns a validation error for a non-UUID ID, `NotFound` when no matching row exists, and a
+/// database error on query failure.
 pub(crate) async fn load_owned_application(
     state: &AppState,
     id: &str,
@@ -484,20 +688,161 @@ pub(crate) async fn load_owned_application(
         .ok_or_else(|| AppError::NotFound("Application not found".into()))?;
     application_response_from_value(value)
 }
-#[utoipa::path(get,path="/api/v1/applications",responses((status=200,body=[JobApplicationResponseDto])))]
+#[utoipa::path(
+    get,
+    path = "/api/v1/applications",
+    params(ApplicationListQuery),
+    responses((status = 200, body = JobApplicationPageResponseDto), (status = 400))
+)]
+/// Lists the authenticated user's job applications with cursor pagination, optional text search,
+/// and an exact canonical-URL filter.
+///
+/// # Arguments
+/// * `state` — application state with the DB client and JWT secret.
+/// * `auth` — authenticated user; results are always scoped to this user.
+/// * `query` — `limit`, opaque `cursor`, free-text `q`, and optional `canonical_url`.
+///
+/// # Returns
+/// A page of application DTOs in descending creation order, the next cursor when more rows exist,
+/// and the total matching count.
+///
+/// # Errors
+/// Returns `400` validation errors for an invalid limit, filter, or cursor, and database errors
+/// when the page or count query fails.
 pub async fn list_applications(
-    State(s): State<AppState>,
-    a: AuthenticatedUser,
-) -> Result<Json<Vec<JobApplicationResponseDto>>> {
-    let uid = clean_id(&a.user_id.0);
-    let mut r=s.db.client.query("SELECT id, site, canonical_url, source_url, company_name, role_title, job_description, resume_upload_id, resume_upload_id.filename AS resume_filename, prepared_fields, revision, status, application_method, contact_email, workspace_id, confirmation_url, created_at, updated_at FROM job_application WHERE user_id=type::record('user',$uid) ORDER BY created_at DESC;").bind(("uid",uid)).await.map_err(|e|AppError::Database(e.to_string()))?;
-    let rows: Vec<serde_json::Value> = r.take(0).map_err(|e| AppError::Database(e.to_string()))?;
-    rows.into_iter()
+    State(state): State<AppState>,
+    auth: AuthenticatedUser,
+    Query(query): Query<ApplicationListQuery>,
+) -> Result<Json<JobApplicationPageResponseDto>> {
+    let uid = clean_id(&auth.user_id.0);
+    let (page_query, canonical_url) = query.into_parts()?;
+    let limit = page_query.limit()?;
+    let search = page_query.normalized_q()?;
+    let filter_sha256 =
+        filter_fingerprint(&serde_json::json!({"q": search, "canonical_url": canonical_url}));
+    let scope = format!("user:{}", auth.user_id.0);
+    let decoded_cursor = page_query
+        .cursor
+        .as_deref()
+        .map(|token| {
+            decode_cursor(
+                token,
+                state.config.jwt_secret.as_bytes(),
+                "job_application",
+                &scope,
+                &filter_sha256,
+            )
+        })
+        .transpose()?;
+    let cursor_id = decoded_cursor.as_ref().map(|cursor| clean_id(&cursor.id));
+    let cursor_timestamp = decoded_cursor
+        .as_ref()
+        .map(|cursor| cursor.timestamp.as_str());
+    let query = "
+        LET $cur = IF !$cursor_id { NONE } ELSE {
+            (SELECT id, created_at FROM ONLY type::record('job_application', $cursor_id)
+             WHERE user_id = type::record('user', $uid)
+               AND ($q = NONE OR string::lowercase(company_name) CONTAINS string::lowercase($q)
+                    OR string::lowercase(role_title) CONTAINS string::lowercase($q))
+               AND ($canonical_url = NONE OR canonical_url = $canonical_url))
+        };
+        RETURN !$cursor_id OR (
+            $cur != NONE AND $cur.created_at = type::datetime($cursor_timestamp)
+        );
+        SELECT id, site, canonical_url, source_url, company_name, role_title, job_description,
+               resume_upload_id, resume_upload_id.filename AS resume_filename, prepared_fields,
+               revision, status, application_method, contact_email, workspace_id, confirmation_url,
+               created_at, updated_at
+        FROM job_application
+        WHERE user_id = type::record('user', $uid)
+          AND ($q = NONE OR string::lowercase(company_name) CONTAINS string::lowercase($q)
+               OR string::lowercase(role_title) CONTAINS string::lowercase($q))
+          AND ($canonical_url = NONE OR canonical_url = $canonical_url)
+          AND ($cur = NONE OR created_at < $cur.created_at
+               OR (created_at = $cur.created_at AND id < $cur.id))
+        ORDER BY created_at DESC, id DESC
+        LIMIT $fetch_limit;
+        SELECT count() AS total_count FROM job_application
+        WHERE user_id = type::record('user', $uid)
+          AND ($q = NONE OR string::lowercase(company_name) CONTAINS string::lowercase($q)
+               OR string::lowercase(role_title) CONTAINS string::lowercase($q))
+          AND ($canonical_url = NONE OR canonical_url = $canonical_url)
+        GROUP ALL;
+    ";
+    let mut result = state
+        .db
+        .client
+        .query(query)
+        .bind(("uid", uid))
+        .bind(("q", search))
+        .bind(("canonical_url", canonical_url))
+        .bind(("cursor_id", cursor_id))
+        .bind(("cursor_timestamp", cursor_timestamp))
+        .bind(("fetch_limit", limit.saturating_add(1) as i64))
+        .await
+        .map_err(|error| AppError::Database(error.to_string()))?;
+    let cursor_valid: Option<bool> = result
+        .take(1)
+        .map_err(|error| AppError::Database(error.to_string()))?;
+    if cursor_valid != Some(true) {
+        return Err(AppError::Validation("Invalid cursor".into()));
+    }
+    let rows: Vec<serde_json::Value> = result
+        .take(2)
+        .map_err(|error| AppError::Database(error.to_string()))?;
+    let total_rows: Vec<serde_json::Value> = result
+        .take(3)
+        .map_err(|error| AppError::Database(error.to_string()))?;
+    let total_count = total_rows
+        .first()
+        .and_then(|row| row.get("total_count"))
+        .and_then(serde_json::Value::as_u64)
+        .ok_or_else(|| AppError::Database("Application count query returned no total".into()))?;
+    let has_more = rows.len() > limit;
+    let items = rows
+        .into_iter()
+        .take(limit)
         .map(application_response_from_value)
-        .collect::<Result<Vec<_>>>()
-        .map(Json)
+        .collect::<Result<Vec<_>>>()?;
+    let next_cursor = if has_more {
+        items
+            .last()
+            .map(|last| {
+                encode_cursor(
+                    &PageCursor {
+                        table: "job_application".into(),
+                        scope,
+                        filter_sha256,
+                        timestamp: last.created_at.to_rfc3339(),
+                        id: last.id.clone(),
+                    },
+                    state.config.jwt_secret.as_bytes(),
+                )
+            })
+            .transpose()?
+    } else {
+        None
+    };
+    Ok(Json(JobApplicationPageResponseDto {
+        items,
+        next_cursor,
+        total_count,
+    }))
 }
 #[utoipa::path(get,path="/api/v1/applications/{id}",params(("id"=String,Path)),responses((status=200,body=JobApplicationResponseDto),(status=404)))]
+/// Fetches one application owned by the authenticated user.
+///
+/// # Arguments
+/// * `State(s)` — application state with the DB client.
+/// * `a` — authenticated user; access is restricted to their applications.
+/// * `Path(id)` — application record ID from the URL.
+///
+/// # Returns
+/// `200 OK` with the application DTO.
+///
+/// # Errors
+/// Returns `400` for a malformed ID, `404` when the application is absent or owned by someone
+/// else, and database errors on query failure.
 pub async fn get_application(
     State(s): State<AppState>,
     a: AuthenticatedUser,
@@ -505,6 +850,22 @@ pub async fn get_application(
 ) -> Result<Json<JobApplicationResponseDto>> {
     Ok(Json(load_owned_application(&s, &id, &a.user_id.0).await?))
 }
+/// Verifies that a resume upload exists, belongs to the user, and has completed processing.
+///
+/// Despite the name, this performs validation only and returns no filename.
+///
+/// # Arguments
+/// * `state` — application state with the DB client.
+/// * `user_id` — authenticated owner whose uploads are checked.
+/// * `upload_id` — resume upload record ID, with or without a `resume_upload:` prefix.
+///
+/// # Returns
+/// `Ok(())` when the upload is owned by `user_id` and its status is `completed`.
+///
+/// # Errors
+/// Returns a validation error for a non-UUID upload ID, a conflict when the upload is missing or
+/// no longer completed, `Forbidden` when it belongs to another user, and database errors on query
+/// failure.
 pub(crate) async fn completed_upload_filename(
     state: &AppState,
     user_id: &str,
@@ -545,6 +906,27 @@ pub(crate) async fn completed_upload_filename(
     Ok(())
 }
 
+/// Shared prepare implementation for creating a new application or re-preparing one under review.
+///
+/// Loads the saved-job email (to enforce recipient precedence), validates text and resume upload,
+/// builds prepared fields from the identity/profile services, computes the revision snapshot, and
+/// inserts or updates the record. Duplicate writes are resolved idempotently when the canonical
+/// URL and revision match an existing application.
+///
+/// # Arguments
+/// * `state` — application state with DB, config, and identity service.
+/// * `auth` — authenticated owner of the application.
+/// * `p` — validated prepare request; method/email are normalized in place.
+/// * `id` — existing application ID for a re-prepare, or `None` to create.
+///
+/// # Returns
+/// `201 Created` for a new application, or `200 OK` when an identical existing application is
+/// returned.
+///
+/// # Errors
+/// Returns validation errors for invalid URLs, text, email, or upload; conflicts when a duplicate
+/// exists with different details or a guarded write loses a race; and database/internal errors
+/// from queries or serialization.
 async fn prepare(
     state: AppState,
     auth: AuthenticatedUser,
@@ -737,6 +1119,20 @@ async fn prepare(
     ))
 }
 #[utoipa::path(post,path="/api/v1/applications",request_body=PrepareApplicationRequestDto,responses((status=201,body=JobApplicationResponseDto),(status=400),(status=409)))]
+/// `POST /api/v1/applications` — prepares a new application for the authenticated user.
+///
+/// # Arguments
+/// * `State(s)` — application state with DB and identity services.
+/// * `a` — authenticated user; the application is owned by them.
+/// * `Json(p)` — job details, resume upload, and application method/email.
+///
+/// # Returns
+/// `201 Created` with the new application, or `200 OK` when an identical application already
+/// exists for the same canonical URL.
+///
+/// # Errors
+/// Returns `400` for invalid URL/text/email/upload input and `409` when a duplicate exists with
+/// different details or a guarded write loses a race.
 pub async fn prepare_application(
     State(s): State<AppState>,
     a: AuthenticatedUser,
@@ -745,6 +1141,20 @@ pub async fn prepare_application(
     prepare(s, a, p, None).await
 }
 #[utoipa::path(put,path="/api/v1/applications/{id}/prepare",params(("id"=String,Path)),request_body=PrepareApplicationRequestDto,responses((status=200,body=JobApplicationResponseDto)))]
+/// `PUT /api/v1/applications/{id}/prepare` — re-prepares an application currently needing review.
+///
+/// # Arguments
+/// * `State(s)` — application state with DB and identity services.
+/// * `a` — authenticated user; only their application can be updated.
+/// * `Path(id)` — application record ID from the URL.
+/// * `Json(p)` — replacement job details, resume upload, and method/email.
+///
+/// # Returns
+/// `200 OK` with the re-prepared application.
+///
+/// # Errors
+/// Returns `404` when the application is missing or not owned by the user, `409` when its status
+/// is not `needs_review` or a write conflicts, and `400` for invalid input.
 pub async fn reprepare_application(
     State(s): State<AppState>,
     a: AuthenticatedUser,
@@ -760,6 +1170,22 @@ pub async fn reprepare_application(
     prepare(s, a, p, Some(clean_id(&id))).await
 }
 
+/// Performs a guarded status transition on one application owned by the user.
+///
+/// # Arguments
+/// * `s` — application state with the DB client.
+/// * `a` — authenticated owner.
+/// * `id` — application record ID.
+/// * `from` — required current status; the update is a no-op otherwise.
+/// * `to` — target status.
+/// * `extra` — additional raw `SET` clauses (for example `confirmation_url=...`), may be empty.
+///
+/// # Returns
+/// `Ok(())` after the row is updated.
+///
+/// # Errors
+/// Returns a conflict when no row matched `from`, i.e. the state changed concurrently, and a
+/// database error when the query fails.
 async fn transition(
     s: &AppState,
     a: &AuthenticatedUser,
@@ -785,6 +1211,20 @@ async fn transition(
     }
     Ok(())
 }
+/// Ensures the application's resume upload is still completed and owned by the user before a
+/// status-changing action.
+///
+/// # Arguments
+/// * `state` — application state with the DB client.
+/// * `auth` — authenticated owner.
+/// * `upload_id` — resume upload record ID referenced by the application.
+///
+/// # Returns
+/// `Ok(())` when the upload is valid and completed.
+///
+/// # Errors
+/// Propagates validation, conflict, forbidden, and database errors from
+/// [`completed_upload_filename`].
 async fn require_completed_resume(
     state: &AppState,
     auth: &AuthenticatedUser,
@@ -795,6 +1235,21 @@ async fn require_completed_resume(
         .map(|_| ())
 }
 #[utoipa::path(post,path="/api/v1/applications/{id}/approve",params(("id"=String,Path)),request_body=ApproveApplicationRequestDto,responses((status=200,body=JobApplicationResponseDto),(status=409)))]
+/// `POST /api/v1/applications/{id}/approve` — approves a prepared application pinned to a
+/// revision.
+///
+/// # Arguments
+/// * `State(s)` — application state with the DB client.
+/// * `a` — authenticated owner.
+/// * `Path(id)` — application record ID.
+/// * `Json(p)` — `revision` the caller reviewed; must match the stored revision.
+///
+/// # Returns
+/// `200 OK` with the approved application.
+///
+/// # Errors
+/// Returns `404` when the application is missing or not owned by the user, `409` when the
+/// revision is stale, the resume is unavailable, or the status is not `prepared`.
 pub async fn approve_application(
     State(s): State<AppState>,
     a: AuthenticatedUser,
@@ -814,6 +1269,19 @@ pub async fn approve_application(
     Ok(Json(load_owned_application(&s, &id, &a.user_id.0).await?))
 }
 #[utoipa::path(post,path="/api/v1/applications/{id}/start",params(("id"=String,Path)),responses((status=200,body=JobApplicationResponseDto),(status=409)))]
+/// `POST /api/v1/applications/{id}/start` — marks an approved application as submitting.
+///
+/// # Arguments
+/// * `State(s)` — application state with the DB client.
+/// * `a` — authenticated owner.
+/// * `Path(id)` — application record ID.
+///
+/// # Returns
+/// `200 OK` with the application in `submitting` status.
+///
+/// # Errors
+/// Returns `404` when the application is missing or not owned by the user, `409` when the resume
+/// is unavailable or the status is not `approved`.
 pub async fn start_application(
     State(s): State<AppState>,
     a: AuthenticatedUser,
@@ -825,6 +1293,21 @@ pub async fn start_application(
     Ok(Json(load_owned_application(&s, &id, &a.user_id.0).await?))
 }
 #[utoipa::path(post,path="/api/v1/applications/{id}/block",params(("id"=String,Path)),request_body=BlockApplicationRequestDto,responses((status=200,body=JobApplicationResponseDto),(status=409)))]
+/// `POST /api/v1/applications/{id}/block` — moves a prepared or approved application to
+/// `needs_review` with a reason code.
+///
+/// # Arguments
+/// * `State(s)` — application state with the DB client.
+/// * `a` — authenticated owner.
+/// * `Path(id)` — application record ID.
+/// * `Json(p)` — `reason_code` describing why automation was blocked.
+///
+/// # Returns
+/// `200 OK` with the application in `needs_review`.
+///
+/// # Errors
+/// Returns `404` when the application is missing or not owned by the user and `409` when its
+/// status is not `prepared`/`approved` or the write loses a race.
 pub async fn block_application(
     State(s): State<AppState>,
     a: AuthenticatedUser,
@@ -857,6 +1340,26 @@ pub async fn block_application(
     Ok(Json(load_owned_application(&s, &id, &a.user_id.0).await?))
 }
 #[utoipa::path(post,path="/api/v1/applications/{id}/result",params(("id"=String,Path)),request_body=ResultApplicationRequestDto,responses((status=200,body=JobApplicationResponseDto),(status=409)))]
+/// `POST /api/v1/applications/{id}/result` — records the automation outcome for a submitting
+/// application and creates the workspace on confirmed submission.
+///
+/// Confirmed marks the application submitted (requiring a valid confirmation URL for web
+/// applications); uncertain marks it `unknown`; not submitted returns it to `needs_review`.
+/// Repeating `confirmed` on an already submitted application verifies and repairs dispatch
+/// state.
+///
+/// # Arguments
+/// * `State(s)` — application state with DB and workspace services.
+/// * `a` — authenticated owner.
+/// * `Path(id)` — application record ID.
+/// * `Json(p)` — outcome and optional confirmation URL.
+///
+/// # Returns
+/// `200 OK` with the application in its resulting status.
+///
+/// # Errors
+/// Returns `404` when not found or not owned, and `409` when the status does not permit recording,
+/// the confirmation URL is invalid, a submitted outcome cannot change, or a guarded write races.
 pub async fn record_result(
     State(s): State<AppState>,
     a: AuthenticatedUser,
@@ -914,6 +1417,25 @@ pub async fn record_result(
     Ok(Json(load_owned_application(&s, &id, &a.user_id.0).await?))
 }
 #[utoipa::path(post,path="/api/v1/applications/{id}/reconcile",params(("id"=String,Path)),request_body=ReconcileApplicationRequestDto,responses((status=200,body=JobApplicationResponseDto),(status=409)))]
+/// `POST /api/v1/applications/{id}/reconcile` — resolves an application whose submission outcome
+/// was uncertain.
+///
+/// When `submitted` is true, an `unknown` application is promoted to `submitted` (creating or
+/// recovering its workspace); an already submitted one only has its dispatch state verified.
+/// When false, an `unknown` application returns to `needs_review`.
+///
+/// # Arguments
+/// * `State(s)` — application state with DB and workspace services.
+/// * `a` — authenticated owner.
+/// * `Path(id)` — application record ID.
+/// * `Json(p)` — whether the submission is now confirmed.
+///
+/// # Returns
+/// `200 OK` with the reconciled application.
+///
+/// # Errors
+/// Returns `404` when not found or not owned and `409` when the status does not permit
+/// reconciliation or a guarded write races.
 pub async fn reconcile_application(
     State(s): State<AppState>,
     a: AuthenticatedUser,
@@ -944,6 +1466,23 @@ pub async fn reconcile_application(
     }
     Ok(Json(load_owned_application(&s, &id, &a.user_id.0).await?))
 }
+/// Repairs dispatch state for an application already recorded as submitted.
+///
+/// Verifies the linked workspace exists, and when neither a workflow run nor an
+/// application_dispatch record exists, creates the dispatch row and revives a failed workspace.
+/// This makes retried `confirmed` results idempotent.
+///
+/// # Arguments
+/// * `state` — application state with the DB client.
+/// * `auth` — authenticated owner of the application and workspace.
+/// * `app` — submitted application carrying the workspace and application IDs.
+///
+/// # Returns
+/// `Ok(())` once the workspace is verified and dispatch state is present or created.
+///
+/// # Errors
+/// Returns a conflict when the application has no workspace, the workspace ID is malformed, the
+/// workspace is missing, or the recovery query fails.
 pub(crate) async fn ensure_submitted_dispatch(
     state: &AppState,
     auth: &AuthenticatedUser,
@@ -990,6 +1529,25 @@ pub(crate) async fn ensure_submitted_dispatch(
     Ok(())
 }
 
+/// Creates or recovers the analysis workspace for a confirmed submission and marks the
+/// application submitted.
+///
+/// If the application already has a workspace, its submission fields are updated and a pending
+/// dispatch is ensured. Otherwise a new workspace, resume, and job-description record are created
+/// in one transaction before the application is marked submitted and a dispatch row is inserted.
+///
+/// # Arguments
+/// * `state` — application state with the DB client.
+/// * `auth` — authenticated owner of the application and upload.
+/// * `app` — the submitting application with its job, resume, and canonical metadata.
+/// * `confirmation_url` — validated confirmation URL to persist, if any.
+///
+/// # Returns
+/// The existing or newly generated workspace ID.
+///
+/// # Errors
+/// Returns a conflict when the application is missing or not owned, the resume upload is not
+/// completed, the workspace is missing or malformed, or either transaction fails.
 pub(crate) async fn ensure_workspace(
     state: &AppState,
     auth: &AuthenticatedUser,
@@ -1110,6 +1668,8 @@ pub(crate) async fn ensure_workspace(
 mod tests {
     use super::*;
 
+    /// Verifies `canonical_url` drops tracking query strings and fragments for LinkedIn and
+    /// Greenhouse URLs while preserving the stable job path.
     #[test]
     fn canonical_url_discards_tracking_and_fragments() {
         assert_eq!(
@@ -1130,6 +1690,8 @@ mod tests {
         );
     }
 
+    /// Verifies `canonical_url` rejects non-HTTPS URLs, hosts not approved for the site, and URLs
+    /// lacking a stable job identifier.
     #[test]
     fn rejects_non_https_unapproved_hosts_and_missing_job_identity() {
         assert!(canonical_url(ApplicationSite::Topcv, "http://topcv.vn/viec-lam/123").is_err());
@@ -1148,6 +1710,8 @@ mod tests {
         );
     }
 
+    /// Verifies TopCV canonicalization reduces apply and trailing path segments to the stable
+    /// `viec-lam` job path.
     #[test]
     fn topcv_canonical_url_discards_trailing_path_segments() {
         assert_eq!(
@@ -1176,6 +1740,9 @@ mod tests {
         );
     }
 
+    /// Verifies the contact-email resolution precedence: a valid saved-job recipient wins over the
+    /// request, the web method rejects available emails, and the email method requires a valid
+    /// address.
     #[test]
     fn direct_email_first_prefers_saved_recipient() {
         assert!(matches!(
@@ -1230,6 +1797,7 @@ mod tests {
         );
     }
 
+    /// Verifies the request DTOs reject unknown JSON fields through `deny_unknown_fields`.
     #[test]
     fn request_dtos_reject_unknown_fields() {
         assert!(serde_json::from_value::<ApproveApplicationRequestDto>(

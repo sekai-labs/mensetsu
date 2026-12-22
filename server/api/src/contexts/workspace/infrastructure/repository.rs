@@ -29,6 +29,15 @@ struct WorkspaceDbRow {
 }
 
 impl WorkspaceDbRow {
+    /// Converts a database row into a domain workspace.
+    ///
+    /// Strips SurrealDB record prefixes/backticks from IDs, maps status/phase strings
+    /// to enums (unknown values fall back to `Pending`/`PreparingInput`), parses
+    /// RFC 3339 timestamps, defaults missing timestamps to now, and defaults a missing
+    /// workflow mode to `hybrid`.
+    ///
+    /// # Returns
+    /// The mapped workspace aggregate.
     fn into_domain(self) -> Workspace {
         let clean_id = self.id.replace("workspace:", "").replace('`', "");
         let clean_uid = self.user_id.replace("user:", "").replace('`', "");
@@ -111,6 +120,13 @@ pub struct SurrealWorkspaceRepository {
 }
 
 impl SurrealWorkspaceRepository {
+    /// Wraps a database client for workspace persistence.
+    ///
+    /// # Arguments
+    /// * `client` - SurrealDB client handle.
+    ///
+    /// # Returns
+    /// A repository bound to that client.
     pub fn new(client: Db) -> Self {
         Self { client }
     }
@@ -118,6 +134,16 @@ impl SurrealWorkspaceRepository {
 
 #[async_trait]
 impl WorkspaceRepository for SurrealWorkspaceRepository {
+    /// Loads a workspace row by ID and maps it to the domain model.
+    ///
+    /// # Arguments
+    /// * `id` - Workspace identifier; a `workspace:` prefix is tolerated.
+    ///
+    /// # Returns
+    /// `Some(workspace)` when the record exists, otherwise `None`.
+    ///
+    /// # Errors
+    /// Returns `Database` on query or deserialization failure.
     async fn find_by_id(&self, id: &WorkspaceId) -> Result<Option<Workspace>> {
         let clean_id = id.0.replace("workspace:", "").replace('`', "");
         let mut res = self
@@ -139,30 +165,162 @@ impl WorkspaceRepository for SurrealWorkspaceRepository {
         }
     }
 
-    async fn find_by_user_id(&self, user_id: &UserId) -> Result<Vec<Workspace>> {
+    /// Lists a user's workspaces with search/status filters and keyset pagination.
+    ///
+    /// The cursor is validated against the same owner and filters before any rows are
+    /// returned. One extra row is fetched to compute `has_more`; the total count is
+    /// computed in the same round trip.
+    ///
+    /// # Arguments
+    /// * `user_id` - Owner whose workspaces are listed.
+    /// * `cursor` - Last workspace ID from the previous page.
+    /// * `cursor_timestamp` - Timestamp of that cursor row, required to resume ordering.
+    /// * `limit` - Maximum page size.
+    /// * `query` - Optional case-insensitive company/role substring filter.
+    /// * `status` - Optional exact status filter; `None` means all statuses.
+    ///
+    /// # Returns
+    /// The page of workspaces, the next cursor when more remain, and the total count
+    /// of matching workspaces.
+    ///
+    /// # Errors
+    /// Returns `Validation` for an invalid/stale cursor, and `Database` for query or
+    /// deserialization failures.
+    async fn find_by_user_id(
+        &self,
+        user_id: &UserId,
+        cursor: Option<&str>,
+        cursor_timestamp: Option<&str>,
+        limit: usize,
+        query: Option<&str>,
+        status: Option<&str>,
+    ) -> Result<(Vec<Workspace>, Option<String>, u64)> {
         let clean_uid = user_id.0.replace("user:", "").replace('`', "");
+        let fetch_limit = limit.saturating_add(1) as i64;
         let mut res = self
             .client
-            .query("SELECT * FROM workspace WHERE user_id = type::record('user', $user_id) ORDER BY created_at DESC;")
+            .query(
+                "
+                    LET $cur = IF !$cursor { NONE } ELSE {
+                        (SELECT id, created_at FROM ONLY type::record('workspace', $cursor)
+                         WHERE user_id = type::record('user', $user_id)
+                           AND ($q = NONE OR string::lowercase(company_name) CONTAINS string::lowercase($q)
+                                OR string::lowercase(role_title) CONTAINS string::lowercase($q))
+                           AND ($status_filter = '__all__' OR status = $status_filter))
+                    };
+                    RETURN !$cursor OR (
+                        $cur != NONE AND $cur.created_at = type::datetime($cursor_timestamp)
+                    );
+                    SELECT * FROM workspace
+                    WHERE user_id = type::record('user', $user_id)
+                      AND ($q = NONE OR string::lowercase(company_name) CONTAINS string::lowercase($q)
+                           OR string::lowercase(role_title) CONTAINS string::lowercase($q))
+                      AND ($status_filter = '__all__' OR status = $status_filter)
+                      AND ($cur = NONE OR created_at < $cur.created_at OR
+                           (created_at = $cur.created_at AND id < $cur.id))
+                    ORDER BY created_at DESC, id DESC
+                    LIMIT $fetch_limit;
+                    SELECT count() AS total_count FROM workspace
+                    WHERE user_id = type::record('user', $user_id)
+                      AND ($q = NONE OR string::lowercase(company_name) CONTAINS string::lowercase($q)
+                           OR string::lowercase(role_title) CONTAINS string::lowercase($q))
+                      AND ($status_filter = '__all__' OR status = $status_filter)
+                    GROUP ALL;
+                ",
+            )
             .bind(("user_id", clean_uid))
+            .bind(("cursor", cursor.map(str::to_owned)))
+            .bind(("cursor_timestamp", cursor_timestamp.map(str::to_owned)))
+            .bind(("q", query.map(str::to_owned)))
+            .bind(("status_filter", status.unwrap_or("__all__")))
+            .bind(("fetch_limit", fetch_limit))
             .await
             .map_err(|e| AppError::Database(e.to_string()))?;
 
+        let cursor_valid: Option<bool> = res
+            .take(1)
+            .map_err(|e| AppError::Database(format!("Failed to resolve workspace cursor: {e}")))?;
+        if cursor_valid != Some(true) {
+            return Err(AppError::Validation("Invalid cursor".into()));
+        }
+        let total_rows: Vec<serde_json::Value> =
+            res.take(3).map_err(|e| AppError::Database(e.to_string()))?;
+        let total_count = total_rows
+            .first()
+            .and_then(|row| row.get("total_count"))
+            .and_then(serde_json::Value::as_u64)
+            .ok_or_else(|| AppError::Database("Workspace count query returned no total".into()))?;
         let values: Vec<serde_json::Value> =
-            res.take(0).map_err(|e| AppError::Database(e.to_string()))?;
-
-        let rows: Vec<Workspace> = values
+            res.take(2).map_err(|e| AppError::Database(e.to_string()))?;
+        let has_more = values.len() > limit;
+        let workspaces: Vec<Workspace> = values
             .into_iter()
+            .take(limit)
             .map(|value| {
                 let row: WorkspaceDbRow = serde_json::from_value(value)
                     .map_err(|e| AppError::Database(format!("Deserialization error: {e}")))?;
                 Ok(row.into_domain())
             })
             .collect::<Result<_>>()?;
-
-        Ok(rows)
+        let next_cursor = if has_more {
+            workspaces.last().map(|workspace| workspace.id.0.clone())
+        } else {
+            None
+        };
+        Ok((workspaces, next_cursor, total_count))
+    }
+    /// Counts a user's workspaces grouped by stored status string.
+    ///
+    /// # Arguments
+    /// * `user_id` - Owner whose workspaces are counted.
+    ///
+    /// # Returns
+    /// `(status, count)` pairs from the grouped query.
+    ///
+    /// # Errors
+    /// Returns `Database` when the query fails or a row lacks a status/count field.
+    async fn count_by_user_id(&self, user_id: &UserId) -> Result<Vec<(String, u64)>> {
+        let clean_uid = user_id.0.replace("user:", "").replace('`', "");
+        let mut response = self
+            .client
+            .query(
+                "SELECT status, count() AS count FROM workspace
+                 WHERE user_id = type::record('user', $user_id)
+                 GROUP BY status;",
+            )
+            .bind(("user_id", clean_uid))
+            .await
+            .map_err(|error| AppError::Database(error.to_string()))?;
+        let rows: Vec<serde_json::Value> = response
+            .take(0)
+            .map_err(|error| AppError::Database(error.to_string()))?;
+        rows.into_iter()
+            .map(|row| {
+                let status = row
+                    .get("status")
+                    .and_then(serde_json::Value::as_str)
+                    .ok_or_else(|| {
+                        AppError::Database("Workspace stats row has no status".into())
+                    })?;
+                let count = row
+                    .get("count")
+                    .and_then(serde_json::Value::as_u64)
+                    .ok_or_else(|| AppError::Database("Workspace stats row has no count".into()))?;
+                Ok((status.to_owned(), count))
+            })
+            .collect()
     }
 
+    /// Upserts the full workspace record, mapping enums to their stored snake_case strings.
+    ///
+    /// # Arguments
+    /// * `workspace` - Workspace state to write.
+    ///
+    /// # Returns
+    /// `Ok(())` when the upsert succeeds.
+    ///
+    /// # Errors
+    /// Returns `Database` when the upsert query fails.
     async fn save(&self, workspace: &Workspace) -> Result<()> {
         let query = "
             UPSERT type::record('workspace', $id) SET
@@ -241,6 +399,20 @@ impl WorkspaceRepository for SurrealWorkspaceRepository {
         Ok(())
     }
 
+    /// Updates phase, derived status, progress, and timestamp for one workspace.
+    ///
+    /// Status is `ready`/`failed` for those terminal phases and `processing` otherwise.
+    ///
+    /// # Arguments
+    /// * `id` - Workspace being updated.
+    /// * `phase` - New pipeline phase.
+    /// * `percent` - Completion percentage in `0..=100`.
+    ///
+    /// # Returns
+    /// `Ok(())` when the update query succeeds.
+    ///
+    /// # Errors
+    /// Returns `Database` when the update query fails.
     async fn update_progress(
         &self,
         id: &WorkspaceId,

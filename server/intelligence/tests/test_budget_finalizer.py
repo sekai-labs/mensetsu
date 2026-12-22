@@ -22,6 +22,25 @@ class InfiniteLoopSearchModel(BaseChatModel):
         raise NotImplementedError
 
     async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+        from src.agents.runtime import current_agent_id_var
+
+        if current_agent_id_var.get() == "advisor":
+            msg = AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "AdvisorReview",
+                        "args": {
+                            "verdict": "approve",
+                            "issue": "none",
+                            "reason": "Budget-finalized deliverable approved.",
+                        },
+                        "id": "tc_advisor_bf",
+                        "type": "tool_call",
+                    }
+                ],
+            )
+            return ChatResult(generations=[ChatGeneration(message=msg)])
 
         messages_text = str([getattr(m, "content", "") for m in messages])
         if "Research budget is nearly exhausted" in messages_text:
@@ -126,6 +145,25 @@ class SchemaRepairFinalizerModel(BaseChatModel):
         raise NotImplementedError
 
     async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+        from src.agents.runtime import current_agent_id_var
+
+        if current_agent_id_var.get() == "advisor":
+            msg = AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "AdvisorReview",
+                        "args": {
+                            "verdict": "approve",
+                            "issue": "none",
+                            "reason": "Repaired deliverable approved.",
+                        },
+                        "id": "tc_advisor_repair",
+                        "type": "tool_call",
+                    }
+                ],
+            )
+            return ChatResult(generations=[ChatGeneration(message=msg)])
         messages_text = str([getattr(m, "content", "") for m in messages])
         if "Research budget is nearly exhausted" in messages_text:
             if not self.attempted_invalid:

@@ -40,6 +40,21 @@ class MarkdownReader:
     def html_to_markdown(
         html: str, max_chars: int = 35000
     ) -> tuple[str, str, list[dict[str, Any]]]:
+        """Convert an HTML page into a cleaned Markdown approximation.
+
+        Strips scripts, navigation, footers, forms, and noise elements, then
+        renders the most likely main-content subtree as Markdown. JSON-LD
+        script blocks are collected separately as structured data.
+
+        Args:
+            html: Raw HTML document to convert.
+            max_chars: Maximum length of the returned Markdown; longer output
+                is truncated at this many characters.
+
+        Returns:
+            A tuple of (page title, Markdown string, list of extracted JSON-LD
+            dicts). The title falls back to ``"Untitled Page"`` when absent.
+        """
         soup = BeautifulSoup(html, "html.parser")
         title = soup.title.string.strip() if soup.title and soup.title.string else "Untitled Page"
 
@@ -97,6 +112,16 @@ class MarkdownReader:
         md_lines = []
 
         def recurse(node):
+            """Emit Markdown blocks for a DOM subtree into ``md_lines``.
+
+            Headings, paragraphs, code, list items, and blockquotes are
+            rendered explicitly; any other tag is traversed recursively.
+            Text nodes are appended verbatim when they contain non-whitespace.
+
+            Args:
+                node: BeautifulSoup node (Tag, NavigableString, or other) to
+                    walk.
+            """
             if isinstance(node, NavigableString):
                 text = str(node)
                 if text.strip():
@@ -147,16 +172,48 @@ class MarkdownReader:
 
 class SafeReaderFetcher:
     def __init__(self, timeout_seconds: float = 12.0):
+        """Initialize the reader with an HTTP fetcher and per-domain locks.
+
+        Args:
+            timeout_seconds: Per-request timeout passed to the underlying
+                SSRF-safe fetcher.
+        """
         self.timeout = timeout_seconds
         self.fetcher = SafeResearchFetcher(timeout_seconds=timeout_seconds)
         self._domain_locks: dict[str, asyncio.Lock] = {}
 
     def _get_domain_lock(self, domain: str) -> asyncio.Lock:
+        """Return the serialization lock for a host, creating it on first use.
+
+        Args:
+            domain: Network location (host[:port]) whose requests should not
+                overlap.
+
+        Returns:
+            The asyncio lock shared by all fetches to this domain.
+        """
         if domain not in self._domain_locks:
             self._domain_locks[domain] = asyncio.Lock()
         return self._domain_locks[domain]
 
     async def fetch_document(self, url: str) -> FetchedDocument:
+        """Fetch a URL and convert its HTML body into a ``FetchedDocument``.
+
+        Requests are validated against the SSRF policy and serialized per
+        domain with a small politeness delay. Up to five same-domain redirects
+        are followed manually. HTTP status is mapped to ``access_status``;
+        network/security failures are recorded rather than raised.
+
+        Args:
+            url: Absolute HTTP(S) URL to retrieve.
+
+        Returns:
+            The parsed document, including title, Markdown, content hash,
+            retrieval method, status code, and access classification.
+
+        Raises:
+            SSRFSecurityError: If the initial URL fails SSRF validation.
+        """
         validate_url_for_ssrf(url)
         parsed = urlparse(url)
         domain = parsed.netloc

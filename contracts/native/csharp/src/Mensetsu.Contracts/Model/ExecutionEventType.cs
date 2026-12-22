@@ -31,179 +31,189 @@ namespace Mensetsu.Contracts.Model
     public enum ExecutionEventType
     {
         /// <summary>
+        /// Enum AdvisorReplanRequested for value: advisor.replan_requested
+        /// </summary>
+        AdvisorReplanRequested = 1,
+
+        /// <summary>
+        /// Enum AdvisorReviewed for value: advisor.reviewed
+        /// </summary>
+        AdvisorReviewed = 2,
+
+        /// <summary>
         /// Enum AgentActivity for value: agent.activity
         /// </summary>
-        AgentActivity = 1,
+        AgentActivity = 3,
 
         /// <summary>
         /// Enum AgentCompleted for value: agent.completed
         /// </summary>
-        AgentCompleted = 2,
+        AgentCompleted = 4,
 
         /// <summary>
         /// Enum AgentFailed for value: agent.failed
         /// </summary>
-        AgentFailed = 3,
+        AgentFailed = 5,
 
         /// <summary>
         /// Enum AgentStarted for value: agent.started
         /// </summary>
-        AgentStarted = 4,
+        AgentStarted = 6,
 
         /// <summary>
         /// Enum AgentModelUsage for value: agent.model_usage
         /// </summary>
-        AgentModelUsage = 5,
+        AgentModelUsage = 7,
 
         /// <summary>
         /// Enum ArtifactCreated for value: artifact.created
         /// </summary>
-        ArtifactCreated = 6,
+        ArtifactCreated = 8,
 
         /// <summary>
         /// Enum CheckpointCreated for value: checkpoint.created
         /// </summary>
-        CheckpointCreated = 7,
+        CheckpointCreated = 9,
 
         /// <summary>
         /// Enum DelegationAccepted for value: delegation.accepted
         /// </summary>
-        DelegationAccepted = 8,
+        DelegationAccepted = 10,
 
         /// <summary>
         /// Enum DelegationCompleted for value: delegation.completed
         /// </summary>
-        DelegationCompleted = 9,
+        DelegationCompleted = 11,
 
         /// <summary>
         /// Enum DelegationFailed for value: delegation.failed
         /// </summary>
-        DelegationFailed = 10,
+        DelegationFailed = 12,
 
         /// <summary>
         /// Enum DelegationRequested for value: delegation.requested
         /// </summary>
-        DelegationRequested = 11,
+        DelegationRequested = 13,
 
         /// <summary>
         /// Enum DelegationStarted for value: delegation.started
         /// </summary>
-        DelegationStarted = 12,
+        DelegationStarted = 14,
 
         /// <summary>
         /// Enum EvidenceSaved for value: evidence.saved
         /// </summary>
-        EvidenceSaved = 13,
+        EvidenceSaved = 15,
 
         /// <summary>
         /// Enum ExecutionResumed for value: execution.resumed
         /// </summary>
-        ExecutionResumed = 14,
+        ExecutionResumed = 16,
 
         /// <summary>
         /// Enum FindingSaved for value: finding.saved
         /// </summary>
-        FindingSaved = 15,
+        FindingSaved = 17,
 
         /// <summary>
         /// Enum PlanCreated for value: plan.created
         /// </summary>
-        PlanCreated = 16,
+        PlanCreated = 18,
 
         /// <summary>
         /// Enum PlanRevised for value: plan.revised
         /// </summary>
-        PlanRevised = 17,
+        PlanRevised = 19,
 
         /// <summary>
         /// Enum TaskAdded for value: task.added
         /// </summary>
-        TaskAdded = 18,
+        TaskAdded = 20,
 
         /// <summary>
         /// Enum TaskBlocked for value: task.blocked
         /// </summary>
-        TaskBlocked = 19,
+        TaskBlocked = 21,
 
         /// <summary>
         /// Enum TaskCompleted for value: task.completed
         /// </summary>
-        TaskCompleted = 20,
+        TaskCompleted = 22,
 
         /// <summary>
         /// Enum TaskFailed for value: task.failed
         /// </summary>
-        TaskFailed = 21,
+        TaskFailed = 23,
 
         /// <summary>
         /// Enum TaskQueued for value: task.queued
         /// </summary>
-        TaskQueued = 22,
+        TaskQueued = 24,
 
         /// <summary>
         /// Enum TaskRemoved for value: task.removed
         /// </summary>
-        TaskRemoved = 23,
+        TaskRemoved = 25,
 
         /// <summary>
         /// Enum TaskRetrying for value: task.retrying
         /// </summary>
-        TaskRetrying = 24,
+        TaskRetrying = 26,
 
         /// <summary>
         /// Enum TaskStarted for value: task.started
         /// </summary>
-        TaskStarted = 25,
+        TaskStarted = 27,
 
         /// <summary>
         /// Enum ToolCompleted for value: tool.completed
         /// </summary>
-        ToolCompleted = 26,
+        ToolCompleted = 28,
 
         /// <summary>
         /// Enum ToolFailed for value: tool.failed
         /// </summary>
-        ToolFailed = 27,
+        ToolFailed = 29,
 
         /// <summary>
         /// Enum ToolStarted for value: tool.started
         /// </summary>
-        ToolStarted = 28,
+        ToolStarted = 30,
 
         /// <summary>
         /// Enum WorkerRecovered for value: worker.recovered
         /// </summary>
-        WorkerRecovered = 29,
+        WorkerRecovered = 31,
 
         /// <summary>
         /// Enum WorkflowCancelled for value: workflow.cancelled
         /// </summary>
-        WorkflowCancelled = 30,
+        WorkflowCancelled = 32,
 
         /// <summary>
         /// Enum WorkflowCompleted for value: workflow.completed
         /// </summary>
-        WorkflowCompleted = 31,
+        WorkflowCompleted = 33,
 
         /// <summary>
         /// Enum WorkflowCreated for value: workflow.created
         /// </summary>
-        WorkflowCreated = 32,
+        WorkflowCreated = 34,
 
         /// <summary>
         /// Enum WorkflowFailed for value: workflow.failed
         /// </summary>
-        WorkflowFailed = 33,
+        WorkflowFailed = 35,
 
         /// <summary>
         /// Enum WorkflowRetrying for value: workflow.retrying
         /// </summary>
-        WorkflowRetrying = 34,
+        WorkflowRetrying = 36,
 
         /// <summary>
         /// Enum WorkflowStarted for value: workflow.started
         /// </summary>
-        WorkflowStarted = 35
+        WorkflowStarted = 37
     }
 
     /// <summary>
@@ -218,6 +228,12 @@ namespace Mensetsu.Contracts.Model
         /// <returns></returns>
         public static ExecutionEventType FromString(string value)
         {
+            if (value.Equals("advisor.replan_requested"))
+                return ExecutionEventType.AdvisorReplanRequested;
+
+            if (value.Equals("advisor.reviewed"))
+                return ExecutionEventType.AdvisorReviewed;
+
             if (value.Equals("agent.activity"))
                 return ExecutionEventType.AgentActivity;
 
@@ -333,6 +349,12 @@ namespace Mensetsu.Contracts.Model
         /// <returns></returns>
         public static ExecutionEventType? FromStringOrDefault(string value)
         {
+            if (value.Equals("advisor.replan_requested"))
+                return ExecutionEventType.AdvisorReplanRequested;
+
+            if (value.Equals("advisor.reviewed"))
+                return ExecutionEventType.AdvisorReviewed;
+
             if (value.Equals("agent.activity"))
                 return ExecutionEventType.AgentActivity;
 
@@ -449,6 +471,12 @@ namespace Mensetsu.Contracts.Model
         /// <exception cref="NotImplementedException"></exception>
         public static string ToJsonValue(ExecutionEventType value)
         {
+            if (value == ExecutionEventType.AdvisorReplanRequested)
+                return "advisor.replan_requested";
+
+            if (value == ExecutionEventType.AdvisorReviewed)
+                return "advisor.reviewed";
+
             if (value == ExecutionEventType.AgentActivity)
                 return "agent.activity";
 

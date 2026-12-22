@@ -53,6 +53,8 @@ message GetTaskCommand {
 
 message ListAgentsCommand {
   string run_id = 1;
+  optional string cursor = 2;
+  uint32 limit = 3;
 }
 
 message GetAgentCommand {
@@ -76,10 +78,14 @@ message GetToolOutputCommand {
 
 message ListDelegationsCommand {
   string run_id = 1;
+  optional string cursor = 2;
+  uint32 limit = 3;
 }
 
 message ListArtifactsCommand {
   string run_id = 1;
+  optional string cursor = 2;
+  uint32 limit = 3;
 }
 
 message GetLogsCommand {

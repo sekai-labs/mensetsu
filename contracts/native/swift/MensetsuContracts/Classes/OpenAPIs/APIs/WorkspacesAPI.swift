@@ -109,8 +109,54 @@ open class WorkspacesAPI {
      - parameter completion: completion handler to receive the data and the error objects
      */
     @discardableResult
-    open class func listWorkspaces(apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: [WorkspaceResponseDto]?, _ error: Error?) -> Void)) -> RequestTask {
-        return listWorkspacesWithRequestBuilder().execute(apiResponseQueue) { result in
+    open class func getWorkspaceStats(apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: WorkspaceStatsDto?, _ error: Error?) -> Void)) -> RequestTask {
+        return getWorkspaceStatsWithRequestBuilder().execute(apiResponseQueue) { result in
+            switch result {
+            case let .success(response):
+                completion(response.body, nil)
+            case let .failure(error):
+                completion(nil, error)
+            }
+        }
+    }
+
+    /**
+     - GET /api/v1/workspaces/stats
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - returns: RequestBuilder<WorkspaceStatsDto> 
+     */
+    open class func getWorkspaceStatsWithRequestBuilder() -> RequestBuilder<WorkspaceStatsDto> {
+        let localVariablePath = "/api/v1/workspaces/stats"
+        let localVariableURLString = MensetsuContractsAPI.basePath + localVariablePath
+        let localVariableParameters: [String: Any]? = nil
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: Any?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<WorkspaceStatsDto>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
+    }
+
+    /**
+
+     - parameter limit: (query)  (optional)
+     - parameter cursor: (query)  (optional)
+     - parameter q: (query)  (optional)
+     - parameter status: (query)  (optional)
+     - parameter apiResponseQueue: The queue on which api response is dispatched.
+     - parameter completion: completion handler to receive the data and the error objects
+     */
+    @discardableResult
+    open class func listWorkspaces(limit: Int? = nil, cursor: String? = nil, q: String? = nil, status: WorkspaceStatus? = nil, apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: WorkspacePageResponseDto?, _ error: Error?) -> Void)) -> RequestTask {
+        return listWorkspacesWithRequestBuilder(limit: limit, cursor: cursor, q: q, status: status).execute(apiResponseQueue) { result in
             switch result {
             case let .success(response):
                 completion(response.body, nil)
@@ -125,14 +171,24 @@ open class WorkspacesAPI {
      - Bearer Token:
        - type: http
        - name: bearerAuth
-     - returns: RequestBuilder<[WorkspaceResponseDto]> 
+     - parameter limit: (query)  (optional)
+     - parameter cursor: (query)  (optional)
+     - parameter q: (query)  (optional)
+     - parameter status: (query)  (optional)
+     - returns: RequestBuilder<WorkspacePageResponseDto> 
      */
-    open class func listWorkspacesWithRequestBuilder() -> RequestBuilder<[WorkspaceResponseDto]> {
+    open class func listWorkspacesWithRequestBuilder(limit: Int? = nil, cursor: String? = nil, q: String? = nil, status: WorkspaceStatus? = nil) -> RequestBuilder<WorkspacePageResponseDto> {
         let localVariablePath = "/api/v1/workspaces"
         let localVariableURLString = MensetsuContractsAPI.basePath + localVariablePath
         let localVariableParameters: [String: Any]? = nil
 
-        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
+            "limit": (wrappedValue: limit?.encodeToJSON(), isExplode: true),
+            "cursor": (wrappedValue: cursor?.encodeToJSON(), isExplode: true),
+            "q": (wrappedValue: q?.encodeToJSON(), isExplode: true),
+            "status": (wrappedValue: status?.encodeToJSON(), isExplode: true),
+        ])
 
         let localVariableNillableHeaders: [String: Any?] = [
             :
@@ -140,7 +196,7 @@ open class WorkspacesAPI {
 
         let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
 
-        let localVariableRequestBuilder: RequestBuilder<[WorkspaceResponseDto]>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
+        let localVariableRequestBuilder: RequestBuilder<WorkspacePageResponseDto>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
 
         return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
     }

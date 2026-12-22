@@ -1,7 +1,12 @@
+/**
+ * Checks whether a route can be visited without authentication.
+ *
+ * @param path Route path (no query string).
+ * @returns True for `/login` and `/register`.
+ */
 export const isPublicAuthRoute = (path: string): boolean => {
   return path === '/login' || path === '/register'
 }
-
 
 /**
  * Sanitizes post-auth redirect paths to ensure same-origin relative navigation only.
@@ -17,12 +22,10 @@ export const sanitizeRedirectPath = (targetRedirect?: string | null): string => 
     return '/dashboard'
   }
 
-  // Reject anything that doesn't start with a single forward slash or has backslashes
   if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) {
     return '/dashboard'
   }
 
-  // Check URL-decoded representation against obfuscated slashes/backslashes
   try {
     const decoded = decodeURIComponent(trimmed)
     if (!decoded.startsWith('/') || decoded.startsWith('//') || decoded.includes('\\')) {
@@ -32,7 +35,6 @@ export const sanitizeRedirectPath = (targetRedirect?: string | null): string => 
     return '/dashboard'
   }
 
-  // Parse against a fixed synthetic origin to verify no protocol or host escapes occur
   try {
     const dummyBase = 'https://mensetsu.local'
     const parsed = new URL(trimmed, dummyBase)
@@ -48,6 +50,20 @@ export const sanitizeRedirectPath = (targetRedirect?: string | null): string => 
   }
 }
 
+/**
+ * Computes the navigation target for the global auth middleware.
+ *
+ * Authenticated users on the landing page go to the dashboard; authenticated
+ * users on auth pages are sent to the sanitized redirect target. Other
+ * authenticated routes are left alone. Unauthenticated users on public auth
+ * routes are left alone; everything else is redirected to `/login` with the
+ * current path preserved as an encoded `redirect` query param.
+ *
+ * @param isAuthenticated Current session state.
+ * @param currentPath Current route path.
+ * @param targetRedirect Untrusted `redirect` query value, sanitized when used.
+ * @returns Path to navigate to, or null when no redirect is needed.
+ */
 export const resolvePostAuthRedirect = (
   isAuthenticated: boolean,
   currentPath: string,

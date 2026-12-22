@@ -28,24 +28,20 @@ describe('protected account routes and redirect safety', () => {
   })
 
   it('rejects external, protocol-relative, backslash, or malformed redirect targets, defaulting to /dashboard', () => {
-    // Absolute URLs
     expect(sanitizeRedirectPath('https://malicious-site.com')).toBe('/dashboard')
     expect(sanitizeRedirectPath('http://malicious-site.com')).toBe('/dashboard')
     expect(sanitizeRedirectPath('ftp://malicious-site.com')).toBe('/dashboard')
 
-    // Protocol-relative URLs
     expect(sanitizeRedirectPath('//malicious-site.com')).toBe('/dashboard')
     expect(sanitizeRedirectPath('///malicious-site.com')).toBe('/dashboard')
     expect(sanitizeRedirectPath('////malicious-site.com')).toBe('/dashboard')
 
-    // Backslash escapes
     expect(sanitizeRedirectPath('\\\\malicious-site.com')).toBe('/dashboard')
     expect(sanitizeRedirectPath('/\\malicious-site.com')).toBe('/dashboard')
     expect(sanitizeRedirectPath('/\\/\\malicious-site.com')).toBe('/dashboard')
     expect(sanitizeRedirectPath('/%5cmalicious-site.com')).toBe('/dashboard')
     expect(sanitizeRedirectPath('/%2f%2fmalicious-site.com')).toBe('/dashboard')
 
-    // Dangerous pseudo-protocols
     expect(sanitizeRedirectPath('javascript:alert(1)')).toBe('/dashboard')
     expect(sanitizeRedirectPath('data:text/html,<script>alert(1)</script>')).toBe('/dashboard')
   })

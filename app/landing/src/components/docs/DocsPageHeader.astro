@@ -1,0 +1,30 @@
+---
+import DocsBreadcrumb from './DocsBreadcrumb.astro';
+import { getItemByPath } from '../../data/docsNavigation';
+
+interface Props {
+  title: string;
+  summary: string;
+  crumbs: Array<{ label: string; path?: string }>;
+  home?: boolean;
+}
+
+const { title, summary, crumbs, home = false } = Astro.props;
+const currentPath = Astro.url.pathname;
+const item = getItemByPath(currentPath);
+
+const register = home
+  ? ['Mensetsu field manual', 'Guide index']
+  : ['Mensetsu field manual', item?.badge ?? 'Guide'];
+---
+
+<DocsBreadcrumb crumbs={crumbs} />
+<p class="docs-page-kicker">
+  {register.map((label, index) => (
+    <span class:list={{ 'docs-page-kicker-origin': index === 0 }}>{label}</span>
+  ))}
+</p>
+<header class="docs-page-header">
+  <h1 class={home ? 'docs-home-title' : undefined}>{title}</h1>
+  <p class={home ? 'docs-home-intro' : undefined}>{summary}</p>
+</header>

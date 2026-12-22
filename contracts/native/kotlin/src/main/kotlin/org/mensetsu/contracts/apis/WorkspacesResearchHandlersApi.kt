@@ -19,7 +19,11 @@ import java.io.IOException
 import okhttp3.Call
 import okhttp3.HttpUrl
 
+import org.mensetsu.contracts.models.ClaimPageResponseDto
+import org.mensetsu.contracts.models.CompanyDossierResponseDto
 import org.mensetsu.contracts.models.KnowledgeQaRequestDto
+import org.mensetsu.contracts.models.SourceCitationResponseDto
+import org.mensetsu.contracts.models.SourcePageResponseDto
 
 import com.squareup.moshi.Json
 
@@ -127,7 +131,10 @@ class WorkspacesResearchHandlersApi(basePath: kotlin.String = defaultBasePath, c
      * 
      * 
      * @param id 
-     * @return kotlin.Any
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
+     * @return ClaimPageResponseDto
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      * @throws UnsupportedOperationException If the API returns an informational or redirection response
@@ -136,11 +143,11 @@ class WorkspacesResearchHandlersApi(basePath: kotlin.String = defaultBasePath, c
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun getWorkspaceClaims(id: kotlin.String) : kotlin.Any {
-        val localVarResponse = getWorkspaceClaimsWithHttpInfo(id = id)
+    fun getWorkspaceClaims(id: kotlin.String, limit: kotlin.Int? = null, cursor: kotlin.String? = null, q: kotlin.String? = null) : ClaimPageResponseDto {
+        val localVarResponse = getWorkspaceClaimsWithHttpInfo(id = id, limit = limit, cursor = cursor, q = q)
 
         return when (localVarResponse.responseType) {
-            ResponseType.Success -> (localVarResponse as Success<*>).data as kotlin.Any
+            ResponseType.Success -> (localVarResponse as Success<*>).data as ClaimPageResponseDto
             ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
             ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
             ResponseType.ClientError -> {
@@ -159,16 +166,19 @@ class WorkspacesResearchHandlersApi(basePath: kotlin.String = defaultBasePath, c
      * 
      * 
      * @param id 
-     * @return ApiResponse<kotlin.Any?>
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
+     * @return ApiResponse<ClaimPageResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun getWorkspaceClaimsWithHttpInfo(id: kotlin.String) : ApiResponse<kotlin.Any?> {
-        val localVariableConfig = getWorkspaceClaimsRequestConfig(id = id)
+    fun getWorkspaceClaimsWithHttpInfo(id: kotlin.String, limit: kotlin.Int?, cursor: kotlin.String?, q: kotlin.String?) : ApiResponse<ClaimPageResponseDto?> {
+        val localVariableConfig = getWorkspaceClaimsRequestConfig(id = id, limit = limit, cursor = cursor, q = q)
 
-        return request<Unit, kotlin.Any>(
+        return request<Unit, ClaimPageResponseDto>(
             localVariableConfig
         )
     }
@@ -177,11 +187,25 @@ class WorkspacesResearchHandlersApi(basePath: kotlin.String = defaultBasePath, c
      * To obtain the request config of the operation getWorkspaceClaims
      *
      * @param id 
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
      * @return RequestConfig
      */
-    fun getWorkspaceClaimsRequestConfig(id: kotlin.String) : RequestConfig<Unit> {
+    fun getWorkspaceClaimsRequestConfig(id: kotlin.String, limit: kotlin.Int?, cursor: kotlin.String?, q: kotlin.String?) : RequestConfig<Unit> {
         val localVariableBody = null
-        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (limit != null) {
+                    put("limit", listOf(limit.toString()))
+                }
+                if (cursor != null) {
+                    put("cursor", listOf(cursor.toString()))
+                }
+                if (q != null) {
+                    put("q", listOf(q.toString()))
+                }
+            }
         val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
         localVariableHeaders["Accept"] = "application/json"
 
@@ -200,7 +224,7 @@ class WorkspacesResearchHandlersApi(basePath: kotlin.String = defaultBasePath, c
      * 
      * 
      * @param id 
-     * @return kotlin.Any
+     * @return CompanyDossierResponseDto
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      * @throws UnsupportedOperationException If the API returns an informational or redirection response
@@ -209,11 +233,11 @@ class WorkspacesResearchHandlersApi(basePath: kotlin.String = defaultBasePath, c
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun getWorkspaceCompany(id: kotlin.String) : kotlin.Any {
+    fun getWorkspaceCompany(id: kotlin.String) : CompanyDossierResponseDto {
         val localVarResponse = getWorkspaceCompanyWithHttpInfo(id = id)
 
         return when (localVarResponse.responseType) {
-            ResponseType.Success -> (localVarResponse as Success<*>).data as kotlin.Any
+            ResponseType.Success -> (localVarResponse as Success<*>).data as CompanyDossierResponseDto
             ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
             ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
             ResponseType.ClientError -> {
@@ -232,16 +256,16 @@ class WorkspacesResearchHandlersApi(basePath: kotlin.String = defaultBasePath, c
      * 
      * 
      * @param id 
-     * @return ApiResponse<kotlin.Any?>
+     * @return ApiResponse<CompanyDossierResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun getWorkspaceCompanyWithHttpInfo(id: kotlin.String) : ApiResponse<kotlin.Any?> {
+    fun getWorkspaceCompanyWithHttpInfo(id: kotlin.String) : ApiResponse<CompanyDossierResponseDto?> {
         val localVariableConfig = getWorkspaceCompanyRequestConfig(id = id)
 
-        return request<Unit, kotlin.Any>(
+        return request<Unit, CompanyDossierResponseDto>(
             localVariableConfig
         )
     }
@@ -269,11 +293,12 @@ class WorkspacesResearchHandlersApi(basePath: kotlin.String = defaultBasePath, c
     }
 
     /**
-     * GET /api/v1/workspaces/{id}/sources
+     * GET /api/v1/workspaces/{id}/sources/{source_id}
      * 
      * 
      * @param id 
-     * @return kotlin.Any
+     * @param sourceId 
+     * @return SourceCitationResponseDto
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      * @throws UnsupportedOperationException If the API returns an informational or redirection response
@@ -282,11 +307,89 @@ class WorkspacesResearchHandlersApi(basePath: kotlin.String = defaultBasePath, c
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun getWorkspaceSources(id: kotlin.String) : kotlin.Any {
-        val localVarResponse = getWorkspaceSourcesWithHttpInfo(id = id)
+    fun getWorkspaceSource(id: kotlin.String, sourceId: kotlin.String) : SourceCitationResponseDto {
+        val localVarResponse = getWorkspaceSourceWithHttpInfo(id = id, sourceId = sourceId)
 
         return when (localVarResponse.responseType) {
-            ResponseType.Success -> (localVarResponse as Success<*>).data as kotlin.Any
+            ResponseType.Success -> (localVarResponse as Success<*>).data as SourceCitationResponseDto
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /api/v1/workspaces/{id}/sources/{source_id}
+     * 
+     * 
+     * @param id 
+     * @param sourceId 
+     * @return ApiResponse<SourceCitationResponseDto?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun getWorkspaceSourceWithHttpInfo(id: kotlin.String, sourceId: kotlin.String) : ApiResponse<SourceCitationResponseDto?> {
+        val localVariableConfig = getWorkspaceSourceRequestConfig(id = id, sourceId = sourceId)
+
+        return request<Unit, SourceCitationResponseDto>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation getWorkspaceSource
+     *
+     * @param id 
+     * @param sourceId 
+     * @return RequestConfig
+     */
+    fun getWorkspaceSourceRequestConfig(id: kotlin.String, sourceId: kotlin.String) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/api/v1/workspaces/{id}/sources/{source_id}".replace("{"+"id"+"}", encodeURIComponent(id.toString())).replace("{"+"source_id"+"}", encodeURIComponent(sourceId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /api/v1/workspaces/{id}/sources
+     * 
+     * 
+     * @param id 
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
+     * @return SourcePageResponseDto
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun getWorkspaceSources(id: kotlin.String, limit: kotlin.Int? = null, cursor: kotlin.String? = null, q: kotlin.String? = null) : SourcePageResponseDto {
+        val localVarResponse = getWorkspaceSourcesWithHttpInfo(id = id, limit = limit, cursor = cursor, q = q)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as SourcePageResponseDto
             ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
             ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
             ResponseType.ClientError -> {
@@ -305,16 +408,19 @@ class WorkspacesResearchHandlersApi(basePath: kotlin.String = defaultBasePath, c
      * 
      * 
      * @param id 
-     * @return ApiResponse<kotlin.Any?>
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
+     * @return ApiResponse<SourcePageResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun getWorkspaceSourcesWithHttpInfo(id: kotlin.String) : ApiResponse<kotlin.Any?> {
-        val localVariableConfig = getWorkspaceSourcesRequestConfig(id = id)
+    fun getWorkspaceSourcesWithHttpInfo(id: kotlin.String, limit: kotlin.Int?, cursor: kotlin.String?, q: kotlin.String?) : ApiResponse<SourcePageResponseDto?> {
+        val localVariableConfig = getWorkspaceSourcesRequestConfig(id = id, limit = limit, cursor = cursor, q = q)
 
-        return request<Unit, kotlin.Any>(
+        return request<Unit, SourcePageResponseDto>(
             localVariableConfig
         )
     }
@@ -323,11 +429,25 @@ class WorkspacesResearchHandlersApi(basePath: kotlin.String = defaultBasePath, c
      * To obtain the request config of the operation getWorkspaceSources
      *
      * @param id 
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
      * @return RequestConfig
      */
-    fun getWorkspaceSourcesRequestConfig(id: kotlin.String) : RequestConfig<Unit> {
+    fun getWorkspaceSourcesRequestConfig(id: kotlin.String, limit: kotlin.Int?, cursor: kotlin.String?, q: kotlin.String?) : RequestConfig<Unit> {
         val localVariableBody = null
-        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (limit != null) {
+                    put("limit", listOf(limit.toString()))
+                }
+                if (cursor != null) {
+                    put("cursor", listOf(cursor.toString()))
+                }
+                if (q != null) {
+                    put("q", listOf(q.toString()))
+                }
+            }
         val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
         localVariableHeaders["Accept"] = "application/json"
 

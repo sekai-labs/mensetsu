@@ -11,6 +11,8 @@ import AnyCodable
 #endif
 
 public enum ExecutionEventType: String, Codable, CaseIterable {
+    case advisorPeriodReplanRequested = "advisor.replan_requested"
+    case advisorPeriodReviewed = "advisor.reviewed"
     case agentPeriodActivity = "agent.activity"
     case agentPeriodCompleted = "agent.completed"
     case agentPeriodFailed = "agent.failed"

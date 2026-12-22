@@ -1,0 +1,157 @@
+---
+title: Install and configure Mensetsu
+description: Prerequisites, environment variables, Docker Compose startup, Caddy domains, and troubleshooting.
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+This guide installs and starts Mensetsu with Docker Compose and the rate-limited Caddy proxy.
+
+## Prerequisites
+
+- **Docker Engine** with **Docker Compose v2** (`docker compose version`)
+- **OpenSSL** to generate hex secrets
+- Credentials for at least one model endpoint (OpenAI-compatible, Anthropic, or Gemini)
+- Free host ports: `9090` (HTTP), `443` (HTTPS), `8000` (SurrealDB), `6379` (Redis), `9000` and `9001` (MinIO)
+
+<Aside type="caution" title="Local defaults are not production credentials">
+  The sample `docker-compose.yml` publishes SurrealDB (`8000`) and Redis (`6379`) to the host and uses `root`/`root` for SurrealDB and `minioadmin`/`minioadmin` for MinIO. Change all credentials and remove internal host port bindings before exposing a server to the internet.
+</Aside>
+
+## Install with Docker Compose
+
+<Steps>
+
+1. **Copy the environment file and generate secrets**
+
+   ```bash
+   cp .env.example .env
+   openssl rand -hex 32
+   ```
+
+   Run `openssl rand -hex 32` four times and paste a distinct value into each key in `.env`:
+
+   - `JWT_SECRET` — signs access tokens
+   - `ENCRYPTION_KEY` — encrypts stored LLM and OAuth client secrets in SurrealDB
+   - `INTERNAL_SERVICE_TOKEN` — authenticates gRPC calls between `api`, `intelligence`, and `worker`
+   - `SEARXNG_SECRET` — SearXNG instance secret
+
+2. **Build and start all containers**
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+   The first build compiles the Rust release binary (`mensetsu-api`), the custom Caddy binary (`xcaddy` + `caddy-ratelimit`), the Python images (`intelligence` and `worker`), Nuxt (`web`), and Astro (`landing`).
+
+3. **Confirm container status**
+
+   ```bash
+   docker compose ps
+   ```
+
+   Expected states:
+   - `healthy`: `mensetsu-surrealdb`, `mensetsu-redis`, `mensetsu-minio`, `mensetsu-searxng`, `mensetsu-intelligence`, `mensetsu-api`, `mensetsu-landing`
+   - `running`: `mensetsu-caddy`, `mensetsu-web`, `mensetsu-worker`
+   - `exited (0)`: `mensetsu-minio-init` (one-shot bucket setup)
+
+4. **Verify routing**
+
+   <Tabs>
+     <TabItem label="Local (no domain)">
+       Browsers resolve `*.localhost` to `127.0.0.1` automatically:
+
+       - Landing and docs: `http://localhost:9090`
+       - Web application: `http://app.localhost:9090`
+
+       On Linux, `curl` may need `--resolve` for `app.localhost`:
+
+       ```bash
+       curl -fsS -o /dev/null -w "landing=%{http_code}\n" http://localhost:9090/
+       curl -fsS -o /dev/null -w "app=%{http_code}\n" \
+         --resolve app.localhost:9090:127.0.0.1 \
+         http://app.localhost:9090/login
+       ```
+     </TabItem>
+     <TabItem label="Production (custom domain)">
+       Update `.env` with real domains so Caddy provisions TLS certificates:
+
+       ```ini
+       LANDING_DOMAIN=mensetsu.example.com
+       APP_DOMAIN=app.mensetsu.example.com
+       PUBLIC_SITE_URL=https://mensetsu.example.com
+       PUBLIC_WORKSPACE_URL=https://app.mensetsu.example.com
+       HTTP_PORT=80
+       HTTPS_PORT=443
+       ```
+
+       Astro bakes `PUBLIC_SITE_URL` and `PUBLIC_WORKSPACE_URL` into static HTML at build time, so rebuild `landing` after changing them:
+
+       ```bash
+       docker compose up -d --build landing
+       docker compose up -d api caddy
+       ```
+     </TabItem>
+   </Tabs>
+
+5. **Create accounts**
+
+   Register via `http://app.localhost:9090/register` or `curl`:
+
+   ```bash
+   curl --resolve app.localhost:9090:127.0.0.1 \
+     -X POST http://app.localhost:9090/api/auth/register \
+     -H "Content-Type: application/json" \
+     -d '{"name":"Admin","email":"admin@example.com","password":"REPLACE_WITH_UNIQUE_PASSWORD"}'
+   ```
+
+   Public registration always creates a `member` account. To grant `admin` access in a fresh local database, update the user record in SurrealDB:
+
+   ```bash
+   curl -sS -u root:root \
+     -H "Accept: application/json" \
+     -H "surreal-ns: mensetsu" \
+     -H "surreal-db: production" \
+     -X POST http://127.0.0.1:8000/sql \
+     --data "UPDATE user SET role = 'admin' WHERE email = 'admin@example.com' RETURN id, email, role;"
+   ```
+
+</Steps>
+
+## Key environment variables
+
+| Variable | Default | Used by | Description |
+| --- | --- | --- | --- |
+| `HTTP_PORT` | `9090` | `caddy` | Host port mapped to Caddy HTTP |
+| `HTTPS_PORT` | `443` | `caddy` | Host port mapped to Caddy HTTPS / HTTP/3 |
+| `LANDING_DOMAIN` | `http://localhost:9090` | `caddy` | Caddy site block for `landing:80` |
+| `APP_DOMAIN` | `http://app.localhost:9090` | `caddy` | Caddy site block for `web:3000` |
+| `PUBLIC_SITE_URL` | `http://localhost:9090` | `landing` (build arg), `api` CORS | Canonical site origin for Astro |
+| `PUBLIC_WORKSPACE_URL` | `http://app.localhost:9090` | `landing` (build arg), `api` CORS | Workspace origin used in landing links |
+| `NUXT_API_BASE_SERVER` | `http://api:3000` | `web` | Internal Rust API base URL for Nitro routes |
+| `NUXT_PUBLIC_DEMO_MODE` | `false` in Compose | `web` | Set `false` to disable mock fixtures and hit the real API |
+| `S3_BUCKET` | `mensetsu-resumes` | `api`, `minio-init` | Private bucket for uploaded PDF resumes |
+| `PROMETHEUS_METRICS_TOKEN` | empty (disabled) | `api` | Bearer token required for `/metrics` |
+
+## Troubleshooting
+
+### `mensetsu-api` refuses to start with empty `schema_migration`
+
+If an older SurrealDB volume contains `artifact` or `workflow_run` without a `schema_migration` table, inspect the tables before taking action:
+
+```bash
+curl -sS -u root:root -H "Accept: application/json" \
+  -H "surreal-ns: mensetsu" -H "surreal-db: production" \
+  -X POST http://127.0.0.1:8000/sql \
+  --data "SELECT count() FROM user GROUP ALL; SELECT count() FROM schema_migration GROUP ALL;"
+```
+
+If it is an unused local volume with no `user` table, drop the stale tables or recreate the volume with `docker compose down -v`.
+
+### `web` returns a demo user (`demo@mensetsu.dev`)
+
+The standalone `app/web/Dockerfile` sets `NUXT_PUBLIC_DEMO_MODE=true`. Ensure `NUXT_PUBLIC_DEMO_MODE=false` is set under `services.web.environment` in `docker-compose.yml` and run `docker compose up -d web`.
+
+### `minio-init` exits `1` with `connection reset by peer`
+
+MinIO can briefly reset connections right as it finishes booting. Re-run `docker compose up -d`; `minio-init` is idempotent.

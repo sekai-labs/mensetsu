@@ -13,16 +13,16 @@ export interface ApiRoutes {
   readonly me: ApiRoute;
   readonly candidateProfile: ApiRoute;
   readonly profile: ApiRoute;
-  readonly resumes: ApiRoute;
+  readonly resumes: (cursor?: string, limit?: number) => ApiRoute;
   readonly resumeDownload: (uploadId: string) => ApiRoute;
-  readonly listSavedJobs: (cursor?: string, limit?: number) => ApiRoute;
+  readonly listSavedJobs: (cursor?: string, limit?: number, q?: string) => ApiRoute;
   readonly saveJob: ApiRoute;
   readonly approveSavedJob: (savedJobId: string) => ApiRoute;
   readonly dismissSavedJob: (savedJobId: string) => ApiRoute;
   readonly prepareSavedJob: (savedJobId: string) => ApiRoute;
   readonly prepareApplication: ApiRoute;
   readonly reprepareApplication: (applicationId: string) => ApiRoute;
-  readonly listApplications: ApiRoute;
+  readonly findApplicationByCanonicalUrl: (canonicalUrl: string) => ApiRoute;
   readonly getApplication: (applicationId: string) => ApiRoute;
   readonly approveApplication: (applicationId: string) => ApiRoute;
   readonly startApplication: (applicationId: string) => ApiRoute;
@@ -39,15 +39,22 @@ export const API_ROUTES = Object.freeze({
   me: { method: 'GET', path: '/api/v1/auth/me' },
   candidateProfile: { method: 'GET', path: '/api/v1/candidate-profile' },
   profile: { method: 'GET', path: '/api/v1/settings/profile' },
-  resumes: { method: 'GET', path: '/api/v1/resume-uploads' },
+  resumes: (cursor?: string, limit?: number): ApiRoute => {
+    const params = new URLSearchParams();
+    if (cursor) params.set('cursor', cursor);
+    if (limit !== undefined) params.set('limit', String(limit));
+    const query = params.toString();
+    return { method: 'GET', path: `/api/v1/resume-uploads${query ? `?${query}` : ''}` };
+  },
   resumeDownload: (uploadId: string): ApiRoute => ({
     method: 'GET',
     path: `/api/v1/resume-uploads/${encodeURIComponent(uploadId)}/download`
   }),
-  listSavedJobs: (cursor?: string, limit?: number): ApiRoute => {
+  listSavedJobs: (cursor?: string, limit?: number, q?: string): ApiRoute => {
     const params = new URLSearchParams();
     if (cursor) params.set('cursor', cursor);
     if (limit !== undefined) params.set('limit', String(limit));
+    if (q) params.set('q', q);
     const query = params.toString();
     return { method: 'GET', path: `/api/v1/saved-jobs${query ? `?${query}` : ''}` };
   },
@@ -69,7 +76,10 @@ export const API_ROUTES = Object.freeze({
     method: 'PUT',
     path: `/api/v1/applications/${encodeURIComponent(applicationId)}/prepare`
   }),
-  listApplications: { method: 'GET', path: '/api/v1/applications' },
+  findApplicationByCanonicalUrl: (canonicalUrl: string): ApiRoute => {
+    const params = new URLSearchParams({ canonical_url: canonicalUrl, limit: '1' });
+    return { method: 'GET', path: `/api/v1/applications?${params.toString()}` };
+  },
   getApplication: (applicationId: string): ApiRoute => ({
     method: 'GET',
     path: `/api/v1/applications/${encodeURIComponent(applicationId)}`

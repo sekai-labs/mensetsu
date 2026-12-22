@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Menu, Plus } from 'lucide-vue-next'
+import { Menu } from 'lucide-vue-next'
 import type { WorkspaceResponse } from '~/features/interviews/models/interview.model'
 import type { WorkspaceStatus, PipelinePhase } from '~/models/common.model'
 import WorkspaceSwitcher from './WorkspaceSwitcher.vue'
 import ResearchActivityIndicator from './ResearchActivityIndicator.vue'
-import LocaleSwitcher from './LocaleSwitcher.vue'
-import UserMenu from './UserMenu.vue'
+
 interface Props {
   workspaceId?: string
   workspace?: WorkspaceResponse | null
@@ -34,65 +33,42 @@ const emit = defineEmits<{
   (e: 'toggle-mobile-menu'): void
 }>()
 
-const hasWorkspaceContext = computed(() => {
-  return Boolean(props.workspaceId)
-})
+const hasWorkspaceContext = computed(() => Boolean(props.workspaceId))
 </script>
 
 <template>
-  <header data-testid="app-header" class="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-40">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-13 flex items-center justify-between gap-3">
-
-      <div class="flex items-center gap-2 sm:gap-3 min-w-0">
-
+  <header data-testid="app-header" class="mobile-header">
+    <div class="header-inner">
+      <div class="header-left">
         <button
-          v-if="hasWorkspaceContext"
           type="button"
-          class="lg:hidden p-1.5 rounded-md text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 shrink-0"
+          class="icon-button"
           :aria-expanded="isMobileMenuOpen"
-          aria-label="Open Workspace Navigation"
+          aria-label="Open Navigation"
           @click="emit('toggle-mobile-menu')"
         >
-          <Menu class="w-5 h-5" />
+          <Menu class="icon" aria-hidden="true" />
         </button>
 
-
-        <NuxtLink to="/dashboard" class="flex items-center gap-2 shrink-0 group py-1" aria-label="Mensetsu Dashboard">
-          <div class="w-6 h-6 rounded bg-indigo-600 flex items-center justify-center text-white font-bold text-xs tracking-wider group-hover:bg-indigo-500 transition-colors shadow-sm">
-            面
-          </div>
-          <span class="font-semibold text-slate-900 dark:text-white tracking-tight text-sm hidden sm:inline">
-            Mensetsu
-          </span>
+        <NuxtLink to="/dashboard" class="mobile-brand" aria-label="Mensetsu Dashboard">
+          <img src="/logo.svg" alt="" width="24" height="24" class="brand-logo" />
+          <span class="brand-word">Mensetsu</span>
         </NuxtLink>
 
-
-        <template v-if="hasWorkspaceContext">
-          <span class="text-slate-300 dark:text-slate-700 hidden sm:inline">/</span>
-          <WorkspaceSwitcher
-            :current-workspace-id="workspaceId"
-            :current-workspace="workspace"
-          />
-        </template>
-
-        <NuxtLink
-          to="/workflows"
-          class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors ml-1"
-          active-class="text-indigo-600 dark:text-indigo-400 font-semibold bg-indigo-50 dark:bg-indigo-950/50"
-        >
-          <span>{{ $t('navigation.workflows') }}</span>
-        </NuxtLink>
-
+        <WorkspaceSwitcher
+          v-if="hasWorkspaceContext"
+          :current-workspace-id="workspaceId"
+          :current-workspace="workspace"
+        />
       </div>
 
-
-      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+      <div class="header-right">
         <NuxtLink
           v-if="activeRunId"
           :to="`/workflows/runs/${encodeURIComponent(activeRunId)}`"
-          class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono font-medium rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors"
+          class="run-link"
         >
-          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span class="run-dot" aria-hidden="true" />
           <span>{{ $t('navigation.activeRun') }}</span>
         </NuxtLink>
 
@@ -105,19 +81,101 @@ const hasWorkspaceContext = computed(() => {
           :is-connected="isConnected"
           :message="message"
         />
-
-        <NuxtLink
-          to="/interviews/new"
-          class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md bg-indigo-600 text-white hover:bg-indigo-500 transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          aria-label="Create New Workspace"
-        >
-          <Plus class="w-3.5 h-3.5" />
-          <span>{{ $t('navigation.new') }}</span>
-        </NuxtLink>
-        <LocaleSwitcher />
-
-        <UserMenu />
       </div>
     </div>
   </header>
 </template>
+
+<style scoped>
+.mobile-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: 3.5rem;
+  border-bottom: 1px solid var(--border-hairline);
+  background: color-mix(in srgb, var(--bg-canvas) 90%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+@media (min-width: 64rem) {
+  .mobile-header {
+    display: none;
+  }
+}
+
+.header-inner {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0 0.9rem;
+}
+
+.header-left,
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.mobile-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-decoration: none;
+  color: var(--ink-primary);
+}
+
+.brand-logo {
+  border-radius: 0.4rem;
+}
+
+.brand-word {
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.run-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 1.9rem;
+  padding: 0 0.65rem;
+  border: 1px solid var(--accent-teal-border);
+  border-radius: var(--radius-pill);
+  background: var(--accent-teal-dim);
+  color: var(--brand-blue);
+  text-decoration: none;
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.run-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 9999px;
+  background: var(--brand-blue);
+}
+</style>

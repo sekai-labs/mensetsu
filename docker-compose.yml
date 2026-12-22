@@ -121,8 +121,6 @@ services:
     build:
       context: .
       dockerfile: server/api/Dockerfile
-    ports:
-      - "3000:3000"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3000/health/live"]
       interval: 5s
@@ -140,7 +138,7 @@ services:
       - SURREAL_NS=mensetsu
       - SURREAL_DB=production
       - INTELLIGENCE_GRPC_ENDPOINT=http://intelligence:50051
-      - CORS_ORIGIN=http://localhost:3000,http://localhost:3001
+      - CORS_ORIGIN=${PUBLIC_WORKSPACE_URL:-http://app.localhost:9090},${PUBLIC_SITE_URL:-http://localhost:9090}
       - API_GRPC_BIND=0.0.0.0:50052
       - S3_BUCKET=${S3_BUCKET:-mensetsu-resumes}
       - AWS_REGION=${AWS_REGION:-us-east-1}
@@ -251,12 +249,13 @@ services:
       options:
         max-size: "50m"
         max-file: "3"
-    ports:
-      - "3001:3000"
+    expose:
+      - "3000"
     environment:
       - NODE_ENV=production
       - REDIS_URL=redis://redis:6379
       - NUXT_API_BASE_SERVER=http://api:3000
+      - NUXT_PUBLIC_DEMO_MODE=false
     depends_on:
       api:
         condition: service_started
@@ -271,16 +270,16 @@ services:
       context: .
       dockerfile: app/landing/Dockerfile
       args:
-        PUBLIC_WORKSPACE_URL: ${PUBLIC_WORKSPACE_URL:-http://localhost:3001}
-        PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:3002}
+        PUBLIC_WORKSPACE_URL: ${PUBLIC_WORKSPACE_URL:-http://app.localhost:9090}
+        PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:9090}
     container_name: mensetsu-landing
     logging:
       driver: json-file
       options:
         max-size: "50m"
         max-file: "3"
-    ports:
-      - "3002:80"
+    expose:
+      - "80"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
       interval: 10s
@@ -291,7 +290,39 @@ services:
     mem_limit: 512m
     cpus: 1.0
 
+  caddy:
+    build:
+      context: .
+      dockerfile: infra/caddy/Dockerfile
+    container_name: mensetsu-caddy
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
+    ports:
+      - "${HTTP_PORT:-9090}:9090"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    environment:
+      - LANDING_DOMAIN=${LANDING_DOMAIN:-http://localhost:9090}
+      - APP_DOMAIN=${APP_DOMAIN:-http://app.localhost:9090}
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      landing:
+        condition: service_healthy
+      web:
+        condition: service_started
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.5
+
 volumes:
   surreal_data:
   redis_data:
   minio_data:
+  caddy_data:
+  caddy_config:

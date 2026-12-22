@@ -43,6 +43,7 @@ pub enum GetApplicationError {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum ListApplicationsError {
+    Status400(),
     UnknownValue(serde_json::Value),
 }
 
@@ -208,11 +209,28 @@ pub async fn get_application(configuration: &configuration::Configuration, id: &
     }
 }
 
-pub async fn list_applications(configuration: &configuration::Configuration, ) -> Result<Vec<models::JobApplicationResponseDto>, Error<ListApplicationsError>> {
+pub async fn list_applications(configuration: &configuration::Configuration, limit: Option<i32>, cursor: Option<&str>, q: Option<&str>, canonical_url: Option<&str>) -> Result<models::JobApplicationPageResponseDto, Error<ListApplicationsError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_query_limit = limit;
+    let p_query_cursor = cursor;
+    let p_query_q = q;
+    let p_query_canonical_url = canonical_url;
 
     let uri_str = format!("{}/api/v1/applications", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
+    if let Some(ref param_value) = p_query_limit {
+        req_builder = req_builder.query(&[("limit", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_cursor {
+        req_builder = req_builder.query(&[("cursor", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_q {
+        req_builder = req_builder.query(&[("q", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_canonical_url {
+        req_builder = req_builder.query(&[("canonical_url", &param_value.to_string())]);
+    }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
@@ -235,8 +253,8 @@ pub async fn list_applications(configuration: &configuration::Configuration, ) -
         let content = resp.text().await?;
         match content_type {
             ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
-            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::JobApplicationResponseDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::JobApplicationResponseDto&gt;`")))),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::JobApplicationPageResponseDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::JobApplicationPageResponseDto`")))),
         }
     } else {
         let content = resp.text().await?;

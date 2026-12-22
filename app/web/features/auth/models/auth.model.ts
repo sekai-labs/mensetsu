@@ -46,7 +46,6 @@ export interface TotpDisableRequest {
   code: string
 }
 
-// OAuth DTOs use the Rust-generated canonical OpenAPI schemas.
 export type OAuthProviderSummaryDto = components['schemas']['OAuthProviderSummaryDto']
 export type OAuthIdentityDto = components['schemas']['OAuthIdentityDto']
 export type OAuthProviderAdminDto = components['schemas']['OAuthProviderAdminDto']

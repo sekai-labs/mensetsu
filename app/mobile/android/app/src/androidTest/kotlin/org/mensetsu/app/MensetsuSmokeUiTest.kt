@@ -130,7 +130,6 @@ class MensetsuSmokeUiTest {
         composeTestRule.onNodeWithTag(AppTestTags.BUTTON_DETAIL_BACK).performClick()
         composeTestRule.onNodeWithText(pdfCompany).assertIsDisplayed()
 
-
         composeTestRule.onNodeWithTag(AppTestTags.FILTER_TAB_ALL).performClick()
         composeTestRule.onNodeWithTag(AppTestTags.FILTER_TAB_READY).performClick()
         composeTestRule.onNodeWithTag(AppTestTags.FILTER_TAB_PROCESSING).performClick()

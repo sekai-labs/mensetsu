@@ -113,9 +113,10 @@ namespace Mensetsu.Contracts.Api
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="limit"> (optional)</param>
         /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IListSavedJobsApiResponse"/>&gt;</returns>
-        Task<IListSavedJobsApiResponse> ListSavedJobsAsync(Option<int> limit = default, Option<string> cursor = default, System.Threading.CancellationToken cancellationToken = default);
+        Task<IListSavedJobsApiResponse> ListSavedJobsAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 
@@ -125,9 +126,10 @@ namespace Mensetsu.Contracts.Api
         /// </remarks>
         /// <param name="limit"> (optional)</param>
         /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IListSavedJobsApiResponse"/>?&gt;</returns>
-        Task<IListSavedJobsApiResponse?> ListSavedJobsOrDefaultAsync(Option<int> limit = default, Option<string> cursor = default, System.Threading.CancellationToken cancellationToken = default);
+        Task<IListSavedJobsApiResponse?> ListSavedJobsOrDefaultAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 
@@ -1279,17 +1281,21 @@ namespace Mensetsu.Contracts.Api
             partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
         }
 
-        partial void FormatListSavedJobs(ref Option<int> limit, ref Option<string> cursor);
+        partial void FormatListSavedJobs(ref Option<int> limit, ref Option<string> cursor, ref Option<string> q);
 
         /// <summary>
         /// Validates the request parameters
         /// </summary>
         /// <param name="cursor"></param>
+        /// <param name="q"></param>
         /// <returns></returns>
-        private void ValidateListSavedJobs(Option<string> cursor)
+        private void ValidateListSavedJobs(Option<string> cursor, Option<string> q)
         {
             if (cursor.IsSet && cursor.Value == null)
                 throw new ArgumentNullException(nameof(cursor));
+
+            if (q.IsSet && q.Value == null)
+                throw new ArgumentNullException(nameof(q));
         }
 
         /// <summary>
@@ -1298,10 +1304,11 @@ namespace Mensetsu.Contracts.Api
         /// <param name="apiResponseLocalVar"></param>
         /// <param name="limit"></param>
         /// <param name="cursor"></param>
-        private void AfterListSavedJobsDefaultImplementation(IListSavedJobsApiResponse apiResponseLocalVar, Option<int> limit, Option<string> cursor)
+        /// <param name="q"></param>
+        private void AfterListSavedJobsDefaultImplementation(IListSavedJobsApiResponse apiResponseLocalVar, Option<int> limit, Option<string> cursor, Option<string> q)
         {
             bool suppressDefaultLog = false;
-            AfterListSavedJobs(ref suppressDefaultLog, apiResponseLocalVar, limit, cursor);
+            AfterListSavedJobs(ref suppressDefaultLog, apiResponseLocalVar, limit, cursor, q);
             if (!suppressDefaultLog)
                 Logger.LogInformation("{0,-9} | {1} | {3}", (apiResponseLocalVar.DownloadedAt - apiResponseLocalVar.RequestedAt).TotalSeconds, apiResponseLocalVar.StatusCode, apiResponseLocalVar.Path);
         }
@@ -1313,7 +1320,8 @@ namespace Mensetsu.Contracts.Api
         /// <param name="apiResponseLocalVar"></param>
         /// <param name="limit"></param>
         /// <param name="cursor"></param>
-        partial void AfterListSavedJobs(ref bool suppressDefaultLog, IListSavedJobsApiResponse apiResponseLocalVar, Option<int> limit, Option<string> cursor);
+        /// <param name="q"></param>
+        partial void AfterListSavedJobs(ref bool suppressDefaultLog, IListSavedJobsApiResponse apiResponseLocalVar, Option<int> limit, Option<string> cursor, Option<string> q);
 
         /// <summary>
         /// Logs exceptions that occur while retrieving the server response
@@ -1323,10 +1331,11 @@ namespace Mensetsu.Contracts.Api
         /// <param name="pathLocalVar"></param>
         /// <param name="limit"></param>
         /// <param name="cursor"></param>
-        private void OnErrorListSavedJobsDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, Option<int> limit, Option<string> cursor)
+        /// <param name="q"></param>
+        private void OnErrorListSavedJobsDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, Option<int> limit, Option<string> cursor, Option<string> q)
         {
             bool suppressDefaultLogLocalVar = false;
-            OnErrorListSavedJobs(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, limit, cursor);
+            OnErrorListSavedJobs(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, limit, cursor, q);
             if (!suppressDefaultLogLocalVar)
                 Logger.LogError(exceptionLocalVar, "An error occurred while sending the request to the server.");
         }
@@ -1340,20 +1349,22 @@ namespace Mensetsu.Contracts.Api
         /// <param name="pathLocalVar"></param>
         /// <param name="limit"></param>
         /// <param name="cursor"></param>
-        partial void OnErrorListSavedJobs(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, Option<int> limit, Option<string> cursor);
+        /// <param name="q"></param>
+        partial void OnErrorListSavedJobs(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, Option<int> limit, Option<string> cursor, Option<string> q);
 
         /// <summary>
         ///  
         /// </summary>
         /// <param name="limit"> (optional)</param>
         /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IListSavedJobsApiResponse"/>&gt;</returns>
-        public async Task<IListSavedJobsApiResponse?> ListSavedJobsOrDefaultAsync(Option<int> limit = default, Option<string> cursor = default, System.Threading.CancellationToken cancellationToken = default)
+        public async Task<IListSavedJobsApiResponse?> ListSavedJobsOrDefaultAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default)
         {
             try
             {
-                return await ListSavedJobsAsync(limit, cursor, cancellationToken).ConfigureAwait(false);
+                return await ListSavedJobsAsync(limit, cursor, q, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception)
             {
@@ -1367,17 +1378,18 @@ namespace Mensetsu.Contracts.Api
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="limit"> (optional)</param>
         /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IListSavedJobsApiResponse"/>&gt;</returns>
-        public async Task<IListSavedJobsApiResponse> ListSavedJobsAsync(Option<int> limit = default, Option<string> cursor = default, System.Threading.CancellationToken cancellationToken = default)
+        public async Task<IListSavedJobsApiResponse> ListSavedJobsAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default)
         {
             UriBuilder uriBuilderLocalVar = new UriBuilder();
 
             try
             {
-                ValidateListSavedJobs(cursor);
+                ValidateListSavedJobs(cursor, q);
 
-                FormatListSavedJobs(ref limit, ref cursor);
+                FormatListSavedJobs(ref limit, ref cursor, ref q);
 
                 using (HttpRequestMessage httpRequestMessageLocalVar = new HttpRequestMessage())
                 {
@@ -1395,6 +1407,9 @@ namespace Mensetsu.Contracts.Api
 
                     if (cursor.IsSet)
                         parseQueryStringLocalVar["cursor"] = ClientUtils.ParameterToString(cursor.Value);
+
+                    if (q.IsSet)
+                        parseQueryStringLocalVar["q"] = ClientUtils.ParameterToString(q.Value);
 
                     uriBuilderLocalVar.Query = parseQueryStringLocalVar.ToString();
 
@@ -1434,7 +1449,7 @@ namespace Mensetsu.Contracts.Api
                             }
                         }
 
-                        AfterListSavedJobsDefaultImplementation(apiResponseLocalVar, limit, cursor);
+                        AfterListSavedJobsDefaultImplementation(apiResponseLocalVar, limit, cursor, q);
 
                         Events.ExecuteOnListSavedJobs(apiResponseLocalVar);
 
@@ -1448,7 +1463,7 @@ namespace Mensetsu.Contracts.Api
             }
             catch(Exception e)
             {
-                OnErrorListSavedJobsDefaultImplementation(e, "/api/v1/saved-jobs", uriBuilderLocalVar.Path, limit, cursor);
+                OnErrorListSavedJobsDefaultImplementation(e, "/api/v1/saved-jobs", uriBuilderLocalVar.Path, limit, cursor, q);
                 Events.ExecuteOnErrorListSavedJobs(e);
                 throw;
             }

@@ -43,9 +43,14 @@ namespace Mensetsu.Contracts.Api
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="nodesCursor"> (optional)</param>
+        /// <param name="edgesCursor"> (optional)</param>
+        /// <param name="nodesDone"> (optional)</param>
+        /// <param name="edgesDone"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceKnowledgeApiResponse"/>&gt;</returns>
-        Task<IGetWorkspaceKnowledgeApiResponse> GetWorkspaceKnowledgeAsync(string id, System.Threading.CancellationToken cancellationToken = default);
+        Task<IGetWorkspaceKnowledgeApiResponse> GetWorkspaceKnowledgeAsync(string id, Option<int> limit = default, Option<string> nodesCursor = default, Option<string> edgesCursor = default, Option<bool> nodesDone = default, Option<bool> edgesDone = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 
@@ -54,9 +59,43 @@ namespace Mensetsu.Contracts.Api
         /// 
         /// </remarks>
         /// <param name="id"></param>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="nodesCursor"> (optional)</param>
+        /// <param name="edgesCursor"> (optional)</param>
+        /// <param name="nodesDone"> (optional)</param>
+        /// <param name="edgesDone"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceKnowledgeApiResponse"/>?&gt;</returns>
-        Task<IGetWorkspaceKnowledgeApiResponse?> GetWorkspaceKnowledgeOrDefaultAsync(string id, System.Threading.CancellationToken cancellationToken = default);
+        Task<IGetWorkspaceKnowledgeApiResponse?> GetWorkspaceKnowledgeOrDefaultAsync(string id, Option<int> limit = default, Option<string> nodesCursor = default, Option<string> edgesCursor = default, Option<bool> nodesDone = default, Option<bool> edgesDone = default, System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <remarks>
+        /// 
+        /// </remarks>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="id"></param>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceLearningApiResponse"/>&gt;</returns>
+        Task<IGetWorkspaceLearningApiResponse> GetWorkspaceLearningAsync(string id, Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <remarks>
+        /// 
+        /// </remarks>
+        /// <param name="id"></param>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceLearningApiResponse"/>?&gt;</returns>
+        Task<IGetWorkspaceLearningApiResponse?> GetWorkspaceLearningOrDefaultAsync(string id, Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 
@@ -67,8 +106,8 @@ namespace Mensetsu.Contracts.Api
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceLearningApiResponse"/>&gt;</returns>
-        Task<IGetWorkspaceLearningApiResponse> GetWorkspaceLearningAsync(string id, System.Threading.CancellationToken cancellationToken = default);
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceLearningStatsApiResponse"/>&gt;</returns>
+        Task<IGetWorkspaceLearningStatsApiResponse> GetWorkspaceLearningStatsAsync(string id, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 
@@ -78,8 +117,33 @@ namespace Mensetsu.Contracts.Api
         /// </remarks>
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceLearningApiResponse"/>?&gt;</returns>
-        Task<IGetWorkspaceLearningApiResponse?> GetWorkspaceLearningOrDefaultAsync(string id, System.Threading.CancellationToken cancellationToken = default);
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceLearningStatsApiResponse"/>?&gt;</returns>
+        Task<IGetWorkspaceLearningStatsApiResponse?> GetWorkspaceLearningStatsOrDefaultAsync(string id, System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <remarks>
+        /// 
+        /// </remarks>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="id"></param>
+        /// <param name="lessonId"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceLearningUnitApiResponse"/>&gt;</returns>
+        Task<IGetWorkspaceLearningUnitApiResponse> GetWorkspaceLearningUnitAsync(string id, string lessonId, System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <remarks>
+        /// 
+        /// </remarks>
+        /// <param name="id"></param>
+        /// <param name="lessonId"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceLearningUnitApiResponse"/>?&gt;</returns>
+        Task<IGetWorkspaceLearningUnitApiResponse?> GetWorkspaceLearningUnitOrDefaultAsync(string id, string lessonId, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 
@@ -112,9 +176,34 @@ namespace Mensetsu.Contracts.Api
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
+        /// <param name="questionId"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceQuestionsApiResponse"/>&gt;</returns>
-        Task<IGetWorkspaceQuestionsApiResponse> GetWorkspaceQuestionsAsync(string id, System.Threading.CancellationToken cancellationToken = default);
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceQuestionApiResponse"/>&gt;</returns>
+        Task<IGetWorkspaceQuestionApiResponse> GetWorkspaceQuestionAsync(string id, string questionId, System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <remarks>
+        /// 
+        /// </remarks>
+        /// <param name="id"></param>
+        /// <param name="questionId"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceQuestionApiResponse"/>?&gt;</returns>
+        Task<IGetWorkspaceQuestionApiResponse?> GetWorkspaceQuestionOrDefaultAsync(string id, string questionId, System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <remarks>
+        /// 
+        /// </remarks>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="id"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceQuestionStatsApiResponse"/>&gt;</returns>
+        Task<IGetWorkspaceQuestionStatsApiResponse> GetWorkspaceQuestionStatsAsync(string id, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 
@@ -124,14 +213,43 @@ namespace Mensetsu.Contracts.Api
         /// </remarks>
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceQuestionStatsApiResponse"/>?&gt;</returns>
+        Task<IGetWorkspaceQuestionStatsApiResponse?> GetWorkspaceQuestionStatsOrDefaultAsync(string id, System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <remarks>
+        /// 
+        /// </remarks>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="id"></param>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceQuestionsApiResponse"/>&gt;</returns>
+        Task<IGetWorkspaceQuestionsApiResponse> GetWorkspaceQuestionsAsync(string id, Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <remarks>
+        /// 
+        /// </remarks>
+        /// <param name="id"></param>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceQuestionsApiResponse"/>?&gt;</returns>
-        Task<IGetWorkspaceQuestionsApiResponse?> GetWorkspaceQuestionsOrDefaultAsync(string id, System.Threading.CancellationToken cancellationToken = default);
+        Task<IGetWorkspaceQuestionsApiResponse?> GetWorkspaceQuestionsOrDefaultAsync(string id, Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default);
     }
 
     /// <summary>
     /// The <see cref="IGetWorkspaceKnowledgeApiResponse"/>
     /// </summary>
-    public interface IGetWorkspaceKnowledgeApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<Mensetsu.Contracts.Model.KnowledgeGraphResponse?>
+    public interface IGetWorkspaceKnowledgeApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<Mensetsu.Contracts.Model.KnowledgeGraphPageResponseDto?>
     {
         /// <summary>
         /// Returns true if the response is 200 Ok
@@ -149,7 +267,7 @@ namespace Mensetsu.Contracts.Api
     /// <summary>
     /// The <see cref="IGetWorkspaceLearningApiResponse"/>
     /// </summary>
-    public interface IGetWorkspaceLearningApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<List<LearningUnit>?>
+    public interface IGetWorkspaceLearningApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<Mensetsu.Contracts.Model.LearningUnitPageResponseDto?>
     {
         /// <summary>
         /// Returns true if the response is 200 Ok
@@ -162,6 +280,48 @@ namespace Mensetsu.Contracts.Api
         /// </summary>
         /// <returns></returns>
         bool IsForbidden { get; }
+    }
+
+    /// <summary>
+    /// The <see cref="IGetWorkspaceLearningStatsApiResponse"/>
+    /// </summary>
+    public interface IGetWorkspaceLearningStatsApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<Mensetsu.Contracts.Model.LearningStatsDto?>
+    {
+        /// <summary>
+        /// Returns true if the response is 200 Ok
+        /// </summary>
+        /// <returns></returns>
+        bool IsOk { get; }
+
+        /// <summary>
+        /// Returns true if the response is 403 Forbidden
+        /// </summary>
+        /// <returns></returns>
+        bool IsForbidden { get; }
+    }
+
+    /// <summary>
+    /// The <see cref="IGetWorkspaceLearningUnitApiResponse"/>
+    /// </summary>
+    public interface IGetWorkspaceLearningUnitApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<Mensetsu.Contracts.Model.LearningUnit?>
+    {
+        /// <summary>
+        /// Returns true if the response is 200 Ok
+        /// </summary>
+        /// <returns></returns>
+        bool IsOk { get; }
+
+        /// <summary>
+        /// Returns true if the response is 403 Forbidden
+        /// </summary>
+        /// <returns></returns>
+        bool IsForbidden { get; }
+
+        /// <summary>
+        /// Returns true if the response is 404 NotFound
+        /// </summary>
+        /// <returns></returns>
+        bool IsNotFound { get; }
     }
 
     /// <summary>
@@ -183,9 +343,51 @@ namespace Mensetsu.Contracts.Api
     }
 
     /// <summary>
+    /// The <see cref="IGetWorkspaceQuestionApiResponse"/>
+    /// </summary>
+    public interface IGetWorkspaceQuestionApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<Mensetsu.Contracts.Model.InterviewQuestion?>
+    {
+        /// <summary>
+        /// Returns true if the response is 200 Ok
+        /// </summary>
+        /// <returns></returns>
+        bool IsOk { get; }
+
+        /// <summary>
+        /// Returns true if the response is 403 Forbidden
+        /// </summary>
+        /// <returns></returns>
+        bool IsForbidden { get; }
+
+        /// <summary>
+        /// Returns true if the response is 404 NotFound
+        /// </summary>
+        /// <returns></returns>
+        bool IsNotFound { get; }
+    }
+
+    /// <summary>
+    /// The <see cref="IGetWorkspaceQuestionStatsApiResponse"/>
+    /// </summary>
+    public interface IGetWorkspaceQuestionStatsApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<Mensetsu.Contracts.Model.QuestionStatsDto?>
+    {
+        /// <summary>
+        /// Returns true if the response is 200 Ok
+        /// </summary>
+        /// <returns></returns>
+        bool IsOk { get; }
+
+        /// <summary>
+        /// Returns true if the response is 403 Forbidden
+        /// </summary>
+        /// <returns></returns>
+        bool IsForbidden { get; }
+    }
+
+    /// <summary>
     /// The <see cref="IGetWorkspaceQuestionsApiResponse"/>
     /// </summary>
-    public interface IGetWorkspaceQuestionsApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<List<InterviewQuestion>?>
+    public interface IGetWorkspaceQuestionsApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<Mensetsu.Contracts.Model.InterviewQuestionPageResponseDto?>
     {
         /// <summary>
         /// Returns true if the response is 200 Ok
@@ -248,6 +450,46 @@ namespace Mensetsu.Contracts.Api
         /// <summary>
         /// The event raised after the server response
         /// </summary>
+        public event EventHandler<ApiResponseEventArgs>? OnGetWorkspaceLearningStats;
+
+        /// <summary>
+        /// The event raised after an error querying the server
+        /// </summary>
+        public event EventHandler<ExceptionEventArgs>? OnErrorGetWorkspaceLearningStats;
+
+        internal void ExecuteOnGetWorkspaceLearningStats(WorkspacesLearningHandlersApi.GetWorkspaceLearningStatsApiResponse apiResponse)
+        {
+            OnGetWorkspaceLearningStats?.Invoke(this, new ApiResponseEventArgs(apiResponse));
+        }
+
+        internal void ExecuteOnErrorGetWorkspaceLearningStats(Exception exception)
+        {
+            OnErrorGetWorkspaceLearningStats?.Invoke(this, new ExceptionEventArgs(exception));
+        }
+
+        /// <summary>
+        /// The event raised after the server response
+        /// </summary>
+        public event EventHandler<ApiResponseEventArgs>? OnGetWorkspaceLearningUnit;
+
+        /// <summary>
+        /// The event raised after an error querying the server
+        /// </summary>
+        public event EventHandler<ExceptionEventArgs>? OnErrorGetWorkspaceLearningUnit;
+
+        internal void ExecuteOnGetWorkspaceLearningUnit(WorkspacesLearningHandlersApi.GetWorkspaceLearningUnitApiResponse apiResponse)
+        {
+            OnGetWorkspaceLearningUnit?.Invoke(this, new ApiResponseEventArgs(apiResponse));
+        }
+
+        internal void ExecuteOnErrorGetWorkspaceLearningUnit(Exception exception)
+        {
+            OnErrorGetWorkspaceLearningUnit?.Invoke(this, new ExceptionEventArgs(exception));
+        }
+
+        /// <summary>
+        /// The event raised after the server response
+        /// </summary>
         public event EventHandler<ApiResponseEventArgs>? OnGetWorkspaceMatch;
 
         /// <summary>
@@ -263,6 +505,46 @@ namespace Mensetsu.Contracts.Api
         internal void ExecuteOnErrorGetWorkspaceMatch(Exception exception)
         {
             OnErrorGetWorkspaceMatch?.Invoke(this, new ExceptionEventArgs(exception));
+        }
+
+        /// <summary>
+        /// The event raised after the server response
+        /// </summary>
+        public event EventHandler<ApiResponseEventArgs>? OnGetWorkspaceQuestion;
+
+        /// <summary>
+        /// The event raised after an error querying the server
+        /// </summary>
+        public event EventHandler<ExceptionEventArgs>? OnErrorGetWorkspaceQuestion;
+
+        internal void ExecuteOnGetWorkspaceQuestion(WorkspacesLearningHandlersApi.GetWorkspaceQuestionApiResponse apiResponse)
+        {
+            OnGetWorkspaceQuestion?.Invoke(this, new ApiResponseEventArgs(apiResponse));
+        }
+
+        internal void ExecuteOnErrorGetWorkspaceQuestion(Exception exception)
+        {
+            OnErrorGetWorkspaceQuestion?.Invoke(this, new ExceptionEventArgs(exception));
+        }
+
+        /// <summary>
+        /// The event raised after the server response
+        /// </summary>
+        public event EventHandler<ApiResponseEventArgs>? OnGetWorkspaceQuestionStats;
+
+        /// <summary>
+        /// The event raised after an error querying the server
+        /// </summary>
+        public event EventHandler<ExceptionEventArgs>? OnErrorGetWorkspaceQuestionStats;
+
+        internal void ExecuteOnGetWorkspaceQuestionStats(WorkspacesLearningHandlersApi.GetWorkspaceQuestionStatsApiResponse apiResponse)
+        {
+            OnGetWorkspaceQuestionStats?.Invoke(this, new ApiResponseEventArgs(apiResponse));
+        }
+
+        internal void ExecuteOnErrorGetWorkspaceQuestionStats(Exception exception)
+        {
+            OnErrorGetWorkspaceQuestionStats?.Invoke(this, new ExceptionEventArgs(exception));
         }
 
         /// <summary>
@@ -333,17 +615,25 @@ namespace Mensetsu.Contracts.Api
             BearerTokenProvider = bearerTokenProvider;
         }
 
-        partial void FormatGetWorkspaceKnowledge(ref string id);
+        partial void FormatGetWorkspaceKnowledge(ref string id, ref Option<int> limit, ref Option<string> nodesCursor, ref Option<string> edgesCursor, ref Option<bool> nodesDone, ref Option<bool> edgesDone);
 
         /// <summary>
         /// Validates the request parameters
         /// </summary>
         /// <param name="id"></param>
+        /// <param name="nodesCursor"></param>
+        /// <param name="edgesCursor"></param>
         /// <returns></returns>
-        private void ValidateGetWorkspaceKnowledge(string id)
+        private void ValidateGetWorkspaceKnowledge(string id, Option<string> nodesCursor, Option<string> edgesCursor)
         {
             if (id == null)
                 throw new ArgumentNullException(nameof(id));
+
+            if (nodesCursor.IsSet && nodesCursor.Value == null)
+                throw new ArgumentNullException(nameof(nodesCursor));
+
+            if (edgesCursor.IsSet && edgesCursor.Value == null)
+                throw new ArgumentNullException(nameof(edgesCursor));
         }
 
         /// <summary>
@@ -351,10 +641,15 @@ namespace Mensetsu.Contracts.Api
         /// </summary>
         /// <param name="apiResponseLocalVar"></param>
         /// <param name="id"></param>
-        private void AfterGetWorkspaceKnowledgeDefaultImplementation(IGetWorkspaceKnowledgeApiResponse apiResponseLocalVar, string id)
+        /// <param name="limit"></param>
+        /// <param name="nodesCursor"></param>
+        /// <param name="edgesCursor"></param>
+        /// <param name="nodesDone"></param>
+        /// <param name="edgesDone"></param>
+        private void AfterGetWorkspaceKnowledgeDefaultImplementation(IGetWorkspaceKnowledgeApiResponse apiResponseLocalVar, string id, Option<int> limit, Option<string> nodesCursor, Option<string> edgesCursor, Option<bool> nodesDone, Option<bool> edgesDone)
         {
             bool suppressDefaultLog = false;
-            AfterGetWorkspaceKnowledge(ref suppressDefaultLog, apiResponseLocalVar, id);
+            AfterGetWorkspaceKnowledge(ref suppressDefaultLog, apiResponseLocalVar, id, limit, nodesCursor, edgesCursor, nodesDone, edgesDone);
             if (!suppressDefaultLog)
                 Logger.LogInformation("{0,-9} | {1} | {3}", (apiResponseLocalVar.DownloadedAt - apiResponseLocalVar.RequestedAt).TotalSeconds, apiResponseLocalVar.StatusCode, apiResponseLocalVar.Path);
         }
@@ -365,7 +660,12 @@ namespace Mensetsu.Contracts.Api
         /// <param name="suppressDefaultLog"></param>
         /// <param name="apiResponseLocalVar"></param>
         /// <param name="id"></param>
-        partial void AfterGetWorkspaceKnowledge(ref bool suppressDefaultLog, IGetWorkspaceKnowledgeApiResponse apiResponseLocalVar, string id);
+        /// <param name="limit"></param>
+        /// <param name="nodesCursor"></param>
+        /// <param name="edgesCursor"></param>
+        /// <param name="nodesDone"></param>
+        /// <param name="edgesDone"></param>
+        partial void AfterGetWorkspaceKnowledge(ref bool suppressDefaultLog, IGetWorkspaceKnowledgeApiResponse apiResponseLocalVar, string id, Option<int> limit, Option<string> nodesCursor, Option<string> edgesCursor, Option<bool> nodesDone, Option<bool> edgesDone);
 
         /// <summary>
         /// Logs exceptions that occur while retrieving the server response
@@ -374,10 +674,15 @@ namespace Mensetsu.Contracts.Api
         /// <param name="pathFormatLocalVar"></param>
         /// <param name="pathLocalVar"></param>
         /// <param name="id"></param>
-        private void OnErrorGetWorkspaceKnowledgeDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id)
+        /// <param name="limit"></param>
+        /// <param name="nodesCursor"></param>
+        /// <param name="edgesCursor"></param>
+        /// <param name="nodesDone"></param>
+        /// <param name="edgesDone"></param>
+        private void OnErrorGetWorkspaceKnowledgeDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id, Option<int> limit, Option<string> nodesCursor, Option<string> edgesCursor, Option<bool> nodesDone, Option<bool> edgesDone)
         {
             bool suppressDefaultLogLocalVar = false;
-            OnErrorGetWorkspaceKnowledge(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, id);
+            OnErrorGetWorkspaceKnowledge(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, id, limit, nodesCursor, edgesCursor, nodesDone, edgesDone);
             if (!suppressDefaultLogLocalVar)
                 Logger.LogError(exceptionLocalVar, "An error occurred while sending the request to the server.");
         }
@@ -390,19 +695,29 @@ namespace Mensetsu.Contracts.Api
         /// <param name="pathFormatLocalVar"></param>
         /// <param name="pathLocalVar"></param>
         /// <param name="id"></param>
-        partial void OnErrorGetWorkspaceKnowledge(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id);
+        /// <param name="limit"></param>
+        /// <param name="nodesCursor"></param>
+        /// <param name="edgesCursor"></param>
+        /// <param name="nodesDone"></param>
+        /// <param name="edgesDone"></param>
+        partial void OnErrorGetWorkspaceKnowledge(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id, Option<int> limit, Option<string> nodesCursor, Option<string> edgesCursor, Option<bool> nodesDone, Option<bool> edgesDone);
 
         /// <summary>
         ///  
         /// </summary>
         /// <param name="id"></param>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="nodesCursor"> (optional)</param>
+        /// <param name="edgesCursor"> (optional)</param>
+        /// <param name="nodesDone"> (optional)</param>
+        /// <param name="edgesDone"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceKnowledgeApiResponse"/>&gt;</returns>
-        public async Task<IGetWorkspaceKnowledgeApiResponse?> GetWorkspaceKnowledgeOrDefaultAsync(string id, System.Threading.CancellationToken cancellationToken = default)
+        public async Task<IGetWorkspaceKnowledgeApiResponse?> GetWorkspaceKnowledgeOrDefaultAsync(string id, Option<int> limit = default, Option<string> nodesCursor = default, Option<string> edgesCursor = default, Option<bool> nodesDone = default, Option<bool> edgesDone = default, System.Threading.CancellationToken cancellationToken = default)
         {
             try
             {
-                return await GetWorkspaceKnowledgeAsync(id, cancellationToken).ConfigureAwait(false);
+                return await GetWorkspaceKnowledgeAsync(id, limit, nodesCursor, edgesCursor, nodesDone, edgesDone, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception)
             {
@@ -415,17 +730,22 @@ namespace Mensetsu.Contracts.Api
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="nodesCursor"> (optional)</param>
+        /// <param name="edgesCursor"> (optional)</param>
+        /// <param name="nodesDone"> (optional)</param>
+        /// <param name="edgesDone"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceKnowledgeApiResponse"/>&gt;</returns>
-        public async Task<IGetWorkspaceKnowledgeApiResponse> GetWorkspaceKnowledgeAsync(string id, System.Threading.CancellationToken cancellationToken = default)
+        public async Task<IGetWorkspaceKnowledgeApiResponse> GetWorkspaceKnowledgeAsync(string id, Option<int> limit = default, Option<string> nodesCursor = default, Option<string> edgesCursor = default, Option<bool> nodesDone = default, Option<bool> edgesDone = default, System.Threading.CancellationToken cancellationToken = default)
         {
             UriBuilder uriBuilderLocalVar = new UriBuilder();
 
             try
             {
-                ValidateGetWorkspaceKnowledge(id);
+                ValidateGetWorkspaceKnowledge(id, nodesCursor, edgesCursor);
 
-                FormatGetWorkspaceKnowledge(ref id);
+                FormatGetWorkspaceKnowledge(ref id, ref limit, ref nodesCursor, ref edgesCursor, ref nodesDone, ref edgesDone);
 
                 using (HttpRequestMessage httpRequestMessageLocalVar = new HttpRequestMessage())
                 {
@@ -436,6 +756,25 @@ namespace Mensetsu.Contracts.Api
                         ? "/api/v1/workspaces/{id}/knowledge"
                         : string.Concat(HttpClient.BaseAddress.AbsolutePath, "/api/v1/workspaces/{id}/knowledge");
                     uriBuilderLocalVar.Path = uriBuilderLocalVar.Path.Replace("%7Bid%7D", Uri.EscapeDataString(id.ToString()));
+
+                    System.Collections.Specialized.NameValueCollection parseQueryStringLocalVar = System.Web.HttpUtility.ParseQueryString(string.Empty);
+
+                    if (limit.IsSet)
+                        parseQueryStringLocalVar["limit"] = ClientUtils.ParameterToString(limit.Value);
+
+                    if (nodesCursor.IsSet)
+                        parseQueryStringLocalVar["nodes_cursor"] = ClientUtils.ParameterToString(nodesCursor.Value);
+
+                    if (edgesCursor.IsSet)
+                        parseQueryStringLocalVar["edges_cursor"] = ClientUtils.ParameterToString(edgesCursor.Value);
+
+                    if (nodesDone.IsSet)
+                        parseQueryStringLocalVar["nodes_done"] = ClientUtils.ParameterToString(nodesDone.Value);
+
+                    if (edgesDone.IsSet)
+                        parseQueryStringLocalVar["edges_done"] = ClientUtils.ParameterToString(edgesDone.Value);
+
+                    uriBuilderLocalVar.Query = parseQueryStringLocalVar.ToString();
 
                     List<TokenBase> tokenBaseLocalVars = new List<TokenBase>();
                     httpRequestMessageLocalVar.RequestUri = uriBuilderLocalVar.Uri;
@@ -473,7 +812,7 @@ namespace Mensetsu.Contracts.Api
                             }
                         }
 
-                        AfterGetWorkspaceKnowledgeDefaultImplementation(apiResponseLocalVar, id);
+                        AfterGetWorkspaceKnowledgeDefaultImplementation(apiResponseLocalVar, id, limit, nodesCursor, edgesCursor, nodesDone, edgesDone);
 
                         Events.ExecuteOnGetWorkspaceKnowledge(apiResponseLocalVar);
 
@@ -487,7 +826,7 @@ namespace Mensetsu.Contracts.Api
             }
             catch(Exception e)
             {
-                OnErrorGetWorkspaceKnowledgeDefaultImplementation(e, "/api/v1/workspaces/{id}/knowledge", uriBuilderLocalVar.Path, id);
+                OnErrorGetWorkspaceKnowledgeDefaultImplementation(e, "/api/v1/workspaces/{id}/knowledge", uriBuilderLocalVar.Path, id, limit, nodesCursor, edgesCursor, nodesDone, edgesDone);
                 Events.ExecuteOnErrorGetWorkspaceKnowledge(e);
                 throw;
             }
@@ -547,11 +886,11 @@ namespace Mensetsu.Contracts.Api
             /// Deserializes the response if the response is 200 Ok
             /// </summary>
             /// <returns></returns>
-            public Mensetsu.Contracts.Model.KnowledgeGraphResponse? Ok()
+            public Mensetsu.Contracts.Model.KnowledgeGraphPageResponseDto? Ok()
             {
                 // This logic may be modified with the AsModel.mustache template
                 return IsOk
-                    ? System.Text.Json.JsonSerializer.Deserialize<Mensetsu.Contracts.Model.KnowledgeGraphResponse>(RawContent, _jsonSerializerOptions)
+                    ? System.Text.Json.JsonSerializer.Deserialize<Mensetsu.Contracts.Model.KnowledgeGraphPageResponseDto>(RawContent, _jsonSerializerOptions)
                     : null;
             }
 
@@ -560,7 +899,7 @@ namespace Mensetsu.Contracts.Api
             /// </summary>
             /// <param name="result"></param>
             /// <returns></returns>
-            public bool TryOk([NotNullWhen(true)]out Mensetsu.Contracts.Model.KnowledgeGraphResponse? result)
+            public bool TryOk([NotNullWhen(true)]out Mensetsu.Contracts.Model.KnowledgeGraphPageResponseDto? result)
             {
                 result = null;
 
@@ -592,17 +931,25 @@ namespace Mensetsu.Contracts.Api
             partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
         }
 
-        partial void FormatGetWorkspaceLearning(ref string id);
+        partial void FormatGetWorkspaceLearning(ref string id, ref Option<int> limit, ref Option<string> cursor, ref Option<string> q);
 
         /// <summary>
         /// Validates the request parameters
         /// </summary>
         /// <param name="id"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
         /// <returns></returns>
-        private void ValidateGetWorkspaceLearning(string id)
+        private void ValidateGetWorkspaceLearning(string id, Option<string> cursor, Option<string> q)
         {
             if (id == null)
                 throw new ArgumentNullException(nameof(id));
+
+            if (cursor.IsSet && cursor.Value == null)
+                throw new ArgumentNullException(nameof(cursor));
+
+            if (q.IsSet && q.Value == null)
+                throw new ArgumentNullException(nameof(q));
         }
 
         /// <summary>
@@ -610,10 +957,13 @@ namespace Mensetsu.Contracts.Api
         /// </summary>
         /// <param name="apiResponseLocalVar"></param>
         /// <param name="id"></param>
-        private void AfterGetWorkspaceLearningDefaultImplementation(IGetWorkspaceLearningApiResponse apiResponseLocalVar, string id)
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        private void AfterGetWorkspaceLearningDefaultImplementation(IGetWorkspaceLearningApiResponse apiResponseLocalVar, string id, Option<int> limit, Option<string> cursor, Option<string> q)
         {
             bool suppressDefaultLog = false;
-            AfterGetWorkspaceLearning(ref suppressDefaultLog, apiResponseLocalVar, id);
+            AfterGetWorkspaceLearning(ref suppressDefaultLog, apiResponseLocalVar, id, limit, cursor, q);
             if (!suppressDefaultLog)
                 Logger.LogInformation("{0,-9} | {1} | {3}", (apiResponseLocalVar.DownloadedAt - apiResponseLocalVar.RequestedAt).TotalSeconds, apiResponseLocalVar.StatusCode, apiResponseLocalVar.Path);
         }
@@ -624,7 +974,10 @@ namespace Mensetsu.Contracts.Api
         /// <param name="suppressDefaultLog"></param>
         /// <param name="apiResponseLocalVar"></param>
         /// <param name="id"></param>
-        partial void AfterGetWorkspaceLearning(ref bool suppressDefaultLog, IGetWorkspaceLearningApiResponse apiResponseLocalVar, string id);
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        partial void AfterGetWorkspaceLearning(ref bool suppressDefaultLog, IGetWorkspaceLearningApiResponse apiResponseLocalVar, string id, Option<int> limit, Option<string> cursor, Option<string> q);
 
         /// <summary>
         /// Logs exceptions that occur while retrieving the server response
@@ -633,10 +986,13 @@ namespace Mensetsu.Contracts.Api
         /// <param name="pathFormatLocalVar"></param>
         /// <param name="pathLocalVar"></param>
         /// <param name="id"></param>
-        private void OnErrorGetWorkspaceLearningDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id)
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        private void OnErrorGetWorkspaceLearningDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id, Option<int> limit, Option<string> cursor, Option<string> q)
         {
             bool suppressDefaultLogLocalVar = false;
-            OnErrorGetWorkspaceLearning(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, id);
+            OnErrorGetWorkspaceLearning(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, id, limit, cursor, q);
             if (!suppressDefaultLogLocalVar)
                 Logger.LogError(exceptionLocalVar, "An error occurred while sending the request to the server.");
         }
@@ -649,19 +1005,25 @@ namespace Mensetsu.Contracts.Api
         /// <param name="pathFormatLocalVar"></param>
         /// <param name="pathLocalVar"></param>
         /// <param name="id"></param>
-        partial void OnErrorGetWorkspaceLearning(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id);
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        partial void OnErrorGetWorkspaceLearning(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id, Option<int> limit, Option<string> cursor, Option<string> q);
 
         /// <summary>
         ///  
         /// </summary>
         /// <param name="id"></param>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceLearningApiResponse"/>&gt;</returns>
-        public async Task<IGetWorkspaceLearningApiResponse?> GetWorkspaceLearningOrDefaultAsync(string id, System.Threading.CancellationToken cancellationToken = default)
+        public async Task<IGetWorkspaceLearningApiResponse?> GetWorkspaceLearningOrDefaultAsync(string id, Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default)
         {
             try
             {
-                return await GetWorkspaceLearningAsync(id, cancellationToken).ConfigureAwait(false);
+                return await GetWorkspaceLearningAsync(id, limit, cursor, q, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception)
             {
@@ -674,17 +1036,20 @@ namespace Mensetsu.Contracts.Api
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceLearningApiResponse"/>&gt;</returns>
-        public async Task<IGetWorkspaceLearningApiResponse> GetWorkspaceLearningAsync(string id, System.Threading.CancellationToken cancellationToken = default)
+        public async Task<IGetWorkspaceLearningApiResponse> GetWorkspaceLearningAsync(string id, Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default)
         {
             UriBuilder uriBuilderLocalVar = new UriBuilder();
 
             try
             {
-                ValidateGetWorkspaceLearning(id);
+                ValidateGetWorkspaceLearning(id, cursor, q);
 
-                FormatGetWorkspaceLearning(ref id);
+                FormatGetWorkspaceLearning(ref id, ref limit, ref cursor, ref q);
 
                 using (HttpRequestMessage httpRequestMessageLocalVar = new HttpRequestMessage())
                 {
@@ -695,6 +1060,19 @@ namespace Mensetsu.Contracts.Api
                         ? "/api/v1/workspaces/{id}/learning"
                         : string.Concat(HttpClient.BaseAddress.AbsolutePath, "/api/v1/workspaces/{id}/learning");
                     uriBuilderLocalVar.Path = uriBuilderLocalVar.Path.Replace("%7Bid%7D", Uri.EscapeDataString(id.ToString()));
+
+                    System.Collections.Specialized.NameValueCollection parseQueryStringLocalVar = System.Web.HttpUtility.ParseQueryString(string.Empty);
+
+                    if (limit.IsSet)
+                        parseQueryStringLocalVar["limit"] = ClientUtils.ParameterToString(limit.Value);
+
+                    if (cursor.IsSet)
+                        parseQueryStringLocalVar["cursor"] = ClientUtils.ParameterToString(cursor.Value);
+
+                    if (q.IsSet)
+                        parseQueryStringLocalVar["q"] = ClientUtils.ParameterToString(q.Value);
+
+                    uriBuilderLocalVar.Query = parseQueryStringLocalVar.ToString();
 
                     List<TokenBase> tokenBaseLocalVars = new List<TokenBase>();
                     httpRequestMessageLocalVar.RequestUri = uriBuilderLocalVar.Uri;
@@ -732,7 +1110,7 @@ namespace Mensetsu.Contracts.Api
                             }
                         }
 
-                        AfterGetWorkspaceLearningDefaultImplementation(apiResponseLocalVar, id);
+                        AfterGetWorkspaceLearningDefaultImplementation(apiResponseLocalVar, id, limit, cursor, q);
 
                         Events.ExecuteOnGetWorkspaceLearning(apiResponseLocalVar);
 
@@ -746,7 +1124,7 @@ namespace Mensetsu.Contracts.Api
             }
             catch(Exception e)
             {
-                OnErrorGetWorkspaceLearningDefaultImplementation(e, "/api/v1/workspaces/{id}/learning", uriBuilderLocalVar.Path, id);
+                OnErrorGetWorkspaceLearningDefaultImplementation(e, "/api/v1/workspaces/{id}/learning", uriBuilderLocalVar.Path, id, limit, cursor, q);
                 Events.ExecuteOnErrorGetWorkspaceLearning(e);
                 throw;
             }
@@ -806,11 +1184,11 @@ namespace Mensetsu.Contracts.Api
             /// Deserializes the response if the response is 200 Ok
             /// </summary>
             /// <returns></returns>
-            public List<LearningUnit>? Ok()
+            public Mensetsu.Contracts.Model.LearningUnitPageResponseDto? Ok()
             {
                 // This logic may be modified with the AsModel.mustache template
                 return IsOk
-                    ? System.Text.Json.JsonSerializer.Deserialize<List<LearningUnit>>(RawContent, _jsonSerializerOptions)
+                    ? System.Text.Json.JsonSerializer.Deserialize<Mensetsu.Contracts.Model.LearningUnitPageResponseDto>(RawContent, _jsonSerializerOptions)
                     : null;
             }
 
@@ -819,7 +1197,7 @@ namespace Mensetsu.Contracts.Api
             /// </summary>
             /// <param name="result"></param>
             /// <returns></returns>
-            public bool TryOk([NotNullWhen(true)]out List<LearningUnit>? result)
+            public bool TryOk([NotNullWhen(true)]out Mensetsu.Contracts.Model.LearningUnitPageResponseDto? result)
             {
                 result = null;
 
@@ -839,6 +1217,541 @@ namespace Mensetsu.Contracts.Api
             /// </summary>
             /// <returns></returns>
             public bool IsForbidden => 403 == (int)StatusCode;
+
+            private void OnDeserializationErrorDefaultImplementation(Exception exception, HttpStatusCode httpStatusCode)
+            {
+                bool suppressDefaultLog = false;
+                OnDeserializationError(ref suppressDefaultLog, exception, httpStatusCode);
+                if (!suppressDefaultLog)
+                    Logger.LogError(exception, "An error occurred while deserializing the {code} response.", httpStatusCode);
+            }
+
+            partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
+        }
+
+        partial void FormatGetWorkspaceLearningStats(ref string id);
+
+        /// <summary>
+        /// Validates the request parameters
+        /// </summary>
+        /// <param name="id"></param>
+        /// <returns></returns>
+        private void ValidateGetWorkspaceLearningStats(string id)
+        {
+            if (id == null)
+                throw new ArgumentNullException(nameof(id));
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="apiResponseLocalVar"></param>
+        /// <param name="id"></param>
+        private void AfterGetWorkspaceLearningStatsDefaultImplementation(IGetWorkspaceLearningStatsApiResponse apiResponseLocalVar, string id)
+        {
+            bool suppressDefaultLog = false;
+            AfterGetWorkspaceLearningStats(ref suppressDefaultLog, apiResponseLocalVar, id);
+            if (!suppressDefaultLog)
+                Logger.LogInformation("{0,-9} | {1} | {3}", (apiResponseLocalVar.DownloadedAt - apiResponseLocalVar.RequestedAt).TotalSeconds, apiResponseLocalVar.StatusCode, apiResponseLocalVar.Path);
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="suppressDefaultLog"></param>
+        /// <param name="apiResponseLocalVar"></param>
+        /// <param name="id"></param>
+        partial void AfterGetWorkspaceLearningStats(ref bool suppressDefaultLog, IGetWorkspaceLearningStatsApiResponse apiResponseLocalVar, string id);
+
+        /// <summary>
+        /// Logs exceptions that occur while retrieving the server response
+        /// </summary>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        /// <param name="id"></param>
+        private void OnErrorGetWorkspaceLearningStatsDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id)
+        {
+            bool suppressDefaultLogLocalVar = false;
+            OnErrorGetWorkspaceLearningStats(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, id);
+            if (!suppressDefaultLogLocalVar)
+                Logger.LogError(exceptionLocalVar, "An error occurred while sending the request to the server.");
+        }
+
+        /// <summary>
+        /// A partial method that gives developers a way to provide customized exception handling
+        /// </summary>
+        /// <param name="suppressDefaultLogLocalVar"></param>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        /// <param name="id"></param>
+        partial void OnErrorGetWorkspaceLearningStats(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id);
+
+        /// <summary>
+        ///  
+        /// </summary>
+        /// <param name="id"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceLearningStatsApiResponse"/>&gt;</returns>
+        public async Task<IGetWorkspaceLearningStatsApiResponse?> GetWorkspaceLearningStatsOrDefaultAsync(string id, System.Threading.CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                return await GetWorkspaceLearningStatsAsync(id, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        ///  
+        /// </summary>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="id"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceLearningStatsApiResponse"/>&gt;</returns>
+        public async Task<IGetWorkspaceLearningStatsApiResponse> GetWorkspaceLearningStatsAsync(string id, System.Threading.CancellationToken cancellationToken = default)
+        {
+            UriBuilder uriBuilderLocalVar = new UriBuilder();
+
+            try
+            {
+                ValidateGetWorkspaceLearningStats(id);
+
+                FormatGetWorkspaceLearningStats(ref id);
+
+                using (HttpRequestMessage httpRequestMessageLocalVar = new HttpRequestMessage())
+                {
+                    uriBuilderLocalVar.Host = HttpClient.BaseAddress!.Host;
+                    uriBuilderLocalVar.Port = HttpClient.BaseAddress.Port;
+                    uriBuilderLocalVar.Scheme = HttpClient.BaseAddress.Scheme;
+                    uriBuilderLocalVar.Path = HttpClient.BaseAddress.AbsolutePath == "/"
+                        ? "/api/v1/workspaces/{id}/learning/stats"
+                        : string.Concat(HttpClient.BaseAddress.AbsolutePath, "/api/v1/workspaces/{id}/learning/stats");
+                    uriBuilderLocalVar.Path = uriBuilderLocalVar.Path.Replace("%7Bid%7D", Uri.EscapeDataString(id.ToString()));
+
+                    List<TokenBase> tokenBaseLocalVars = new List<TokenBase>();
+                    httpRequestMessageLocalVar.RequestUri = uriBuilderLocalVar.Uri;
+
+                    BearerToken bearerTokenLocalVar1 = (BearerToken) await BearerTokenProvider.GetAsync(cancellation: cancellationToken).ConfigureAwait(false);
+
+                    tokenBaseLocalVars.Add(bearerTokenLocalVar1);
+
+                    bearerTokenLocalVar1.UseInHeader(httpRequestMessageLocalVar, "");
+
+                    string[] acceptLocalVars = new string[] {
+                        "application/json"
+                    };
+
+                    string? acceptLocalVar = ClientUtils.SelectHeaderAccept(acceptLocalVars);
+
+                    if (acceptLocalVar != null)
+                        httpRequestMessageLocalVar.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(acceptLocalVar));
+
+                    httpRequestMessageLocalVar.Method = HttpMethod.Get;
+
+                    DateTime requestedAtLocalVar = DateTime.UtcNow;
+
+                    using (HttpResponseMessage httpResponseMessageLocalVar = await HttpClient.SendAsync(httpRequestMessageLocalVar, cancellationToken).ConfigureAwait(false))
+                    {
+                        ILogger<GetWorkspaceLearningStatsApiResponse> apiResponseLoggerLocalVar = LoggerFactory.CreateLogger<GetWorkspaceLearningStatsApiResponse>();
+                        GetWorkspaceLearningStatsApiResponse apiResponseLocalVar;
+
+                        switch ((int)httpResponseMessageLocalVar.StatusCode) {
+                            default: {
+                                string responseContentLocalVar = await httpResponseMessageLocalVar.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                                apiResponseLocalVar = new(apiResponseLoggerLocalVar, httpRequestMessageLocalVar, httpResponseMessageLocalVar, responseContentLocalVar, "/api/v1/workspaces/{id}/learning/stats", requestedAtLocalVar, _jsonSerializerOptions);
+
+                                break;
+                            }
+                        }
+
+                        AfterGetWorkspaceLearningStatsDefaultImplementation(apiResponseLocalVar, id);
+
+                        Events.ExecuteOnGetWorkspaceLearningStats(apiResponseLocalVar);
+
+                        if (apiResponseLocalVar.StatusCode == (HttpStatusCode) 429)
+                            foreach(TokenBase tokenBaseLocalVar in tokenBaseLocalVars)
+                                tokenBaseLocalVar.BeginRateLimit();
+
+                        return apiResponseLocalVar;
+                    }
+                }
+            }
+            catch(Exception e)
+            {
+                OnErrorGetWorkspaceLearningStatsDefaultImplementation(e, "/api/v1/workspaces/{id}/learning/stats", uriBuilderLocalVar.Path, id);
+                Events.ExecuteOnErrorGetWorkspaceLearningStats(e);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// The <see cref="GetWorkspaceLearningStatsApiResponse"/>
+        /// </summary>
+        public partial class GetWorkspaceLearningStatsApiResponse : Mensetsu.Contracts.Client.ApiResponse, IGetWorkspaceLearningStatsApiResponse
+        {
+            /// <summary>
+            /// The logger
+            /// </summary>
+            public ILogger<GetWorkspaceLearningStatsApiResponse> Logger { get; }
+
+            /// <summary>
+            /// The <see cref="GetWorkspaceLearningStatsApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="rawContent"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public GetWorkspaceLearningStatsApiResponse(ILogger<GetWorkspaceLearningStatsApiResponse> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, string rawContent, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, rawContent, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            /// <summary>
+            /// The <see cref="GetWorkspaceLearningStatsApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="contentStream"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public GetWorkspaceLearningStatsApiResponse(ILogger<GetWorkspaceLearningStatsApiResponse> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, System.IO.Stream contentStream, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, contentStream, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            partial void OnCreated(global::System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage);
+
+            /// <summary>
+            /// Returns true if the response is 200 Ok
+            /// </summary>
+            /// <returns></returns>
+            public bool IsOk => 200 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 200 Ok
+            /// </summary>
+            /// <returns></returns>
+            public Mensetsu.Contracts.Model.LearningStatsDto? Ok()
+            {
+                // This logic may be modified with the AsModel.mustache template
+                return IsOk
+                    ? System.Text.Json.JsonSerializer.Deserialize<Mensetsu.Contracts.Model.LearningStatsDto>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 200 Ok and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryOk([NotNullWhen(true)]out Mensetsu.Contracts.Model.LearningStatsDto? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = Ok();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)200);
+                }
+
+                return result != null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 403 Forbidden
+            /// </summary>
+            /// <returns></returns>
+            public bool IsForbidden => 403 == (int)StatusCode;
+
+            private void OnDeserializationErrorDefaultImplementation(Exception exception, HttpStatusCode httpStatusCode)
+            {
+                bool suppressDefaultLog = false;
+                OnDeserializationError(ref suppressDefaultLog, exception, httpStatusCode);
+                if (!suppressDefaultLog)
+                    Logger.LogError(exception, "An error occurred while deserializing the {code} response.", httpStatusCode);
+            }
+
+            partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
+        }
+
+        partial void FormatGetWorkspaceLearningUnit(ref string id, ref string lessonId);
+
+        /// <summary>
+        /// Validates the request parameters
+        /// </summary>
+        /// <param name="id"></param>
+        /// <param name="lessonId"></param>
+        /// <returns></returns>
+        private void ValidateGetWorkspaceLearningUnit(string id, string lessonId)
+        {
+            if (id == null)
+                throw new ArgumentNullException(nameof(id));
+
+            if (lessonId == null)
+                throw new ArgumentNullException(nameof(lessonId));
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="apiResponseLocalVar"></param>
+        /// <param name="id"></param>
+        /// <param name="lessonId"></param>
+        private void AfterGetWorkspaceLearningUnitDefaultImplementation(IGetWorkspaceLearningUnitApiResponse apiResponseLocalVar, string id, string lessonId)
+        {
+            bool suppressDefaultLog = false;
+            AfterGetWorkspaceLearningUnit(ref suppressDefaultLog, apiResponseLocalVar, id, lessonId);
+            if (!suppressDefaultLog)
+                Logger.LogInformation("{0,-9} | {1} | {3}", (apiResponseLocalVar.DownloadedAt - apiResponseLocalVar.RequestedAt).TotalSeconds, apiResponseLocalVar.StatusCode, apiResponseLocalVar.Path);
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="suppressDefaultLog"></param>
+        /// <param name="apiResponseLocalVar"></param>
+        /// <param name="id"></param>
+        /// <param name="lessonId"></param>
+        partial void AfterGetWorkspaceLearningUnit(ref bool suppressDefaultLog, IGetWorkspaceLearningUnitApiResponse apiResponseLocalVar, string id, string lessonId);
+
+        /// <summary>
+        /// Logs exceptions that occur while retrieving the server response
+        /// </summary>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        /// <param name="id"></param>
+        /// <param name="lessonId"></param>
+        private void OnErrorGetWorkspaceLearningUnitDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id, string lessonId)
+        {
+            bool suppressDefaultLogLocalVar = false;
+            OnErrorGetWorkspaceLearningUnit(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, id, lessonId);
+            if (!suppressDefaultLogLocalVar)
+                Logger.LogError(exceptionLocalVar, "An error occurred while sending the request to the server.");
+        }
+
+        /// <summary>
+        /// A partial method that gives developers a way to provide customized exception handling
+        /// </summary>
+        /// <param name="suppressDefaultLogLocalVar"></param>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        /// <param name="id"></param>
+        /// <param name="lessonId"></param>
+        partial void OnErrorGetWorkspaceLearningUnit(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id, string lessonId);
+
+        /// <summary>
+        ///  
+        /// </summary>
+        /// <param name="id"></param>
+        /// <param name="lessonId"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceLearningUnitApiResponse"/>&gt;</returns>
+        public async Task<IGetWorkspaceLearningUnitApiResponse?> GetWorkspaceLearningUnitOrDefaultAsync(string id, string lessonId, System.Threading.CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                return await GetWorkspaceLearningUnitAsync(id, lessonId, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        ///  
+        /// </summary>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="id"></param>
+        /// <param name="lessonId"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceLearningUnitApiResponse"/>&gt;</returns>
+        public async Task<IGetWorkspaceLearningUnitApiResponse> GetWorkspaceLearningUnitAsync(string id, string lessonId, System.Threading.CancellationToken cancellationToken = default)
+        {
+            UriBuilder uriBuilderLocalVar = new UriBuilder();
+
+            try
+            {
+                ValidateGetWorkspaceLearningUnit(id, lessonId);
+
+                FormatGetWorkspaceLearningUnit(ref id, ref lessonId);
+
+                using (HttpRequestMessage httpRequestMessageLocalVar = new HttpRequestMessage())
+                {
+                    uriBuilderLocalVar.Host = HttpClient.BaseAddress!.Host;
+                    uriBuilderLocalVar.Port = HttpClient.BaseAddress.Port;
+                    uriBuilderLocalVar.Scheme = HttpClient.BaseAddress.Scheme;
+                    uriBuilderLocalVar.Path = HttpClient.BaseAddress.AbsolutePath == "/"
+                        ? "/api/v1/workspaces/{id}/learning/{lesson_id}"
+                        : string.Concat(HttpClient.BaseAddress.AbsolutePath, "/api/v1/workspaces/{id}/learning/{lesson_id}");
+                    uriBuilderLocalVar.Path = uriBuilderLocalVar.Path.Replace("%7Bid%7D", Uri.EscapeDataString(id.ToString()));
+                    uriBuilderLocalVar.Path = uriBuilderLocalVar.Path.Replace("%7Blesson_id%7D", Uri.EscapeDataString(lessonId.ToString()));
+
+                    List<TokenBase> tokenBaseLocalVars = new List<TokenBase>();
+                    httpRequestMessageLocalVar.RequestUri = uriBuilderLocalVar.Uri;
+
+                    BearerToken bearerTokenLocalVar1 = (BearerToken) await BearerTokenProvider.GetAsync(cancellation: cancellationToken).ConfigureAwait(false);
+
+                    tokenBaseLocalVars.Add(bearerTokenLocalVar1);
+
+                    bearerTokenLocalVar1.UseInHeader(httpRequestMessageLocalVar, "");
+
+                    string[] acceptLocalVars = new string[] {
+                        "application/json"
+                    };
+
+                    string? acceptLocalVar = ClientUtils.SelectHeaderAccept(acceptLocalVars);
+
+                    if (acceptLocalVar != null)
+                        httpRequestMessageLocalVar.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(acceptLocalVar));
+
+                    httpRequestMessageLocalVar.Method = HttpMethod.Get;
+
+                    DateTime requestedAtLocalVar = DateTime.UtcNow;
+
+                    using (HttpResponseMessage httpResponseMessageLocalVar = await HttpClient.SendAsync(httpRequestMessageLocalVar, cancellationToken).ConfigureAwait(false))
+                    {
+                        ILogger<GetWorkspaceLearningUnitApiResponse> apiResponseLoggerLocalVar = LoggerFactory.CreateLogger<GetWorkspaceLearningUnitApiResponse>();
+                        GetWorkspaceLearningUnitApiResponse apiResponseLocalVar;
+
+                        switch ((int)httpResponseMessageLocalVar.StatusCode) {
+                            default: {
+                                string responseContentLocalVar = await httpResponseMessageLocalVar.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                                apiResponseLocalVar = new(apiResponseLoggerLocalVar, httpRequestMessageLocalVar, httpResponseMessageLocalVar, responseContentLocalVar, "/api/v1/workspaces/{id}/learning/{lesson_id}", requestedAtLocalVar, _jsonSerializerOptions);
+
+                                break;
+                            }
+                        }
+
+                        AfterGetWorkspaceLearningUnitDefaultImplementation(apiResponseLocalVar, id, lessonId);
+
+                        Events.ExecuteOnGetWorkspaceLearningUnit(apiResponseLocalVar);
+
+                        if (apiResponseLocalVar.StatusCode == (HttpStatusCode) 429)
+                            foreach(TokenBase tokenBaseLocalVar in tokenBaseLocalVars)
+                                tokenBaseLocalVar.BeginRateLimit();
+
+                        return apiResponseLocalVar;
+                    }
+                }
+            }
+            catch(Exception e)
+            {
+                OnErrorGetWorkspaceLearningUnitDefaultImplementation(e, "/api/v1/workspaces/{id}/learning/{lesson_id}", uriBuilderLocalVar.Path, id, lessonId);
+                Events.ExecuteOnErrorGetWorkspaceLearningUnit(e);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// The <see cref="GetWorkspaceLearningUnitApiResponse"/>
+        /// </summary>
+        public partial class GetWorkspaceLearningUnitApiResponse : Mensetsu.Contracts.Client.ApiResponse, IGetWorkspaceLearningUnitApiResponse
+        {
+            /// <summary>
+            /// The logger
+            /// </summary>
+            public ILogger<GetWorkspaceLearningUnitApiResponse> Logger { get; }
+
+            /// <summary>
+            /// The <see cref="GetWorkspaceLearningUnitApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="rawContent"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public GetWorkspaceLearningUnitApiResponse(ILogger<GetWorkspaceLearningUnitApiResponse> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, string rawContent, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, rawContent, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            /// <summary>
+            /// The <see cref="GetWorkspaceLearningUnitApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="contentStream"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public GetWorkspaceLearningUnitApiResponse(ILogger<GetWorkspaceLearningUnitApiResponse> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, System.IO.Stream contentStream, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, contentStream, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            partial void OnCreated(global::System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage);
+
+            /// <summary>
+            /// Returns true if the response is 200 Ok
+            /// </summary>
+            /// <returns></returns>
+            public bool IsOk => 200 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 200 Ok
+            /// </summary>
+            /// <returns></returns>
+            public Mensetsu.Contracts.Model.LearningUnit? Ok()
+            {
+                // This logic may be modified with the AsModel.mustache template
+                return IsOk
+                    ? System.Text.Json.JsonSerializer.Deserialize<Mensetsu.Contracts.Model.LearningUnit>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 200 Ok and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryOk([NotNullWhen(true)]out Mensetsu.Contracts.Model.LearningUnit? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = Ok();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)200);
+                }
+
+                return result != null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 403 Forbidden
+            /// </summary>
+            /// <returns></returns>
+            public bool IsForbidden => 403 == (int)StatusCode;
+
+            /// <summary>
+            /// Returns true if the response is 404 NotFound
+            /// </summary>
+            /// <returns></returns>
+            public bool IsNotFound => 404 == (int)StatusCode;
 
             private void OnDeserializationErrorDefaultImplementation(Exception exception, HttpStatusCode httpStatusCode)
             {
@@ -1110,17 +2023,21 @@ namespace Mensetsu.Contracts.Api
             partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
         }
 
-        partial void FormatGetWorkspaceQuestions(ref string id);
+        partial void FormatGetWorkspaceQuestion(ref string id, ref string questionId);
 
         /// <summary>
         /// Validates the request parameters
         /// </summary>
         /// <param name="id"></param>
+        /// <param name="questionId"></param>
         /// <returns></returns>
-        private void ValidateGetWorkspaceQuestions(string id)
+        private void ValidateGetWorkspaceQuestion(string id, string questionId)
         {
             if (id == null)
                 throw new ArgumentNullException(nameof(id));
+
+            if (questionId == null)
+                throw new ArgumentNullException(nameof(questionId));
         }
 
         /// <summary>
@@ -1128,10 +2045,11 @@ namespace Mensetsu.Contracts.Api
         /// </summary>
         /// <param name="apiResponseLocalVar"></param>
         /// <param name="id"></param>
-        private void AfterGetWorkspaceQuestionsDefaultImplementation(IGetWorkspaceQuestionsApiResponse apiResponseLocalVar, string id)
+        /// <param name="questionId"></param>
+        private void AfterGetWorkspaceQuestionDefaultImplementation(IGetWorkspaceQuestionApiResponse apiResponseLocalVar, string id, string questionId)
         {
             bool suppressDefaultLog = false;
-            AfterGetWorkspaceQuestions(ref suppressDefaultLog, apiResponseLocalVar, id);
+            AfterGetWorkspaceQuestion(ref suppressDefaultLog, apiResponseLocalVar, id, questionId);
             if (!suppressDefaultLog)
                 Logger.LogInformation("{0,-9} | {1} | {3}", (apiResponseLocalVar.DownloadedAt - apiResponseLocalVar.RequestedAt).TotalSeconds, apiResponseLocalVar.StatusCode, apiResponseLocalVar.Path);
         }
@@ -1142,7 +2060,8 @@ namespace Mensetsu.Contracts.Api
         /// <param name="suppressDefaultLog"></param>
         /// <param name="apiResponseLocalVar"></param>
         /// <param name="id"></param>
-        partial void AfterGetWorkspaceQuestions(ref bool suppressDefaultLog, IGetWorkspaceQuestionsApiResponse apiResponseLocalVar, string id);
+        /// <param name="questionId"></param>
+        partial void AfterGetWorkspaceQuestion(ref bool suppressDefaultLog, IGetWorkspaceQuestionApiResponse apiResponseLocalVar, string id, string questionId);
 
         /// <summary>
         /// Logs exceptions that occur while retrieving the server response
@@ -1151,10 +2070,11 @@ namespace Mensetsu.Contracts.Api
         /// <param name="pathFormatLocalVar"></param>
         /// <param name="pathLocalVar"></param>
         /// <param name="id"></param>
-        private void OnErrorGetWorkspaceQuestionsDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id)
+        /// <param name="questionId"></param>
+        private void OnErrorGetWorkspaceQuestionDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id, string questionId)
         {
             bool suppressDefaultLogLocalVar = false;
-            OnErrorGetWorkspaceQuestions(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, id);
+            OnErrorGetWorkspaceQuestion(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, id, questionId);
             if (!suppressDefaultLogLocalVar)
                 Logger.LogError(exceptionLocalVar, "An error occurred while sending the request to the server.");
         }
@@ -1167,19 +2087,288 @@ namespace Mensetsu.Contracts.Api
         /// <param name="pathFormatLocalVar"></param>
         /// <param name="pathLocalVar"></param>
         /// <param name="id"></param>
-        partial void OnErrorGetWorkspaceQuestions(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id);
+        /// <param name="questionId"></param>
+        partial void OnErrorGetWorkspaceQuestion(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id, string questionId);
+
+        /// <summary>
+        ///  
+        /// </summary>
+        /// <param name="id"></param>
+        /// <param name="questionId"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceQuestionApiResponse"/>&gt;</returns>
+        public async Task<IGetWorkspaceQuestionApiResponse?> GetWorkspaceQuestionOrDefaultAsync(string id, string questionId, System.Threading.CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                return await GetWorkspaceQuestionAsync(id, questionId, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        ///  
+        /// </summary>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="id"></param>
+        /// <param name="questionId"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceQuestionApiResponse"/>&gt;</returns>
+        public async Task<IGetWorkspaceQuestionApiResponse> GetWorkspaceQuestionAsync(string id, string questionId, System.Threading.CancellationToken cancellationToken = default)
+        {
+            UriBuilder uriBuilderLocalVar = new UriBuilder();
+
+            try
+            {
+                ValidateGetWorkspaceQuestion(id, questionId);
+
+                FormatGetWorkspaceQuestion(ref id, ref questionId);
+
+                using (HttpRequestMessage httpRequestMessageLocalVar = new HttpRequestMessage())
+                {
+                    uriBuilderLocalVar.Host = HttpClient.BaseAddress!.Host;
+                    uriBuilderLocalVar.Port = HttpClient.BaseAddress.Port;
+                    uriBuilderLocalVar.Scheme = HttpClient.BaseAddress.Scheme;
+                    uriBuilderLocalVar.Path = HttpClient.BaseAddress.AbsolutePath == "/"
+                        ? "/api/v1/workspaces/{id}/questions/{question_id}"
+                        : string.Concat(HttpClient.BaseAddress.AbsolutePath, "/api/v1/workspaces/{id}/questions/{question_id}");
+                    uriBuilderLocalVar.Path = uriBuilderLocalVar.Path.Replace("%7Bid%7D", Uri.EscapeDataString(id.ToString()));
+                    uriBuilderLocalVar.Path = uriBuilderLocalVar.Path.Replace("%7Bquestion_id%7D", Uri.EscapeDataString(questionId.ToString()));
+
+                    List<TokenBase> tokenBaseLocalVars = new List<TokenBase>();
+                    httpRequestMessageLocalVar.RequestUri = uriBuilderLocalVar.Uri;
+
+                    BearerToken bearerTokenLocalVar1 = (BearerToken) await BearerTokenProvider.GetAsync(cancellation: cancellationToken).ConfigureAwait(false);
+
+                    tokenBaseLocalVars.Add(bearerTokenLocalVar1);
+
+                    bearerTokenLocalVar1.UseInHeader(httpRequestMessageLocalVar, "");
+
+                    string[] acceptLocalVars = new string[] {
+                        "application/json"
+                    };
+
+                    string? acceptLocalVar = ClientUtils.SelectHeaderAccept(acceptLocalVars);
+
+                    if (acceptLocalVar != null)
+                        httpRequestMessageLocalVar.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(acceptLocalVar));
+
+                    httpRequestMessageLocalVar.Method = HttpMethod.Get;
+
+                    DateTime requestedAtLocalVar = DateTime.UtcNow;
+
+                    using (HttpResponseMessage httpResponseMessageLocalVar = await HttpClient.SendAsync(httpRequestMessageLocalVar, cancellationToken).ConfigureAwait(false))
+                    {
+                        ILogger<GetWorkspaceQuestionApiResponse> apiResponseLoggerLocalVar = LoggerFactory.CreateLogger<GetWorkspaceQuestionApiResponse>();
+                        GetWorkspaceQuestionApiResponse apiResponseLocalVar;
+
+                        switch ((int)httpResponseMessageLocalVar.StatusCode) {
+                            default: {
+                                string responseContentLocalVar = await httpResponseMessageLocalVar.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                                apiResponseLocalVar = new(apiResponseLoggerLocalVar, httpRequestMessageLocalVar, httpResponseMessageLocalVar, responseContentLocalVar, "/api/v1/workspaces/{id}/questions/{question_id}", requestedAtLocalVar, _jsonSerializerOptions);
+
+                                break;
+                            }
+                        }
+
+                        AfterGetWorkspaceQuestionDefaultImplementation(apiResponseLocalVar, id, questionId);
+
+                        Events.ExecuteOnGetWorkspaceQuestion(apiResponseLocalVar);
+
+                        if (apiResponseLocalVar.StatusCode == (HttpStatusCode) 429)
+                            foreach(TokenBase tokenBaseLocalVar in tokenBaseLocalVars)
+                                tokenBaseLocalVar.BeginRateLimit();
+
+                        return apiResponseLocalVar;
+                    }
+                }
+            }
+            catch(Exception e)
+            {
+                OnErrorGetWorkspaceQuestionDefaultImplementation(e, "/api/v1/workspaces/{id}/questions/{question_id}", uriBuilderLocalVar.Path, id, questionId);
+                Events.ExecuteOnErrorGetWorkspaceQuestion(e);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// The <see cref="GetWorkspaceQuestionApiResponse"/>
+        /// </summary>
+        public partial class GetWorkspaceQuestionApiResponse : Mensetsu.Contracts.Client.ApiResponse, IGetWorkspaceQuestionApiResponse
+        {
+            /// <summary>
+            /// The logger
+            /// </summary>
+            public ILogger<GetWorkspaceQuestionApiResponse> Logger { get; }
+
+            /// <summary>
+            /// The <see cref="GetWorkspaceQuestionApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="rawContent"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public GetWorkspaceQuestionApiResponse(ILogger<GetWorkspaceQuestionApiResponse> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, string rawContent, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, rawContent, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            /// <summary>
+            /// The <see cref="GetWorkspaceQuestionApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="contentStream"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public GetWorkspaceQuestionApiResponse(ILogger<GetWorkspaceQuestionApiResponse> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, System.IO.Stream contentStream, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, contentStream, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            partial void OnCreated(global::System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage);
+
+            /// <summary>
+            /// Returns true if the response is 200 Ok
+            /// </summary>
+            /// <returns></returns>
+            public bool IsOk => 200 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 200 Ok
+            /// </summary>
+            /// <returns></returns>
+            public Mensetsu.Contracts.Model.InterviewQuestion? Ok()
+            {
+                // This logic may be modified with the AsModel.mustache template
+                return IsOk
+                    ? System.Text.Json.JsonSerializer.Deserialize<Mensetsu.Contracts.Model.InterviewQuestion>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 200 Ok and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryOk([NotNullWhen(true)]out Mensetsu.Contracts.Model.InterviewQuestion? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = Ok();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)200);
+                }
+
+                return result != null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 403 Forbidden
+            /// </summary>
+            /// <returns></returns>
+            public bool IsForbidden => 403 == (int)StatusCode;
+
+            /// <summary>
+            /// Returns true if the response is 404 NotFound
+            /// </summary>
+            /// <returns></returns>
+            public bool IsNotFound => 404 == (int)StatusCode;
+
+            private void OnDeserializationErrorDefaultImplementation(Exception exception, HttpStatusCode httpStatusCode)
+            {
+                bool suppressDefaultLog = false;
+                OnDeserializationError(ref suppressDefaultLog, exception, httpStatusCode);
+                if (!suppressDefaultLog)
+                    Logger.LogError(exception, "An error occurred while deserializing the {code} response.", httpStatusCode);
+            }
+
+            partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
+        }
+
+        partial void FormatGetWorkspaceQuestionStats(ref string id);
+
+        /// <summary>
+        /// Validates the request parameters
+        /// </summary>
+        /// <param name="id"></param>
+        /// <returns></returns>
+        private void ValidateGetWorkspaceQuestionStats(string id)
+        {
+            if (id == null)
+                throw new ArgumentNullException(nameof(id));
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="apiResponseLocalVar"></param>
+        /// <param name="id"></param>
+        private void AfterGetWorkspaceQuestionStatsDefaultImplementation(IGetWorkspaceQuestionStatsApiResponse apiResponseLocalVar, string id)
+        {
+            bool suppressDefaultLog = false;
+            AfterGetWorkspaceQuestionStats(ref suppressDefaultLog, apiResponseLocalVar, id);
+            if (!suppressDefaultLog)
+                Logger.LogInformation("{0,-9} | {1} | {3}", (apiResponseLocalVar.DownloadedAt - apiResponseLocalVar.RequestedAt).TotalSeconds, apiResponseLocalVar.StatusCode, apiResponseLocalVar.Path);
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="suppressDefaultLog"></param>
+        /// <param name="apiResponseLocalVar"></param>
+        /// <param name="id"></param>
+        partial void AfterGetWorkspaceQuestionStats(ref bool suppressDefaultLog, IGetWorkspaceQuestionStatsApiResponse apiResponseLocalVar, string id);
+
+        /// <summary>
+        /// Logs exceptions that occur while retrieving the server response
+        /// </summary>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        /// <param name="id"></param>
+        private void OnErrorGetWorkspaceQuestionStatsDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id)
+        {
+            bool suppressDefaultLogLocalVar = false;
+            OnErrorGetWorkspaceQuestionStats(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, id);
+            if (!suppressDefaultLogLocalVar)
+                Logger.LogError(exceptionLocalVar, "An error occurred while sending the request to the server.");
+        }
+
+        /// <summary>
+        /// A partial method that gives developers a way to provide customized exception handling
+        /// </summary>
+        /// <param name="suppressDefaultLogLocalVar"></param>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        /// <param name="id"></param>
+        partial void OnErrorGetWorkspaceQuestionStats(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id);
 
         /// <summary>
         ///  
         /// </summary>
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceQuestionsApiResponse"/>&gt;</returns>
-        public async Task<IGetWorkspaceQuestionsApiResponse?> GetWorkspaceQuestionsOrDefaultAsync(string id, System.Threading.CancellationToken cancellationToken = default)
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceQuestionStatsApiResponse"/>&gt;</returns>
+        public async Task<IGetWorkspaceQuestionStatsApiResponse?> GetWorkspaceQuestionStatsOrDefaultAsync(string id, System.Threading.CancellationToken cancellationToken = default)
         {
             try
             {
-                return await GetWorkspaceQuestionsAsync(id, cancellationToken).ConfigureAwait(false);
+                return await GetWorkspaceQuestionStatsAsync(id, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception)
             {
@@ -1193,16 +2382,301 @@ namespace Mensetsu.Contracts.Api
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceQuestionsApiResponse"/>&gt;</returns>
-        public async Task<IGetWorkspaceQuestionsApiResponse> GetWorkspaceQuestionsAsync(string id, System.Threading.CancellationToken cancellationToken = default)
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceQuestionStatsApiResponse"/>&gt;</returns>
+        public async Task<IGetWorkspaceQuestionStatsApiResponse> GetWorkspaceQuestionStatsAsync(string id, System.Threading.CancellationToken cancellationToken = default)
         {
             UriBuilder uriBuilderLocalVar = new UriBuilder();
 
             try
             {
-                ValidateGetWorkspaceQuestions(id);
+                ValidateGetWorkspaceQuestionStats(id);
 
-                FormatGetWorkspaceQuestions(ref id);
+                FormatGetWorkspaceQuestionStats(ref id);
+
+                using (HttpRequestMessage httpRequestMessageLocalVar = new HttpRequestMessage())
+                {
+                    uriBuilderLocalVar.Host = HttpClient.BaseAddress!.Host;
+                    uriBuilderLocalVar.Port = HttpClient.BaseAddress.Port;
+                    uriBuilderLocalVar.Scheme = HttpClient.BaseAddress.Scheme;
+                    uriBuilderLocalVar.Path = HttpClient.BaseAddress.AbsolutePath == "/"
+                        ? "/api/v1/workspaces/{id}/questions/stats"
+                        : string.Concat(HttpClient.BaseAddress.AbsolutePath, "/api/v1/workspaces/{id}/questions/stats");
+                    uriBuilderLocalVar.Path = uriBuilderLocalVar.Path.Replace("%7Bid%7D", Uri.EscapeDataString(id.ToString()));
+
+                    List<TokenBase> tokenBaseLocalVars = new List<TokenBase>();
+                    httpRequestMessageLocalVar.RequestUri = uriBuilderLocalVar.Uri;
+
+                    BearerToken bearerTokenLocalVar1 = (BearerToken) await BearerTokenProvider.GetAsync(cancellation: cancellationToken).ConfigureAwait(false);
+
+                    tokenBaseLocalVars.Add(bearerTokenLocalVar1);
+
+                    bearerTokenLocalVar1.UseInHeader(httpRequestMessageLocalVar, "");
+
+                    string[] acceptLocalVars = new string[] {
+                        "application/json"
+                    };
+
+                    string? acceptLocalVar = ClientUtils.SelectHeaderAccept(acceptLocalVars);
+
+                    if (acceptLocalVar != null)
+                        httpRequestMessageLocalVar.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(acceptLocalVar));
+
+                    httpRequestMessageLocalVar.Method = HttpMethod.Get;
+
+                    DateTime requestedAtLocalVar = DateTime.UtcNow;
+
+                    using (HttpResponseMessage httpResponseMessageLocalVar = await HttpClient.SendAsync(httpRequestMessageLocalVar, cancellationToken).ConfigureAwait(false))
+                    {
+                        ILogger<GetWorkspaceQuestionStatsApiResponse> apiResponseLoggerLocalVar = LoggerFactory.CreateLogger<GetWorkspaceQuestionStatsApiResponse>();
+                        GetWorkspaceQuestionStatsApiResponse apiResponseLocalVar;
+
+                        switch ((int)httpResponseMessageLocalVar.StatusCode) {
+                            default: {
+                                string responseContentLocalVar = await httpResponseMessageLocalVar.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                                apiResponseLocalVar = new(apiResponseLoggerLocalVar, httpRequestMessageLocalVar, httpResponseMessageLocalVar, responseContentLocalVar, "/api/v1/workspaces/{id}/questions/stats", requestedAtLocalVar, _jsonSerializerOptions);
+
+                                break;
+                            }
+                        }
+
+                        AfterGetWorkspaceQuestionStatsDefaultImplementation(apiResponseLocalVar, id);
+
+                        Events.ExecuteOnGetWorkspaceQuestionStats(apiResponseLocalVar);
+
+                        if (apiResponseLocalVar.StatusCode == (HttpStatusCode) 429)
+                            foreach(TokenBase tokenBaseLocalVar in tokenBaseLocalVars)
+                                tokenBaseLocalVar.BeginRateLimit();
+
+                        return apiResponseLocalVar;
+                    }
+                }
+            }
+            catch(Exception e)
+            {
+                OnErrorGetWorkspaceQuestionStatsDefaultImplementation(e, "/api/v1/workspaces/{id}/questions/stats", uriBuilderLocalVar.Path, id);
+                Events.ExecuteOnErrorGetWorkspaceQuestionStats(e);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// The <see cref="GetWorkspaceQuestionStatsApiResponse"/>
+        /// </summary>
+        public partial class GetWorkspaceQuestionStatsApiResponse : Mensetsu.Contracts.Client.ApiResponse, IGetWorkspaceQuestionStatsApiResponse
+        {
+            /// <summary>
+            /// The logger
+            /// </summary>
+            public ILogger<GetWorkspaceQuestionStatsApiResponse> Logger { get; }
+
+            /// <summary>
+            /// The <see cref="GetWorkspaceQuestionStatsApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="rawContent"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public GetWorkspaceQuestionStatsApiResponse(ILogger<GetWorkspaceQuestionStatsApiResponse> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, string rawContent, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, rawContent, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            /// <summary>
+            /// The <see cref="GetWorkspaceQuestionStatsApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="contentStream"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public GetWorkspaceQuestionStatsApiResponse(ILogger<GetWorkspaceQuestionStatsApiResponse> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, System.IO.Stream contentStream, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, contentStream, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            partial void OnCreated(global::System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage);
+
+            /// <summary>
+            /// Returns true if the response is 200 Ok
+            /// </summary>
+            /// <returns></returns>
+            public bool IsOk => 200 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 200 Ok
+            /// </summary>
+            /// <returns></returns>
+            public Mensetsu.Contracts.Model.QuestionStatsDto? Ok()
+            {
+                // This logic may be modified with the AsModel.mustache template
+                return IsOk
+                    ? System.Text.Json.JsonSerializer.Deserialize<Mensetsu.Contracts.Model.QuestionStatsDto>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 200 Ok and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryOk([NotNullWhen(true)]out Mensetsu.Contracts.Model.QuestionStatsDto? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = Ok();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)200);
+                }
+
+                return result != null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 403 Forbidden
+            /// </summary>
+            /// <returns></returns>
+            public bool IsForbidden => 403 == (int)StatusCode;
+
+            private void OnDeserializationErrorDefaultImplementation(Exception exception, HttpStatusCode httpStatusCode)
+            {
+                bool suppressDefaultLog = false;
+                OnDeserializationError(ref suppressDefaultLog, exception, httpStatusCode);
+                if (!suppressDefaultLog)
+                    Logger.LogError(exception, "An error occurred while deserializing the {code} response.", httpStatusCode);
+            }
+
+            partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
+        }
+
+        partial void FormatGetWorkspaceQuestions(ref string id, ref Option<int> limit, ref Option<string> cursor, ref Option<string> q);
+
+        /// <summary>
+        /// Validates the request parameters
+        /// </summary>
+        /// <param name="id"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        /// <returns></returns>
+        private void ValidateGetWorkspaceQuestions(string id, Option<string> cursor, Option<string> q)
+        {
+            if (id == null)
+                throw new ArgumentNullException(nameof(id));
+
+            if (cursor.IsSet && cursor.Value == null)
+                throw new ArgumentNullException(nameof(cursor));
+
+            if (q.IsSet && q.Value == null)
+                throw new ArgumentNullException(nameof(q));
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="apiResponseLocalVar"></param>
+        /// <param name="id"></param>
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        private void AfterGetWorkspaceQuestionsDefaultImplementation(IGetWorkspaceQuestionsApiResponse apiResponseLocalVar, string id, Option<int> limit, Option<string> cursor, Option<string> q)
+        {
+            bool suppressDefaultLog = false;
+            AfterGetWorkspaceQuestions(ref suppressDefaultLog, apiResponseLocalVar, id, limit, cursor, q);
+            if (!suppressDefaultLog)
+                Logger.LogInformation("{0,-9} | {1} | {3}", (apiResponseLocalVar.DownloadedAt - apiResponseLocalVar.RequestedAt).TotalSeconds, apiResponseLocalVar.StatusCode, apiResponseLocalVar.Path);
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="suppressDefaultLog"></param>
+        /// <param name="apiResponseLocalVar"></param>
+        /// <param name="id"></param>
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        partial void AfterGetWorkspaceQuestions(ref bool suppressDefaultLog, IGetWorkspaceQuestionsApiResponse apiResponseLocalVar, string id, Option<int> limit, Option<string> cursor, Option<string> q);
+
+        /// <summary>
+        /// Logs exceptions that occur while retrieving the server response
+        /// </summary>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        /// <param name="id"></param>
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        private void OnErrorGetWorkspaceQuestionsDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id, Option<int> limit, Option<string> cursor, Option<string> q)
+        {
+            bool suppressDefaultLogLocalVar = false;
+            OnErrorGetWorkspaceQuestions(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, id, limit, cursor, q);
+            if (!suppressDefaultLogLocalVar)
+                Logger.LogError(exceptionLocalVar, "An error occurred while sending the request to the server.");
+        }
+
+        /// <summary>
+        /// A partial method that gives developers a way to provide customized exception handling
+        /// </summary>
+        /// <param name="suppressDefaultLogLocalVar"></param>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        /// <param name="id"></param>
+        /// <param name="limit"></param>
+        /// <param name="cursor"></param>
+        /// <param name="q"></param>
+        partial void OnErrorGetWorkspaceQuestions(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id, Option<int> limit, Option<string> cursor, Option<string> q);
+
+        /// <summary>
+        ///  
+        /// </summary>
+        /// <param name="id"></param>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceQuestionsApiResponse"/>&gt;</returns>
+        public async Task<IGetWorkspaceQuestionsApiResponse?> GetWorkspaceQuestionsOrDefaultAsync(string id, Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                return await GetWorkspaceQuestionsAsync(id, limit, cursor, q, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        ///  
+        /// </summary>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="id"></param>
+        /// <param name="limit"> (optional)</param>
+        /// <param name="cursor"> (optional)</param>
+        /// <param name="q"> (optional)</param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceQuestionsApiResponse"/>&gt;</returns>
+        public async Task<IGetWorkspaceQuestionsApiResponse> GetWorkspaceQuestionsAsync(string id, Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default)
+        {
+            UriBuilder uriBuilderLocalVar = new UriBuilder();
+
+            try
+            {
+                ValidateGetWorkspaceQuestions(id, cursor, q);
+
+                FormatGetWorkspaceQuestions(ref id, ref limit, ref cursor, ref q);
 
                 using (HttpRequestMessage httpRequestMessageLocalVar = new HttpRequestMessage())
                 {
@@ -1213,6 +2687,19 @@ namespace Mensetsu.Contracts.Api
                         ? "/api/v1/workspaces/{id}/questions"
                         : string.Concat(HttpClient.BaseAddress.AbsolutePath, "/api/v1/workspaces/{id}/questions");
                     uriBuilderLocalVar.Path = uriBuilderLocalVar.Path.Replace("%7Bid%7D", Uri.EscapeDataString(id.ToString()));
+
+                    System.Collections.Specialized.NameValueCollection parseQueryStringLocalVar = System.Web.HttpUtility.ParseQueryString(string.Empty);
+
+                    if (limit.IsSet)
+                        parseQueryStringLocalVar["limit"] = ClientUtils.ParameterToString(limit.Value);
+
+                    if (cursor.IsSet)
+                        parseQueryStringLocalVar["cursor"] = ClientUtils.ParameterToString(cursor.Value);
+
+                    if (q.IsSet)
+                        parseQueryStringLocalVar["q"] = ClientUtils.ParameterToString(q.Value);
+
+                    uriBuilderLocalVar.Query = parseQueryStringLocalVar.ToString();
 
                     List<TokenBase> tokenBaseLocalVars = new List<TokenBase>();
                     httpRequestMessageLocalVar.RequestUri = uriBuilderLocalVar.Uri;
@@ -1250,7 +2737,7 @@ namespace Mensetsu.Contracts.Api
                             }
                         }
 
-                        AfterGetWorkspaceQuestionsDefaultImplementation(apiResponseLocalVar, id);
+                        AfterGetWorkspaceQuestionsDefaultImplementation(apiResponseLocalVar, id, limit, cursor, q);
 
                         Events.ExecuteOnGetWorkspaceQuestions(apiResponseLocalVar);
 
@@ -1264,7 +2751,7 @@ namespace Mensetsu.Contracts.Api
             }
             catch(Exception e)
             {
-                OnErrorGetWorkspaceQuestionsDefaultImplementation(e, "/api/v1/workspaces/{id}/questions", uriBuilderLocalVar.Path, id);
+                OnErrorGetWorkspaceQuestionsDefaultImplementation(e, "/api/v1/workspaces/{id}/questions", uriBuilderLocalVar.Path, id, limit, cursor, q);
                 Events.ExecuteOnErrorGetWorkspaceQuestions(e);
                 throw;
             }
@@ -1324,11 +2811,11 @@ namespace Mensetsu.Contracts.Api
             /// Deserializes the response if the response is 200 Ok
             /// </summary>
             /// <returns></returns>
-            public List<InterviewQuestion>? Ok()
+            public Mensetsu.Contracts.Model.InterviewQuestionPageResponseDto? Ok()
             {
                 // This logic may be modified with the AsModel.mustache template
                 return IsOk
-                    ? System.Text.Json.JsonSerializer.Deserialize<List<InterviewQuestion>>(RawContent, _jsonSerializerOptions)
+                    ? System.Text.Json.JsonSerializer.Deserialize<Mensetsu.Contracts.Model.InterviewQuestionPageResponseDto>(RawContent, _jsonSerializerOptions)
                     : null;
             }
 
@@ -1337,7 +2824,7 @@ namespace Mensetsu.Contracts.Api
             /// </summary>
             /// <param name="result"></param>
             /// <returns></returns>
-            public bool TryOk([NotNullWhen(true)]out List<InterviewQuestion>? result)
+            public bool TryOk([NotNullWhen(true)]out Mensetsu.Contracts.Model.InterviewQuestionPageResponseDto? result)
             {
                 result = null;
 

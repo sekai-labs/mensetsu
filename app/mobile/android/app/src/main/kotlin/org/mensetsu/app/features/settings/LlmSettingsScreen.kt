@@ -17,6 +17,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -42,7 +46,8 @@ import java.text.NumberFormat
 fun LlmSettingsScreen(
     networkManager: NetworkManager,
     onBack: (() -> Unit)? = null,
-    onEndpointChanged: (() -> Unit)? = null
+    onEndpointChanged: (() -> Unit)? = null,
+    onSessionExpired: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
 
@@ -65,6 +70,14 @@ fun LlmSettingsScreen(
 
     val coroutineScope = rememberCoroutineScope()
 
+    fun handledBySessionExpiry(error: Exception): Boolean {
+        if (networkManager.isSessionExpired(error)) {
+            onSessionExpired()
+            return true
+        }
+        return false
+    }
+
     fun loadSettings() {
         isLoadingSettings = true
         settingsErrorMessage = null
@@ -77,7 +90,9 @@ fun LlmSettingsScreen(
                 isLoadingSettings = false
             } catch (e: Exception) {
                 isLoadingSettings = false
-                settingsErrorMessage = e.message ?: "Failed to load LLM settings."
+                if (!handledBySessionExpiry(e)) {
+                    settingsErrorMessage = networkManager.userFacingMessage(e)
+                }
             }
         }
     }
@@ -96,7 +111,9 @@ fun LlmSettingsScreen(
                 tokenUsageResponse = res
                 nextCursor = res.nextCursor
             } catch (e: Exception) {
-                tokenErrorMessage = e.message ?: "Failed to load token usage."
+                if (!handledBySessionExpiry(e)) {
+                    tokenErrorMessage = networkManager.userFacingMessage(e)
+                }
             } finally {
                 isTokenLoading = false
             }
@@ -120,7 +137,9 @@ fun LlmSettingsScreen(
                 nextCursor = res.nextCursor
                 tokenUsageResponse = tokenUsageResponse?.copy(totals = res.totals)
             } catch (e: Exception) {
-                olderErrorMessage = e.message ?: "Failed to load older requests."
+                if (!handledBySessionExpiry(e)) {
+                    olderErrorMessage = networkManager.userFacingMessage(e)
+                }
             } finally {
                 isLoadingOlder = false
             }
@@ -141,7 +160,19 @@ fun LlmSettingsScreen(
         modifier = Modifier.testTag(AppTestTags.SETTINGS_SCREEN),
         topBar = {
             TopAppBar(
-                title = { Text("Settings") },
+                title = {
+                    Column {
+                        Text(
+                            "Settings",
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        Text(
+                            text = "Configuration register",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
                 navigationIcon = {
                     if (onBack != null) {
                         IconButton(onClick = onBack) {
@@ -160,11 +191,11 @@ fun LlmSettingsScreen(
             TabRow(
                 selectedTabIndex = selectedTab,
                 containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = PrimaryIndigo,
+                contentColor = MaterialTheme.colorScheme.primary,
                 indicator = { tabPositions ->
                     TabRowDefaults.SecondaryIndicator(
                         modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                        color = PrimaryIndigo
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             ) {
@@ -193,14 +224,16 @@ fun LlmSettingsScreen(
             if (selectedTab == 0) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
                     item {
+                        NotebookLabel(text = "SETTINGS / PROVIDERS", color = notebookTeal())
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Server Configuration",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            text = "Server & provider configuration",
+                            style = MaterialTheme.typography.headlineMedium,
+                            modifier = Modifier.semantics { heading() }
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -208,10 +241,20 @@ fun LlmSettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Spacer(modifier = Modifier.height(18.dp))
+                        NotebookSectionHeader(
+                            index = "01",
+                            title = "Server endpoint",
+                            meta = "SESSION RESET"
+                        )
                         Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedCard(
+                        NotebookRule()
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                            shape = MaterialTheme.shapes.extraSmall,
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, notebookRule())
                         ) {
                             Column(
                                 modifier = Modifier
@@ -219,21 +262,32 @@ fun LlmSettingsScreen(
                                     .padding(16.dp)
                             ) {
                                 if (endpointError != null) {
-                                    Text(
-                                        text = endpointError ?: "",
-                                        color = MaterialTheme.colorScheme.error,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        modifier = Modifier.testTag(AppTestTags.SERVER_URL_ERROR_MESSAGE)
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
+                                    EndpointProblemCallout(message = endpointError ?: "")
+                                    Spacer(modifier = Modifier.height(10.dp))
                                 }
                                 if (endpointSuccessMessage != null) {
-                                    Text(
-                                        text = endpointSuccessMessage ?: "",
-                                        color = EmeraldGreen,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
+                                    val colors = statusColors(StatusTone.Ready)
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .semantics { liveRegion = LiveRegionMode.Polite },
+                                        color = colors.container,
+                                        contentColor = colors.content,
+                                        shape = MaterialTheme.shapes.extraSmall
+                                    ) {
+                                        Column(modifier = Modifier.padding(10.dp)) {
+                                            NotebookLabel(
+                                                text = "ENDPOINT / UNCHANGED",
+                                                color = colors.content
+                                            )
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Text(
+                                                text = endpointSuccessMessage ?: "",
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(10.dp))
                                 }
                                 OutlinedTextField(
                                     value = endpointInput,
@@ -242,8 +296,9 @@ fun LlmSettingsScreen(
                                         endpointError = null
                                         endpointSuccessMessage = null
                                     },
-                                    label = { Text("Server Base URL") },
+                                    label = { Text("Server base URL") },
                                     singleLine = true,
+                                    isError = endpointError != null,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag(AppTestTags.SETTINGS_INPUT_SERVER_URL)
@@ -269,154 +324,74 @@ fun LlmSettingsScreen(
                                             }
                                         }
                                     },
-                                    modifier = Modifier.testTag(AppTestTags.SETTINGS_BUTTON_SAVE_SERVER_URL)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .testTag(AppTestTags.SETTINGS_BUTTON_SAVE_SERVER_URL)
                                 ) {
-                                    Text("Update Server URL")
+                                    Text("Update server URL")
                                 }
+                                Spacer(modifier = Modifier.height(8.dp))
+                                NotebookLabel(
+                                    text = "VALIDATED LOCALLY · A NEW URL SIGNS YOU OUT",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
 
                     item {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "LLM Provider Configuration",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                        Spacer(modifier = Modifier.height(24.dp))
+                        NotebookSectionHeader(
+                            index = "02",
+                            title = "Provider keys",
+                            meta = "${settings.size} IN REGISTER"
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        NotebookRule()
+                        Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = "Configure underlying LLM provider keys for research synthesis and interview questions.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Spacer(modifier = Modifier.height(4.dp))
                     }
 
                     when {
                         isLoadingSettings -> {
                             item {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 32.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CircularProgressIndicator(color = PrimaryIndigo)
-                                }
+                                RegisterLoadingState(
+                                    label = "PROVIDERS / LOADING",
+                                    message = "Loading provider configuration…"
+                                )
                             }
                         }
                         settingsErrorMessage != null -> {
                             item {
-                                OutlinedCard(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    border = BorderStroke(1.dp, RoseRed.copy(alpha = 0.5f))
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(16.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        Text(
-                                            text = settingsErrorMessage ?: "Error loading settings",
-                                            color = MaterialTheme.colorScheme.error,
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-                                        Spacer(modifier = Modifier.height(12.dp))
-                                        Button(onClick = { loadSettings() }) {
-                                            Text("Retry")
-                                        }
-                                    }
-                                }
+                                RegisterErrorState(
+                                    label = "PROVIDERS / UNAVAILABLE",
+                                    message = settingsErrorMessage ?: "Error loading settings",
+                                    onRetry = { loadSettings() }
+                                )
                             }
                         }
                         settings.isEmpty() -> {
                             item {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 24.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "No LLM providers configured yet.",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = Slate500
-                                    )
-                                }
+                                RegisterEmptyState(
+                                    label = "PROVIDERS / EMPTY",
+                                    title = "No LLM providers configured yet.",
+                                    detail = "Add a provider key below to enable research synthesis and interview questions."
+                                )
                             }
                         }
                         else -> {
                             items(settings, key = { it.provider }) { config ->
-                                OutlinedCard(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("${AppTestTags.SETTINGS_PROVIDER_PREFIX}${config.provider}"),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(14.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = config.provider.uppercase(),
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                            Spacer(modifier = Modifier.height(4.dp))
-                                            if (config.hasKey) {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Icon(
-                                                        Icons.Default.Check,
-                                                        contentDescription = "Active",
-                                                        tint = EmeraldGreen,
-                                                        modifier = Modifier.size(15.dp)
-                                                    )
-                                                    Spacer(modifier = Modifier.width(4.dp))
-                                                    Text(
-                                                        text = config.maskedKey ?: "Key Configured",
-                                                        fontFamily = FontFamily.Monospace,
-                                                        fontSize = 12.sp,
-                                                        color = EmeraldGreen
-                                                    )
-                                                }
-                                            } else {
-                                                Text(
-                                                    text = "Not Configured",
-                                                    fontSize = 12.sp,
-                                                    color = Slate400
-                                                )
-                                            }
-                                            if (!config.modelChat.isNullOrBlank()) {
-                                                Spacer(modifier = Modifier.height(2.dp))
-                                                Text(
-                                                    text = "Chat Model: ${config.modelChat}",
-                                                    fontFamily = FontFamily.Monospace,
-                                                    fontSize = 11.sp,
-                                                    color = Slate500
-                                                )
-                                            }
-                                        }
-
-                                        Button(
-                                            onClick = { editingConfig = config },
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                                        ) {
-                                            Icon(
-                                                Icons.Default.Edit,
-                                                contentDescription = "Edit Key",
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text(if (config.hasKey) "Update" else "Set Key", fontSize = 12.sp)
-                                        }
-                                    }
-                                }
+                                ProviderKeyRow(
+                                    index = settings.indexOf(config) + 1,
+                                    config = config,
+                                    onEdit = { editingConfig = config }
+                                )
                             }
                         }
                     }
@@ -424,22 +399,24 @@ fun LlmSettingsScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
                     item {
+                        NotebookLabel(text = "SETTINGS / TOKEN USAGE", color = notebookTeal())
+                        Spacer(modifier = Modifier.height(4.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.Top
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Token Usage Analytics",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
+                                    text = "Token usage",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    modifier = Modifier.semantics { heading() }
                                 )
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = "Per-model-request totals from recorded provider responses.",
                                     style = MaterialTheme.typography.bodySmall,
@@ -450,211 +427,161 @@ fun LlmSettingsScreen(
                             OutlinedButton(
                                 onClick = { loadTokenUsage() },
                                 enabled = !isTokenLoading && !isLoadingOlder,
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                             ) {
                                 if (isTokenLoading) {
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(14.dp),
                                         strokeWidth = 2.dp,
-                                        color = PrimaryIndigo
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                 } else {
                                     Icon(
                                         Icons.Default.Refresh,
-                                        contentDescription = "Refresh",
+                                        contentDescription = null,
                                         modifier = Modifier.size(14.dp)
                                     )
                                 }
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Refresh", fontSize = 12.sp)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(if (isTokenLoading) "Loading…" else "Refresh")
                             }
                         }
+                        Spacer(modifier = Modifier.height(18.dp))
+                        NotebookSectionHeader(
+                            index = "01",
+                            title = "Usage totals",
+                            meta = "RECORDED"
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        NotebookRule()
                     }
 
                     item {
                         val totals = tokenUsageResponse?.totals
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Spacer(modifier = Modifier.height(12.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
-                                KpiCard(
+                                KpiValue(
                                     modifier = Modifier.weight(1f),
                                     title = "REQUESTS",
-                                    value = formatNumber(totals?.requestCount ?: 0L),
-                                    isAccent = false
+                                    value = formatNumber(totals?.requestCount ?: 0L)
                                 )
-                                KpiCard(
+                                KpiValue(
                                     modifier = Modifier.weight(1f),
                                     title = "INPUT TOKENS",
-                                    value = formatNumber(totals?.inputTokens ?: 0L),
-                                    isAccent = false
+                                    value = formatNumber(totals?.inputTokens ?: 0L)
                                 )
                             }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            NotebookRule()
+                            Spacer(modifier = Modifier.height(10.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
-                                KpiCard(
+                                KpiValue(
                                     modifier = Modifier.weight(1f),
                                     title = "OUTPUT TOKENS",
-                                    value = formatNumber(totals?.outputTokens ?: 0L),
-                                    isAccent = false
+                                    value = formatNumber(totals?.outputTokens ?: 0L)
                                 )
-                                KpiCard(
+                                KpiValue(
                                     modifier = Modifier.weight(1f),
                                     title = "ALL TOKENS",
                                     value = formatNumber(totals?.totalTokens ?: 0L),
                                     isAccent = true
                                 )
                             }
+                            Spacer(modifier = Modifier.height(20.dp))
                         }
                     }
 
                     item {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Request History",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                        NotebookSectionHeader(
+                            index = "02",
+                            title = "Request history",
+                            meta = "PAGED"
                         )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        NotebookRule()
                     }
 
                     when {
                         isTokenLoading && tokenUsageResponse == null -> {
                             item {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 32.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CircularProgressIndicator(color = PrimaryIndigo)
-                                }
+                                RegisterLoadingState(
+                                    label = "HISTORY / LOADING",
+                                    message = "Loading recorded model requests…"
+                                )
                             }
                         }
                         tokenErrorMessage != null && tokenUsageResponse == null -> {
                             item {
-                                OutlinedCard(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    border = BorderStroke(1.dp, RoseRed.copy(alpha = 0.5f))
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(16.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        Text(
-                                            text = tokenErrorMessage ?: "Failed to load token usage",
-                                            color = MaterialTheme.colorScheme.error,
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-                                        Spacer(modifier = Modifier.height(12.dp))
-                                        Button(onClick = { loadTokenUsage() }) {
-                                            Text("Retry")
-                                        }
-                                    }
-                                }
+                                RegisterErrorState(
+                                    label = "HISTORY / UNAVAILABLE",
+                                    message = tokenErrorMessage ?: "Failed to load token usage",
+                                    onRetry = { loadTokenUsage() }
+                                )
                             }
                         }
                         else -> {
                             if (tokenErrorMessage != null) {
                                 item {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 8.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = tokenErrorMessage ?: "",
-                                            color = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        TextButton(onClick = { loadTokenUsage() }) {
-                                            Text("Retry")
-                                        }
-                                    }
+                                    InlineRetryNotice(
+                                        label = "HISTORY / STALE DATA",
+                                        message = tokenErrorMessage ?: "",
+                                        onRetry = { loadTokenUsage() }
+                                    )
                                 }
                             }
                             val allRows = (tokenUsageResponse?.items.orEmpty()) + olderRows
                             if (allRows.isEmpty()) {
                                 item {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 24.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "No model request usage has been recorded yet.",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = Slate500
-                                        )
-                                    }
+                                    RegisterEmptyState(
+                                        label = "HISTORY / EMPTY",
+                                        title = "No model request usage has been recorded yet.",
+                                        detail = "Totals will appear here after provider requests are recorded."
+                                    )
                                 }
                             } else {
                                 item {
-                                    Surface(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        color = MaterialTheme.colorScheme.surfaceVariant,
-                                        shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp),
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Text(
-                                                text = "MODEL / AGENT",
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Slate500
-                                            )
-                                            Text(
-                                                text = "TOKENS (TOTAL)",
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Slate500
-                                            )
-                                        }
+                                        NotebookLabel(text = "MODEL / AGENT")
+                                        NotebookLabel(text = "TOKENS (TOTAL)")
                                     }
+                                }
+                                item {
+                                    NotebookRule()
                                 }
 
                                 items(allRows, key = { it.id }) { row ->
-                                    Surface(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                                    ) {
-                                        TokenUsageHistoryRow(item = row)
-                                    }
+                                    TokenUsageHistoryRow(item = row)
+                                    NotebookRule()
                                 }
 
                                 item {
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(vertical = 8.dp),
+                                            .padding(vertical = 10.dp),
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Text(
-                                            text = "${allRows.size} requests loaded; aggregate covers ${formatNumber(tokenUsageResponse?.totals?.requestCount ?: 0L)}.",
-                                            fontSize = 11.sp,
-                                            color = Slate500
+                                        NotebookLabel(
+                                            text = "${allRows.size} REQUESTS LOADED · AGGREGATE COVERS " +
+                                                formatNumber(tokenUsageResponse?.totals?.requestCount ?: 0L)
                                         )
 
                                         if (olderErrorMessage != null) {
                                             Text(
                                                 text = olderErrorMessage ?: "",
-                                                color = MaterialTheme.colorScheme.error,
+                                                color = notebookRust(),
                                                 fontSize = 12.sp
                                             )
                                         }
@@ -663,16 +590,18 @@ fun LlmSettingsScreen(
                                             OutlinedButton(
                                                 onClick = { loadOlderTokens() },
                                                 enabled = !isLoadingOlder && !isTokenLoading,
-                                                modifier = Modifier.fillMaxWidth()
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 48.dp)
                                             ) {
                                                 if (isLoadingOlder) {
                                                     CircularProgressIndicator(
                                                         modifier = Modifier.size(16.dp),
                                                         strokeWidth = 2.dp,
-                                                        color = PrimaryIndigo
+                                                        color = MaterialTheme.colorScheme.primary
                                                     )
                                                     Spacer(modifier = Modifier.width(6.dp))
-                                                    Text("Loading older requests...")
+                                                    Text("Loading older requests…")
                                                 } else {
                                                     Text("Load older requests")
                                                 }
@@ -696,25 +625,48 @@ fun LlmSettingsScreen(
 
         AlertDialog(
             onDismissRequest = { if (!isSaving) editingConfig = null },
-            title = { Text("Configure ${config.provider.uppercase()} Key") },
+            title = {
+                Column {
+                    NotebookLabel(text = "PROVIDER / KEY", color = notebookTeal())
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Configure ${config.provider.uppercase()} key",
+                        modifier = Modifier.semantics { heading() }
+                    )
+                }
+            },
             text = {
                 Column {
-                    Text("Provide custom API key for ${config.provider}:")
+                    Text("Provide a custom API key for ${config.provider}. The key is sent once to your server.")
                     Spacer(modifier = Modifier.height(12.dp))
                     if (saveError != null) {
-                        Text(
-                            text = saveError ?: "",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                        val colors = statusColors(StatusTone.Failed)
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                            color = colors.container,
+                            contentColor = colors.content,
+                            shape = MaterialTheme.shapes.extraSmall
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                NotebookLabel(text = "KEY / SAVE FAILED", color = colors.content)
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = saveError ?: "",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                     OutlinedTextField(
                         value = apiKey,
                         onValueChange = { apiKey = it },
-                        label = { Text("API Key") },
+                        label = { Text("API key") },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
+                        isError = saveError != null,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag(AppTestTags.SETTINGS_KEY_INPUT)
@@ -741,7 +693,9 @@ fun LlmSettingsScreen(
                                 loadSettings()
                             } catch (e: Exception) {
                                 isSaving = false
-                                saveError = e.message ?: "Failed to save API key."
+                                if (!handledBySessionExpiry(e)) {
+                                    saveError = networkManager.userFacingMessage(e)
+                                }
                             }
                         }
                     },
@@ -749,10 +703,17 @@ fun LlmSettingsScreen(
                     modifier = Modifier.testTag(AppTestTags.SETTINGS_SAVE_BUTTON)
                 ) {
                     if (isSaving) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                            Text("Saving…")
+                        }
                     } else {
                         Text("Save")
                     }
@@ -771,35 +732,237 @@ fun LlmSettingsScreen(
 }
 
 @Composable
-private fun KpiCard(
+private fun KpiValue(
     modifier: Modifier = Modifier,
     title: String,
     value: String,
     isAccent: Boolean = false
 ) {
+    Column(modifier = modifier) {
+        NotebookLabel(text = title)
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+            color = if (isAccent) notebookTeal() else MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@Composable
+private fun ProviderKeyRow(
+    index: Int,
+    config: LlmConfigItemDto,
+    onEdit: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("${AppTestTags.SETTINGS_PROVIDER_PREFIX}${config.provider}")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 72.dp)
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            NotebookLabel(
+                text = "P${index.toString().padStart(2, '0')}",
+                modifier = Modifier
+                    .width(44.dp)
+                    .padding(top = 3.dp),
+                color = notebookTeal()
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = config.provider.uppercase(),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    NotebookStamp(
+                        text = if (config.hasKey) "Key set" else "No key",
+                        tone = if (config.hasKey) StatusTone.Ready else StatusTone.Neutral
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = if (config.hasKey) {
+                        config.maskedKey ?: "Key configured"
+                    } else {
+                        "Not configured"
+                    },
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                    color = if (config.hasKey) notebookTeal() else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (!config.modelChat.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    NotebookLabel(text = "CHAT · ${config.modelChat}")
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Button(
+                onClick = onEdit,
+                modifier = Modifier.heightIn(min = 48.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Icon(
+                    Icons.Default.Edit,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(if (config.hasKey) "Update" else "Set key")
+            }
+        }
+        NotebookRule()
+    }
+}
+
+@Composable
+private fun RegisterLoadingState(
+    label: String,
+    message: String
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 28.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        NotebookLabel(text = label, color = notebookTeal())
+        Spacer(modifier = Modifier.height(12.dp))
+        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun RegisterErrorState(
+    label: String,
+    message: String,
+    onRetry: () -> Unit
+) {
+    val colors = statusColors(StatusTone.Failed)
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(6.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        color = MaterialTheme.colorScheme.surface
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        color = colors.container,
+        contentColor = colors.content,
+        shape = MaterialTheme.shapes.extraSmall,
+        border = BorderStroke(1.dp, notebookRust())
     ) {
         Column(
-            modifier = Modifier.padding(10.dp)
+            modifier = Modifier.padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            NotebookLabel(text = label, color = colors.content)
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = title,
-                style = MaterialTheme.typography.labelSmall,
-                color = Slate500,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 10.sp
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(onClick = onRetry) {
+                Text("Retry")
+            }
+        }
+    }
+}
+
+@Composable
+private fun RegisterEmptyState(
+    label: String,
+    title: String,
+    detail: String
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        NotebookLabel(text = label, color = notebookTeal())
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = detail,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun InlineRetryNotice(
+    label: String,
+    message: String,
+    onRetry: () -> Unit
+) {
+    val colors = statusColors(StatusTone.Failed)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        color = colors.container,
+        contentColor = colors.content,
+        shape = MaterialTheme.shapes.extraSmall
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 10.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                NotebookLabel(text = label, color = colors.content)
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            TextButton(onClick = onRetry) {
+                Text("Retry")
+            }
+        }
+    }
+}
+
+@Composable
+private fun EndpointProblemCallout(message: String) {
+    val colors = statusColors(StatusTone.Failed)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        color = colors.container,
+        contentColor = colors.content,
+        shape = MaterialTheme.shapes.extraSmall
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            NotebookLabel(text = "ENDPOINT / INVALID URL", color = colors.content)
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = value,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 16.sp,
-                color = if (isAccent) PrimaryIndigo else MaterialTheme.colorScheme.onSurface
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.testTag(AppTestTags.SERVER_URL_ERROR_MESSAGE)
             )
         }
     }
@@ -840,7 +1003,7 @@ private fun TokenUsageHistoryRow(
                         text = item.modelProvider,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Slate500,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                     )
                 }
@@ -851,7 +1014,7 @@ private fun TokenUsageHistoryRow(
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 fontSize = 12.sp,
-                color = PrimaryIndigo
+                color = MaterialTheme.colorScheme.primary
             )
         }
         Spacer(modifier = Modifier.height(4.dp))
@@ -864,7 +1027,7 @@ private fun TokenUsageHistoryRow(
                 text = item.agentId,
                 fontFamily = FontFamily.Monospace,
                 fontSize = 11.sp,
-                color = Slate600,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false)
@@ -874,7 +1037,7 @@ private fun TokenUsageHistoryRow(
                 text = "In: ${numberFormat.format(item.inputTokens)} · Out: ${numberFormat.format(item.outputTokens)}",
                 fontFamily = FontFamily.Monospace,
                 fontSize = 10.sp,
-                color = Slate500
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         Spacer(modifier = Modifier.height(2.dp))
@@ -882,7 +1045,7 @@ private fun TokenUsageHistoryRow(
             text = formatTimestamp(item.timestamp),
             fontFamily = FontFamily.Monospace,
             fontSize = 10.sp,
-            color = Slate400
+            color = MaterialTheme.colorScheme.outline
         )
     }
 }

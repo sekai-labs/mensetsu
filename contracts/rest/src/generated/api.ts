@@ -1,4 +1,20 @@
 export interface paths {
+    "/api/v1/admin/analytics/tokens/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_daily_token_usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/oauth/providers": {
         parameters: {
             query?: never;
@@ -26,6 +42,38 @@ export interface paths {
         put: operations["admin_upsert_provider"];
         post?: never;
         delete: operations["admin_delete_provider"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/pipelines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_pipelines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/pipelines/{workspace_id}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_pipeline_logs"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -79,14 +127,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/usage/tokens/daily": {
+    "/api/v1/analytics/tokens/daily": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["admin_daily_token_usage"];
+        get: operations["user_daily_token_usage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -783,22 +831,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/usage/tokens/daily": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["user_daily_token_usage"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/workflows": {
         parameters: {
             query?: never;
@@ -1071,6 +1103,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_workspace_stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{id}": {
         parameters: {
             query?: never;
@@ -1183,6 +1231,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{id}/learning/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_workspace_learning_stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{id}/learning/{lesson_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_workspace_learning_unit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{id}/learning/{lesson_id}/toggle": {
         parameters: {
             query?: never;
@@ -1247,6 +1327,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{id}/questions/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_workspace_question_stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{id}/questions/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_workspace_question"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{id}/role": {
         parameters: {
             query?: never;
@@ -1279,6 +1391,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{id}/sources/{source_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_workspace_source"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/metrics": {
         parameters: {
             query?: never;
@@ -1299,6 +1427,30 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdminPipelineItemDto: {
+            company_name: string;
+            created_at: string;
+            current_phase: string;
+            execution?: unknown;
+            /** Format: int64 */
+            progress_percent: number;
+            role_title: string;
+            status: string;
+            workspace_id: string;
+        };
+        AdminPipelineListResponseDto: {
+            next_cursor?: string | null;
+            pipelines: components["schemas"]["AdminPipelineItemDto"][];
+            /** Format: int64 */
+            total_count: number;
+        };
+        AdminPipelineLogsResponseDto: {
+            logs: unknown[];
+            next_cursor?: string | null;
+            /** Format: int64 */
+            total_count: number;
+            workspace_id: string;
+        };
         AdminProviderDto: {
             allowed_models: string[];
             base_url?: string | null;
@@ -1335,6 +1487,10 @@ export interface components {
             /** Format: int64 */
             tool_call_count?: number;
         };
+        AgentExecutionsPageResponse: {
+            items: components["schemas"]["AgentExecution"][];
+            next_cursor?: string | null;
+        };
         /** @enum {string} */
         ApplicationMethod: "email" | "web";
         /** @enum {string} */
@@ -1353,6 +1509,7 @@ export interface components {
             evidence?: null | components["schemas"]["EvidenceProvenance"];
             evidence_ids?: string[];
             id: string;
+            review_status?: components["schemas"]["ArtifactReviewStatus"];
             run_id: string;
             source_links?: components["schemas"]["SourceLink"][];
             surreal_record_id?: string | null;
@@ -1364,7 +1521,13 @@ export interface components {
         };
         ArtifactContent: Record<string, never> | string;
         /** @enum {string} */
+        ArtifactReviewStatus: "pending" | "approved" | "rejected" | "superseded";
+        /** @enum {string} */
         ArtifactType: "research_report" | "finding" | "evidence" | "question_set" | "recommendation" | "validation_result" | "routing_decision";
+        ArtifactsPageResponse: {
+            items: components["schemas"]["Artifact"][];
+            next_cursor?: string | null;
+        };
         AuthResponseDto: {
             access_token: string;
             refresh_token: string;
@@ -1386,25 +1549,42 @@ export interface components {
             target_locations: string[];
             target_role?: string | null;
         };
-        CompanyClaim: {
+        ClaimPageResponseDto: {
+            items: components["schemas"]["ClaimResponseDto"][];
+            next_cursor?: string | null;
+            /** Format: int64 */
+            total_count: number;
+        };
+        ClaimResponseDto: {
             claim_type: string;
             /** Format: float */
             confidence: number;
+            evidence_snippet?: string | null;
             id: string;
             source_id: string;
+            source_url?: string | null;
             statement: string;
-            workspace_id: components["schemas"]["WorkspaceId"];
+            workspace_id: string;
         };
-        CompanyResearch: {
-            business_model: string;
+        CompanyDossierResponseDto: {
+            architecture_notes?: string[] | null;
+            business_model?: string | null;
+            chapters?: components["schemas"]["DossierChapterResponseDto"][] | null;
             company_name: string;
-            engineering_culture: string[];
-            interview_process_insights: string[];
-            overview: string;
-            recent_developments: string[];
-            sources: components["schemas"]["SourceCitation"][];
-            technology_stack: string[];
-            workspace_id: components["schemas"]["WorkspaceId"];
+            engineering_culture?: string[] | null;
+            interview_process_notes?: string[] | null;
+            operational_realities?: string[] | null;
+            overview?: string | null;
+            summary?: string | null;
+            tech_stack?: components["schemas"]["CompanyTechStackItemDto"][] | null;
+            workspace_id: string;
+        };
+        CompanyTechStackItemDto: {
+            category: string;
+            evidence_ids?: string[] | null;
+            name: string;
+            notes?: string | null;
+            verified?: boolean | null;
         };
         CompleteResumeUploadResponseDto: {
             status: string;
@@ -1518,12 +1698,23 @@ export interface components {
         };
         /** @enum {string} */
         DelegationStatus: "requested" | "accepted" | "running" | "completed" | "failed" | "rejected";
+        DelegationsPageResponse: {
+            items: components["schemas"]["Delegation"][];
+            next_cursor?: string | null;
+        };
         /** @enum {string} */
         DependencyEdgeKind: "dependency";
         DiscoverModelsRequestDto: {
             api_key?: string | null;
             base_url?: string | null;
             provider_key: string;
+        };
+        DossierChapterResponseDto: {
+            content_markdown: string;
+            evidence_ids?: string[] | null;
+            id: string;
+            summary: string;
+            title: string;
         };
         /** @enum {string} */
         ErrorCategory: "network" | "rate_limit" | "budget_exceeded" | "llm_error" | "validation_error" | "internal_error";
@@ -1623,7 +1814,7 @@ export interface components {
             type: components["schemas"]["ExecutionEventType"];
         };
         /** @enum {string} */
-        ExecutionEventType: "agent.activity" | "agent.completed" | "agent.failed" | "agent.started" | "agent.model_usage" | "artifact.created" | "checkpoint.created" | "delegation.accepted" | "delegation.completed" | "delegation.failed" | "delegation.requested" | "delegation.started" | "evidence.saved" | "execution.resumed" | "finding.saved" | "plan.created" | "plan.revised" | "task.added" | "task.blocked" | "task.completed" | "task.failed" | "task.queued" | "task.removed" | "task.retrying" | "task.started" | "tool.completed" | "tool.failed" | "tool.started" | "worker.recovered" | "workflow.cancelled" | "workflow.completed" | "workflow.created" | "workflow.failed" | "workflow.retrying" | "workflow.started";
+        ExecutionEventType: "advisor.replan_requested" | "advisor.reviewed" | "agent.activity" | "agent.completed" | "agent.failed" | "agent.started" | "agent.model_usage" | "artifact.created" | "checkpoint.created" | "delegation.accepted" | "delegation.completed" | "delegation.failed" | "delegation.requested" | "delegation.started" | "evidence.saved" | "execution.resumed" | "finding.saved" | "plan.created" | "plan.revised" | "task.added" | "task.blocked" | "task.completed" | "task.failed" | "task.queued" | "task.removed" | "task.retrying" | "task.started" | "tool.completed" | "tool.failed" | "tool.started" | "worker.recovered" | "workflow.cancelled" | "workflow.completed" | "workflow.created" | "workflow.failed" | "workflow.retrying" | "workflow.started";
         ExecutionNote: {
             text: string;
             ts: string;
@@ -1655,6 +1846,18 @@ export interface components {
             strong_answer_rubric: string[];
             workspace_id: components["schemas"]["WorkspaceId"];
         };
+        InterviewQuestionPageResponseDto: {
+            items: components["schemas"]["InterviewQuestion"][];
+            next_cursor?: string | null;
+            /** Format: int64 */
+            total_count: number;
+        };
+        JobApplicationPageResponseDto: {
+            items: components["schemas"]["JobApplicationResponseDto"][];
+            next_cursor?: string | null;
+            /** Format: int64 */
+            total_count: number;
+        };
         JobApplicationResponseDto: {
             application_method?: null | components["schemas"]["ApplicationMethod"];
             canonical_url: string;
@@ -1682,9 +1885,13 @@ export interface components {
             source: string;
             target: string;
         };
-        KnowledgeGraphResponse: {
+        KnowledgeGraphPageResponseDto: {
             edges: components["schemas"]["KnowledgeEdge"][];
+            edges_done: boolean;
+            next_edges_cursor?: string | null;
+            next_nodes_cursor?: string | null;
             nodes: components["schemas"]["KnowledgeSkillNode"][];
+            nodes_done: boolean;
         };
         KnowledgeQaRequestDto: {
             query: string;
@@ -1696,6 +1903,12 @@ export interface components {
             importance: string;
             name: string;
             slug: string;
+        };
+        LearningStatsDto: {
+            /** Format: int64 */
+            completed: number;
+            /** Format: int64 */
+            total: number;
         };
         LearningUnit: {
             chapters?: components["schemas"]["LessonChapter"][] | null;
@@ -1714,6 +1927,12 @@ export interface components {
             video_title?: string | null;
             video_url?: string | null;
             workspace_id: components["schemas"]["WorkspaceId"];
+        };
+        LearningUnitPageResponseDto: {
+            items: components["schemas"]["LearningUnit"][];
+            next_cursor?: string | null;
+            /** Format: int64 */
+            total_count: number;
         };
         LessonChapter: {
             content?: string | null;
@@ -1922,6 +2141,16 @@ export interface components {
         QuestionCategory: "resume_deep_dive" | "project_deep_dive" | "technical_fundamentals" | "target_stack" | "system_design" | "debugging" | "behavioral";
         /** @enum {string} */
         QuestionDifficulty: "easy" | "medium" | "hard";
+        QuestionStatsDto: {
+            by_category: {
+                [key: string]: number;
+            };
+            by_difficulty: {
+                [key: string]: number;
+            };
+            /** Format: int64 */
+            total: number;
+        };
         ReconcileApplicationRequestDto: {
             submitted: boolean;
         };
@@ -1944,6 +2173,12 @@ export interface components {
             /** Format: int64 */
             size_bytes: number;
             upload_id: string;
+        };
+        ResumeUploadPageResponseDto: {
+            items: components["schemas"]["ResumeUploadItemDto"][];
+            next_cursor?: string | null;
+            /** Format: int64 */
+            total_count: number;
         };
         /** @enum {string} */
         RunStatus: "pending" | "running" | "completed" | "failed" | "cancelled";
@@ -1976,6 +2211,8 @@ export interface components {
         SavedJobsPageResponseDto: {
             items: components["schemas"]["SavedJobResponseDto"][];
             next_cursor?: string | null;
+            /** Format: int64 */
+            total_count: number;
         };
         /** @enum {string} */
         SeniorityLevel: "junior" | "mid" | "senior" | "staff" | "principal" | "lead";
@@ -1992,22 +2229,27 @@ export interface components {
             success_rate_percent: number;
         };
         SessionId: string;
-        SourceCitation: {
+        SourceCitationResponseDto: {
             /** Format: float */
             confidence: number;
             domain: string;
             id: string;
-            /** Format: date-time */
             retrieved_at: string;
             snippet: string;
             source_type: string;
+            source_url: string;
             title: string;
-            url: string;
-            workspace_id: components["schemas"]["WorkspaceId"];
+            workspace_id: string;
         };
         SourceLink: {
             title: string;
             url: string;
+        };
+        SourcePageResponseDto: {
+            items: components["schemas"]["SourceCitationResponseDto"][];
+            next_cursor?: string | null;
+            /** Format: int64 */
+            total_count: number;
         };
         StrengthEvidence: {
             evidence_quote: string;
@@ -2036,6 +2278,8 @@ export interface components {
             group?: string;
             required: boolean;
             status: components["schemas"]["TaskStatus"];
+            /** Format: int64 */
+            superseded_in_revision?: number | null;
             task_type: string;
         };
         TaskGraphResponse: {
@@ -2324,6 +2568,9 @@ export interface components {
             /** Format: double */
             duration_ms?: number | null;
             error_message?: string | null;
+            final_revision_target?: string | null;
+            /** Format: int64 */
+            final_revisions_used?: number;
             id: string;
             /** Format: int64 */
             last_seq?: number;
@@ -2356,6 +2603,8 @@ export interface components {
             required?: boolean;
             run_id: string;
             status?: components["schemas"]["TaskStatus"];
+            /** Format: int64 */
+            superseded_in_revision?: number | null;
             task_type: string;
             updated_at: string;
         };
@@ -2384,6 +2633,12 @@ export interface components {
             workflow_mode: string;
         };
         WorkspaceId: string;
+        WorkspacePageResponseDto: {
+            items: components["schemas"]["WorkspaceResponseDto"][];
+            next_cursor?: string | null;
+            /** Format: int64 */
+            total_count: number;
+        };
         WorkspaceProgressEventDto: {
             message: string;
             /** Format: int32 */
@@ -2411,6 +2666,13 @@ export interface components {
             user_prompt?: string | null;
             workflow_mode?: string | null;
         };
+        WorkspaceStatsDto: {
+            by_status: {
+                [key: string]: number;
+            };
+            /** Format: int64 */
+            total: number;
+        };
         /** @enum {string} */
         WorkspaceStatus: "pending" | "processing" | "ready" | "failed";
     };
@@ -2422,6 +2684,33 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    admin_daily_token_usage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Daily token usage analytics for the last 30 days across all users */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyTokenUsageResponseDto"];
+                };
+            };
+            /** @description Administrator privileges required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     admin_list_providers: {
         parameters: {
             query?: never;
@@ -2518,6 +2807,66 @@ export interface operations {
             };
             /** @description Provider not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_pipelines: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPipelineListResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_pipeline_logs: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                q?: string;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPipelineLogsResponseDto"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2681,7 +3030,7 @@ export interface operations {
             };
         };
     };
-    admin_daily_token_usage: {
+    user_daily_token_usage: {
         parameters: {
             query?: never;
             header?: never;
@@ -2690,7 +3039,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Daily token usage analytics for the last 30 days across all users */
+            /** @description Daily token usage analytics for the last 30 days for authenticated user */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2699,8 +3048,8 @@ export interface operations {
                     "application/json": components["schemas"]["DailyTokenUsageResponseDto"];
                 };
             };
-            /** @description Administrator privileges required */
-            403: {
+            /** @description Unauthenticated */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2710,7 +3059,13 @@ export interface operations {
     };
     list_applications: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                cursor?: string;
+                q?: string;
+                /** @description Exact canonical URL filter used for duplicate lookup. */
+                canonical_url?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2722,8 +3077,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobApplicationResponseDto"][];
+                    "application/json": components["schemas"]["JobApplicationPageResponseDto"];
                 };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -3551,7 +3912,11 @@ export interface operations {
     };
     list_resume_uploads: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                cursor?: string;
+                q?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3564,8 +3929,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ResumeUploadItemDto"][];
+                    "application/json": components["schemas"]["ResumeUploadPageResponseDto"];
                 };
+            };
+            /** @description Invalid pagination query */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {
@@ -3761,6 +4133,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 cursor?: string;
+                q?: string;
             };
             header?: never;
             path?: never;
@@ -4227,33 +4600,6 @@ export interface operations {
             };
         };
     };
-    user_daily_token_usage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Daily token usage analytics for the last 30 days for authenticated user */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DailyTokenUsageResponseDto"];
-                };
-            };
-            /** @description Unauthenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     list_workflows: {
         parameters: {
             query?: never;
@@ -4470,7 +4816,10 @@ export interface operations {
     };
     list_workflow_run_agents: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -4485,7 +4834,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AgentExecution"][];
+                    "application/json": components["schemas"]["AgentExecutionsPageResponse"];
                 };
             };
             /** @description Unknown run or not owned by caller */
@@ -4583,7 +4932,10 @@ export interface operations {
     };
     get_workflow_run_artifacts: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -4598,7 +4950,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Artifact"][];
+                    "application/json": components["schemas"]["ArtifactsPageResponse"];
                 };
             };
             /** @description Unknown run or not owned by caller */
@@ -4655,7 +5007,10 @@ export interface operations {
     };
     get_workflow_run_delegations: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -4670,7 +5025,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Delegation"][];
+                    "application/json": components["schemas"]["DelegationsPageResponse"];
                 };
             };
             /** @description Unknown run or not owned by caller */
@@ -4955,7 +5310,12 @@ export interface operations {
     };
     list_workspaces: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                cursor?: string;
+                q?: string;
+                status?: components["schemas"]["WorkspaceStatus"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4968,7 +5328,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WorkspaceResponseDto"][];
+                    "application/json": components["schemas"]["WorkspacePageResponseDto"];
                 };
             };
         };
@@ -5004,6 +5364,25 @@ export interface operations {
             };
         };
     };
+    get_workspace_stats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceStatsDto"];
+                };
+            };
+        };
+    };
     get_workspace: {
         parameters: {
             query?: never;
@@ -5035,7 +5414,11 @@ export interface operations {
     };
     get_workspace_claims: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                cursor?: string;
+                q?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -5049,7 +5432,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ClaimPageResponseDto"];
                 };
             };
             403: {
@@ -5076,10 +5459,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CompanyDossierResponseDto"];
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5146,7 +5535,13 @@ export interface operations {
     };
     get_workspace_knowledge: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                nodes_cursor?: string;
+                edges_cursor?: string;
+                nodes_done?: boolean;
+                edges_done?: boolean;
+            };
             header?: never;
             path: {
                 id: string;
@@ -5160,7 +5555,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["KnowledgeGraphResponse"];
+                    "application/json": components["schemas"]["KnowledgeGraphPageResponseDto"];
                 };
             };
             403: {
@@ -5172,6 +5567,37 @@ export interface operations {
         };
     };
     get_workspace_learning: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                q?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearningUnitPageResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_workspace_learning_stats: {
         parameters: {
             query?: never;
             header?: never;
@@ -5187,10 +5613,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LearningUnit"][];
+                    "application/json": components["schemas"]["LearningStatsDto"];
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_workspace_learning_unit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearningUnit"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5288,6 +5748,37 @@ export interface operations {
     };
     get_workspace_questions: {
         parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                q?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewQuestionPageResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_workspace_question_stats: {
+        parameters: {
             query?: never;
             header?: never;
             path: {
@@ -5302,10 +5793,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InterviewQuestion"][];
+                    "application/json": components["schemas"]["QuestionStatsDto"];
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_workspace_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewQuestion"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5342,7 +5867,11 @@ export interface operations {
     };
     get_workspace_sources: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                cursor?: string;
+                q?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -5356,10 +5885,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SourcePageResponseDto"];
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_workspace_source: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceCitationResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

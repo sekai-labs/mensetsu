@@ -41,6 +41,8 @@ pub struct WorkflowTask {
     pub run_id: String,
     #[serde(rename = "status", skip_serializing_if = "Option::is_none")]
     pub status: Option<models::TaskStatus>,
+    #[serde(rename = "superseded_in_revision", default, with = "::serde_with::rust::double_option", skip_serializing_if = "Option::is_none")]
+    pub superseded_in_revision: Option<Option<i64>>,
     #[serde(rename = "task_type")]
     pub task_type: String,
     #[serde(rename = "updated_at")]
@@ -64,6 +66,7 @@ impl WorkflowTask {
             required: None,
             run_id,
             status: None,
+            superseded_in_revision: None,
             task_type,
             updated_at,
         }

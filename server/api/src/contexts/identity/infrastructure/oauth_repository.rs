@@ -22,6 +22,15 @@ use crate::shared::record_id::clean_record_id;
 
 pub type Db = Surreal<Client>;
 
+/// Extracts a clean record id from a Surreal value, stripping any table prefix
+/// and formatting artifacts.
+///
+/// # Arguments
+/// * `value` - Raw id value from the database row.
+/// * `table` - Table name whose prefix should also be removed.
+///
+/// # Returns
+/// The bare identifier string.
 fn record_id(value: &Value, table: &str) -> String {
     match value {
         Value::String(raw) => clean_record_id(raw),
@@ -29,15 +38,42 @@ fn record_id(value: &Value, table: &str) -> String {
     }
 }
 
+/// Reads an optional string field from a JSON row.
+///
+/// # Arguments
+/// * `value` - Row object.
+/// * `key` - Field name.
+///
+/// # Returns
+/// The field value when present and a string, otherwise `None`.
 fn opt_string(value: &Value, key: &str) -> Option<String> {
     value.get(key).and_then(Value::as_str).map(str::to_string)
 }
 
+/// Reads a required string field from a JSON row.
+///
+/// # Arguments
+/// * `value` - Row object.
+/// * `key` - Field name.
+///
+/// # Returns
+/// The field value when present and a string.
+///
+/// # Errors
+/// Returns a database error naming the missing field.
 fn required_string(value: &Value, key: &str) -> Result<String> {
     opt_string(value, key)
         .ok_or_else(|| AppError::Database(format!("OAuth record is missing '{key}'")))
 }
 
+/// Collects the string elements of an array field, ignoring non-strings.
+///
+/// # Arguments
+/// * `value` - Row object.
+/// * `key` - Field name.
+///
+/// # Returns
+/// The string items, or an empty vector when absent/not an array.
 fn string_array(value: &Value, key: &str) -> Vec<String> {
     value
         .get(key)
@@ -51,6 +87,17 @@ fn string_array(value: &Value, key: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Parses a datetime field from a JSON row.
+///
+/// # Arguments
+/// * `value` - Row object.
+/// * `key` - Field name.
+///
+/// # Returns
+/// The parsed UTC datetime.
+///
+/// # Errors
+/// Returns a database error when the field is absent or malformed.
 fn parse_datetime(value: &Value, key: &str) -> Result<DateTime<Utc>> {
     value
         .get(key)
@@ -58,6 +105,17 @@ fn parse_datetime(value: &Value, key: &str) -> Result<DateTime<Utc>> {
         .ok_or_else(|| AppError::Database(format!("OAuth record has invalid '{key}'")))
 }
 
+/// Maps a stored provider row to an [`OAuthProviderConfig`], parsing the
+/// provider-type token and required fields.
+///
+/// # Arguments
+/// * `row` - Raw JSON row from the `oauth_provider` table.
+///
+/// # Returns
+/// The domain provider configuration.
+///
+/// # Errors
+/// Returns a database error for missing fields or an unknown provider type.
 fn parse_provider(row: Value) -> Result<OAuthProviderConfig> {
     let provider_type_raw = required_string(&row, "provider_type")?;
     let provider_type = OAuthProviderType::parse(&provider_type_raw).ok_or_else(|| {
@@ -91,6 +149,17 @@ fn parse_provider(row: Value) -> Result<OAuthProviderConfig> {
     })
 }
 
+/// Maps a stored `user_oauth_account` row to a [`UserOAuthIdentity`],
+/// normalizing the identity and user ids.
+///
+/// # Arguments
+/// * `row` - Raw JSON row.
+///
+/// # Returns
+/// The domain identity record.
+///
+/// # Errors
+/// Returns a database error for missing id/subject/email fields.
 fn parse_identity(row: Value) -> Result<UserOAuthIdentity> {
     let user_id = row
         .get("user_id")
@@ -117,6 +186,17 @@ fn parse_identity(row: Value) -> Result<UserOAuthIdentity> {
     })
 }
 
+/// Maps a stored `oauth_state` row to an [`OAuthFlowState`], decoding the
+/// purpose token and optional link user id.
+///
+/// # Arguments
+/// * `row` - Raw JSON row.
+///
+/// # Returns
+/// The domain flow state.
+///
+/// # Errors
+/// Returns a database error for missing fields or an unknown purpose.
 fn parse_flow(row: Value) -> Result<OAuthFlowState> {
     let purpose = match required_string(&row, "purpose")?.as_str() {
         "login" => OAuthFlowPurpose::Login,
@@ -157,6 +237,13 @@ pub struct SurrealOAuthProviderRepository {
 }
 
 impl SurrealOAuthProviderRepository {
+    /// Wraps a shared SurrealDB client for provider persistence.
+    ///
+    /// # Arguments
+    /// * `client` - Cloneable database handle.
+    ///
+    /// # Returns
+    /// A repository sharing the supplied client.
     pub fn new(client: Arc<Db>) -> Self {
         Self { client }
     }
@@ -164,6 +251,16 @@ impl SurrealOAuthProviderRepository {
 
 #[async_trait]
 impl OAuthProviderRepository for SurrealOAuthProviderRepository {
+    /// Looks up one provider by its unique key.
+    ///
+    /// # Arguments
+    /// * `provider_key` - Provider key to match.
+    ///
+    /// # Returns
+    /// The parsed provider, if present.
+    ///
+    /// # Errors
+    /// Returns database errors on query/decode failure or malformed rows.
     async fn find_by_key(&self, provider_key: &str) -> Result<Option<OAuthProviderConfig>> {
         let mut response = self
             .client
@@ -179,6 +276,13 @@ impl OAuthProviderRepository for SurrealOAuthProviderRepository {
         rows.into_iter().next().map(parse_provider).transpose()
     }
 
+    /// Lists all providers ordered by key.
+    ///
+    /// # Returns
+    /// Every configured provider.
+    ///
+    /// # Errors
+    /// Returns database errors on query/decode failure.
     async fn list_all(&self) -> Result<Vec<OAuthProviderConfig>> {
         let mut response = self
             .client
@@ -191,6 +295,13 @@ impl OAuthProviderRepository for SurrealOAuthProviderRepository {
         rows.into_iter().map(parse_provider).collect()
     }
 
+    /// Lists enabled providers ordered by key.
+    ///
+    /// # Returns
+    /// Providers whose `is_enabled` flag is true.
+    ///
+    /// # Errors
+    /// Returns database errors on query/decode failure.
     async fn list_enabled(&self) -> Result<Vec<OAuthProviderConfig>> {
         let mut response = self
             .client
@@ -203,6 +314,16 @@ impl OAuthProviderRepository for SurrealOAuthProviderRepository {
         rows.into_iter().map(parse_provider).collect()
     }
 
+    /// Upserts a provider keyed by `provider_key`, refreshing `updated_at`.
+    ///
+    /// # Arguments
+    /// * `provider` - Configuration to persist.
+    ///
+    /// # Returns
+    /// Nothing on success.
+    ///
+    /// # Errors
+    /// Returns a database error if the write or result check fails.
     async fn save(&self, provider: &OAuthProviderConfig) -> Result<()> {
         self.client
             .query(
@@ -282,6 +403,16 @@ impl OAuthProviderRepository for SurrealOAuthProviderRepository {
         Ok(())
     }
 
+    /// Deletes a provider by key, reporting whether a row was removed.
+    ///
+    /// # Arguments
+    /// * `provider_key` - Provider key to delete.
+    ///
+    /// # Returns
+    /// `true` when a record existed and was deleted.
+    ///
+    /// # Errors
+    /// Returns a database error if the delete query fails.
     async fn delete(&self, provider_key: &str) -> Result<bool> {
         let mut response = self
             .client
@@ -300,6 +431,13 @@ pub struct SurrealUserOAuthIdentityRepository {
 }
 
 impl SurrealUserOAuthIdentityRepository {
+    /// Wraps a shared SurrealDB client for identity-link persistence.
+    ///
+    /// # Arguments
+    /// * `client` - Cloneable database handle.
+    ///
+    /// # Returns
+    /// A repository sharing the supplied client.
     pub fn new(client: Arc<Db>) -> Self {
         Self { client }
     }
@@ -307,6 +445,17 @@ impl SurrealUserOAuthIdentityRepository {
 
 #[async_trait]
 impl UserOAuthIdentityRepository for SurrealUserOAuthIdentityRepository {
+    /// Finds the link matching a provider subject.
+    ///
+    /// # Arguments
+    /// * `provider_key` - Provider key.
+    /// * `provider_user_id` - Provider subject identifier.
+    ///
+    /// # Returns
+    /// The parsed identity, if linked.
+    ///
+    /// # Errors
+    /// Returns database errors on query/decode failure.
     async fn find_by_provider_subject(
         &self,
         provider_key: &str,
@@ -325,6 +474,16 @@ impl UserOAuthIdentityRepository for SurrealUserOAuthIdentityRepository {
         rows.into_iter().next().map(parse_identity).transpose()
     }
 
+    /// Loads an identity link by its local record id.
+    ///
+    /// # Arguments
+    /// * `id` - Identity record id (prefix tolerated).
+    ///
+    /// # Returns
+    /// The parsed identity, if present.
+    ///
+    /// # Errors
+    /// Returns database errors on query/decode failure.
     async fn find_by_id(&self, id: &str) -> Result<Option<UserOAuthIdentity>> {
         let mut response = self
             .client
@@ -338,6 +497,16 @@ impl UserOAuthIdentityRepository for SurrealUserOAuthIdentityRepository {
         row.map(parse_identity).transpose()
     }
 
+    /// Lists a user's identity links ordered by creation time.
+    ///
+    /// # Arguments
+    /// * `user_id` - Owner of the links.
+    ///
+    /// # Returns
+    /// The user's linked identities.
+    ///
+    /// # Errors
+    /// Returns database errors on query/decode failure.
     async fn list_for_user(&self, user_id: &UserId) -> Result<Vec<UserOAuthIdentity>> {
         let mut response = self
             .client
@@ -351,6 +520,16 @@ impl UserOAuthIdentityRepository for SurrealUserOAuthIdentityRepository {
         rows.into_iter().map(parse_identity).collect()
     }
 
+    /// Counts a user's identity links using a grouped count query.
+    ///
+    /// # Arguments
+    /// * `user_id` - Owner of the links.
+    ///
+    /// # Returns
+    /// The link count, or zero when the query yields no row.
+    ///
+    /// # Errors
+    /// Returns a database error if the query fails.
     async fn count_for_user(&self, user_id: &UserId) -> Result<usize> {
         let mut response = self
             .client
@@ -366,6 +545,17 @@ impl UserOAuthIdentityRepository for SurrealUserOAuthIdentityRepository {
             .unwrap_or(0) as usize)
     }
 
+    /// Upserts an identity link keyed by its record id.
+    ///
+    /// # Arguments
+    /// * `identity` - Link to persist.
+    ///
+    /// # Returns
+    /// Nothing on success.
+    ///
+    /// # Errors
+    /// Returns a conflict error on unique-constraint violations and a database
+    /// error for other failures.
     async fn save(&self, identity: &UserOAuthIdentity) -> Result<()> {
         self.client
             .query(
@@ -401,6 +591,16 @@ impl UserOAuthIdentityRepository for SurrealUserOAuthIdentityRepository {
         Ok(())
     }
 
+    /// Updates the link's last-login timestamp to the database's current time.
+    ///
+    /// # Arguments
+    /// * `id` - Identity record id.
+    ///
+    /// # Returns
+    /// Nothing on success.
+    ///
+    /// # Errors
+    /// Returns a database error if the update fails.
     async fn touch_last_login(&self, id: &str) -> Result<()> {
         self.client
             .query(
@@ -414,6 +614,16 @@ impl UserOAuthIdentityRepository for SurrealUserOAuthIdentityRepository {
         Ok(())
     }
 
+    /// Deletes an identity link, reporting whether a row was removed.
+    ///
+    /// # Arguments
+    /// * `id` - Identity record id.
+    ///
+    /// # Returns
+    /// `true` when a record existed and was deleted.
+    ///
+    /// # Errors
+    /// Returns a database error if the delete query fails.
     async fn delete(&self, id: &str) -> Result<bool> {
         let mut response = self
             .client
@@ -432,6 +642,13 @@ pub struct SurrealOAuthFlowRepository {
 }
 
 impl SurrealOAuthFlowRepository {
+    /// Wraps a shared SurrealDB client for authorization-flow persistence.
+    ///
+    /// # Arguments
+    /// * `client` - Cloneable database handle.
+    ///
+    /// # Returns
+    /// A repository sharing the supplied client.
     pub fn new(client: Arc<Db>) -> Self {
         Self { client }
     }
@@ -439,6 +656,16 @@ impl SurrealOAuthFlowRepository {
 
 #[async_trait]
 impl OAuthFlowRepository for SurrealOAuthFlowRepository {
+    /// Stores a pending flow, always resetting its `used` flag to false.
+    ///
+    /// # Arguments
+    /// * `flow` - Flow state to persist.
+    ///
+    /// # Returns
+    /// Nothing on success.
+    ///
+    /// # Errors
+    /// Returns a database error if the write or result check fails.
     async fn save(&self, flow: &OAuthFlowState) -> Result<()> {
         let link_user_id = flow.link_user_id.as_ref().map(|id| id.0.clone());
         self.client
@@ -475,6 +702,17 @@ impl OAuthFlowRepository for SurrealOAuthFlowRepository {
         Ok(())
     }
 
+    /// Atomically flips an unused, unexpired flow to used and returns it,
+    /// guaranteeing single consumption even under concurrent callbacks.
+    ///
+    /// # Arguments
+    /// * `state` - Opaque state token from the callback.
+    ///
+    /// # Returns
+    /// The consumed flow, or `None` if unknown, used, or expired.
+    ///
+    /// # Errors
+    /// Returns a database error if the update or decode fails.
     async fn consume(&self, state: &str) -> Result<Option<OAuthFlowState>> {
         let mut response = self
             .client
@@ -493,6 +731,17 @@ impl OAuthFlowRepository for SurrealOAuthFlowRepository {
     }
 }
 
+/// Maps a stored `auth_handoff` row to an [`AuthHandoff`], reading the hashed
+/// code from the `code` column.
+///
+/// # Arguments
+/// * `row` - Raw JSON row.
+///
+/// # Returns
+/// The domain handoff record.
+///
+/// # Errors
+/// Returns a database error for missing id/user/payload fields or bad dates.
 fn parse_handoff(row: Value) -> Result<AuthHandoff> {
     let user_id = row
         .get("user_id")
@@ -520,6 +769,13 @@ pub struct SurrealAuthHandoffRepository {
 }
 
 impl SurrealAuthHandoffRepository {
+    /// Wraps a shared SurrealDB client for handoff persistence.
+    ///
+    /// # Arguments
+    /// * `client` - Cloneable database handle.
+    ///
+    /// # Returns
+    /// A repository sharing the supplied client.
     pub fn new(client: Arc<Db>) -> Self {
         Self { client }
     }
@@ -527,6 +783,16 @@ impl SurrealAuthHandoffRepository {
 
 #[async_trait]
 impl AuthHandoffRepository for SurrealAuthHandoffRepository {
+    /// Stores a one-use handoff, resetting `used` to false.
+    ///
+    /// # Arguments
+    /// * `handoff` - Handoff to persist.
+    ///
+    /// # Returns
+    /// Nothing on success.
+    ///
+    /// # Errors
+    /// Returns a database error if the write or result check fails.
     async fn save(&self, handoff: &AuthHandoff) -> Result<()> {
         self.client
             .query(
@@ -551,6 +817,17 @@ impl AuthHandoffRepository for SurrealAuthHandoffRepository {
         Ok(())
     }
 
+    /// Atomically marks an unused, unexpired handoff used by code hash and
+    /// returns it, so a code can be redeemed at most once.
+    ///
+    /// # Arguments
+    /// * `code_hash` - SHA-256 hash of the presented exchange code.
+    ///
+    /// # Returns
+    /// The consumed handoff, or `None` if unknown, used, or expired.
+    ///
+    /// # Errors
+    /// Returns a database error if the update or decode fails.
     async fn consume_by_hash(&self, code_hash: &str) -> Result<Option<AuthHandoff>> {
         let mut response = self
             .client

@@ -21,6 +21,10 @@ const emit = defineEmits<{
 const flowId = 'workflow-run-graph'
 const { fitView, zoomIn, zoomOut } = useVueFlow(flowId)
 
+/**
+ * Fit the graph to the viewport with padding after the next render, unless
+ * there are no nodes to fit.
+ */
 const fitGraph = () => {
   if (!props.nodes.length) return
   nextTick(() => fitView({ padding: 0.2 }))
@@ -64,7 +68,7 @@ defineExpose({ zoomIn, zoomOut, fitView })
       <g class="cursor-pointer" @click="emit('edge-click', { edge: edgeProps })">
         <path
           :id="edgeProps.id"
-          class="vue-flow__edge-path stroke-indigo-400 dark:stroke-indigo-400 stroke-2"
+          class="vue-flow__edge-path stroke-[var(--accent-teal)] stroke-2"
           :d="getSmoothStepPath(edgeProps)[0]"
           :style="edgeProps.style"
         />
@@ -83,7 +87,7 @@ defineExpose({ zoomIn, zoomOut, fitView })
               pointerEvents: 'all',
             }"
             data-testid="delegation-edge-label"
-            class="px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 shadow-xs text-[11px] font-mono text-indigo-600 dark:text-indigo-400 font-semibold cursor-pointer select-none hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors"
+            class="px-2 py-0.5 rounded-[var(--radius-xs)] border border-[var(--accent-teal-border)] bg-[var(--bg-panel)] text-[11px] font-mono text-[var(--accent-teal)] font-semibold cursor-pointer select-none hover:bg-[var(--bg-elevated)] transition-colors"
             @click.stop="emit('edge-click', { edge: edgeProps })"
           >
             {{ edgeProps.label || 'Delegation' }}

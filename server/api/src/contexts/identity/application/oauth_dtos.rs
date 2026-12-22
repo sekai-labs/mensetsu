@@ -74,6 +74,14 @@ pub struct OAuthIdentityDto {
 }
 
 impl From<UserOAuthIdentity> for OAuthIdentityDto {
+    /// Maps a stored provider identity to the API-facing DTO, renaming
+    /// `provider_user_id` to `subject` and creation time to `linked_at`.
+    ///
+    /// # Arguments
+    /// * `identity` - Linked external identity loaded from the repository.
+    ///
+    /// # Returns
+    /// A flattened DTO describing the link for display to the owning user.
     fn from(identity: UserOAuthIdentity) -> Self {
         Self {
             id: identity.id,

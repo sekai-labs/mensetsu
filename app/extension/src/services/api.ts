@@ -95,6 +95,13 @@ function itemsOf(result: unknown): unknown[] {
   if (isPlainObject(result) && Array.isArray(result.items)) return result.items;
   return [];
 }
+function nextCursorOf(result: unknown): string | null {
+  return isPlainObject(result)
+    && typeof result.next_cursor === 'string'
+    && result.next_cursor.length > 0
+    ? result.next_cursor
+    : null;
+}
 
 export function createApi({
   store,
@@ -293,8 +300,14 @@ export function createApi({
     },
 
     async listResumes(): Promise<ResumeOption[]> {
-      const result = await withAuth<unknown>(API_ROUTES.resumes);
-      return itemsOf(result)
+      const rows: unknown[] = [];
+      let cursor: string | undefined;
+      do {
+        const result = await withAuth<unknown>(API_ROUTES.resumes(cursor, 100));
+        rows.push(...itemsOf(result));
+        cursor = nextCursorOf(result) ?? undefined;
+      } while (cursor);
+      return rows
         .filter(isPlainObject)
         .map((item) => item as unknown as ResumeUploadItemDto)
         .map((item) => ({
@@ -315,14 +328,21 @@ export function createApi({
       return isPlainObject(result) ? result as unknown as CandidateProfileDto : null;
     },
 
-    async listSavedJobs(cursor?: string, limit?: number): Promise<SavedJobsPage> {
-      const result = await withAuth<unknown>(API_ROUTES.listSavedJobs(cursor, limit));
+    async listSavedJobs(cursor?: string, limit?: number, q?: string): Promise<SavedJobsPage> {
+      const result = await withAuth<unknown>(API_ROUTES.listSavedJobs(cursor, limit, q));
       const nextCursor = isPlainObject(result) && typeof result.next_cursor === 'string' && result.next_cursor.length > 0
         ? result.next_cursor
         : null;
+      const totalCount = isPlainObject(result) && typeof result.total_count === 'number'
+        ? result.total_count
+        : null;
+      if (totalCount === null) {
+        throw new ApiError('api_error', 'Saved jobs page did not include a total count.');
+      }
       return {
         items: itemsOf(result).filter(isPlainObject) as SavedJobResponseDto[],
-        next_cursor: nextCursor
+        next_cursor: nextCursor,
+        total_count: totalCount
       };
     },
 
@@ -401,9 +421,10 @@ export function createApi({
       return withAuth<JobApplicationResponseDto>(API_ROUTES.getApplication(applicationId));
     },
 
-    async listApplications(): Promise<JobApplicationResponseDto[]> {
-      const result = await withAuth<unknown>(API_ROUTES.listApplications);
-      return itemsOf(result).filter(isPlainObject) as JobApplicationResponseDto[];
+    async findApplicationByCanonicalUrl(canonicalUrl: string): Promise<JobApplicationResponseDto | null> {
+      const result = await withAuth<unknown>(API_ROUTES.findApplicationByCanonicalUrl(canonicalUrl));
+      const match = itemsOf(result).find(isPlainObject);
+      return match ? (match as JobApplicationResponseDto) : null;
     },
 
     refreshTokens

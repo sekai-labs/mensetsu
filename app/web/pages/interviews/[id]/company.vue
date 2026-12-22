@@ -1,49 +1,122 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
-import type { SourceCitation } from '~/features/interviews/models/interview.model'
-import EvidenceBadge from '~/components/ui/EvidenceBadge.vue'
+import type { SourceCitationResponseDto } from '~/features/interviews/models/interview.model'
 import EvidenceDrawer from '~/components/ui/EvidenceDrawer.vue'
 import MarkdownRenderer from '~/components/ui/MarkdownRenderer.vue'
+
 definePageMeta({
   layout: 'workspace',
 })
 
 const route = useRoute()
+/** Current interview workspace id from the route, stringified for the data keys and URLs. */
 const workspaceId = computed(() => String(route.params.id))
-const { getWorkspaceCompany } = useInterviewService()
+const { getWorkspaceCompany, getWorkspaceSources } = useInterviewService()
 
-const { data: companyData } = await useAsyncData(
+const {
+  data: companyData,
+  pending: companyPending,
+  error: companyError,
+  refresh: refreshCompany,
+} = await useAsyncData(
   `company-dossier-${workspaceId.value}`,
   () => getWorkspaceCompany(workspaceId.value)
 )
+const {
+  data: sourcePage,
+  pending: sourcesPending,
+  error: sourcesError,
+  refresh: refreshSources,
+} = await useAsyncData(
+  `company-sources-${workspaceId.value}`,
+  () => getWorkspaceSources(workspaceId.value, { limit: 25 })
+)
+const sources = ref<SourceCitationResponseDto[]>(sourcePage.value?.items ?? [])
+const nextSourceCursor = ref<string | null>(sourcePage.value?.next_cursor ?? null)
+const isLoadingMoreSources = ref(false)
+const sourceLoadError = ref<string>('')
+
+/**
+ * Refetches the first page of workspace sources and resyncs the local list and
+ * `nextSourceCursor` from the async-data payload. Clears `sourceLoadError` first.
+ */
+const reloadSources = async () => {
+  sourceLoadError.value = ''
+  await refreshSources()
+  sources.value = sourcePage.value?.items ?? []
+  nextSourceCursor.value = sourcePage.value?.next_cursor ?? null
+}
+
+/**
+ * Appends the next page of sources (25 per page) using the stored cursor.
+ * No-op while a load is in flight or when the cursor is exhausted; sets
+ * `isLoadingMoreSources` for the trigger button and records any API message in
+ * `sourceLoadError` without discarding already-loaded rows.
+ */
+const loadMoreSources = async () => {
+  if (!nextSourceCursor.value || isLoadingMoreSources.value) return
+  isLoadingMoreSources.value = true
+  sourceLoadError.value = ''
+  try {
+    const page = await getWorkspaceSources(workspaceId.value, {
+      limit: 25,
+      cursor: nextSourceCursor.value,
+    })
+    sources.value = [...sources.value, ...page.items]
+    nextSourceCursor.value = page.next_cursor ?? null
+  } catch (err: unknown) {
+    if (err && typeof err === 'object') {
+      const apiErr = err as { data?: { error?: { message?: string } }; message?: string }
+      sourceLoadError.value = apiErr.data?.error?.message || apiErr.message || 'Failed to load more sources.'
+    } else {
+      sourceLoadError.value = 'Failed to load more sources.'
+    }
+  } finally {
+    isLoadingMoreSources.value = false
+  }
+}
 
 const activeChapterId = ref<string>('profile')
 const fontSize = ref<'sm' | 'base' | 'lg'>('base')
-const selectedSource = ref<SourceCitation | null>(null)
+const selectedSource = ref<SourceCitationResponseDto | null>(null)
 const isDrawerOpen = ref<boolean>(false)
 
 const defaultChapters = [
-  { id: 'profile', title: '1. Executive Profile & Evidence Matrix', slug: 'profile' },
-  { id: 'architecture', title: '2. System Architecture & Topology', slug: 'architecture' },
+  { id: 'profile', title: '1. Executive Profile', slug: 'profile' },
+  { id: 'architecture', title: '2. Architecture Notes', slug: 'architecture' },
   { id: 'tech-stack', title: '3. Verified Technology Stack', slug: 'tech-stack' },
   { id: 'culture', title: '4. Engineering Culture & Reliability', slug: 'culture' },
   { id: 'interview', title: '5. Interview Process & Rubrics', slug: 'interview' },
   { id: 'citations', title: '6. Citation Index & Provenance', slug: 'citations' },
 ]
 
+/**
+ * Chapters rendered in the dossier index.
+ * Prefers author-supplied custom chapters, numbering them; appends a
+ * "Verified Technology Stack" chapter when tech-stack data exists and a
+ * "Citation Index" chapter when the source page has entries, each only if the
+ * corresponding slug is not already present. Falls back to `defaultChapters`.
+ */
 const displayedChapters = computed(() => {
   const custom = companyData.value?.chapters || []
   if (custom.length > 0) {
-    const list = custom.map((chap, idx) => ({
-      id: chap.id || `chapter_${idx + 1}`,
-      title: `${idx + 1}. ${chap.title}`,
-      slug: chap.id || `chapter_${idx + 1}`,
+    const list: {
+      id: string
+      title: string
+      slug: string
+      custom: boolean
+      summary: string | undefined
+      content_markdown: string | undefined
+    }[] = custom.map((chapter, index) => ({
+      id: chapter.id || `chapter_${index + 1}`,
+      title: `${index + 1}. ${chapter.title}`,
+      slug: chapter.id || `chapter_${index + 1}`,
       custom: true,
-      summary: chap.summary,
-      content_markdown: chap.content_markdown,
+      summary: chapter.summary,
+      content_markdown: chapter.content_markdown,
     }))
-    if (companyData.value?.tech_stack?.length && !list.some((c) => c.slug === 'tech-stack')) {
+    if (companyData.value?.tech_stack?.length && !list.some((chapter) => chapter.slug === 'tech-stack')) {
       list.push({
         id: 'tech-stack',
         title: `${list.length + 1}. Verified Technology Stack`,
@@ -53,382 +126,296 @@ const displayedChapters = computed(() => {
         content_markdown: undefined,
       })
     }
-    if (companyData.value?.sources?.length && !list.some((c) => c.slug === 'citations')) {
+    if ((sourcePage.value?.total_count ?? 0) > 0 && !list.some((chapter) => chapter.slug === 'citations')) {
       list.push({
         id: 'citations',
         title: `${list.length + 1}. Citation Index & Provenance`,
         slug: 'citations',
         custom: false,
-        summary: 'Exhaustive index of indexed engineering sources and retrieval confidence scores.',
+        summary: 'Indexed engineering sources and retrieval confidence scores.',
         content_markdown: undefined,
       })
     }
     return list
   }
-  return defaultChapters.map((c) => ({ ...c, custom: false, summary: undefined, content_markdown: undefined }))
+  return defaultChapters.map((chapter) => ({
+    ...chapter,
+    custom: false,
+    summary: undefined,
+    content_markdown: undefined,
+  }))
 })
 
 watchEffect(() => {
-  if (displayedChapters.value.length > 0 && !displayedChapters.value.some((c) => c.id === activeChapterId.value)) {
+  if (displayedChapters.value.length > 0 && !displayedChapters.value.some((chapter) => chapter.id === activeChapterId.value)) {
     activeChapterId.value = displayedChapters.value[0].id
   }
 })
 
+/** Active chapter when it is one of the custom (author-written) chapters; otherwise `undefined`. */
 const activeCustomChapter = computed(() => {
-  return displayedChapters.value.find((c) => c.id === activeChapterId.value && c.custom)
+  return displayedChapters.value.find((chapter) => chapter.id === activeChapterId.value && chapter.custom)
 })
 
-const openCitation = (source: SourceCitation) => {
+/**
+ * Opens the evidence drawer for a cited source.
+ * @param source Citation to show; becomes `selectedSource` while the drawer is open.
+ */
+const openCitation = (source: SourceCitationResponseDto) => {
   selectedSource.value = source
   isDrawerOpen.value = true
 }
-
-const openSourceById = (sourceId?: string) => {
-  if (!sourceId || !companyData.value?.sources) return
-  const found = companyData.value.sources.find((s) => s.id === sourceId)
-  if (found) {
-    openCitation(found)
-  }
-}
 </script>
-<template>
-  <div class="space-y-6">
 
-    <div class="border-b border-slate-200 dark:border-slate-800 pb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+<template>
+  <div class="wb-page">
+    <header class="wb-page-header">
       <div>
-        <div class="flex items-center gap-2 text-xs font-mono text-indigo-600 dark:text-indigo-400 font-semibold mb-1">
-          <span>{{ $t('company.badge') }}</span>
-          <span>•</span>
-          <span class="capitalize">{{ companyData?.company_name || 'Target Organization' }}</span>
-        </div>
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          {{ $t('company.title') }}
-        </h1>
+        <h1>{{ $t('company.title') }}</h1>
+        <p class="wb-page-lede">
+          {{ companyData?.company_name || 'Target Organization' }}: company research built from indexed sources, with each chapter linking back to its sources.
+        </p>
       </div>
 
-
-      <div class="flex items-center gap-3">
-        <span class="text-xs text-slate-400 font-mono">{{ $t('company.fontSize') }}:</span>
-        <div class="flex items-center gap-1 border border-slate-200 dark:border-slate-700 rounded p-0.5 bg-white dark:bg-slate-900">
+      <div class="reader-controls">
+        <span id="dossier-font-size-label" class="control-label">{{ $t('company.fontSize') }}</span>
+        <div class="font-group" role="group" aria-labelledby="dossier-font-size-label">
           <button
             type="button"
-            class="px-2 py-0.5 text-xs rounded transition-colors"
-            :class="fontSize === 'sm' ? 'bg-indigo-600 text-white font-bold' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'"
+            class="font-button"
+            :class="{ 'is-active': fontSize === 'sm' }"
+            :aria-pressed="fontSize === 'sm'"
+            aria-label="Smaller text"
             @click="fontSize = 'sm'"
           >
             A-
           </button>
           <button
             type="button"
-            class="px-2 py-0.5 text-xs rounded transition-colors"
-            :class="fontSize === 'base' ? 'bg-indigo-600 text-white font-bold' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'"
+            class="font-button"
+            :class="{ 'is-active': fontSize === 'base' }"
+            :aria-pressed="fontSize === 'base'"
+            aria-label="Default text size"
             @click="fontSize = 'base'"
           >
             A
           </button>
           <button
             type="button"
-            class="px-2 py-0.5 text-xs rounded transition-colors"
-            :class="fontSize === 'lg' ? 'bg-indigo-600 text-white font-bold' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'"
+            class="font-button"
+            :class="{ 'is-active': fontSize === 'lg' }"
+            :aria-pressed="fontSize === 'lg'"
+            aria-label="Larger text"
             @click="fontSize = 'lg'"
           >
             A+
           </button>
         </div>
       </div>
-    </div>
+    </header>
 
+    <section v-if="companyPending" class="dossier-loading" role="status" aria-label="Loading company research">
+      <div class="wb-skeleton loading-sheet tall" />
+      <div class="wb-skeleton loading-sheet" />
+    </section>
 
-    <div class="flex flex-col lg:flex-row gap-8 items-start">
+    <section v-else-if="companyError" class="wb-state wb-state-error" role="alert">
+      <h2>Could not load company research.</h2>
+      <p>{{ companyError.message || String(companyError) }}</p>
+      <button type="button" class="wb-btn wb-btn-outline" @click="refreshCompany()">Retry</button>
+    </section>
 
-      <aside class="w-full lg:w-60 shrink-0 sticky top-20 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-sm">
-        <div class="px-2 py-1 text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800 mb-2">
-          Document Outline
+    <section v-else-if="!companyData" class="wb-state empty-dossier">
+      <h2>No company research is available for this workspace.</h2>
+      <p>There is no research to display yet.</p>
+      <NuxtLink :to="`/interviews/${encodeURIComponent(workspaceId)}/sources`" class="text-link">
+        Review indexed sources
+      </NuxtLink>
+    </section>
+
+    <section v-else class="reader-grid">
+      <aside class="wb-panel chapter-index">
+        <div class="wb-section-head">
+          <h2>Chapters</h2>
+          <span class="index-meta">{{ displayedChapters.length }} · {{ sourcePage?.total_count ?? sources.length }} src</span>
         </div>
-        <nav class="flex lg:flex-col overflow-x-auto lg:overflow-x-visible scrollbar-none gap-1 pb-1 lg:pb-0">
+        <nav aria-label="Research chapters" class="chapter-nav">
           <button
             v-for="chap in displayedChapters"
             :key="chap.id"
             type="button"
-            class="whitespace-nowrap lg:whitespace-normal text-left px-2.5 py-1.5 rounded text-xs transition-colors shrink-0 lg:shrink flex items-center justify-between"
-            :class="activeChapterId === chap.id
-              ? 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 font-semibold'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-850 hover:text-slate-900 dark:hover:text-white'"
+            class="chapter-tab"
+            :class="{ 'is-active': activeChapterId === chap.id }"
+            :aria-current="activeChapterId === chap.id ? 'true' : undefined"
             @click="activeChapterId = chap.id"
           >
-            <span class="truncate">{{ chap.title }}</span>
-            <span v-if="activeChapterId === chap.id" class="w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0 ml-1.5 hidden lg:inline-block"></span>
+            <span>{{ chap.title }}</span>
           </button>
         </nav>
       </aside>
 
-      <article
-        class="flex-1 w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 sm:p-8 shadow-sm transition-all"
-        :class="{
-          'text-xs leading-relaxed': fontSize === 'sm',
-          'text-sm leading-relaxed': fontSize === 'base',
-          'text-base leading-relaxed': fontSize === 'lg',
-        }"
-      >
+      <article class="wb-panel dossier-sheet" :data-size="fontSize">
+        <section v-if="activeCustomChapter" class="chapter-body">
+          <header class="chapter-header">
+            <h2>{{ activeCustomChapter.title }}</h2>
+            <p v-if="activeCustomChapter.summary" class="chapter-summary">{{ activeCustomChapter.summary }}</p>
+          </header>
 
-        <section v-if="activeCustomChapter" class="space-y-6 max-w-prose">
-          <div class="border-l-3 border-indigo-600 pl-4">
-            <h2 class="text-lg font-bold text-slate-900 dark:text-white">
-              {{ activeCustomChapter.title }}
-            </h2>
-            <p v-if="activeCustomChapter.summary" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {{ activeCustomChapter.summary }}
-            </p>
-          </div>
-
-          <div v-if="activeCustomChapter.content_markdown" class="prose prose-slate dark:prose-invert max-w-none text-slate-700 dark:text-slate-300">
+          <div v-if="activeCustomChapter.content_markdown">
             <MarkdownRenderer :content="activeCustomChapter.content_markdown" />
           </div>
-          <div v-else class="text-xs text-slate-400 italic">
-            No content recorded for this chapter.
-          </div>
+          <p v-else class="empty-note">No content recorded for this chapter.</p>
         </section>
 
-        <section v-else-if="activeChapterId === 'profile' || activeChapterId === '1'" class="space-y-6 max-w-prose">
-          <div class="border-l-3 border-indigo-600 pl-4">
-            <h2 class="text-lg font-bold text-slate-900 dark:text-white">
-              Chapter 1: Executive Profile & Evidence Classification
-            </h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Foundational mission, commercial monetization, and multi-tier evidence classification matrix.
-            </p>
+        <section v-else-if="activeChapterId === 'profile' || activeChapterId === '1'" class="chapter-body">
+          <header class="chapter-header">
+            <h2>Chapter 1: Company Profile and Business</h2>
+            <p class="chapter-summary">Company mission, business model, and known operational constraints.</p>
+          </header>
+
+          <div class="overview-block">
+            <h3>Company overview</h3>
+            <p v-if="companyData?.overview">{{ companyData.overview }}</p>
+            <p v-else class="empty-note">No company overview yet.</p>
           </div>
 
-          <div class="p-4 rounded-md bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700/60">
-            <h3 class="text-xs font-mono font-bold uppercase tracking-wider text-slate-500 mb-2">Company Overview</h3>
-            <p v-if="companyData?.overview" class="text-slate-700 dark:text-slate-300">
-              {{ companyData.overview }}
-            </p>
-            <p v-else class="text-slate-400 italic text-xs">
-              No overview extracted for this organization yet.
-            </p>
+          <div class="chapter-section">
+            <h3>Business model and monetization</h3>
+            <p v-if="companyData?.business_model">{{ companyData.business_model }}</p>
+            <p v-else class="empty-note">No business model yet.</p>
           </div>
 
-          <div class="space-y-2">
-            <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Commercial Architecture & Monetization</h3>
-            <p v-if="companyData?.business_model" class="text-slate-700 dark:text-slate-300">
-              {{ companyData.business_model }}
-            </p>
-            <p v-else class="text-slate-400 italic text-xs">
-              No business model extracted for this organization yet.
-            </p>
-          </div>
-          <div v-if="companyData?.operational_realities?.length" class="space-y-2">
-            <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Operational Realities</h3>
-            <ul class="space-y-1.5 list-disc pl-5 text-slate-700 dark:text-slate-300">
+          <div v-if="companyData?.operational_realities?.length" class="chapter-section">
+            <h3>Operational realities</h3>
+            <ol class="note-register">
               <li v-for="(op, idx) in companyData.operational_realities" :key="idx">
-                {{ op }}
+                <span class="note-index" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
+                <p>{{ op }}</p>
               </li>
-            </ul>
-          </div>
-
-
-          <div v-if="companyData?.evidence_matrix?.length" class="space-y-3 pt-3">
-            <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Evidence Classification Matrix</h3>
-            <div class="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-              <div
-                v-for="(item, idx) in companyData.evidence_matrix"
-                :key="idx"
-                class="p-3.5 bg-white dark:bg-slate-900 space-y-1.5"
-              >
-                <div class="flex items-center gap-2">
-                  <EvidenceBadge :tier="item.tier" />
-                  <span class="text-xs font-semibold text-slate-900 dark:text-white">{{ item.domain }}</span>
-                </div>
-                <p class="text-xs text-slate-700 dark:text-slate-300 m-0">{{ item.statement }}</p>
-                <p v-if="item.architectural_role" class="text-[11px] text-slate-500 m-0">
-                  <span class="font-medium text-slate-600 dark:text-slate-400">Architectural Role:</span> {{ item.architectural_role }}
-                </p>
-              </div>
-            </div>
+            </ol>
           </div>
         </section>
 
+        <section v-else-if="activeChapterId === 'architecture' || activeChapterId === '2'" class="chapter-body">
+          <header class="chapter-header">
+            <h2>Chapter 2: Architecture Notes</h2>
+            <p class="chapter-summary">Architecture notes drawn from sources.</p>
+          </header>
 
-        <section v-else-if="activeChapterId === 'architecture' || activeChapterId === '2'" class="space-y-6 max-w-prose">
-          <div class="border-l-3 border-indigo-600 pl-4">
-            <h2 class="text-lg font-bold text-slate-900 dark:text-white">
-              Chapter 2: System Architecture & Infrastructure Topology
-            </h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Distributed topologies, partition handling, caching layers, and high-throughput durability.
-            </p>
-          </div>
-
-          <div v-if="companyData?.architecture_topology" class="space-y-4">
-            <div class="p-4 rounded-md bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700/60 space-y-2">
-              <div class="text-xs font-mono font-bold uppercase tracking-wider text-slate-500">System Architecture Type</div>
-              <div class="text-sm font-semibold text-slate-900 dark:text-white">
-                {{ companyData.architecture_topology.system_type }}
-              </div>
-              <div v-if="companyData.architecture_topology.consensus_or_sync_mechanism" class="text-xs text-slate-600 dark:text-slate-300">
-                <span class="font-medium text-slate-700 dark:text-slate-200">Consensus / Sync:</span> {{ companyData.architecture_topology.consensus_or_sync_mechanism }}
-              </div>
-            </div>
-
-            <div class="space-y-2">
-              <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Core System Components</h3>
-              <div class="flex flex-wrap gap-2">
-                <span
-                  v-for="(comp, idx) in companyData.architecture_topology.components"
-                  :key="idx"
-                  class="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-800 text-xs font-mono text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
-                >
-                  {{ comp }}
-                </span>
-              </div>
-            </div>
-
-            <div class="space-y-2">
-              <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Data Storage & Durability Layers</h3>
-              <div class="flex flex-wrap gap-2">
-                <span
-                  v-for="(store, idx) in companyData.architecture_topology.data_stores"
-                  :key="idx"
-                  class="px-2.5 py-1 rounded bg-indigo-50 dark:bg-indigo-950/60 text-xs font-mono text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800"
-                >
-                  {{ store }}
-                </span>
-              </div>
-            </div>
-          </div>
-          <div v-else class="text-xs text-slate-500">
-            Architecture topology extraction in progress.
-          </div>
+          <ol v-if="companyData?.architecture_notes?.length" class="note-register">
+            <li v-for="(note, idx) in companyData.architecture_notes" :key="idx">
+              <span class="note-index" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
+              <p>{{ note }}</p>
+            </li>
+          </ol>
+          <p v-else class="empty-note">No architecture notes have been recorded.</p>
         </section>
 
+        <section v-else-if="activeChapterId === 'tech-stack' || activeChapterId === '3'" class="chapter-body">
+          <header class="chapter-header">
+            <h2>Chapter 3: Technology Stack and Tools</h2>
+            <p class="chapter-summary">Technologies used in production, with links to engineering posts and public repositories.</p>
+          </header>
 
-        <section v-else-if="activeChapterId === 'tech-stack' || activeChapterId === '3'" class="space-y-6 max-w-prose">
-          <div class="border-l-3 border-indigo-600 pl-4">
-            <h2 class="text-lg font-bold text-slate-900 dark:text-white">
-              Chapter 3: Verified Technology Stack & Tooling
-            </h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Production runtime technologies with citations to engineering posts and public repositories.
-            </p>
-          </div>
-
-          <div v-if="companyData?.tech_stack?.length" class="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+          <div v-if="companyData?.tech_stack?.length" class="tech-register">
             <div
               v-for="(tech, idx) in companyData.tech_stack"
               :key="idx"
-              class="p-3.5 bg-white dark:bg-slate-900 flex items-center justify-between gap-4"
+              class="tech-row"
+              :data-verified="tech.verified === true ? 'true' : tech.verified === false ? 'false' : 'unknown'"
             >
-              <div class="space-y-1">
-                <div class="flex items-center gap-2">
-                  <span class="text-xs font-semibold text-slate-900 dark:text-white font-mono">{{ tech.name }}</span>
-                  <span class="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                    {{ tech.category }}
-                  </span>
+              <span class="note-index" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
+              <div class="tech-body">
+                <div class="tech-top">
+                  <strong>{{ tech.name }}</strong>
+                  <span class="category-stamp">{{ tech.category }}</span>
                 </div>
-                <p v-if="tech.notes" class="text-xs text-slate-500 m-0">{{ tech.notes }}</p>
+                <p v-if="tech.notes">{{ tech.notes }}</p>
               </div>
+              <span class="verify-stamp">
+                {{ tech.verified === true ? 'VERIFIED' : tech.verified === false ? 'UNVERIFIED' : 'NOT SPECIFIED' }}
+              </span>
+            </div>
+          </div>
+          <p v-else class="empty-note">No technology stack recorded yet.</p>
+        </section>
 
-              <div class="shrink-0 flex items-center gap-2">
-                <span
-                  class="text-[10px] font-mono px-2 py-0.5 rounded font-semibold"
-                  :class="tech.verified ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'"
-                >
-                  {{ tech.verified ? 'VERIFIED' : 'UNVERIFIED' }}
+        <section v-else-if="activeChapterId === 'culture' || activeChapterId === '4'" class="chapter-body">
+          <header class="chapter-header">
+            <h2>Chapter 4: Engineering Culture and Reliability</h2>
+            <p class="chapter-summary">Code review standards, incident response philosophy, and testing requirements.</p>
+          </header>
+
+          <ol v-if="companyData?.engineering_culture?.length" class="note-register">
+            <li v-for="(cult, idx) in companyData.engineering_culture" :key="idx">
+              <span class="note-index" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
+              <p>{{ cult }}</p>
+            </li>
+          </ol>
+          <p v-else class="empty-note">No engineering culture notes have been recorded.</p>
+        </section>
+
+        <section v-else-if="activeChapterId === 'interview' || activeChapterId === '5'" class="chapter-body">
+          <header class="chapter-header">
+            <h2>Chapter 5: Interview Process</h2>
+            <p class="chapter-summary">Reported interview stages, system design focus, coding bar, and interviewer expectations.</p>
+          </header>
+
+          <ol v-if="companyData?.interview_process_notes?.length" class="note-register">
+            <li v-for="(note, idx) in companyData.interview_process_notes" :key="idx">
+              <span class="note-index" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
+              <p>{{ note }}</p>
+            </li>
+          </ol>
+          <p v-else class="empty-note">No interview process notes have been recorded.</p>
+        </section>
+
+        <section v-else-if="activeChapterId === 'citations' || activeChapterId === '6'" class="chapter-body">
+          <header class="chapter-header">
+            <h2>Chapter 6: Sources</h2>
+            <p class="chapter-summary">Sources load in pages.</p>
+          </header>
+
+          <p v-if="sourceLoadError" class="state-error-text" role="alert">{{ sourceLoadError }}</p>
+
+          <div v-if="sourcesPending" class="citation-loading" role="status" aria-label="Loading sources">
+            <div v-for="n in 3" :key="n" class="wb-skeleton loading-row" />
+          </div>
+
+          <div v-else-if="sourcesError" class="wb-state wb-state-error" role="alert">
+            <p>Sources could not be loaded.</p>
+            <button type="button" class="wb-btn wb-btn-outline" @click="reloadSources">Retry</button>
+          </div>
+
+          <ol v-else-if="sources.length" class="citation-register">
+            <li v-for="(src, idx) in sources" :key="src.id">
+              <button type="button" class="citation-button" @click="openCitation(src)">
+                <span class="note-index" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
+                <span class="citation-body">
+                  <span class="citation-top">
+                    <strong>{{ src.title }}</strong>
+                    <span class="confidence-stamp">{{ Math.round(src.confidence * 100) }}% confidence</span>
+                  </span>
+                  <span class="citation-snippet">“{{ src.snippet }}”</span>
+                  <span class="citation-url">{{ src.source_url }}</span>
                 </span>
-                <button
-                  v-if="tech.source_citation_id"
-                  type="button"
-                  class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
-                  @click="openSourceById(tech.source_citation_id)"
-                >
-                  Provenance →
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
+              </button>
+            </li>
+          </ol>
+          <p v-else class="empty-note">No sources have been recorded.</p>
 
-
-        <section v-else-if="activeChapterId === 'culture' || activeChapterId === '4'" class="space-y-6 max-w-prose">
-          <div class="border-l-3 border-indigo-600 pl-4">
-            <h2 class="text-lg font-bold text-slate-900 dark:text-white">
-              Chapter 4: Engineering Culture, Cadence & Reliability
-            </h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Code review standards, incident response philosophy, and testing requirements.
-            </p>
-          </div>
-
-          <div v-if="companyData?.engineering_culture?.length" class="space-y-3">
-            <div
-              v-for="(cult, idx) in companyData.engineering_culture"
-              :key="idx"
-              class="p-3.5 bg-slate-50 dark:bg-slate-850 rounded border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 leading-relaxed"
-            >
-              {{ cult }}
-            </div>
-          </div>
-        </section>
-
-
-        <section v-else-if="activeChapterId === 'interview' || activeChapterId === '5'" class="space-y-6 max-w-prose">
-          <div class="border-l-3 border-indigo-600 pl-4">
-            <h2 class="text-lg font-bold text-slate-900 dark:text-white">
-              Chapter 5: Technical Interview Process & Rubrics
-            </h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Reported loop stages, system design focus, coding bar, and interviewer expectations.
-            </p>
-          </div>
-
-          <div v-if="companyData?.interview_process_notes?.length" class="space-y-3">
-            <div
-              v-for="(note, idx) in companyData.interview_process_notes"
-              :key="idx"
-              class="p-3.5 bg-slate-50 dark:bg-slate-850 rounded border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 leading-relaxed"
-            >
-              {{ note }}
-            </div>
-          </div>
-        </section>
-
-
-        <section v-else-if="activeChapterId === 'citations' || activeChapterId === '6'" class="space-y-6 max-w-prose">
-          <div class="border-l-3 border-indigo-600 pl-4">
-            <h2 class="text-lg font-bold text-slate-900 dark:text-white">
-              Chapter 6: Citation Index & Provenance
-            </h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Exhaustive index of indexed engineering sources, snippets, and retrieval confidence scores.
-            </p>
-          </div>
-
-          <div v-if="companyData?.sources?.length" class="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-            <div
-              v-for="src in companyData.sources"
-              :key="src.id"
-              class="p-4 bg-white dark:bg-slate-900 space-y-2 hover:bg-slate-50 dark:hover:bg-slate-850 cursor-pointer transition-colors"
-              @click="openCitation(src)"
-            >
-              <div class="flex items-center justify-between gap-4">
-                <span class="text-xs font-semibold text-slate-900 dark:text-white">{{ src.title }}</span>
-                <span class="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-bold">
-                  {{ Math.round((src.confidence || 1) * 100) }}% CONFIDENCE
-                </span>
-              </div>
-              <p class="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 italic">
-                "{{ src.snippet }}"
-              </p>
-              <div class="text-[11px] font-mono text-indigo-600 dark:text-indigo-400 truncate">
-                {{ src.source_url }}
-              </div>
-            </div>
-          </div>
+          <button
+            v-if="nextSourceCursor"
+            type="button"
+            class="wb-btn wb-btn-outline"
+            :disabled="isLoadingMoreSources"
+            @click="loadMoreSources"
+          >
+            {{ isLoadingMoreSources ? 'Loading…' : 'Load more sources' }}
+          </button>
         </section>
       </article>
-    </div>
-
+    </section>
 
     <EvidenceDrawer
       :is-open="isDrawerOpen"
@@ -437,3 +424,282 @@ const openSourceById = (sourceId?: string) => {
     />
   </div>
 </template>
+
+<style scoped>
+.reader-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex: none;
+}
+
+.control-label {
+  color: var(--ink-muted);
+  font: 600 0.65rem/1.3 "JetBrains Mono", ui-monospace, monospace;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.font-group {
+  display: flex;
+  border: 1px solid var(--border-hairline);
+  border-radius: 3px;
+  background: var(--bg-panel);
+  overflow: hidden;
+}
+
+.font-button {
+  min-width: 2.3rem;
+  min-height: 2.1rem;
+  padding: 0.2rem 0.45rem;
+  border: 0;
+  border-right: 1px solid var(--border-hairline);
+  background: transparent;
+  color: var(--ink-muted);
+  font: 600 0.7rem/1 "JetBrains Mono", ui-monospace, monospace;
+  cursor: pointer;
+}
+
+.font-button:last-child { border-right: 0; }
+.font-button:hover { background: var(--bg-elevated); color: var(--ink-primary); }
+.font-button.is-active { background: var(--bg-active); color: var(--accent-teal); }
+
+.dossier-loading { display: grid; gap: 0.85rem; }
+.loading-sheet { height: 9rem; }
+.loading-sheet.tall { height: 20rem; }
+
+.empty-dossier { display: grid; gap: 0.45rem; justify-items: start; }
+.text-link { color: var(--accent-teal); font-size: 0.8rem; font-weight: 600; text-decoration: underline; }
+.state-error-text { color: var(--accent-coral); font-size: 0.8rem; }
+
+.reader-grid {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr);
+  gap: 1.15rem;
+  align-items: start;
+}
+
+.chapter-index {
+  position: sticky;
+  top: 4rem;
+  overflow: hidden;
+}
+
+.index-meta {
+  color: var(--ink-muted);
+  font: 500 0.65rem/1 "JetBrains Mono", ui-monospace, monospace;
+}
+
+.chapter-nav {
+  display: grid;
+}
+
+.chapter-tab {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 2.55rem;
+  padding: 0.5rem 0.85rem;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-bottom: 1px solid var(--border-hairline);
+  background: transparent;
+  color: var(--ink-muted);
+  text-align: left;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.chapter-tab:last-child { border-bottom: 0; }
+.chapter-tab:hover { background: var(--bg-elevated); color: var(--ink-primary); }
+.chapter-tab.is-active {
+  border-left-color: var(--accent-teal);
+  background: var(--bg-active);
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+.dossier-sheet {
+  padding: 1.35rem clamp(1rem, 2.5vw, 1.85rem);
+  min-height: 28rem;
+}
+
+.chapter-body {
+  display: grid;
+  gap: 1.1rem;
+  max-width: 70ch;
+}
+
+.chapter-header {
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.chapter-header h2 {
+  margin: 0;
+  font-size: 1.18rem;
+  line-height: 1.25;
+  font-weight: 650;
+  color: var(--ink-primary);
+}
+
+.chapter-summary {
+  margin: 0.35rem 0 0;
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.chapter-section { display: grid; gap: 0.45rem; }
+.chapter-section h3, .overview-block h3 {
+  margin: 0;
+  color: var(--ink-primary);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.overview-block {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: 3px;
+  background: var(--bg-canvas);
+}
+
+.overview-block p, .chapter-section > p {
+  margin: 0;
+  color: var(--ink-secondary);
+  line-height: 1.6;
+}
+
+.empty-note { color: var(--ink-muted); font-size: 0.82rem; font-style: italic; }
+
+.note-register {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.note-register li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: 0.6rem;
+  padding: 0.65rem 0.25rem;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.note-register p { margin: 0; color: var(--ink-secondary); line-height: 1.6; }
+.note-index { color: var(--accent-teal); font: 600 0.68rem/1.6 "JetBrains Mono", ui-monospace, monospace; }
+
+.tech-register { border-top: 1px solid var(--border-hairline); }
+
+.tech-row {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  align-items: start;
+  padding: 0.7rem 0.25rem;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.tech-body { display: grid; gap: 0.25rem; min-width: 0; }
+.tech-top { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.tech-top strong { font: 600 0.84rem/1.35 "JetBrains Mono", ui-monospace, monospace; color: var(--ink-primary); }
+
+.category-stamp {
+  padding: 0.1rem 0.35rem;
+  border-radius: 2px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  color: var(--ink-muted);
+  font: 500 0.6rem/1.3 "JetBrains Mono", ui-monospace, monospace;
+  text-transform: uppercase;
+}
+
+.tech-body p { margin: 0; color: var(--ink-muted); font-size: 0.78rem; line-height: 1.5; }
+
+.verify-stamp {
+  flex: none;
+  padding: 0.16rem 0.42rem;
+  border-radius: 2px;
+  border: 1px solid var(--accent-teal-border);
+  background: var(--accent-teal-dim);
+  color: var(--accent-teal);
+  font: 600 0.6rem/1.3 "JetBrains Mono", ui-monospace, monospace;
+  letter-spacing: 0.04em;
+}
+
+.tech-row[data-verified="false"] .verify-stamp {
+  border-color: var(--border-hairline);
+  background: var(--bg-elevated);
+  color: var(--ink-muted);
+}
+
+.tech-row[data-verified="unknown"] .verify-stamp {
+  border-color: var(--accent-amber-border);
+  background: var(--accent-amber-dim);
+  color: var(--accent-amber);
+}
+
+.citation-loading { display: grid; gap: 0.5rem; }
+.loading-row { height: 4rem; }
+
+.citation-register {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.citation-register li { border-bottom: 1px solid var(--border-hairline); }
+
+.citation-button {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.75rem 0.4rem;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.citation-button:hover { background: var(--bg-elevated); }
+.citation-body { display: grid; gap: 0.3rem; min-width: 0; }
+.citation-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; }
+.citation-top strong { font-size: 0.84rem; line-height: 1.4; color: var(--ink-primary); }
+.confidence-stamp { flex: none; color: var(--accent-teal); font: 600 0.65rem/1.4 "JetBrains Mono", ui-monospace, monospace; }
+.citation-snippet { color: var(--ink-secondary); font-size: 0.78rem; line-height: 1.5; }
+.citation-url { color: var(--ink-muted); font: 500 0.66rem/1.4 "JetBrains Mono", ui-monospace, monospace; overflow-wrap: anywhere; }
+
+.dossier-sheet[data-size="sm"] { font-size: 0.82rem; }
+.dossier-sheet[data-size="base"] { font-size: 0.9rem; }
+.dossier-sheet[data-size="lg"] { font-size: 1rem; }
+
+@media (max-width: 900px) {
+  .reader-grid { grid-template-columns: minmax(0, 1fr); }
+  .chapter-index { position: static; }
+  .chapter-nav { display: flex; overflow-x: auto; }
+  .chapter-tab {
+    flex: none;
+    border-left: 0;
+    border-bottom: 2px solid transparent;
+    border-right: 1px solid var(--border-hairline);
+    white-space: nowrap;
+  }
+  .chapter-tab.is-active {
+    border-left-color: transparent;
+    border-bottom-color: var(--accent-teal);
+  }
+}
+
+@media (max-width: 620px) {
+  .font-button { min-height: 44px; min-width: 2.75rem; }
+  .tech-row { grid-template-columns: 1.6rem minmax(0, 1fr); }
+  .verify-stamp { grid-column: 2; justify-self: start; }
+}
+</style>

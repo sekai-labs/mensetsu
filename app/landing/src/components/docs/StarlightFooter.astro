@@ -1,0 +1,98 @@
+---
+import DefaultFooter from '@astrojs/starlight/components/Footer.astro';
+---
+
+<DefaultFooter {...Astro.props} />
+
+<script>
+  import svgPanZoom from 'svg-pan-zoom';
+
+  function enhanceMermaidSvg(svg: SVGSVGElement) {
+    if (svg.dataset.panZoomReady === '1') return;
+    const host = svg.closest('pre.mermaid, .mermaid') as HTMLElement | null;
+    if (!host) return;
+    if (host.dataset.panZoomBound === '1') return;
+
+    svg.dataset.panZoomReady = '1';
+    host.dataset.panZoomBound = '1';
+
+    let frame = host.closest('.ms-mermaid-frame') as HTMLElement | null;
+    if (!frame) {
+      frame = document.createElement('div');
+      frame.className = 'ms-mermaid-frame';
+      host.parentNode?.insertBefore(frame, host);
+      frame.appendChild(host);
+    }
+
+    frame.querySelectorAll('.ms-mermaid-controls').forEach((el) => el.remove());
+
+    svg.style.width = '100%';
+    svg.style.maxWidth = 'none';
+    svg.style.height = '22rem';
+
+    const instance = svgPanZoom(svg, {
+      zoomEnabled: true,
+      panEnabled: true,
+      controlIconsEnabled: false,
+      fit: true,
+      center: true,
+      minZoom: 0.5,
+      maxZoom: 6,
+      zoomScaleSensitivity: 0.25,
+      mouseWheelZoomEnabled: false,
+    });
+
+    svg.addEventListener(
+      'wheel',
+      (event) => {
+        if (!event.ctrlKey && !event.metaKey) return;
+        event.preventDefault();
+        if (event.deltaY < 0) instance.zoomIn();
+        else instance.zoomOut();
+      },
+      { passive: false },
+    );
+
+    const panStep = 60;
+    const controls = document.createElement('div');
+    controls.className = 'ms-mermaid-controls';
+    controls.setAttribute('role', 'group');
+    controls.setAttribute('aria-label', 'Diagram pan and zoom controls');
+
+    const addBtn = (label: string, title: string, onClick: () => void, cls = '') => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `ms-mermaid-btn ${cls}`.trim();
+      btn.textContent = label;
+      btn.title = title;
+      btn.setAttribute('aria-label', title);
+      btn.addEventListener('click', onClick);
+      return btn;
+    };
+
+    const dpad = document.createElement('div');
+    dpad.className = 'ms-mermaid-dpad';
+    dpad.appendChild(addBtn('↑', 'Pan up', () => instance.panBy({ x: 0, y: panStep }), 'is-up'));
+    dpad.appendChild(addBtn('←', 'Pan left', () => instance.panBy({ x: panStep, y: 0 }), 'is-left'));
+    dpad.appendChild(addBtn('⟲', 'Reset view', () => { instance.resetZoom(); instance.center(); }, 'is-center'));
+    dpad.appendChild(addBtn('→', 'Pan right', () => instance.panBy({ x: -panStep, y: 0 }), 'is-right'));
+    dpad.appendChild(addBtn('↓', 'Pan down', () => instance.panBy({ x: 0, y: -panStep }), 'is-down'));
+
+    const zoom = document.createElement('div');
+    zoom.className = 'ms-mermaid-zoom';
+    zoom.appendChild(addBtn('+', 'Zoom in', () => instance.zoomIn()));
+    zoom.appendChild(addBtn('−', 'Zoom out', () => instance.zoomOut()));
+
+    controls.appendChild(dpad);
+    controls.appendChild(zoom);
+    frame.appendChild(controls);
+  }
+
+  function scanMermaid() {
+    document.querySelectorAll<SVGSVGElement>('.mermaid svg').forEach(enhanceMermaidSvg);
+  }
+
+  scanMermaid();
+  const observer = new MutationObserver(() => scanMermaid());
+  observer.observe(document.body, { childList: true, subtree: true });
+</script>

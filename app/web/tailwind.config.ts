@@ -14,26 +14,26 @@ export default {
     extend: {
       colors: {
         primary: {
-          DEFAULT: '#4f46e5',
-          hover: '#4338ca',
+          DEFAULT: '#2b59c3',
+          hover: '#185cc0',
         },
         surface: {
           base: 'var(--surface-card, #ffffff)',
-          elevated: 'var(--bg-main, #f8fafc)',
-          border: 'var(--border-color, #e2e8f0)',
+          elevated: 'var(--bg-main, #fafafa)',
+          border: 'var(--border-color, #e8e8e8)',
         },
         text: {
-          primary: 'var(--text-primary, #0f172a)',
-          muted: 'var(--text-muted, #64748b)',
+          primary: 'var(--text-primary, #262626)',
+          muted: 'var(--text-muted, #595959)',
         },
         slate: {
-          850: '#151f32',
-          950: '#0b0f19',
+          850: '#232529',
+          950: '#191a1c',
         },
       },
       fontFamily: {
-        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
-        mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+        sans: ['Albert Sans', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+        mono: ['ui-monospace', 'SFMono-Regular', 'Consolas', 'monospace'],
       },
     },
   },

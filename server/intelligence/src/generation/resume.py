@@ -53,13 +53,50 @@ class DynamicResumeExtraction(BaseModel):
 
 
 def normalize_whitespace(text: str) -> str:
+    """Collapse all runs of whitespace to single spaces.
+
+    Used to compare evidence quotes against the resume regardless of line
+    wrapping or spacing differences.
+
+    Args:
+        text: Input text, possibly multiline.
+
+    Returns:
+        The text with whitespace runs replaced by one space and no leading or
+        trailing space.
+    """
     return " ".join(text.split())
 
 
 def grounded_resume_schema(resume_text: str) -> type[DynamicResumeExtraction]:
+    """Build a resume schema that rejects non-verbatim evidence quotes.
+
+    The returned model subclass embeds the supplied resume text in a
+    post-validation check, enforcing that every evidence quote appears in the
+    resume after whitespace normalization.
+
+    Args:
+        resume_text: The candidate resume the model must ground its quotes in.
+
+    Returns:
+        A ``DynamicResumeExtraction`` subclass with the grounding validator
+        attached.
+    """
     flat_resume = normalize_whitespace(resume_text)
 
     def quotes_are_verbatim(self: DynamicResumeExtraction) -> DynamicResumeExtraction:
+        """Validate that every evidence quote occurs in the resume text.
+
+        Args:
+            self: Extracted model instance being validated.
+
+        Returns:
+            The same instance, unchanged, when all quotes are grounded.
+
+        Raises:
+            ValueError: If any quote is empty or does not appear verbatim in
+                the normalized resume text.
+        """
         missing = [
             f"{skill.name}: {ev.quote!r}"
             for skill in self.skills
@@ -82,6 +119,24 @@ def grounded_resume_schema(resume_text: str) -> type[DynamicResumeExtraction]:
 
 
 async def extract_resume(final_text: str, workspace_id: str) -> DynamicResumeExtraction:
+    """Extract grounded, structured skills from resume text via an LLM agent.
+
+    The resume is wrapped as untrusted input to mitigate prompt injection.
+    The agent must cite verbatim evidence, and its output is validated against
+    :func:`grounded_resume_schema`. The call is bounded by twice the standard
+    LLM request timeout and a recursion limit.
+
+    Args:
+        final_text: Trimmed resume text to analyze.
+        workspace_id: Workspace identifier used for logging/retry context.
+
+    Returns:
+        The validated extraction model.
+
+    Raises:
+        ResumeExtractionError: If the graph exceeds its recursion limit, the
+            call times out, or no structured response is produced.
+    """
     contained_text = PromptInjectionDefense.wrap_untrusted_input(
         final_text, label="CANDIDATE_RESUME"
     )
@@ -131,6 +186,26 @@ async def parse_resume_activity(
     resume_text: str,
     db_client: SurrealDirectClient | None = None,
 ) -> dict:
+    """Parse resume text, persist the extraction, and return its summary.
+
+    Rejects empty input, invokes :func:`extract_resume`, flattens the first
+    evidence quote per skill for the summary field, and upserts the record
+    keyed by ``res_<workspace_id>``.
+
+    Args:
+        workspace_id: Workspace identifier; also forms the resume record ID.
+        resume_text: Raw resume text to parse.
+        db_client: Optional database client; falls back to the module-level
+            client when omitted.
+
+    Returns:
+        A dict with extracted skills, candidate name, summary, experience
+        highlights, and the trimmed raw text.
+
+    Raises:
+        ValueError: If the resume text is empty after trimming.
+        ResumeExtractionError: If extraction fails; see :func:`extract_resume`.
+    """
     final_text = resume_text.strip()
     if not final_text:
         raise ValueError(f"No resume text available to parse for workspace {workspace_id}.")
@@ -175,6 +250,19 @@ async def parse_resume_activity(
 async def load_parsed_resume(
     workspace_id: str, db_client: SurrealDirectClient | None = None
 ) -> dict | None:
+    """Load a previously parsed resume record for a workspace.
+
+    Args:
+        workspace_id: Workspace identifier; the record ID is
+            ``res_<workspace_id>``.
+        db_client: Optional database client; falls back to the module-level
+            client when omitted.
+
+    Returns:
+        The stored extraction fields (skills, candidate name, summary,
+        highlights, raw text), or ``None`` when no record with raw text
+        exists.
+    """
     client_to_use = db_client or globals()["db_client"]
     res = await client_to_use.execute_query(
         "SELECT * FROM type::record('resume', $rid);", vars={"rid": f"res_{workspace_id}"}

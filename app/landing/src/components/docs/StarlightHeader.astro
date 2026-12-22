@@ -1,0 +1,71 @@
+---
+import Search from '@astrojs/starlight/components/Search.astro';
+import { canonicalDocPath } from '~/data/docsNavigation';
+import { getWorkspaceLinks } from '~/data/workspace';
+
+const links = getWorkspaceLinks();
+const path = Astro.url.pathname.replace(/\/+$/, '') || '/';
+const isDocs = path === '/docs' || path.startsWith('/docs/');
+---
+
+<header class="ms-docs-header">
+  <div class="ms-docs-header-inner">
+    <a href="/" class="ms-docs-brand" aria-label="Mensetsu home">
+      <img src="/logo.svg" alt="" width="28" height="28" />
+      <span class="ms-docs-brand-name">Mensetsu</span>
+    </a>
+
+    <div class="ms-docs-right">
+      <nav class="ms-docs-nav" aria-label="Main navigation">
+        <a href="/#how-it-works">How it works</a>
+        <a href="/#faq">Q&amp;A</a>
+        <a href={canonicalDocPath('/docs')} aria-current={isDocs ? 'page' : undefined}>Docs</a>
+      </nav>
+
+      <div class="ms-docs-search">
+        <Search />
+      </div>
+
+      <button
+        type="button"
+        class="ms-docs-theme-toggle"
+        data-docs-theme-toggle
+        aria-label="Toggle color theme"
+        title="Toggle color theme"
+      >
+        <svg class="ms-docs-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+        </svg>
+        <svg class="ms-docs-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+        </svg>
+      </button>
+
+      <a class="ms-docs-cta" href={links.loginUrl}>
+        <span class="ms-docs-cta-long">Open workspace</span>
+        <span class="ms-docs-cta-short" aria-hidden="true">Open</span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<script is:inline>
+  (() => {
+    const bindDocsTheme = () => {
+      document.querySelectorAll('[data-docs-theme-toggle]').forEach((btn) => {
+        if (btn.getAttribute('data-theme-bound') === 'true') return;
+        btn.setAttribute('data-theme-bound', 'true');
+        btn.addEventListener('click', () => {
+          const current = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+          const next = current === 'dark' ? 'light' : 'dark';
+          localStorage.setItem('starlight-theme', next);
+          document.documentElement.dataset.theme = next;
+          document.documentElement.classList.toggle('dark', next === 'dark');
+        });
+      });
+    };
+    bindDocsTheme();
+    document.addEventListener('astro:after-swap', bindDocsTheme);
+  })();
+</script>

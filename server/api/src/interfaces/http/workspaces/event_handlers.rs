@@ -17,6 +17,22 @@ use crate::shared::error::AppError;
     path = "/api/v1/workspaces/{id}/events",
     responses((status = 200, description = "Server-sent workspace progress events"), (status = 403))
 )]
+/// Streams workspace phase/progress changes to the client as server-sent events.
+///
+/// Authorizes ownership first, then polls the workspace row every 500 ms and emits a `progress`
+/// event whenever the phase or percentage changes. The stream ends after a `ready` or `failed`
+/// phase and sends keep-alive pings every 15 seconds while open.
+///
+/// # Arguments
+/// * `state` - Application state containing the SurrealDB client.
+/// * `auth_user` - Authenticated caller, used for the ownership check.
+/// * `id` - Workspace id from the path, optionally `workspace:`-prefixed.
+///
+/// # Returns
+/// An SSE response carrying progress events for the workspace.
+///
+/// # Errors
+/// Returns the error from the ownership check when the caller may not read this workspace.
 pub async fn workspace_events(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,

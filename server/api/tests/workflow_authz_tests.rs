@@ -44,6 +44,9 @@ const INTERNAL_TOKEN: &str = "test-internal-token-7f3a";
 
 async fn app_with_upstream(intelligence_grpc_url: &str) -> (Router, DatabasePool) {
     let mut config = AppConfig::from_env();
+    let suffix = uuid::Uuid::new_v4().simple().to_string();
+    config.surreal_ns = format!("test_wf_ns_{suffix}");
+    config.surreal_db = format!("test_wf_db_{suffix}");
     config.intelligence_grpc_url = intelligence_grpc_url.to_string();
     config.internal_service_token = INTERNAL_TOKEN.to_string();
     config.jwt_secret = "workflow-test-jwt-secret-32-bytes-minimum".to_string();
@@ -114,6 +117,9 @@ async fn app_with_upstream_and_metrics_token(
     metrics_token: Option<&str>,
 ) -> (Router, DatabasePool, AppState) {
     let mut config = AppConfig::from_env();
+    let suffix = uuid::Uuid::new_v4().simple().to_string();
+    config.surreal_ns = format!("test_wf_ns_{suffix}");
+    config.surreal_db = format!("test_wf_db_{suffix}");
     config.intelligence_grpc_url = intelligence_grpc_url.to_string();
     config.internal_service_token = INTERNAL_TOKEN.to_string();
     config.jwt_secret = "workflow-test-jwt-secret-32-bytes-minimum".to_string();
@@ -579,14 +585,18 @@ async fn token_usage_is_user_scoped_and_admin_only_for_global_reports() {
         30,
     )
     .await;
-    seed_token_usage(
+    seed_token_usage_full(
         &db,
         &format!("run_usage_b_{}", uuid::Uuid::new_v4()),
         &workspace_b,
         &user_b,
         &event_b,
+        "technical-research",
+        "anthropic",
+        "example/model",
         80,
         20,
+        None,
     )
     .await;
 
@@ -667,6 +677,21 @@ async fn token_usage_is_user_scoped_and_admin_only_for_global_reports() {
     assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
     let report: Value = serde_json::from_slice(&body).unwrap();
     assert!(report["totals"]["request_count"].as_u64().unwrap() >= 2);
+    let (status, body) = send(
+        &app,
+        authed(
+            "GET",
+            "/api/v1/admin/usage/tokens?provider=openrouter",
+            &token_a,
+        )
+        .body(Body::empty())
+        .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let filtered_report: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(filtered_report["totals"]["request_count"], 1);
+    assert_eq!(filtered_report["totals"]["total_tokens"], 150);
     let items = report["items"].as_array().unwrap();
     assert!(items.iter().any(|item| item["id"] == event_a));
     assert!(items.iter().any(|item| item["id"] == event_b));
@@ -697,7 +722,6 @@ async fn token_usage_is_user_scoped_and_admin_only_for_global_reports() {
 async fn test_prometheus_metrics_bearer_auth_fail_closed_and_safe_comparison() {
     let (url, _state, _server) = mock_grpc_server::start_dynamic_mock_grpc_server("".into()).await;
 
-    // 1. Fail closed when unset
     let (app_no_token, _db, _state) = app_with_upstream_and_metrics_token(&url, None).await;
     let (status, _) = send(
         &app_no_token,
@@ -716,15 +740,12 @@ async fn test_prometheus_metrics_bearer_auth_fail_closed_and_safe_comparison() {
     .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 
-    // 2. Configured token
     let secret = "prometheus-test-token-constant-time-safety-42";
     let (app, _db, _state) = app_with_upstream_and_metrics_token(&url, Some(secret)).await;
 
-    // Unauthenticated
     let (status, _) = send(&app, Request::get("/metrics").body(Body::empty()).unwrap()).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 
-    // Wrong token
     let (status, _) = send(
         &app,
         Request::get("/metrics")
@@ -735,7 +756,6 @@ async fn test_prometheus_metrics_bearer_auth_fail_closed_and_safe_comparison() {
     .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 
-    // Valid bearer token
     let (status, body) = send(
         &app,
         Request::get("/metrics")
@@ -753,7 +773,6 @@ async fn test_prometheus_metrics_bearer_auth_fail_closed_and_safe_comparison() {
     assert!(text.contains("mensetsu_service_success_rate_percent"));
     assert!(text.contains("mensetsu_service_requests_per_second"));
 
-    // Verify bounded cardinality and NEVER label by user ID
     assert!(!text.contains("user_id"));
     assert!(!text.contains("usr_"));
 }
@@ -763,7 +782,6 @@ async fn test_metrics_summary_roles_and_scoping() {
     let (url, _state, _server) = mock_grpc_server::start_dynamic_mock_grpc_server("".into()).await;
     let (app, db, _state) = app_with_upstream_and_metrics_token(&url, Some("token-42")).await;
 
-    // Unauthenticated -> 401
     let (status, _) = send(
         &app,
         Request::get("/api/v1/metrics/summary")
@@ -773,7 +791,6 @@ async fn test_metrics_summary_roles_and_scoping() {
     .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 
-    // Register User A and User B
     let token_a = register(&app).await;
     let token_b = register(&app).await;
     let user_a = authenticated_user_id(&app, &token_a).await;
@@ -804,7 +821,6 @@ async fn test_metrics_summary_roles_and_scoping() {
     )
     .await;
 
-    // Regular user A calls summary: only own totals, no service-wide fields
     let (status, body) = send(
         &app,
         authed("GET", "/api/v1/metrics/summary", &token_a)
@@ -822,7 +838,6 @@ async fn test_metrics_summary_roles_and_scoping() {
     );
     assert!(summary_a.get("service_metrics").is_none() || summary_a["service_metrics"].is_null());
 
-    // Promote User B to admin
     db.client
         .query("UPDATE type::record('user', $user_id) SET role = 'admin';")
         .bind(("user_id", user_b.clone()))
@@ -831,7 +846,6 @@ async fn test_metrics_summary_roles_and_scoping() {
         .check()
         .unwrap();
 
-    // Admin user B calls summary: receives platform totals and service metrics
     let (status, body) = send(
         &app,
         authed("GET", "/api/v1/metrics/summary", &token_b)
@@ -857,7 +871,6 @@ async fn test_metrics_summary_roles_and_scoping() {
     assert!(summary_b["service_metrics"]["success_rate_percent"].is_number());
     assert!(summary_b["service_metrics"]["requests_per_second"].is_number());
 
-    // Clean up
     db.client
         .query(
             "DELETE execution_event WHERE run_id.user_id IN [$user_a, $user_b];
@@ -921,10 +934,9 @@ async fn test_daily_token_analytics_user_scoped_and_admin_wide() {
     )
     .await;
 
-    // User A: GET /api/v1/usage/tokens/daily
     let (status, body) = send(
         &app,
-        authed("GET", "/api/v1/usage/tokens/daily", &token_a)
+        authed("GET", "/api/v1/analytics/tokens/daily", &token_a)
             .body(Body::empty())
             .unwrap(),
     )
@@ -935,17 +947,15 @@ async fn test_daily_token_analytics_user_scoped_and_admin_wide() {
     assert_eq!(daily_a["totals"]["request_count"], 2);
     assert!(!daily_a["items"].as_array().unwrap().is_empty());
 
-    // User A calls admin daily endpoint -> 403 Forbidden
     let (status, _) = send(
         &app,
-        authed("GET", "/api/v1/admin/usage/tokens/daily", &token_a)
+        authed("GET", "/api/v1/admin/analytics/tokens/daily", &token_a)
             .body(Body::empty())
             .unwrap(),
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 
-    // Promote User B to admin
     db.client
         .query("UPDATE type::record('user', $user_id) SET role = 'admin';")
         .bind(("user_id", user_b.clone()))
@@ -954,10 +964,9 @@ async fn test_daily_token_analytics_user_scoped_and_admin_wide() {
         .check()
         .unwrap();
 
-    // User B calls admin daily endpoint -> 200 OK
     let (status, body) = send(
         &app,
-        authed("GET", "/api/v1/admin/usage/tokens/daily", &token_b)
+        authed("GET", "/api/v1/admin/analytics/tokens/daily", &token_b)
             .body(Body::empty())
             .unwrap(),
     )
@@ -967,7 +976,6 @@ async fn test_daily_token_analytics_user_scoped_and_admin_wide() {
     assert!(daily_admin["totals"]["total_tokens"].as_u64().unwrap() >= 650);
     assert!(daily_admin["totals"]["request_count"].as_u64().unwrap() >= 3);
 
-    // Clean up
     db.client
         .query(
             "DELETE execution_event WHERE run_id.user_id IN [$user_a, $user_b];
@@ -1000,7 +1008,6 @@ async fn test_token_usage_filters_search_and_pagination() {
     let event_2 = format!("filter_2_{}", uuid::Uuid::new_v4());
     let event_3 = format!("filter_3_{}", uuid::Uuid::new_v4());
 
-    // Record 1: openrouter, meta-llama/llama-3, technical-research
     seed_token_usage_full(
         &db,
         &format!("run_f1_{}", uuid::Uuid::new_v4()),
@@ -1016,7 +1023,6 @@ async fn test_token_usage_filters_search_and_pagination() {
     )
     .await;
 
-    // Record 2: anthropic, claude-3-opus, culture-matcher
     seed_token_usage_full(
         &db,
         &format!("run_f2_{}", uuid::Uuid::new_v4()),
@@ -1032,7 +1038,6 @@ async fn test_token_usage_filters_search_and_pagination() {
     )
     .await;
 
-    // Record 3: anthropic, claude-3-sonnet, technical-research
     seed_token_usage_full(
         &db,
         &format!("run_f3_{}", uuid::Uuid::new_v4()),
@@ -1048,7 +1053,6 @@ async fn test_token_usage_filters_search_and_pagination() {
     )
     .await;
 
-    // 1. Search filter: q=culture matches Record 2
     let (status, body) = send(
         &app,
         authed("GET", "/api/v1/usage/tokens?q=culture", &token_a)
@@ -1061,11 +1065,9 @@ async fn test_token_usage_filters_search_and_pagination() {
     let items = report["items"].as_array().unwrap();
     assert_eq!(items.len(), 1);
     assert_eq!(items[0]["id"], event_2);
-    // Totals remain scope-wide!
-    assert_eq!(report["totals"]["request_count"], 3);
-    assert_eq!(report["totals"]["total_tokens"], 900);
+    assert_eq!(report["totals"]["request_count"], 1);
+    assert_eq!(report["totals"]["total_tokens"], 300);
 
-    // 2. Provider filter: provider=anthropic matches Records 2 and 3
     let (status, body) = send(
         &app,
         authed("GET", "/api/v1/usage/tokens?provider=anthropic", &token_a)
@@ -1077,10 +1079,8 @@ async fn test_token_usage_filters_search_and_pagination() {
     let report: Value = serde_json::from_slice(&body).unwrap();
     let items = report["items"].as_array().unwrap();
     assert_eq!(items.len(), 2);
-    // Scope-wide totals preserved
-    assert_eq!(report["totals"]["request_count"], 3);
+    assert_eq!(report["totals"]["request_count"], 2);
 
-    // 3. Agent filter: agent=culture-matcher matches Record 2
     let (status, body) = send(
         &app,
         authed(
@@ -1096,7 +1096,6 @@ async fn test_token_usage_filters_search_and_pagination() {
     let report: Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(report["items"].as_array().unwrap().len(), 1);
 
-    // 4. Date range filter: from 2026-11-11 to 2026-11-12 matches Records 2 and 3
     let (status, body) = send(
         &app,
         authed(
@@ -1112,7 +1111,6 @@ async fn test_token_usage_filters_search_and_pagination() {
     let report: Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(report["items"].as_array().unwrap().len(), 2);
 
-    // 5. Pagination with limit=1 and cursor
     let (status, body) = send(
         &app,
         authed("GET", "/api/v1/usage/tokens?limit=1", &token_a)
@@ -1144,7 +1142,6 @@ async fn test_token_usage_filters_search_and_pagination() {
     assert_eq!(page2["items"].as_array().unwrap().len(), 1);
     assert_ne!(page1["items"][0]["id"], page2["items"][0]["id"]);
 
-    // 6. Admin user_id filter
     db.client
         .query("UPDATE type::record('user', $user_id) SET role = 'admin';")
         .bind(("user_id", user_b.clone()))
@@ -1169,7 +1166,6 @@ async fn test_token_usage_filters_search_and_pagination() {
         assert_eq!(item["user_id"], user_a);
     }
 
-    // Clean up
     db.client
         .query(
             "DELETE execution_event WHERE run_id.user_id IN [$user_a, $user_b];
@@ -1196,7 +1192,6 @@ async fn test_admin_oauth_provider_crud_and_ssrf() {
 
     let pkey = format!("test_idp_{}", uuid::Uuid::new_v4().simple());
 
-    // 1. Regular user gets 403 on admin OAuth endpoint
     let (status, _) = send(
         &app,
         authed("GET", "/api/v1/admin/oauth/providers", &token_user)
@@ -1206,7 +1201,6 @@ async fn test_admin_oauth_provider_crud_and_ssrf() {
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 
-    // Promote user to admin
     db.client
         .query("UPDATE type::record('user', $user_id) SET role = 'admin';")
         .bind(("user_id", user_id.clone()))
@@ -1338,7 +1332,6 @@ async fn test_admin_oauth_provider_crud_and_ssrf() {
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
 
-    // Clean up
     db.client
         .query(
             "DELETE auth_session WHERE user_id = type::record('user', $uid);

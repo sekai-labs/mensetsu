@@ -15,6 +15,7 @@ export type CreateResumeUploadResponseDto = Schemas['CreateResumeUploadResponseD
 export type CompleteResumeUploadResponseDto = Schemas['CompleteResumeUploadResponseDto']
 
 export type ResumeUploadItemDto = Schemas['ResumeUploadItemDto']
+export type ResumeUploadPageResponseDto = Schemas['ResumeUploadPageResponseDto']
 export type UserProfileResponseDto = Schemas['UserProfileResponseDto']
 export type UpdateCandidateProfileRequestDto = Schemas['UpdateCandidateProfileRequestDto']
 export type CandidateProfileDto = Schemas['CandidateProfileDto']
@@ -22,24 +23,14 @@ export type ApplicationSite = Schemas['ApplicationSite']
 export type ApplicationStatus = Schemas['ApplicationStatus']
 export type PreparedFieldsDto = Schemas['PreparedFieldsDto']
 export type JobApplicationResponseDto = Schemas['JobApplicationResponseDto']
+export type JobApplicationPageResponseDto = Schemas['JobApplicationPageResponseDto']
 export type ReconcileApplicationRequestDto = Schemas['ReconcileApplicationRequestDto']
 
-export interface WorkspaceResponse {
-  id: string
-  user_id: string
-  company_name: string
-  role_title: string
-  seniority?: SeniorityLevel
-  target_interview_date?: string
-  status: WorkspaceStatus
-  current_phase: PipelinePhase
-  progress_percent: number
-  user_prompt?: string
-  current_objective?: string
-  workflow_mode?: string
-  created_at: string
-  updated_at: string
-}
+export type WorkspaceResponse = Schemas['WorkspaceResponseDto']
+export type WorkspacePageResponse = Schemas['WorkspacePageResponseDto']
+export type WorkspaceStatsDto = Schemas['WorkspaceStatsDto']
+export type LearningStatsDto = Schemas['LearningStatsDto']
+export type QuestionStatsDto = Schemas['QuestionStatsDto']
 
 export interface StrengthEvidence {
   skill: string
@@ -69,59 +60,11 @@ export interface MatchAnalysisResponse {
   wording_improvements: WordingImprovement[]
 }
 
-export interface SourceCitation {
-  id: string
-  source_url: string
-  title: string
-  retrieved_at: string
-  snippet: string
-  confidence: number
-}
-
-export interface TechnologyEvidenceItem {
-  name: string
-  category: string
-  verified: boolean
-  source_citation_id?: string
-  notes?: string
-}
-
-export interface ArchitectureTopology {
-  system_type: string
-  components: string[]
-  data_stores: string[]
-  consensus_or_sync_mechanism?: string
-}
-
-export interface EvidenceMatrixItem {
-  tier: 'FACT' | 'INFERENCE' | 'CANDIDATE'
-  domain: string
-  statement: string
-  architectural_role?: string
-}
-
-export interface DossierChapter {
-  id: string
-  title: string
-  summary?: string
-  content_markdown?: string
-  evidence_ids?: string[]
-}
-
-export interface CompanyResearchResponse {
-  workspace_id: string
-  company_name: string
-  overview: string
-  business_model: string
-  engineering_culture: string[]
-  operational_realities?: string[]
-  tech_stack: TechnologyEvidenceItem[]
-  architecture_topology?: ArchitectureTopology
-  interview_process_notes: string[]
-  chapters?: DossierChapter[]
-  sources: SourceCitation[]
-  evidence_matrix?: EvidenceMatrixItem[]
-}
+export type SourceCitationResponseDto = Schemas['SourceCitationResponseDto']
+export type SourcePageResponseDto = Schemas['SourcePageResponseDto']
+export type ClaimResponseDto = Schemas['ClaimResponseDto']
+export type ClaimPageResponseDto = Schemas['ClaimPageResponseDto']
+export type CompanyDossierResponseDto = Schemas['CompanyDossierResponseDto']
 export interface LessonChapter {
   id?: string
   session_id?: string
@@ -158,6 +101,7 @@ export interface LearningUnitResponse {
   completed?: boolean
   created_at?: string
 }
+export type LearningUnitPageResponseDto = Schemas['LearningUnitPageResponseDto']
 
 export type QuestionCategory =
   | 'resume_deep_dive'
@@ -188,30 +132,15 @@ export interface InterviewQuestionResponse {
   source_citation_id?: string
   created_at?: string
 }
+export type InterviewQuestionPageResponseDto = Schemas['InterviewQuestionPageResponseDto']
 
-export interface KnowledgeSkillNode {
-  id: string
-  name?: string
-  slug?: string
-  label?: string
-  category: string
-  importance: string
-  candidate_status?: string
-  is_matched?: boolean
-}
-
-export interface KnowledgeEdge {
-  source: string
-  target: string
-  relation?: string
-  relationship?: string
-}
-
-export interface KnowledgeGraphResponse {
-  workspace_id?: string
-  nodes: KnowledgeSkillNode[]
-  edges: KnowledgeEdge[]
-}
+export type KnowledgeSkillNode = Schemas['KnowledgeSkillNode']
+export type KnowledgeEdge = Schemas['KnowledgeEdge']
+export type KnowledgeGraphPageResponseDto = Schemas['KnowledgeGraphPageResponseDto']
+export type KnowledgeGraphResponse = Pick<
+  KnowledgeGraphPageResponseDto,
+  'nodes' | 'edges'
+>
 
 export interface RoleRequirement {
   category: string

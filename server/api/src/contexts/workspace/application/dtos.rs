@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use utoipa::ToSchema;
 use validator::Validate;
 
@@ -43,6 +44,17 @@ pub struct WorkspaceResponseDto {
     pub workflow_mode: Option<String>,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct WorkspacePageResponseDto {
+    pub items: Vec<WorkspaceResponseDto>,
+    pub next_cursor: Option<String>,
+    pub total_count: u64,
+}
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct WorkspaceStatsDto {
+    pub total: u64,
+    pub by_status: BTreeMap<String, u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]

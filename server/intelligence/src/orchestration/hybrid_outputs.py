@@ -1,27 +1,17 @@
-"""Curriculum hand-off, question generation, and finalization nodes for the hybrid workflow."""
-import asyncio
+"""Final review and finalization nodes for the hybrid workflow."""
 import logging
-import time
 from datetime import datetime, timezone
 from typing import Any
 
 from src.agents.runtime import agent_runtime
-from src.agents.runtime_support import AgentRecoveryContext, build_agent_recovery_context
-from src.agents.schemas import (
-    current_knowledge_graph_skill_names_var,
-    validate_question_skill_names,
-)
-from src.contracts.v1 import WorkflowProgress, WorkflowTask
-from src.orchestration.hybrid_curriculum import execute_curriculum_node
+from src.contracts.v1 import WorkflowProgress
+from src.orchestration.final_revision import assert_revision_tasks_completed
+from src.orchestration.hybrid_questions import build_hybrid_question_nodes
 from src.orchestration.hybrid_support import (
-    QUESTION_BATCHES_PER_CATEGORY,
-    QUESTION_CATEGORIES,
-    QUESTION_GENERATION_CONCURRENCY,
-    QUESTIONS_PER_BATCH,
     HybridWorkflowState,
+    _hybrid_output_validation,
     _persist_hybrid_outputs,
-    _question_batch_plan,
-    _task_failed_payload,
+    _resolve_hybrid_outputs,
     _validate_hybrid_run_outputs,
     check_lease,
 )
@@ -31,255 +21,112 @@ logger = logging.getLogger("mensetsu.orchestration.hybrid_workflow")
 
 
 def build_hybrid_output_nodes(ledger: SurrealLedgerRepository, set_run_phase):
-    async def curriculum_node(state: HybridWorkflowState) -> dict[str, Any]:
-        return await execute_curriculum_node(state, ledger, set_run_phase)
+    """Create the review, routing, and finalization nodes for the hybrid graph.
 
-    async def interview_node(state: HybridWorkflowState) -> dict[str, Any]:
+    Args:
+        ledger: Persistence gateway for runs, tasks, artifacts, and events.
+        set_run_phase: Callback receiving ``(run_id, phase, percent)``.
+
+    Returns:
+        Mapping of node names to callables, including curriculum and interview
+        nodes sourced from the hybrid question builder.
+    """
+    question_nodes = build_hybrid_question_nodes(ledger, set_run_phase)
+
+    async def final_review_node(state: HybridWorkflowState) -> dict[str, Any]:
+        """Review assembled outputs and request a revision when quality fails.
+
+        Args:
+            state: Workflow state with curriculum and question outputs.
+
+        Returns:
+            Either cleared revision fields for approval, or the next revision
+            number, target stage, and recovery strategy.
+        """
         check_lease()
-        await set_run_phase(state.run_id, "building_interview_question_book", 90)
-        start_t = time.perf_counter()
-
-        task_id = f"task_questions_{state.run_id[:8]}"
-        task = WorkflowTask(
-            id=task_id,
-            run_id=state.run_id,
-            task_type="generation",
-            name="Generate Interview Question Book",
-            assigned_agent="interview-generation",
-            dependencies=[f"task_curriculum_{state.run_id[:8]}"],
-            status="running",
-        )
-        first_attempt = await ledger.next_task_attempt(state.run_id, task.id)
-        task.attempt = first_attempt
-        await ledger.save_task(task)
-        await ledger.append_event_transactional(
-            run_id=state.run_id,
-            event_type="task.started",
-            task_id=task.id,
-            payload={
-                "task_id": task.id,
-                "attempt": first_attempt,
-                "assigned_agent": task.assigned_agent,
-            },
-        )
-
-        artifacts = await ledger.list_artifacts_for_run(state.run_id)
-
-        def artifact_content(task_id: str, artifact_type: str) -> dict[str, Any]:
-            candidates = [
-                artifact
-                for artifact in artifacts
-                if artifact.task_id == task_id and artifact.type == artifact_type
-            ]
-            if not candidates:
-                return {}
-            content = max(candidates, key=lambda artifact: artifact.created_at).content
-            return content if isinstance(content, dict) else {}
-
-        prefix = state.run_id[:8]
-        company = state.research_results.get("company") or artifact_content(
-            f"task_company_{prefix}", "research_report"
-        )
-        technical = state.research_results.get("tech") or artifact_content(
-            f"task_tech_{prefix}", "research_report"
-        )
-        topics = [
-            item.get("name", "")
-            for item in technical.get("topics", [])
-            if isinstance(item, dict) and item.get("name")
-        ]
-        topics.extend(
-            item.get("name", "")
-            for item in company.get("tech_stack", [])
-            if isinstance(item, dict) and item.get("name")
-        )
-        evidence_citations = [
-            {
-                "id": artifact.id,
-                "title": artifact.evidence.title or artifact.title,
-                "url": artifact.evidence.source_url,
-                "snippet": artifact.evidence.snippet,
-            }
-            for artifact in artifacts
-            if artifact.type == "evidence" and artifact.evidence
-        ][:10]
-        candidate_background = {
-            "summary": state.parsed_resume.get("summary", ""),
-            "skills": [
-                skill.get("name", "")
-                for skill in state.parsed_resume.get("extracted_skills", [])
-                if isinstance(skill, dict) and skill.get("name")
-            ][:12],
-            "experience_highlights": state.parsed_resume.get("experience_highlights", [])[:5],
-        }
-        knowledge_graph_skills = [
-            skill["name"]
-            for skill in state.curriculum.get("skills", [])
-            if isinstance(skill, dict) and skill.get("name")
-        ]
-        input_base = {
-            "company_name": state.company_name,
-            "role_title": state.role_title,
-            "target_topics": topics[:5],
-            "candidate_gaps": state.match_analysis.get("gaps", [])[:4],
-            "culture_signals": company.get("engineering_culture", [])[:3],
-            "candidate_background": candidate_background,
-            "knowledge_graph_skills": knowledge_graph_skills,
-            "evidence_citations": evidence_citations,
-            "user_prompt": state.user_prompt or "",
-        }
-
-        semaphore = asyncio.Semaphore(QUESTION_GENERATION_CONCURRENCY)
-
-        async def generate_batch(
-            category: str, part: int, count: int
-        ) -> tuple[str, int, Any | None, list[Any], str | None]:
-            objective = (
-                f"Generate exactly {count} distinct {category} interview questions with complete "
-                f"evaluation rubrics for {state.role_title} at {state.company_name} "
-                f"(batch {part} of {QUESTION_BATCHES_PER_CATEGORY})."
+        if state.final_revision > 0:
+            await assert_revision_tasks_completed(
+                ledger, state.run_id, state.revision_plan_revision
             )
-            batch_input = {
-                **input_base,
-                "target_category": category,
-                "count": count,
-                "batch_part": part,
-                "batches_per_category": QUESTION_BATCHES_PER_CATEGORY,
-            }
-            async with semaphore:
-                batch_recovery_context: AgentRecoveryContext | None = None
-                for attempt in range(1, 3):
-                    try:
-                        skill_names_token = current_knowledge_graph_skill_names_var.set(
-                            frozenset(knowledge_graph_skills)
-                        )
-                        try:
-                            execution, result = await agent_runtime.execute_agent_loop(
-                                agent_id="interview-generation",
-                                objective=objective,
-                                task_id=task.id,
-                                run_id=state.run_id,
-                                input_data=batch_input,
-                                recovery_context=batch_recovery_context,
-                            )
-                        finally:
-                            current_knowledge_graph_skill_names_var.reset(skill_names_token)
-                        result_dict = result if isinstance(result, dict) else result.model_dump()
-                        questions = result_dict.get("questions", [])
-                        for question in questions:
-                            question_data = (
-                                question
-                                if isinstance(question, dict)
-                                else question.model_dump()
-                            )
-                            validate_question_skill_names(
-                                question_data.get("skills_tested", []),
-                                frozenset(knowledge_graph_skills),
-                            )
-                        if len(questions) != count:
-                            raise ValueError(
-                                f"{category} batch {part} returned {len(questions)} questions; expected {count}"
-                            )
-                        return category, part, execution, questions, None
-                    except Exception as exc:
-                        if attempt == 2:
-                            return category, part, None, [], str(exc)
-                        batch_recovery_context = build_agent_recovery_context(
-                            "interview-generation", exc, attempt
-                        )
-                        logger.warning(
-                            f"Question batch {category}/{part} retrying after failure: {exc}"
-                        )
-            return category, part, None, [], "question batch exhausted retries"
-
-        results = await asyncio.gather(
-            *(
-                generate_batch(category, part, count)
-                for category, part, count in _question_batch_plan()
-            )
+        all_artifacts = await ledger.list_artifacts_for_run(state.run_id)
+        resolved_outputs = _resolve_hybrid_outputs(
+            state, all_artifacts, revision=state.final_revision
         )
-        per_category = {category: 0 for category in QUESTION_CATEGORIES}
-        formatted_questions = []
-        failures = []
-        seen_questions = set()
-        for category, part, execution, batch, error in results:
-            if execution is not None:
-                task.execution_ids.append(execution.id)
-            if error is not None:
-                failures.append(f"{category} batch {part}: {error}")
-                continue
-            for question in batch:
-                item = question if isinstance(question, dict) else question.model_dump()
-                normalized = " ".join(item["question"].casefold().split())
-                if normalized in seen_questions:
-                    failures.append(f"{category} batch {part}: duplicate question")
-                    continue
-                seen_questions.add(normalized)
-                per_category[category] += 1
-                index = len(formatted_questions) + 1
-                formatted_questions.append(
+        validation = _hybrid_output_validation(state, resolved_outputs)
+        curriculum = resolved_outputs["curriculum"]
+        review = await agent_runtime.review_final_output(
+            run_id=state.run_id,
+            mode="hybrid",
+            objective=(
+                f"Prepare {state.company_name} interview preparation for {state.role_title}"
+            ),
+            candidate={
+                "company": resolved_outputs["company"],
+                "job": resolved_outputs["job"],
+                "match": resolved_outputs["match"],
+                "evidence_ids": sorted(
+                    artifact.id for artifact in resolved_outputs["evidence_artifacts"]
+                ),
+                "question_count": len(resolved_outputs["questions"]),
+                "questions": [
                     {
-                        "id": f"q_{state.workspace_id}_{index}",
-                        "category": category,
-                        "question": item["question"],
-                        "difficulty": item["difficulty"],
-                        "skills_tested": item["skills_tested"],
-                        "interviewer_intent": item["interviewer_intent"],
-                        "answer_outline": item["answer_outline"],
-                        "strong_answer_rubric": item["expected_signals"],
-                        "common_weaknesses": item["pitfalls"],
-                        "follow_up_questions": item["follow_ups"],
+                        "category": question.get("category"),
+                        "difficulty": question.get("difficulty"),
                     }
-                )
-
-        missing_categories = {
-            category: count
-            for category, count in per_category.items()
-            if count < QUESTIONS_PER_BATCH * QUESTION_BATCHES_PER_CATEGORY
-        }
-        complete = len(formatted_questions) >= 100 and not missing_categories
-        task.output_data = {"questions": formatted_questions}
-        task.status = "completed" if complete else "failed"
-        if not complete:
-            failures.append(
-                f"question bank incomplete: {len(formatted_questions)}/100 questions; "
-                f"category counts {missing_categories}"
-            )
-            task.error = "; ".join(failures[:8])
-        await ledger.save_task(task)
-        duration_ms = (time.perf_counter() - start_t) * 1000
-        if complete:
-            await ledger.append_event_transactional(
-                run_id=state.run_id,
-                event_type="task.completed",
-                task_id=task.id,
-                payload={
-                    "task_id": task.id,
-                    "duration_ms": duration_ms,
-                    "output_summary": (
-                        f"Generated {len(formatted_questions)} interview questions "
-                        f"across {len(QUESTION_CATEGORIES)} categories."
-                    ),
-                },
-            )
-            return {
-                "questions": formatted_questions,
-                "completed_task_ids": [task.id],
-            }
-
-        await ledger.append_event_transactional(
-            run_id=state.run_id,
-            event_type="task.failed",
-            task_id=task.id,
-            payload=_task_failed_payload(task, task.error or "incomplete question bank"),
+                    for question in resolved_outputs["questions"]
+                ],
+                "skill_names": [
+                    skill.get("name") for skill in curriculum.get("skills", [])
+                ],
+                "relations": curriculum.get("relations", []),
+                "learning_unit_count": len(curriculum.get("learning_units", [])),
+                "missing_research": state.missing_research,
+                "missing_outputs": state.missing_outputs,
+            },
+            deterministic_validation_failures=[
+                {"metric": metric.metric_name, "reason": metric.reason[:500]}
+                for metric in validation.failures
+            ],
+            final_revision=state.final_revision,
         )
+        if review.verdict == "approve":
+            return {"revision_target": None, "revision_recovery_strategy": None}
+        run = await ledger.get_workflow_run(state.run_id)
         return {
-            "questions": formatted_questions,
-            "failed_task_ids": [task.id],
-            "missing_outputs": {"interview question bank": task.error or "incomplete output"},
+            "final_revision": state.final_revision + 1,
+            "revision_target": review.target_stage,
+            "revision_recovery_strategy": review.recovery_strategy,
+            "revision_plan_revision": (
+                run.plan_revision if run is not None else state.revision_plan_revision
+            ),
         }
+
+    def route_from_final_review(state: HybridWorkflowState) -> str:
+        """Select the revision-preparation or finalize node after review.
+
+        Args:
+            state: Workflow state carrying ``revision_target``.
+
+        Returns:
+            ``"prepare_final_revision"`` when a target is set, else ``"finalize"``.
+        """
+        return "prepare_final_revision" if state.revision_target else "finalize"
 
     async def finalize_node(state: HybridWorkflowState) -> dict[str, Any]:
+        """Persist outputs and atomically complete or fail the workflow run.
+
+        Skips work when the run was cancelled or is no longer active. Marks the
+        run degraded when research or generation failures were recorded.
+
+        Args:
+            state: Workflow state used to resolve and persist final outputs.
+
+        Returns:
+            An empty mapping; terminal state lives on the run record.
+
+        Raises:
+            RuntimeError: When output validation fails during persistence.
+        """
         check_lease()
         now_completed = datetime.now(timezone.utc)
         all_tasks = await ledger.list_tasks_for_run(state.run_id)
@@ -290,13 +137,98 @@ def build_hybrid_output_nodes(ledger: SurrealLedgerRepository, set_run_phase):
         if run_rec is not None and run_rec.status == "cancelled":
             logger.info(f"Run {state.run_id} was cancelled before finalization; skipping completion.")
             return {}
+        incomplete_required_tasks = [
+            task for task in all_tasks if task.required and task.status != "completed"
+        ]
+        if incomplete_required_tasks:
+            started_at = run_rec.started_at if run_rec else None
+            calc_duration_ms = (
+                (now_completed - started_at).total_seconds() * 1000 if started_at else 0.0
+            )
+            error_message = "Required workflow tasks did not complete: " + "; ".join(
+                f"{task.name} ({task.status})" for task in incomplete_required_tasks
+            )
+            task_statuses = (
+                "pending",
+                "queued",
+                "running",
+                "completed",
+                "failed",
+                "retrying",
+                "blocked",
+                "cancelled",
+                "skipped",
+            )
+            task_counts = {
+                status: sum(task.status == status for task in all_tasks)
+                for status in task_statuses
+            }
+            failure_percentage = int(len(completed_tasks) * 100 / total_tasks_count)
+            failed_progress = WorkflowProgress(
+                total_tasks=total_tasks_count,
+                percentage=failure_percentage,
+                phase_index=len(completed_tasks),
+                phase_count=total_tasks_count,
+                **task_counts,
+            )
+            transitioned = await ledger.transition_workflow_run_status(
+                state.run_id,
+                "failed",
+                from_statuses=("pending", "running"),
+                updates={
+                    "current_phase": "failed",
+                    "completed_at": now_completed,
+                    "duration_ms": calc_duration_ms,
+                    "error_message": error_message,
+                    "progress": failed_progress,
+                },
+            )
+            if not transitioned:
+                logger.info(
+                    f"Run {state.run_id} is no longer active; skipping failure finalization."
+                )
+                return {}
+            await ledger.sweep_run_to_terminal(
+                state.run_id, reason="required workflow task incomplete"
+            )
+            await ledger.append_event_transactional(
+                run_id=state.run_id,
+                event_type="workflow.failed",
+                payload={
+                    "error": error_message,
+                    "failed_task_id": incomplete_required_tasks[0].id,
+                },
+            )
+            from src.generation.progress import update_workspace_progress
+
+            try:
+                await update_workspace_progress(
+                    workspace_id=state.workspace_id,
+                    phase="failed",
+                    percent=failure_percentage,
+                    error_message=error_message,
+                    db=ledger.db,
+                )
+            except Exception as pe:
+                logger.warning(
+                    f"Could not update workspace progress failed for {state.workspace_id}: {pe}"
+                )
+            return {}
         started_at = run_rec.started_at if run_rec else None
         calc_duration_ms = (
             (now_completed - started_at).total_seconds() * 1000 if started_at else 0.0
         )
         all_artifacts = await ledger.list_artifacts_for_run(state.run_id)
-        resolved_outputs = _validate_hybrid_run_outputs(state, all_artifacts)
-        await _persist_hybrid_outputs(state, ledger, all_artifacts, resolved_outputs)
+        resolved_outputs = _validate_hybrid_run_outputs(
+            state, all_artifacts, revision=state.final_revision
+        )
+        await _persist_hybrid_outputs(
+            state,
+            ledger,
+            all_artifacts,
+            resolved_outputs,
+            revision=state.final_revision,
+        )
         degraded_reasons = [
             f"{area} research failed: {reason}"
             for area, reason in sorted(state.missing_research.items())
@@ -355,7 +287,9 @@ def build_hybrid_output_nodes(ledger: SurrealLedgerRepository, set_run_phase):
         return {}
 
     return {
-        "curriculum_node": curriculum_node,
-        "interview_node": interview_node,
+        "curriculum_node": question_nodes["curriculum_node"],
+        "interview_node": question_nodes["interview_node"],
+        "final_review_node": final_review_node,
+        "route_from_final_review": route_from_final_review,
         "finalize_node": finalize_node,
     }

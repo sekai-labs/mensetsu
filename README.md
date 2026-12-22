@@ -1,6 +1,6 @@
 # Mensetsu (面接)
 
-![Container images pipeline](https://github.com/sekai-labs/mensetsu/actions/workflows/images.yml/badge.svg?branch=main) ![Native clients pipeline](https://github.com/sekai-labs/mensetsu/actions/workflows/native-clients.yml/badge.svg?branch=main)
+![Container images pipeline](https://github.com/sekai-labs/mensetsu/actions/workflows/images.yml/badge.svg?branch=main) 
 
 ![Rust API](https://img.shields.io/badge/API-Rust-555555?logo=rust&logoColor=white) ![Python worker](https://img.shields.io/badge/Worker-Python-555555?logo=python&logoColor=white) ![Nuxt web](https://img.shields.io/badge/Web-Nuxt-555555?logo=nuxt&logoColor=white) ![SurrealDB](https://img.shields.io/badge/Data-SurrealDB-555555) ![Redis](https://img.shields.io/badge/Jobs-Redis-555555?logo=redis&logoColor=white)
 
@@ -25,24 +25,23 @@ AI-generated material can be wrong. Check important claims against their cited s
 **Requirements:** Docker Engine with Compose v2 and credentials for an OpenAI-compatible model endpoint. The supplied Compose configuration is for local development, **not** an internet-facing production deployment.
 
 1. Create a local configuration file:
+
    ```bash
     cp .env.example .env
    ```
-
-   
 2. Generate independent secrets and place them in `.env`:
+
    ```bash
     printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)"
     printf 'ENCRYPTION_KEY=%s\n' "$(openssl rand -hex 32)"
    ```
 
-    Copy each command's output into its corresponding `.env` entry; do not reuse either secret. Set a unique `INTERNAL_SERVICE_TOKEN` and `SEARXNG_SECRET` too. Set `LLM_OPENAI_BASE_URL`, `LLM_OPENAI_API_KEY`, and `LLM_DEFAULT_MODEL` for the model you intend to use. The worker refuses to start without the model base URL and key. The template's MinIO credentials are development defaults; replace them for any shared deployment.
+   Copy each command's output into its corresponding `.env` entry; do not reuse either secret. Set a unique `INTERNAL_SERVICE_TOKEN` and `SEARXNG_SECRET` too. Set `LLM_OPENAI_BASE_URL`, `LLM_OPENAI_API_KEY`, and `LLM_DEFAULT_MODEL` for the model you intend to use. The worker refuses to start without the model base URL and key. The template's MinIO credentials are development defaults; replace them for any shared deployment.
 3. Build and start the services:
+
    ```bash
     docker compose up -d --build
    ```
-
-   
 4. Open the public landing and documentation at [**http://localhost:3002**](http://localhost:3002) and the interactive candidate workspace at [**http://localhost:3001**](http://localhost:3001). Create the first administrator through **POST `/api/v1/setup/initialize`**. The API health check is [**http://localhost:3000/health/live**](http://localhost:3000/health/live). If a service does not start, inspect it with `docker compose ps` and `docker compose logs <service>`.
 
 Stop the stack with `docker compose down`. Do **not** add `-v` unless you intend to delete the database, Redis, and object-storage volumes.
@@ -53,14 +52,17 @@ The sample Compose file publishes the API, SurrealDB, and Redis ports and config
 
 PDF uploads use short-lived signed URLs to private S3-compatible storage. Set `S3_ENDPOINT_PUBLIC` to an HTTPS endpoint reachable by the **browser or native device** at the same hostname used in the signed URL; the default `localhost:9000` only works on the machine running the local stack. See the [system architecture](docs/architecture/system-overview.md) for service boundaries.
 
-**Existing deployments:** If your database contains legacy inline/base64 PDF résumés, run [`infra/verify_and_migrate.sh`](infra/verify_and_migrate.sh) with the matching database and object-store configuration **before starting the updated API**. It verifies each migrated object before dropping the old field and stops on a missing or corrupt record. Back up your data first.
+**Existing deployments:** Before starting a release against an existing database, follow the upgrade procedure below. If legacy inline/base64 PDF résumés exist, also run the resume-object preflight/backfill described by that procedure before dropping the old field. Back up the database and object store first.
 
 ### Upgrading an existing database
 
 Two upgrade paths apply the same end state:
 
-- **Fresh database:** the API applies the consolidated schema in `server/api/src/schema.surql` once and records every known migration, through `016_application_dispatch_and_saved_job_index`, as its baseline. Do not pre-create tables or replay the numbered files first.
-- **Versioned database:** the API reads `schema_migration` and applies only missing versions in order. An installation recorded through `014_cv_library` receives `015_saved_jobs_application_flow` and `016_application_dispatch_and_saved_job_index`; an installation recorded through `013` also receives `014`, whose preflight refuses to continue when an attached résumé upload has no matching `resume.source_upload_id`. `015` adds the saved-job flow without replacing an existing `saved_job` table. `016` adds `application_dispatch`, backfills pending dispatches for submitted applications that have an owned workspace but no existing dispatch or workflow run, restores only those pre-run `failed` workspaces to `pending`, and adds the saved-job keyset index. Orphaned submitted applications are reported in the API migration logs and are not given invented workspaces or dispatch rows.
+- **Fresh database:** start the API once to apply `server/api/src/schema.surql` and establish its migration history. Do not manually pre-create tables or replay numbered SQL files first.
+- **Existing database with `schema_migration` history:** use `./infra/verify_and_migrate.sh --check` to verify inventory parity. The script applies only missing versions through `021_remove_duplicate_pipeline_log_index`, preserving ordered history and migration-specific preflights.
+- **Existing database without history:** adoption is fail-closed by default. First take and verify a restorable database/object-store backup, then run `./infra/verify_and_migrate.sh --baseline-report` and inspect every read-only fingerprint for migrations `002–009`. Only if all fingerprints pass and the database is known to be at that schema state, run `./infra/verify_and_migrate.sh --baseline-001-009-after-backup`. The flag records `001–009` as historical; it does not replay them. Never use it to guess at a partial migration.
+
+`020_pipeline_log_pagination` introduced an index alias duplicating the canonical pipeline-log index. Migration `021_remove_duplicate_pipeline_log_index` removes that alias, including for installations that already recorded `020`.
 
 Back up the database and object store before an upgrade, and verify the restored copy in a disposable environment. Never point `scripts/check-schema-parity.py` at a shared or production server: the checker creates and removes the `parity_schema` and `parity_migr` namespaces on the SurrealDB endpoint you pass it. Use a disposable instance for parity and upgrade rehearsal.
 
@@ -70,13 +72,11 @@ Back up the database and object store before an upgrade, and verify the restored
 
 Android, iOS, Linux, macOS, and Windows clients are in [`app/mobile`](app/mobile) and [`app/desktop`](app/desktop). On first launch, enter the **Rust API origin**, for example `https://api.example.org`—not the web app URL or an `/api/v1` path. Remote servers require HTTPS; loopback HTTP is for local development. `localhost` on a phone or another computer refers to that device, not your server. You can change servers from settings or the sign-in screen; switching signs out the current session.
 
-
-| Platform                        | Source                                     | Build requirements                                                                |
-| ------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------- |
+| Platform                        | Source                                      | Build requirements                                                                |
+| ------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------- |
 | Android                         | [`app/mobile/android`](app/mobile/android) | JDK 17, Android SDK 34, Gradle                                                    |
 | iOS                             | [`app/mobile/ios`](app/mobile/ios)         | Xcode on macOS                                                                    |
 | Desktop (Linux, macOS, Windows) | [`app/desktop`](app/desktop)               | Rust, platform webview (WebKitGTK on Linux, WebView2 on Windows, WebKit on macOS) |
-
 
 Native-client workflow runs upload GitHub Actions artifacts. Pushing a `v*` tag runs the release workflow and publishes packaged preview assets on a GitHub prerelease; the builds are unsigned (iOS is simulator-only).
 
@@ -95,10 +95,10 @@ npm run build
 
 The build writes two complete, separately installable directories:
 
-| Browser | Output                                   | Minimum version | Install                                                                                                                        |
-| ------- | ---------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Chrome  | `app/extension/dist/chrome`              | Chrome 116      | Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select that directory.                     |
-| Firefox | `app/extension/dist/firefox`             | Firefox 128     | Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select `app/extension/dist/firefox/manifest.json`. |
+| Browser | Output                         | Minimum version | Install                                                                                                                                          |
+| ------- | ------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Chrome  | `app/extension/dist/chrome`  | Chrome 116      | Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select that directory.                        |
+| Firefox | `app/extension/dist/firefox` | Firefox 128     | Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select `app/extension/dist/firefox/manifest.json`. |
 
 Chrome 116 or newer and Firefox 128 or newer are required. Firefox runs the background code as a module event page (`background.scripts`); Chrome runs the same shared source as a module service worker (`background.service_worker`). Both builds request extension storage (`storage.session` is used for tokens; Firefox 128 supports it) and `activeTab`, not broad job-site host access.
 
@@ -110,16 +110,14 @@ Saved jobs load in pages of 25. **Load more** appends the next page and disappea
 
 ## Architecture
 
-
 | Component                                        | Responsibility                                                             |
 | ------------------------------------------------ | -------------------------------------------------------------------------- |
-| [`app/landing`](app/landing)                     | Astro public landing & documentation; candidate onboarding and guides      |
-| [`app/web`](app/web)                             | Nuxt web UI; proxies API requests and manages browser sessions             |
-| [`server/api`](server/api)                       | Rust API; identity, authorization, workspaces, storage access, and OpenAPI |
-| [`server/intelligence`](server/intelligence)     | Python intelligence service and worker; research and analysis              |
-| [`contracts`](contracts)                         | REST/OpenAPI and internal gRPC contracts; generated client code            |
+| [`app/landing`](app/landing)                    | Astro public landing & documentation; candidate onboarding and guides      |
+| [`app/web`](app/web)                            | Nuxt web UI; proxies API requests and manages browser sessions             |
+| [`server/api`](server/api)                      | Rust API; identity, authorization, workspaces, storage access, and OpenAPI |
+| [`server/intelligence`](server/intelligence)    | Python intelligence service and worker; research and analysis              |
+| [`contracts`](contracts)                        | REST/OpenAPI and internal gRPC contracts; generated client code            |
 | SurrealDB, Redis, SearXNG, S3-compatible storage | Workspace data, job coordination, web search, and private PDF objects      |
-
 
 The [architecture overview](docs/architecture/system-overview.md) covers service communication and workflow execution.
 
@@ -127,7 +125,7 @@ The [architecture overview](docs/architecture/system-overview.md) covers service
 
 Local development requires Rust, Bun, Python 3.12+, `uv`, and Docker Compose for supporting services. Copy and configure `.env` as above. `make infra-up` starts SurrealDB and Redis; research and uploads additionally need SearXNG and MinIO (`docker compose up -d searxng minio minio-init`). Start the applications in separate terminals with `make dev-api`, `make dev-ai`, `make dev-worker`, `make dev-web`, and `make dev-landing`.
 
-The Rust API applies the ordered SQL files in `infra/migrations/` during startup and records completed versions in `schema_migration`. On first startup it applies the current consolidated schema once and records the existing migrations as its baseline; later-added migrations run once when their version is absent. Migration errors stop API startup. See the [schema inventory](docs/architecture/schema-inventory.md) for current table and optional-field evidence; it is advisory and does not authorize destructive cleanup.
+The Rust API applies the ordered SQL files in `infra/migrations/` during startup and records applied versions in `schema_migration`. Fresh databases are initialized from the consolidated schema; versioned databases receive missing migrations. The manual existing-database upgrader is fail-closed when history is empty unless `--baseline-report` fingerprints for `002–009` pass and an operator explicitly adopts `001–009` after a verified backup. Migration errors stop API startup. See [Upgrading an existing database](#upgrading-an-existing-database) and the [schema inventory](docs/architecture/schema-inventory.md); the inventory is advisory and does not authorize destructive cleanup.
 
 Run `make test` for the API, intelligence, and web suites. Run `make contracts` after changing the Rust REST contract or gRPC definitions; `make contracts-check` verifies generated output. `make check` also checks schema parity against a running SurrealDB instance and performs source checks. Contract generation requires Docker and OpenAPI Generator.
 

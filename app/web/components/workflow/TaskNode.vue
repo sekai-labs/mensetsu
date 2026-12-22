@@ -34,72 +34,90 @@ const props = defineProps<{
   selected?: boolean
 }>()
 
+/**
+ * Badge/border/icon styling for the task status, covering completed, running,
+ * failed, retrying, blocked, cancelled/skipped, and the queued/pending default.
+ */
 const statusConfig = computed(() => {
   const s = props.data.status
   switch (s) {
     case 'completed':
       return {
-        badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400 dark:border-emerald-800',
-        borderClass: 'border-emerald-300 dark:border-emerald-800',
+        badgeClass: 'np-badge np-badge-teal',
+        borderClass: 'np-border-teal',
         icon: CheckCircle2,
-        iconClass: 'text-emerald-600 dark:text-emerald-400',
+        iconClass: 'np-icon-teal',
       }
     case 'running':
       return {
-        badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-400 dark:border-indigo-800',
-        borderClass: 'border-indigo-400 dark:border-indigo-600 ring-2 ring-indigo-500/20',
+        badgeClass: 'np-badge np-badge-amber',
+        borderClass: 'np-border-amber',
         icon: Loader2,
-        iconClass: 'text-indigo-600 dark:text-indigo-400 animate-spin',
+        iconClass: 'np-icon-amber np-spin',
       }
     case 'failed':
       return {
-        badgeClass: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-400 dark:border-rose-800',
-        borderClass: 'border-rose-300 dark:border-rose-800',
+        badgeClass: 'np-badge np-badge-rust',
+        borderClass: 'np-border-rust',
         icon: AlertCircle,
-        iconClass: 'text-rose-600 dark:text-rose-400',
+        iconClass: 'np-icon-rust',
       }
     case 'retrying':
       return {
-        badgeClass: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-400 dark:border-amber-800',
-        borderClass: 'border-amber-300 dark:border-amber-800',
+        badgeClass: 'np-badge np-badge-amber',
+        borderClass: 'np-border-amber',
         icon: RotateCcw,
-        iconClass: 'text-amber-600 dark:text-amber-400 animate-spin',
+        iconClass: 'np-icon-amber np-spin',
       }
     case 'blocked':
       return {
-        badgeClass: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-400 dark:border-amber-800',
-        borderClass: 'border-amber-300 dark:border-amber-800',
+        badgeClass: 'np-badge np-badge-amber',
+        borderClass: 'np-border-amber',
         icon: PauseCircle,
-        iconClass: 'text-amber-600 dark:text-amber-400',
+        iconClass: 'np-icon-amber',
       }
     case 'cancelled':
     case 'skipped':
       return {
-        badgeClass: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700',
-        borderClass: 'border-slate-300 dark:border-slate-700',
+        badgeClass: 'np-badge',
+        borderClass: 'np-border-muted',
         icon: Ban,
-        iconClass: 'text-slate-500',
+        iconClass: 'np-icon-muted',
       }
     case 'queued':
     case 'pending':
     default:
       return {
-        badgeClass: 'bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-800',
-        borderClass: 'border-slate-200 dark:border-slate-800',
+        badgeClass: 'np-badge',
+        borderClass: 'np-border-rule',
         icon: CircleDot,
-        iconClass: 'text-slate-400',
+        iconClass: 'np-icon-muted',
       }
   }
 })
 
+/**
+ * Whether the task was added after the first revision, used to show a "new"
+ * marker.
+ */
 const isNewInRevision = computed(() => {
   return props.data.added_in_revision && props.data.added_in_revision > 1
 })
 
+/**
+ * Whether the task is explicitly marked `required: false`, used to label it as
+ * optional.
+ */
 const isOptional = computed(() => {
   return props.data.required === false
 })
 
+/**
+ * Display duration for the task, or `null` when it has no recorded duration.
+ *
+ * @returns Whole milliseconds below one second, otherwise seconds with one
+ *   decimal (e.g. `1.5s`).
+ */
 const formattedDuration = computed(() => {
   if (!props.data.duration_ms) return null
   const ms = props.data.duration_ms
@@ -110,91 +128,247 @@ const formattedDuration = computed(() => {
 
 <template>
   <div
-    class="w-64 rounded-lg bg-white dark:bg-slate-900 border shadow-xs transition-all duration-150 select-none cursor-pointer"
+    class="task-node"
     :class="[
       statusConfig.borderClass,
-      isOptional ? 'border-dashed' : 'border-solid',
-      selected ? 'ring-2 ring-indigo-600 dark:ring-indigo-400 shadow-md' : 'hover:border-slate-400 dark:hover:border-slate-600'
+      isOptional ? 'is-optional' : '',
+      selected ? 'is-selected' : '',
     ]"
     data-testid="task-node"
     :data-task-id="id"
     :data-status="data.status"
   >
-    <Handle type="target" :position="Position.Top" class="!bg-slate-400 !w-2 !h-2" />
+    <Handle type="target" :position="Position.Top" class="np-handle" />
 
-    <div class="p-3 space-y-2">
-
-      <div class="flex items-center justify-between gap-1">
-        <div class="flex items-center gap-1.5 min-w-0">
-          <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400 truncate max-w-[90px]">
-            {{ data.task_type || 'task' }}
-          </span>
+    <div class="task-body">
+      <div class="task-top">
+        <div class="task-meta">
+          <span class="task-type">{{ data.task_type || 'task' }}</span>
 
           <span
             v-if="isNewInRevision"
-            class="inline-flex items-center gap-0.5 px-1 py-0.2 rounded text-[9px] font-mono font-medium bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800"
+            class="rev-badge"
             data-testid="rev-badge"
             :title="`Added dynamically in plan revision ${data.added_in_revision}`"
           >
-            <Sparkles class="w-2.5 h-2.5 text-amber-500" />
+            <Sparkles class="rev-icon" aria-hidden="true" />
             <span>rev {{ data.added_in_revision }}</span>
           </span>
-          <span
-            v-if="isOptional"
-            class="text-[9px] font-mono text-slate-400 px-1 py-0.2 rounded border border-slate-200 dark:border-slate-800"
-          >
-            opt
-          </span>
+          <span v-if="isOptional" class="opt-badge">opt</span>
         </div>
 
         <span
-          class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium border"
-          :class="statusConfig.badgeClass"
+          class="np-badge"
+          :class="statusConfig.badgeClass.replace('np-badge', '').trim()"
           data-testid="task-status-badge"
         >
-          <component :is="statusConfig.icon" class="w-3 h-3 shrink-0" :class="statusConfig.iconClass" />
-          <span class="capitalize">{{ data.status }}</span>
+          <component :is="statusConfig.icon" class="np-badge-icon" :class="statusConfig.iconClass" aria-hidden="true" />
+          <span class="np-capitalize">{{ data.status }}</span>
         </span>
       </div>
 
+      <div class="task-name">{{ data.name }}</div>
 
-      <div class="text-xs font-semibold text-slate-900 dark:text-white line-clamp-2 leading-tight">
-        {{ data.name }}
-      </div>
-
-
-      <div class="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2 text-[11px] text-slate-500">
-
-        <div class="flex items-center gap-1 min-w-0">
-          <Bot class="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-          <span class="truncate font-mono text-[10px] text-slate-600 dark:text-slate-300">
-            {{ data.assigned_agent || 'Unassigned' }}
-          </span>
+      <div class="task-foot">
+        <div class="task-agent">
+          <Bot class="agent-icon" aria-hidden="true" />
+          <span class="agent-name">{{ data.assigned_agent || 'Unassigned' }}</span>
         </div>
 
-        <div class="flex items-center gap-2 shrink-0">
-
+        <div class="task-metrics">
           <span
             v-if="data.attempt && data.attempt > 1"
-            class="inline-flex items-center gap-0.5 text-[10px] font-mono text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-1 py-0.2 rounded border border-amber-200 dark:border-amber-800"
+            class="attempt-badge"
             title="Attempt count"
           >
-            <RotateCcw class="w-2.5 h-2.5" />
+            <RotateCcw class="attempt-icon" aria-hidden="true" />
             <span>att {{ data.attempt }}</span>
           </span>
 
-
-          <span
-            v-if="formattedDuration"
-            class="flex items-center gap-1 font-mono text-[10px] text-slate-400"
-          >
-            <Clock class="w-3 h-3 text-slate-400" />
+          <span v-if="formattedDuration" class="duration">
+            <Clock class="duration-icon" aria-hidden="true" />
             <span>{{ formattedDuration }}</span>
           </span>
         </div>
       </div>
     </div>
 
-    <Handle type="source" :position="Position.Bottom" class="!bg-slate-400 !w-2 !h-2" />
+    <Handle type="source" :position="Position.Bottom" class="np-handle" />
   </div>
 </template>
+
+<style scoped>
+.task-node {
+  width: 16rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  color: var(--ink-primary);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.task-node:hover {
+  border-color: var(--border-strong);
+}
+.task-node.is-optional {
+  border-style: dashed;
+}
+.task-node.is-selected {
+  box-shadow: 0 0 0 2px var(--accent-teal);
+}
+.np-border-teal { border-color: var(--accent-teal); }
+.np-border-amber { border-color: var(--accent-amber); }
+.np-border-rust { border-color: var(--accent-coral); }
+.np-border-muted { border-color: var(--border-strong); }
+.np-border-rule { border-color: var(--border-hairline); }
+.task-body {
+  padding: 0.7rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.task-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+.task-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.task-type {
+  max-width: 6rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-muted);
+  font: 600 0.6875rem/1.4 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.rev-badge,
+.opt-badge,
+.attempt-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.05rem 0.3rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-xs);
+  background: var(--bg-canvas);
+  color: var(--ink-muted);
+  font: 600 0.625rem/1.4 var(--font-mono);
+}
+.rev-badge {
+  border-color: var(--accent-amber-border);
+  color: var(--accent-amber);
+}
+.rev-icon,
+.attempt-icon {
+  width: 0.6rem;
+  height: 0.6rem;
+}
+.np-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.08rem 0.35rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-xs);
+  background: var(--bg-canvas);
+  color: var(--ink-muted);
+  font: 600 0.65rem/1.4 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.np-badge-teal { border-color: var(--accent-teal-border); background: var(--accent-teal-dim); color: var(--accent-teal); }
+.np-badge-amber { border-color: var(--accent-amber-border); background: var(--accent-amber-dim); color: var(--accent-amber); }
+.np-badge-rust { border-color: var(--accent-coral-border); background: var(--accent-coral-dim); color: var(--accent-coral); }
+.np-badge-icon {
+  width: 0.68rem;
+  height: 0.68rem;
+  flex: none;
+}
+.np-icon-teal { color: var(--accent-teal); }
+.np-icon-amber { color: var(--accent-amber); }
+.np-icon-rust { color: var(--accent-coral); }
+.np-icon-muted { color: var(--ink-muted); }
+.np-capitalize { text-transform: capitalize; }
+.np-spin { animation: np-spin 1.2s linear infinite; }
+.task-name {
+  color: var(--ink-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.task-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--border-hairline);
+}
+.task-agent {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.agent-icon {
+  width: 0.8rem;
+  height: 0.8rem;
+  flex: none;
+  color: var(--accent-teal);
+}
+.agent-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-secondary);
+  font: 500 0.6875rem/1.4 var(--font-mono);
+}
+.task-metrics {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: none;
+}
+.attempt-badge {
+  border-color: var(--accent-amber-border);
+  color: var(--accent-amber);
+}
+.duration {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  color: var(--ink-muted);
+  font: 500 0.6875rem/1.4 var(--font-mono);
+}
+.duration-icon {
+  width: 0.68rem;
+  height: 0.68rem;
+  color: var(--ink-muted);
+}
+:deep(.np-handle) {
+  width: 0.45rem;
+  height: 0.45rem;
+  background: var(--border-strong);
+  border: 1px solid var(--bg-canvas);
+}
+@keyframes np-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .np-spin { animation: none; }
+  .task-node { transition: none; }
+}
+</style>

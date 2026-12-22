@@ -2,10 +2,9 @@ import { describe, it, expect } from 'vitest'
 import { renderMarkdown } from '../features/interviews/utils/markdown.util'
 import {
   getSkillNodeLabel,
-  isSkillNodeMatched,
   getSkillNodeStatusCategory,
 } from '../features/interviews/utils/interview.util'
-import type { KnowledgeSkillNode, KnowledgeEdge } from '../features/interviews/models/interview.model'
+import type { KnowledgeSkillNode } from '../features/interviews/models/interview.model'
 
 describe('Markdown Renderer Utility', () => {
   it('returns empty string on null or undefined input', () => {
@@ -58,72 +57,36 @@ fn heartbeat() -> bool {
 })
 
 describe('Knowledge & Skill Helpers', () => {
-  it('extracts skill node label accurately across label, name, slug, and id', () => {
-    const nodeWithName: KnowledgeSkillNode = {
+  it('uses canonical skill names and candidate statuses', () => {
+    const verifiedNode: KnowledgeSkillNode = {
       id: 'skill_1',
       name: 'Rust Tokio Concurrency',
       slug: 'rust-tokio',
       category: 'systems',
       importance: 'mandatory',
-    }
-    expect(getSkillNodeLabel(nodeWithName)).toBe('Rust Tokio Concurrency')
-
-    const nodeWithSlugOnly: KnowledgeSkillNode = {
-      id: 'skill_2',
-      slug: 'surrealdb-graph',
-      category: 'database',
-      importance: 'mandatory',
-    }
-    expect(getSkillNodeLabel(nodeWithSlugOnly)).toBe('surrealdb-graph')
-
-    const nodeWithLabel: KnowledgeSkillNode = {
-      id: 'skill_3',
-      label: 'Temporal Workflows',
-      category: 'orchestration',
-      importance: 'mandatory',
-    }
-    expect(getSkillNodeLabel(nodeWithLabel)).toBe('Temporal Workflows')
-  })
-
-  it('identifies matched, in-progress, and gap skill statuses properly', () => {
-    const verifiedNode: KnowledgeSkillNode = {
-      id: '1',
-      name: 'Go',
-      category: 'backend',
-      importance: 'mandatory',
       candidate_status: 'verified',
     }
-    expect(isSkillNodeMatched(verifiedNode)).toBe(true)
+    expect(getSkillNodeLabel(verifiedNode)).toBe('Rust Tokio Concurrency')
     expect(getSkillNodeStatusCategory(verifiedNode)).toBe('matched')
 
     const inProgressNode: KnowledgeSkillNode = {
-      id: '2',
+      id: 'skill_2',
       name: 'Distributed Tracing',
+      slug: 'distributed-tracing',
       category: 'observability',
       importance: 'preferred',
       candidate_status: 'in_progress',
     }
-    expect(isSkillNodeMatched(inProgressNode)).toBe(false)
     expect(getSkillNodeStatusCategory(inProgressNode)).toBe('in_progress')
 
     const gapNode: KnowledgeSkillNode = {
-      id: '3',
+      id: 'skill_3',
       name: 'eBPF',
+      slug: 'ebpf',
       category: 'kernel',
       importance: 'optional',
       candidate_status: 'gap',
     }
-    expect(isSkillNodeMatched(gapNode)).toBe(false)
     expect(getSkillNodeStatusCategory(gapNode)).toBe('gap')
-
-    const booleanMatchedNode: KnowledgeSkillNode = {
-      id: '4',
-      name: 'PostgreSQL',
-      category: 'database',
-      importance: 'mandatory',
-      is_matched: true,
-    }
-    expect(isSkillNodeMatched(booleanMatchedNode)).toBe(true)
-    expect(getSkillNodeStatusCategory(booleanMatchedNode)).toBe('matched')
   })
 })

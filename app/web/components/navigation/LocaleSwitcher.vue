@@ -1,57 +1,188 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { onClickOutside, useEventListener } from '@vueuse/core'
 import { Languages, ChevronDown } from 'lucide-vue-next'
 
-const { locale, locales, setLocale } = useI18n()
+interface Props {
+  placement?: 'top' | 'bottom'
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  placement: 'bottom',
+})
+
+const { locale, setLocale } = useI18n()
 const isOpen = ref(false)
+const containerRef = ref<HTMLElement | null>(null)
 
 const availableLocales = [
   { code: 'en', label: 'EN', fullName: 'English' },
   { code: 'ja', label: '日本語', fullName: '日本語' },
   { code: 'fr', label: 'FR', fullName: 'Français' },
-]
+] as const
 
+type LocaleCode = (typeof availableLocales)[number]['code']
+
+/**
+ * Short label for the active locale's dropdown trigger (e.g. `EN`, `日本語`),
+ * falling back to the uppercased locale code when it is not in the known list.
+ */
 const currentLocaleDisplay = computed(() => {
   const found = availableLocales.find((l) => l.code === locale.value)
   return found?.label || locale.value.toUpperCase()
 })
 
-const changeLocale = async (code: string) => {
+/**
+ * Switch the active i18n locale and close the dropdown.
+ *
+ * @param code Locale code to activate; must be one of `availableLocales`.
+ * @returns Promise that resolves once the locale change has been applied.
+ */
+const changeLocale = async (code: LocaleCode) => {
   await setLocale(code)
   isOpen.value = false
 }
+
+onClickOutside(containerRef, () => {
+  isOpen.value = false
+})
+
+useEventListener('keydown', (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && isOpen.value) {
+    isOpen.value = false
+  }
+})
 </script>
 
 <template>
-  <div class="relative inline-block text-left">
+  <div ref="containerRef" class="locale-switcher">
     <button
       type="button"
-      @click="isOpen = !isOpen"
-      class="inline-flex items-center gap-1.5 px-2 py-1 text-xs font-mono font-medium rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shadow-2xs"
+      class="locale-trigger"
       :aria-expanded="isOpen"
       aria-label="Switch Language"
+      @click="isOpen = !isOpen"
     >
-      <Languages class="w-3.5 h-3.5 text-slate-400" />
+      <Languages class="locale-icon" aria-hidden="true" />
       <span>{{ currentLocaleDisplay }}</span>
-      <ChevronDown class="w-3 h-3 text-slate-400" />
+      <ChevronDown class="locale-caret" aria-hidden="true" />
     </button>
 
-    <div
-      v-if="isOpen"
-      class="absolute right-0 mt-1.5 w-32 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg py-1 z-50 text-xs font-mono animate-in fade-in zoom-in-95 duration-100"
-    >
+    <div v-if="isOpen" class="locale-menu" :class="{ 'is-top': placement === 'top' }" role="menu">
       <button
         v-for="l in availableLocales"
         :key="l.code"
         type="button"
+        class="locale-option"
+        :class="{ 'is-active': locale === l.code }"
+        role="menuitemradio"
+        :aria-checked="locale === l.code"
         @click="changeLocale(l.code)"
-        class="w-full text-left px-3 py-1.5 transition-colors flex items-center justify-between"
-        :class="locale === l.code ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'"
       >
         <span>{{ l.fullName }}</span>
-        <span v-if="locale === l.code" class="text-indigo-600 dark:text-indigo-400 text-[10px]">✓</span>
+        <span v-if="locale === l.code" class="locale-check" aria-hidden="true">✓</span>
       </button>
     </div>
   </div>
 </template>
+
+<style scoped>
+.locale-switcher {
+  position: relative;
+  display: inline-block;
+}
+
+.locale-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.4rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-panel);
+  color: var(--ink-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.locale-trigger:hover {
+  background: var(--bg-elevated);
+  border-color: var(--border-strong);
+  color: var(--ink-primary);
+}
+
+.locale-icon,
+.locale-caret {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.locale-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.45rem);
+  z-index: 60;
+  width: 10.5rem;
+  padding: 0.3rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-float);
+  text-align: left;
+  display: grid;
+  gap: 0.1rem;
+}
+
+.locale-menu.is-top {
+  top: auto;
+  bottom: calc(100% + 0.45rem);
+}
+
+.locale-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0.4rem 0.7rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 0.84rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.locale-option:hover {
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
+}
+
+.locale-option.is-active {
+  background: var(--bg-active);
+  color: var(--brand-secondary-ink);
+  font-weight: 650;
+}
+
+.locale-check {
+  font-size: 0.78rem;
+  color: var(--brand-blue);
+}
+
+@media (max-width: 560px) {
+  .locale-trigger {
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+  }
+  .locale-caret {
+    display: none;
+  }
+}
+</style>

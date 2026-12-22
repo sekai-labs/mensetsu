@@ -5,7 +5,7 @@ pub mod research_handlers;
 pub mod role_handlers;
 
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -18,11 +18,13 @@ pub use auth_check::verify_workspace_owner;
 pub use event_handlers::workspace_events;
 pub use learning_handlers::{
     __path_toggle_learning_unit_completed, get_workspace_knowledge, get_workspace_learning,
-    get_workspace_match, get_workspace_questions, toggle_learning_unit_completed,
+    get_workspace_learning_stats, get_workspace_learning_unit, get_workspace_match,
+    get_workspace_question, get_workspace_question_stats, get_workspace_questions,
+    toggle_learning_unit_completed,
 };
 pub use research_handlers::{
-    ask_workspace_knowledge_qa, get_workspace_claims, get_workspace_company, get_workspace_sources,
-    KnowledgeQaRequestDto,
+    ask_workspace_knowledge_qa, get_workspace_claims, get_workspace_company, get_workspace_source,
+    get_workspace_sources, KnowledgeQaRequestDto,
 };
 pub use role_handlers::{get_workspace_role, import_job_description_url, ImportJdUrlRequestDto};
 
@@ -31,15 +33,18 @@ use crate::{
         identity::domain::UserId,
         workspace::{
             application::dtos::{
-                CreateWorkspaceRequestDto, PatchWorkspaceObjectiveDto, WorkspaceResponseDto,
+                CreateWorkspaceRequestDto, PatchWorkspaceObjectiveDto, WorkspacePageResponseDto,
+                WorkspaceResponseDto, WorkspaceStatsDto,
             },
-            domain::WorkspaceId,
+            domain::{WorkspaceId, WorkspaceStatus},
             infrastructure::db::DatabasePool,
         },
     },
     interfaces::grpc::{CreateRunPayload, GrpcClient, ResumePlanPayload},
     interfaces::http::{
-        extractors::authenticated_user::AuthenticatedUser, workflow_dtos::WorkflowRun,
+        extractors::authenticated_user::AuthenticatedUser,
+        pagination::{decode_cursor, encode_cursor, filter_fingerprint, PageCursor, PageQuery},
+        workflow_dtos::WorkflowRun,
     },
     shared::{config::AppConfig, error::AppError},
 };
@@ -59,13 +64,30 @@ pub struct AppState {
         std::sync::Arc<crate::contexts::workspace::infrastructure::storage::ResumeObjectStore>,
     pub metrics: std::sync::Arc<crate::interfaces::http::metrics::MetricsCollector>,
 }
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct WorkspaceListQuery {
+    pub limit: Option<u32>,
+    pub cursor: Option<String>,
+    pub q: Option<String>,
+    pub status: Option<WorkspaceStatus>,
+}
 
+/// Builds the router for all workspace endpoints, including nested role, research, learning, and
+/// event routes.
+///
+/// # Arguments
+/// * `state` - Application state shared with all workspace handlers.
+///
+/// # Returns
+/// A router mounting the `/api/v1/workspaces/*` routes.
 pub fn workspace_routes(state: AppState) -> Router {
     Router::new()
         .route(
             "/api/v1/workspaces",
             post(create_workspace).get(list_workspaces),
         )
+        .route("/api/v1/workspaces/stats", get(get_workspace_stats))
         .route("/api/v1/workspaces/{id}", get(get_workspace))
         .route(
             "/api/v1/workspaces/{id}/objective",
@@ -81,6 +103,10 @@ pub fn workspace_routes(state: AppState) -> Router {
         .route(
             "/api/v1/workspaces/{id}/sources",
             get(get_workspace_sources),
+        )
+        .route(
+            "/api/v1/workspaces/{id}/sources/{source_id}",
+            get(get_workspace_source),
         )
         .route("/api/v1/workspaces/{id}/claims", get(get_workspace_claims))
         .route(
@@ -100,12 +126,28 @@ pub fn workspace_routes(state: AppState) -> Router {
             get(get_workspace_learning),
         )
         .route(
+            "/api/v1/workspaces/{id}/learning/stats",
+            get(get_workspace_learning_stats),
+        )
+        .route(
+            "/api/v1/workspaces/{id}/learning/{lesson_id}",
+            get(get_workspace_learning_unit),
+        )
+        .route(
             "/api/v1/workspaces/{id}/learning/{lesson_id}/toggle",
             axum::routing::put(toggle_learning_unit_completed),
         )
         .route(
             "/api/v1/workspaces/{id}/questions",
             get(get_workspace_questions),
+        )
+        .route(
+            "/api/v1/workspaces/{id}/questions/stats",
+            get(get_workspace_question_stats),
+        )
+        .route(
+            "/api/v1/workspaces/{id}/questions/{question_id}",
+            get(get_workspace_question),
         )
         .with_state(state)
 }
@@ -119,6 +161,27 @@ pub fn workspace_routes(state: AppState) -> Router {
         (status = 400, description = "Invalid payload")
     )
 )]
+/// Creates a workspace for the caller, optionally attaching a completed resume upload, resume text,
+/// and job description, then kicks off the preparation workflow.
+///
+/// When `resume_upload_id` is supplied it must be a UUID owned by the caller with `completed`
+/// status, and it cannot be combined with `resume_text`. Workspace, resume, and job-description
+/// writes are committed in one transaction; transient write conflicts are retried up to three
+/// times, and the upload is guarded by a compare-and-swap on `updated_at`. A failed workflow start
+/// marks the workspace `failed` rather than failing the request.
+///
+/// # Arguments
+/// * `state` - Application state providing services, database, and gRPC client.
+/// * `auth_user` - Owner of the new workspace.
+/// * `payload` - Validated workspace creation input.
+///
+/// # Returns
+/// `201 Created` with the workspace response reflecting its initial pipeline state.
+///
+/// # Errors
+/// Returns `Validation` for bad upload ids or conflicting resume inputs, `Forbidden` for an upload
+/// not owned by the caller, `Conflict` for non-completed or concurrently modified uploads, and
+/// database errors for failed transactions.
 pub async fn create_workspace(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,
@@ -455,6 +518,16 @@ struct StoredJobDescription {
     jd_url: Option<String>,
 }
 
+/// Deserializes an optional JSON row into a typed value, mapping malformed data to a database error.
+///
+/// # Arguments
+/// * `row` - Optional JSON row returned by a query.
+///
+/// # Returns
+/// `None` for a missing row, or the deserialized value.
+///
+/// # Errors
+/// Returns a database error when the row does not match the target type.
 fn parse_stored<T: DeserializeOwned>(
     row: Option<serde_json::Value>,
 ) -> std::result::Result<Option<T>, AppError> {
@@ -465,6 +538,26 @@ fn parse_stored<T: DeserializeOwned>(
     .transpose()
 }
 
+/// Loads a workspace's stored inputs and submits an interview-preparation run to the intelligence
+/// service.
+///
+/// Missing resume and job-description rows are tolerated (their fields default to empty), while a
+/// missing workspace is an error. The caller's resolved LLM configuration is included and an
+/// optional idempotency key is forwarded to the gRPC call.
+///
+/// # Arguments
+/// * `state` - Application state providing the database and gRPC client.
+/// * `user_id` - User the run is created for and whose LLM config is resolved.
+/// * `workspace_id` - Workspace whose stored inputs are used.
+/// * `workflow_id` - Intelligence workflow to run.
+/// * `idempotency_key` - Optional key deduplicating repeated run creation.
+///
+/// # Returns
+/// The created workflow run returned by the intelligence service.
+///
+/// # Errors
+/// Returns `NotFound` when the workspace is missing and database/gRPC errors for query,
+/// deserialization, config-resolution, or run-creation failures.
 pub(crate) async fn start_workspace_run(
     state: &AppState,
     user_id: &UserId,
@@ -526,6 +619,21 @@ pub(crate) async fn start_workspace_run(
         .create_run(&payload, idempotency_key)
         .await
 }
+/// Builds the LLM configuration payload for a user from stored provider and routing records.
+///
+/// Decrypts both user-owned and enabled platform provider keys; a key that fails to decrypt is
+/// substituted with an empty string rather than failing the request. Returns `Some` even when no
+/// providers exist, producing empty maps for the intelligence service.
+///
+/// # Arguments
+/// * `state` - Application state providing the database and encryption key.
+/// * `user_id` - User whose providers and model routing are loaded.
+///
+/// # Returns
+/// JSON with `user_providers`, `system_providers`, and `model_routing` (defaulting to `{}`).
+///
+/// # Errors
+/// Returns a database error when any provider or routing query fails.
 pub(crate) async fn resolve_llm_config(
     state: &AppState,
     user_id: &crate::contexts::identity::domain::UserId,
@@ -557,36 +665,6 @@ pub(crate) async fn resolve_llm_config(
         .next()
         .and_then(|r| r.get("slots").cloned())
         .unwrap_or(serde_json::json!({}));
-
-    let mut legacy_res = db
-        .query("SELECT * FROM user_llm_config WHERE user_id = type::record('user', $uid);")
-        .bind(("uid", user_id.0.clone()))
-        .await
-        .map_err(|e| AppError::Database(e.to_string()))?;
-    let mut configs: Vec<serde_json::Value> = legacy_res.take(0).unwrap_or_default();
-    if configs.is_empty() {
-        let mut shared = db
-            .query("SELECT * FROM user_llm_config WHERE is_shared = true;")
-            .await
-            .map_err(|e| AppError::Database(e.to_string()))?;
-        configs = shared.take(0).unwrap_or_default();
-    }
-
-    let legacy_active = configs.into_iter().next().map(|cfg| {
-        let api_key = cfg["encrypted_api_key"]
-            .as_str()
-            .filter(|k| !k.is_empty())
-            .map(|k| crypto.decrypt(k).unwrap_or_default())
-            .unwrap_or_default();
-        serde_json::json!({
-            "provider": cfg["provider"],
-            "api_key": api_key,
-            "base_url": cfg["base_url"],
-            "model_chat": cfg["model_chat"],
-            "model_search": cfg["model_search"],
-            "model_embed": cfg["model_embed"],
-        })
-    });
 
     let mut decrypted_user_providers = serde_json::Map::new();
     for up in user_providers {
@@ -632,33 +710,128 @@ pub(crate) async fn resolve_llm_config(
         "user_providers": decrypted_user_providers,
         "system_providers": decrypted_system_providers,
         "model_routing": user_slots,
-        "legacy": legacy_active,
-        "provider": legacy_active.as_ref().and_then(|l| l.get("provider")).cloned().unwrap_or(serde_json::Value::Null),
-        "api_key": legacy_active.as_ref().and_then(|l| l.get("api_key")).cloned().unwrap_or(serde_json::Value::Null),
-        "base_url": legacy_active.as_ref().and_then(|l| l.get("base_url")).cloned().unwrap_or(serde_json::Value::Null),
-        "model_chat": legacy_active.as_ref().and_then(|l| l.get("model_chat")).cloned().unwrap_or(serde_json::Value::Null),
-        "model_search": legacy_active.as_ref().and_then(|l| l.get("model_search")).cloned().unwrap_or(serde_json::Value::Null),
-        "model_embed": legacy_active.as_ref().and_then(|l| l.get("model_embed")).cloned().unwrap_or(serde_json::Value::Null),
     })))
 }
 
 #[utoipa::path(
     get,
-    path = "/api/v1/workspaces",
-    responses(
-        (status = 200, description = "List workspaces", body = [WorkspaceResponseDto])
-    )
+    path = "/api/v1/workspaces/stats",
+    responses((status = 200, body = WorkspaceStatsDto))
 )]
+/// Returns aggregate pipeline statistics for the authenticated user's workspaces.
+///
+/// # Arguments
+/// * `state` - Application state providing the workspace service.
+/// * `auth_user` - User whose workspace stats are computed.
+///
+/// # Returns
+/// JSON workspace statistics for that user.
+///
+/// # Errors
+/// Propagates workspace-service query errors.
+pub async fn get_workspace_stats(
+    State(state): State<AppState>,
+    auth_user: AuthenticatedUser,
+) -> std::result::Result<Json<WorkspaceStatsDto>, AppError> {
+    let stats = state
+        .workspace_service
+        .workspace_stats(&auth_user.user_id)
+        .await?;
+    Ok(Json(stats))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/workspaces",
+    params(WorkspaceListQuery),
+    responses((status = 200, description = "List workspaces", body = WorkspacePageResponseDto))
+)]
+/// Lists the caller's workspaces with optional status filter, search, and cursor pagination.
+///
+/// The cursor is bound to the user's scope and a fingerprint of the search term and status, and is
+/// re-encoded from the last returned row when more results exist. Ordering and the exact page
+/// semantics are delegated to the workspace service.
+///
+/// # Arguments
+/// * `state` - Application state providing the workspace service and signing secret.
+/// * `auth_user` - Owner whose workspaces are listed.
+/// * `query` - Page size, optional cursor, search text, and optional status filter.
+///
+/// # Returns
+/// A page of workspace responses, optional next cursor, and total matching count.
+///
+/// # Errors
+/// Returns validation errors for bad limits/q/cursors and propagates workspace-service errors.
 pub async fn list_workspaces(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,
-) -> std::result::Result<Json<Vec<WorkspaceResponseDto>>, AppError> {
-    let workspaces = state
+    Query(query): Query<WorkspaceListQuery>,
+) -> std::result::Result<Json<WorkspacePageResponseDto>, AppError> {
+    let user_id = auth_user.user_id;
+    let page_query = PageQuery {
+        limit: query.limit,
+        cursor: query.cursor,
+        q: query.q,
+    };
+    let limit = page_query.limit()?;
+    let search = page_query.normalized_q()?;
+    let status = query.status.map(|value| match value {
+        WorkspaceStatus::Pending => "pending",
+        WorkspaceStatus::Processing => "processing",
+        WorkspaceStatus::Ready => "ready",
+        WorkspaceStatus::Failed => "failed",
+    });
+    let filter_sha256 = filter_fingerprint(&serde_json::json!({"q": search, "status": status}));
+    let scope = format!("user:{}", user_id.0);
+    let decoded_cursor = page_query
+        .cursor
+        .as_deref()
+        .map(|token| {
+            decode_cursor(
+                token,
+                state.config.jwt_secret.as_bytes(),
+                "workspace",
+                &scope,
+                &filter_sha256,
+            )
+        })
+        .transpose()?;
+    let raw_cursor = decoded_cursor.as_ref().map(|cursor| cursor.id.as_str());
+    let cursor_timestamp = decoded_cursor
+        .as_ref()
+        .map(|cursor| cursor.timestamp.as_str());
+    let (workspaces, raw_next_cursor, total_count) = state
         .workspace_service
-        .list_workspaces(&auth_user.user_id)
+        .list_workspaces(
+            &user_id,
+            raw_cursor,
+            cursor_timestamp,
+            limit,
+            search.as_deref(),
+            status,
+        )
         .await?;
 
-    let dtos: Vec<WorkspaceResponseDto> = workspaces
+    let next_cursor = if raw_next_cursor.is_some() {
+        workspaces
+            .last()
+            .map(|last| {
+                encode_cursor(
+                    &PageCursor {
+                        table: "workspace".into(),
+                        scope,
+                        filter_sha256,
+                        timestamp: last.created_at.to_rfc3339(),
+                        id: last.id.0.clone(),
+                    },
+                    state.config.jwt_secret.as_bytes(),
+                )
+            })
+            .transpose()?
+    } else {
+        None
+    };
+    let items = workspaces
         .into_iter()
         .map(|w| WorkspaceResponseDto {
             id: w.id.0,
@@ -676,7 +849,11 @@ pub async fn list_workspaces(
             updated_at: w.updated_at,
         })
         .collect();
-    Ok(Json(dtos))
+    Ok(Json(WorkspacePageResponseDto {
+        items,
+        next_cursor,
+        total_count,
+    }))
 }
 
 #[utoipa::path(
@@ -687,6 +864,19 @@ pub async fn list_workspaces(
         (status = 404, description = "Workspace not found")
     )
 )]
+/// Returns a single workspace owned by the caller.
+///
+/// # Arguments
+/// * `state` - Application state providing the workspace service.
+/// * `auth_user` - Owner expected to match the workspace.
+/// * `id` - Workspace id, optionally `workspace:`-prefixed.
+///
+/// # Returns
+/// JSON with the workspace's current pipeline details.
+///
+/// # Errors
+/// Returns `NotFound` (or authorization errors) from the workspace service when the workspace is
+/// missing or not owned by the caller.
 pub async fn get_workspace(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,
@@ -723,6 +913,23 @@ pub async fn get_workspace(
         (status = 404, description = "Workspace not found")
     )
 )]
+/// Updates a workspace's current objective and asks the latest workflow run to resume preparation.
+///
+/// The ownership check runs first. If a latest run exists, a resume-plan request is sent; failures
+/// there are logged and do not fail the HTTP request.
+///
+/// # Arguments
+/// * `state` - Application state providing the workspace service, database, and gRPC client.
+/// * `auth_user` - Owner expected to match the workspace.
+/// * `id` - Workspace id, optionally `workspace:`-prefixed.
+/// * `payload` - New objective prompt.
+///
+/// # Returns
+/// JSON confirming the workspace id, new objective, and `updated` status.
+///
+/// # Errors
+/// Returns ownership/not-found errors before any write, and a database error if the objective
+/// update fails.
 pub async fn update_workspace_objective(
     State(state): State<AppState>,
     auth_user: AuthenticatedUser,
@@ -780,6 +987,12 @@ pub async fn update_workspace_objective(
 }
 
 impl IntoResponse for AppError {
+    /// Maps an application error to an HTTP status and JSON error body, hiding database/internal
+    /// details from clients while logging them server-side.
+    ///
+    /// # Returns
+    /// An HTTP response with `{"error":{"message":..., "status_code":...}}`; database and internal
+    /// failures always return a generic message with status 500.
     fn into_response(self) -> Response {
         let (status, error_message) = match self {
             AppError::NotFound(msg) => (StatusCode::NOT_FOUND, msg),
@@ -815,6 +1028,16 @@ impl IntoResponse for AppError {
         (status, body).into_response()
     }
 }
+/// Reports whether a database error message indicates a retryable write conflict.
+///
+/// Matches case-insensitively on "transaction conflict", "write conflict", and "serialization
+/// failure".
+///
+/// # Arguments
+/// * `message` - Error text from a database operation.
+///
+/// # Returns
+/// `true` when the failure is a transient conflict worth retrying.
 fn is_transient_write_conflict(message: &str) -> bool {
     let message = message.to_ascii_lowercase();
     message.contains("transaction conflict")
@@ -826,6 +1049,8 @@ fn is_transient_write_conflict(message: &str) -> bool {
 mod retry_tests {
     use super::*;
 
+    /// Confirms only transient conflict markers are treated as retryable while other failures and
+    /// the resume-upload CAS conflict are not.
     #[test]
     fn only_transient_write_conflicts_are_retryable() {
         assert!(is_transient_write_conflict("Transaction conflict detected"));
@@ -840,6 +1065,7 @@ mod retry_tests {
 mod tests {
     use super::*;
 
+    /// Verifies database and internal errors return a generic 500 body without leaking details.
     #[tokio::test]
     async fn database_and_internal_errors_return_generic_server_error() {
         let sentinel = "sensitive-error-detail-7d91";

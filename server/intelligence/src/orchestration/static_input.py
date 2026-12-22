@@ -4,12 +4,21 @@ import time
 from typing import Any
 
 from src.contracts.v1 import WorkflowTask
+from src.orchestration.common.task_lifecycle import begin_task, complete_task, fail_task
 from src.orchestration.static_support import StaticNodeSupport, StaticWorkflowState
 
 logger = logging.getLogger("mensetsu.orchestration.static_workflow")
 
 
 def build_input_nodes(support: StaticNodeSupport):
+    """Create the input normalization node for the static workflow.
+
+    Args:
+        support: Shared ledger, database, lease, and phase collaborators.
+
+    Returns:
+        The ``normalize_input_node`` callable.
+    """
     ledger = support.ledger
     db = support.db
     check_lease = support.check_lease
@@ -18,6 +27,22 @@ def build_input_nodes(support: StaticNodeSupport):
     fetch_job_description = support.fetch_job_description
 
     async def normalize_input_node(state: StaticWorkflowState) -> dict[str, Any]:
+        """Resolve resume and job-description text, then parse the candidate CV.
+
+        Reuses a completed normalization task when recoverable; otherwise may
+        download a PDF resume, fetch a JD URL, and persist the parsed resume.
+
+        Args:
+            state: Static workflow state with raw resume/JD inputs.
+
+        Returns:
+            Parsed resume, resolved resume text, and job-description text.
+
+        Raises:
+            RuntimeError: When a completed task's parsed CV cannot be recovered
+                or the resume download fails.
+            ValueError: When download origin or size validation fails.
+        """
         check_lease()
         normalize_task_id = f"task_normalize_{state.run_id[:8]}"
         existing = await ledger.get_task(state.run_id, normalize_task_id)
@@ -52,19 +77,7 @@ def build_input_nodes(support: StaticNodeSupport):
             assigned_agent="job-analysis",
             status="running",
         )
-        first_attempt = await ledger.next_task_attempt(task.run_id, task.id)
-        task.attempt = first_attempt
-        await ledger.save_task(task)
-        await ledger.append_event_transactional(
-            run_id=state.run_id,
-            event_type="task.started",
-            task_id=task.id,
-            payload={
-                "task_id": task.id,
-                "attempt": first_attempt,
-                "assigned_agent": task.assigned_agent,
-            },
-        )
+        attempt = await begin_task(ledger, state.run_id, task, task.assigned_agent)
 
         from src.generation.documents import extract_resume_pdf_bytes
         from src.generation.persistence import persist_record
@@ -177,42 +190,25 @@ def build_input_nodes(support: StaticNodeSupport):
                 db_client=db,
             )
         except Exception as e:
-            task.status = "failed"
-            task.error = str(e)
-            await ledger.save_task(task)
-            await ledger.append_event_transactional(
-                run_id=state.run_id,
-                event_type="task.failed",
-                task_id=task.id,
-                payload={
-                    "task_id": task.id,
-                    "attempt": first_attempt,
-                    "error": str(e),
-                    "can_retry": False,
-                },
-            )
+            await fail_task(ledger, state.run_id, task, attempt, str(e))
             raise
 
         skills_count = len(parsed_cv.get("extracted_skills", []))
         dur = (time.perf_counter() - start_t) * 1000
-        task.status = "completed"
-        task.output_data = {
-            "skills_count": skills_count,
-            "resume_source": resume_source,
-            "job_description_source": "url" if jd_evidence_id else "text",
-            "jd_evidence_id": jd_evidence_id,
-            "parsed_resume": parsed_cv,
-            "job_description_text": job_description,
-        }
-        await ledger.save_task(task)
-        await ledger.append_event_transactional(
-            run_id=state.run_id,
-            event_type="task.completed",
-            task_id=task.id,
-            payload={
-                "task_id": task.id,
-                "duration_ms": dur,
-                "output_summary": f"CV ({resume_source}) extracted {skills_count} skills.",
+        await complete_task(
+            ledger,
+            state.run_id,
+            task,
+            None,
+            dur,
+            f"CV ({resume_source}) extracted {skills_count} skills.",
+            output_data={
+                "skills_count": skills_count,
+                "resume_source": resume_source,
+                "job_description_source": "url" if jd_evidence_id else "text",
+                "jd_evidence_id": jd_evidence_id,
+                "parsed_resume": parsed_cv,
+                "job_description_text": job_description,
             },
         )
         await set_phase(state, "researching_company", 15)

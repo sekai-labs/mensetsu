@@ -24,6 +24,25 @@ class FailOnceModel(BaseChatModel):
         raise NotImplementedError
 
     async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+        from src.agents.runtime import current_agent_id_var
+
+        if current_agent_id_var.get() == "advisor":
+            msg = AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "AdvisorReview",
+                        "args": {
+                            "verdict": "approve",
+                            "issue": "none",
+                            "reason": "Approved.",
+                        },
+                        "id": "tc_advisor_retry",
+                        "type": "tool_call",
+                    }
+                ],
+            )
+            return ChatResult(generations=[ChatGeneration(message=msg)])
         FailOnceModel.attempt_count += 1
         if FailOnceModel.attempt_count <= FailOnceModel.plain_text_replies:
             return ChatResult(

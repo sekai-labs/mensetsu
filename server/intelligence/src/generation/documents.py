@@ -7,10 +7,29 @@ PDF_MAGIC = b"%PDF"
 
 
 class ResumePdfError(ValueError):
-    pass
+    """Raised when uploaded resume bytes cannot be accepted or parsed."""
 
 
 def extract_resume_pdf_bytes(content: bytes, filename: str | None = None) -> str:
+    """Extract plain text from an uploaded PDF resume.
+
+    Enforces the 5 MB size limit and ``%PDF`` magic header before parsing,
+    then concatenates the text of every page that yields any. Guards the
+    upload boundary, so all user-facing failures are reported as
+    :class:`ResumePdfError` rather than pypdf internals.
+
+    Args:
+        content: Raw bytes of the uploaded file.
+        filename: Optional display name used in error messages.
+
+    Returns:
+        Non-empty extracted text with pages separated by blank lines.
+
+    Raises:
+        ResumePdfError: If the payload is not bytes, exceeds the size limit,
+            lacks the PDF header, cannot be parsed, or yields no text
+            (for example a scanned image).
+    """
     label = filename or "uploaded resume"
     if not isinstance(content, (bytes, bytearray)):
         raise ResumePdfError(f"{label} must be bytes.")

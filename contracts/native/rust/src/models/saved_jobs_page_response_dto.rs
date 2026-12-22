@@ -17,13 +17,16 @@ pub struct SavedJobsPageResponseDto {
     pub items: Vec<models::SavedJobResponseDto>,
     #[serde(rename = "next_cursor", default, with = "::serde_with::rust::double_option", skip_serializing_if = "Option::is_none")]
     pub next_cursor: Option<Option<String>>,
+    #[serde(rename = "total_count")]
+    pub total_count: i64,
 }
 
 impl SavedJobsPageResponseDto {
-    pub fn new(items: Vec<models::SavedJobResponseDto>) -> SavedJobsPageResponseDto {
+    pub fn new(items: Vec<models::SavedJobResponseDto>, total_count: i64) -> SavedJobsPageResponseDto {
         SavedJobsPageResponseDto {
             items,
             next_cursor: None,
+            total_count,
         }
     }
 }

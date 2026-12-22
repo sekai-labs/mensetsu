@@ -7,7 +7,6 @@ requires-python = ">=3.12"
 dependencies = [
     "pydantic>=2.10.0",
     "pydantic-settings>=2.7.0",
-# The pinned transport wraps private HTTPX/httpcore backend fields; update with its tests.
     "httpcore==1.0.9",
     "httpx==0.28.1",
     "beautifulsoup4>=4.12.0",

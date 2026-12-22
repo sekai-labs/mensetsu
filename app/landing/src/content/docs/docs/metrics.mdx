@@ -1,0 +1,17 @@
+---
+title: Metrics and usage
+description: Track token usage per user, agent, provider, and day, plus Prometheus scraping.
+---
+
+## Token usage reports
+
+Every model call made by the intelligence runtime emits an `agent.model_usage` event recorded in SurrealDB (`execution_event`).
+
+- **Users** view their own usage at `/usage` (`GET /api/v1/usage/tokens` and `GET /api/v1/analytics/tokens/daily`).
+- **Administrators** view platform-wide usage and filter by `user_id`, `provider`, `agent`, `q`, and date range (`GET /api/v1/admin/usage/tokens` and `GET /api/v1/admin/analytics/tokens/daily`).
+
+Totals always reflect the active filter scope independently of pagination cursors.
+
+## Prometheus metrics
+
+Set `PROMETHEUS_METRICS_TOKEN` in `.env` to enable authenticated scraping on the internal API endpoint `/metrics` with `Authorization: Bearer <token>`. When unset, the endpoint fails closed.

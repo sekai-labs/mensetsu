@@ -19,13 +19,24 @@ class MemoryLedger:
     async def append_event_transactional(self, run_id, event_type, payload=None, **kwargs):
         self.events.append((event_type, payload or {}))
 
-    async def list_artifacts_for_run(self, run_id):
+    async def list_artifacts_for_run(self, run_id, approved_only: bool = True):
         return []
 
     async def save_agent_execution(self, execution):
         return None
 
     async def save_artifact(self, artifact):
+        return None
+
+    async def set_artifact_review_status(self, artifact_id, review_status):
+        return None
+
+    async def list_tools_for_execution(self, execution_id, limit=100, cursor=None):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(items=[])
+
+    async def get_workflow_run(self, run_id):
         return None
 
     async def save_tool_invocation(self, invocation, run_id=None):
@@ -73,6 +84,23 @@ class SlowFakeModel(BaseChatModel):
         raise NotImplementedError
 
     async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+        if runtime_module.current_agent_id_var.get() == "advisor":
+            msg = AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "AdvisorReview",
+                        "args": {
+                            "verdict": "approve",
+                            "issue": "none",
+                            "reason": "Concurrency probe approved.",
+                        },
+                        "id": "tc_advisor",
+                        "type": "tool_call",
+                    }
+                ],
+            )
+            return ChatResult(generations=[ChatGeneration(message=msg)])
         keys = ("global", f"run:{self.run_id}", f"agent:{self.agent_id}", "provider")
         self.gauge.enter(*keys)
         try:
@@ -260,7 +288,9 @@ async def test_waiting_longer_than_notice_threshold_emits_activity(isolated_runt
     waits = [
         p
         for t, p in ledger.events
-        if t == "agent.activity" and p.get("activity_type") == "waiting_for_slot"
+        if t == "agent.activity"
+        and p.get("activity_type") == "waiting_for_slot"
+        and p.get("description", "").startswith("probe-beta:")
     ]
     assert len(waits) == 1
     assert "Waiting for execution slot (global limit 1)" in waits[0]["description"]

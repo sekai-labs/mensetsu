@@ -24,6 +24,7 @@ import com.squareup.moshi.JsonClass
  * 
  *
  * @param items 
+ * @param totalCount 
  * @param nextCursor 
  */
 
@@ -32,6 +33,9 @@ data class SavedJobsPageResponseDto (
 
     @Json(name = "items")
     val items: kotlin.collections.List<SavedJobResponseDto>,
+
+    @Json(name = "total_count")
+    val totalCount: kotlin.Long,
 
     @Json(name = "next_cursor")
     val nextCursor: kotlin.String? = null

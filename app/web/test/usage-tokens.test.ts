@@ -114,11 +114,9 @@ describe('Token Usage Query & Filter Building', () => {
       user_id: 'user:engineer_01',
     }
 
-    // Regular user: user_id must NOT be bound
     const userParams = buildTokenUsageQueryParams(filterWithUser, false)
     expect(userParams.user_id).toBeUndefined()
 
-    // Admin: user_id is bound
     const adminParams = buildTokenUsageQueryParams(filterWithUser, true)
     expect(adminParams.user_id).toBe('user:engineer_01')
   })
@@ -137,37 +135,31 @@ describe('Token Usage Query & Filter Building', () => {
 
 describe('Cursor Stack Pagination Invariants', () => {
   it('manages cursor history stack for bidirectional 25-row navigation', () => {
-    // Initial page 1: no cursor
     const cursorStack: Array<{ before_timestamp: string; before_event_id: string } | null> = [null]
     let pageNumber = 1
 
     expect(cursorStack[pageNumber - 1]).toBeNull()
 
-    // Page 1 arrives with next_cursor
     const page1NextCursor = {
       before_timestamp: '2026-11-14T02:00:00.000Z',
       before_event_id: 'evt_row_25',
     }
     cursorStack.push(page1NextCursor)
 
-    // User clicks Next -> Page 2
     pageNumber++
     expect(pageNumber).toBe(2)
     expect(cursorStack[pageNumber - 1]).toEqual(page1NextCursor)
 
-    // Page 2 arrives with next_cursor
     const page2NextCursor = {
       before_timestamp: '2026-11-14T01:00:00.000Z',
       before_event_id: 'evt_row_50',
     }
     cursorStack.push(page2NextCursor)
 
-    // User clicks Previous -> Page 1
     pageNumber--
     expect(pageNumber).toBe(1)
     expect(cursorStack[pageNumber - 1]).toBeNull()
 
-    // Resetting filters resets stack to [null] and page to 1
     const resetStack = [null]
     const resetPage = 1
     expect(resetStack).toEqual([null])

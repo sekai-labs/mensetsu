@@ -8,7 +8,6 @@ allowed_tools:
   - save_finding
   - update_notes
 delegation_permissions: []
-max_budget: 1.0
 tool_calls_budget: 30
 model_calls_budget: 30
 wall_time_seconds: 480

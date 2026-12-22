@@ -14,6 +14,21 @@ class HealthServicer(health_pb2_grpc.HealthServicer):
         request: health_pb2.HealthCheckRequest,
         context: grpc.aio.ServicerContext,
     ) -> health_pb2.HealthCheckResponse:
+        """Probe SurrealDB and Redis and report overall serving state.
+
+        Each dependency is checked independently; a failure in one is logged
+        and does not prevent checking the other. The RPC itself succeeds
+        even when dependencies are down, reporting ``NOT_SERVING`` so
+        orchestrators can distinguish unhealthy from unreachable.
+
+        Args:
+            request: gRPC health request (service name is ignored).
+            context: gRPC servicer context.
+
+        Returns:
+            A response whose status is ``SERVING`` only when both SurrealDB
+            answers ``INFO FOR DB`` and Redis responds to ``PING``.
+        """
         surreal_ok = False
         redis_ok = False
 
@@ -44,5 +59,17 @@ class HealthServicer(health_pb2_grpc.HealthServicer):
         request: health_pb2.HealthCheckRequest,
         context: grpc.aio.ServicerContext,
     ):
+        """Stream a single health status computed by :meth:`Check`.
+
+        The implementation does not poll; it emits one response and ends the
+        stream, matching the behaviour clients expect from a minimal watch.
+
+        Args:
+            request: gRPC health request.
+            context: gRPC servicer context.
+
+        Yields:
+            One :class:`HealthCheckResponse` reflecting the current state.
+        """
         resp = await self.Check(request, context)
         yield resp

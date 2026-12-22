@@ -64,7 +64,6 @@ export const sessionManager = {
       }
     }
 
-
     memoryStore.set(tokenId, {
       data,
       expiresAt: Date.now() + ttlSeconds * 1000,
@@ -84,7 +83,6 @@ export const sessionManager = {
         isRedisAvailable = false
       }
     }
-
 
     const item = memoryStore.get(tokenId)
     if (!item) return null

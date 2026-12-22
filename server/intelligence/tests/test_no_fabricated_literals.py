@@ -29,6 +29,23 @@ class MarkerCheckingModel(ScriptedToolCallingFakeModel):
         )
 
         curr_agent = current_agent_id_var.get()
+        if curr_agent == "advisor":
+            msg = AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "AdvisorReview",
+                        "args": {
+                            "verdict": "approve",
+                            "issue": "none",
+                            "reason": "Approved.",
+                        },
+                        "id": "tc_advisor_nofab",
+                        "type": "tool_call",
+                    }
+                ],
+            )
+            return ChatResult(generations=[ChatGeneration(message=msg)])
         if curr_agent == "interview-generation":
             target_cls = CategoryQuestionBatchOutput
         else:

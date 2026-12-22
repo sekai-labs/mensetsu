@@ -27,7 +27,7 @@ function savedJob(overrides: Partial<SavedJob> = {}): SavedJob {
 }
 
 function page(items: SavedJob[], next_cursor: string | null): SavedJobsPage {
-  return { items, next_cursor };
+  return { items, next_cursor, total_count: items.length };
 }
 
 describe('Saved jobs page state projection', () => {

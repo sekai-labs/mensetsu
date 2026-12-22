@@ -2,11 +2,22 @@
 import logging
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated, Any, Awaitable, Callable
+from typing import Annotated, Any, Awaitable, Callable, Literal
 
 from pydantic import BaseModel, Field
 
 from src.contracts.v1 import WorkflowTask
+from src.orchestration.common.lease import check_lease as _check_lease
+from src.orchestration.common.merges import merge_dict as merge_dict
+from src.orchestration.common.revisions import (
+    revision_task_suffix as revision_task_suffix,
+)
+from src.orchestration.common.revisions import (
+    stage_task_id as stage_task_id,
+)
+from src.orchestration.common.revisions import (
+    with_revision_guidance as with_revision_guidance,
+)
 from src.orchestration.ledger import SurrealLedgerRepository
 
 logger = logging.getLogger("mensetsu.orchestration.static_workflow")
@@ -26,16 +37,6 @@ QUESTIONS_PER_BATCH = 5
 BATCHES_PER_CATEGORY = 3
 MIN_QUESTIONS_PER_CATEGORY = QUESTIONS_PER_BATCH * BATCHES_PER_CATEGORY
 TOTAL_MIN_QUESTIONS = 100
-
-
-def merge_dict(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
-    res = dict(a or {})
-    for k, v in (b or {}).items():
-        if isinstance(v, dict) and isinstance(res.get(k), dict):
-            res[k] = {**res[k], **v}
-        else:
-            res[k] = v
-    return res
 
 
 class StaticWorkflowState(BaseModel):
@@ -59,6 +60,12 @@ class StaticWorkflowState(BaseModel):
     questions: list[dict[str, Any]] = Field(default_factory=list)
     curriculum: dict[str, Any] = Field(default_factory=dict)
     upstream_task_ids: list[str] = Field(default_factory=list)
+    workflow_mode: Literal["static", "dynamic", "hybrid"] = "static"
+    final_revision: int = 0
+    revision_target: str | None = None
+    revision_recovery_strategy: str | None = None
+    revision_plan_revision: int = 1
+    revision_returned_to_outer: bool = False
 
 
 @dataclass(slots=True)
@@ -75,14 +82,27 @@ class StaticNodeSupport:
 
 
 def build_support(ledger: SurrealLedgerRepository, db: Any) -> StaticNodeSupport:
-    def check_lease():
-        from src.agents.runtime import current_lost_lease_var
+    """Assemble the collaborator bundle shared by static workflow nodes.
 
-        lost_ev = current_lost_lease_var.get()
-        if lost_ev and lost_ev.is_set():
-            raise RuntimeError("Lease lost: cooperative abort at node boundary.")
+    Args:
+        ledger: Persistence gateway used by nodes and helpers.
+        db: SurrealDB client used for direct queries and progress updates.
+
+    Returns:
+        A ``StaticNodeSupport`` with lease, phase, and deliverable helpers.
+    """
+    def check_lease():
+        """Raise when the worker's execution lease has been lost."""
+        _check_lease()
 
     async def set_phase(state: StaticWorkflowState, phase: str, percent: int) -> None:
+        """Update run and workspace phase progress, logging instead of failing.
+
+        Args:
+            state: Workflow state identifying the run and workspace.
+            phase: Human-readable phase name to persist.
+            percent: Completion percentage in the range 0-100.
+        """
         try:
             await ledger.update_workflow_run(state.run_id, {"current_phase": phase})
         except Exception as re:
@@ -99,6 +119,16 @@ def build_support(ledger: SurrealLedgerRepository, db: Any) -> StaticNodeSupport
     async def completed_task_deliverable(
         run_id: str, task_id: str, artifact_type: str
     ) -> dict[str, Any] | None:
+        """Return the newest structured artifact for a completed task.
+
+        Args:
+            run_id: Workflow run whose artifacts are searched.
+            task_id: Exact task ID that produced the artifact.
+            artifact_type: Required artifact type.
+
+        Returns:
+            The newest matching artifact content, or ``None`` when absent.
+        """
         arts = await ledger.list_artifacts_for_run(run_id)
         deliverables = [
             a
@@ -113,6 +143,18 @@ def build_support(ledger: SurrealLedgerRepository, db: Any) -> StaticNodeSupport
         return max(deliverables, key=lambda a: a.created_at).content
 
     async def restored_job_description_text(run_id: str, normalize_task: WorkflowTask) -> str:
+        """Recover normalized JD text from a completed normalize task.
+
+        Args:
+            run_id: Run identifier used in the error message.
+            normalize_task: Completed task whose output holds the text.
+
+        Returns:
+            The stored job-description text.
+
+        Raises:
+            RuntimeError: When no non-blank text was persisted.
+        """
         restored = normalize_task.output_data.get("job_description_text")
         if isinstance(restored, str) and restored.strip():
             return restored
@@ -121,6 +163,20 @@ def build_support(ledger: SurrealLedgerRepository, db: Any) -> StaticNodeSupport
         )
 
     async def fetch_job_description(state: StaticWorkflowState, task_id: str) -> tuple[str, str]:
+        """Fetch and sanitize a JD URL, saving an evidence artifact.
+
+        Args:
+            state: Workflow state providing ``jd_url`` and run identity.
+            task_id: Task ID attached to the evidence artifact and event.
+
+        Returns:
+            A tuple of the full markdown text and the evidence artifact ID.
+
+        Raises:
+            ValueError: When the URL cannot be read or yields no text.
+            PlaceholderDomainError: When the URL targets a placeholder host.
+            SSRFValidationError: When the URL fails SSRF validation.
+        """
         from src.contracts.v1 import Artifact, EvidenceProvenance, SourceLink
         from src.fetcher.reader import SafeReaderFetcher
         from src.fetcher.ssrf_client import reject_placeholder_domain, validate_url_for_ssrf

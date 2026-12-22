@@ -9,7 +9,7 @@ use axum::{
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sha2::Digest;
-use utoipa::{IntoParams, ToSchema};
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
@@ -21,6 +21,7 @@ use crate::{
             JobApplicationResponseDto,
         },
         extractors::authenticated_user::AuthenticatedUser,
+        pagination::{decode_cursor, encode_cursor, filter_fingerprint, PageCursor, PageQuery},
         workspaces::AppState,
     },
     shared::{error::AppError, Result},
@@ -61,13 +62,7 @@ pub struct SavedJobsPageResponseDto {
     pub items: Vec<SavedJobResponseDto>,
     #[serde(default)]
     pub next_cursor: Option<String>,
-}
-
-#[derive(Debug, Deserialize, IntoParams)]
-#[into_params(parameter_in = Query)]
-pub struct SavedJobsQuery {
-    pub limit: Option<u32>,
-    pub cursor: Option<String>,
+    pub total_count: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -97,6 +92,11 @@ enum SavedJobSite {
 }
 
 impl SavedJobSite {
+    /// Returns the stable snake_case identifier persisted in `source_site` and emitted in API
+    /// responses.
+    ///
+    /// # Returns
+    /// `"linkedin"` or `"topcv"`.
     fn as_str(self) -> &'static str {
         match self {
             Self::Linkedin => "linkedin",
@@ -104,6 +104,10 @@ impl SavedJobSite {
         }
     }
 
+    /// Returns the hostnames accepted for this site's source URLs.
+    ///
+    /// # Returns
+    /// The static hostname slice used for source-URL validation and canonicalization.
     fn hosts(self) -> &'static [&'static str] {
         match self {
             Self::Linkedin => &["linkedin.com", "www.linkedin.com"],
@@ -112,6 +116,16 @@ impl SavedJobSite {
     }
 }
 
+/// Determines which supported job site a raw source URL belongs to.
+///
+/// # Arguments
+/// * `raw_url` — absolute URL supplied when saving a job.
+///
+/// # Returns
+/// The matching [`SavedJobSite`] when the host is LinkedIn or TopCV.
+///
+/// # Errors
+/// Returns a validation error when the URL cannot be parsed or its host is not supported.
 fn detect_site(raw_url: &str) -> Result<SavedJobSite> {
     let url = reqwest::Url::parse(raw_url)
         .map_err(|_| AppError::Validation("Invalid source URL".into()))?;
@@ -127,6 +141,21 @@ fn detect_site(raw_url: &str) -> Result<SavedJobSite> {
     ))
 }
 
+/// Normalizes a saved-job source URL into its stable canonical HTTPS form for deduplication.
+///
+/// Query strings, fragments, credentials, ports, and trailing paths are discarded; the path is
+/// reduced to `/jobs/view/{numeric id}` for LinkedIn or the stable `viec-lam` slug for TopCV.
+///
+/// # Arguments
+/// * `site` — source site the URL must belong to.
+/// * `raw` — user-supplied URL (at most 2048 characters).
+///
+/// # Returns
+/// The canonical URL string without a trailing slash.
+///
+/// # Errors
+/// Returns a validation error for an unparsable URL, wrong scheme, disallowed host, embedded
+/// credentials or port, oversized input, or a path without a stable job identifier.
 fn canonical_saved_url(site: SavedJobSite, raw: &str) -> Result<String> {
     if raw.chars().count() > 2048 {
         return Err(AppError::Validation(
@@ -197,6 +226,15 @@ fn canonical_saved_url(site: SavedJobSite, raw: &str) -> Result<String> {
     Ok(url.to_string().trim_end_matches('/').to_string())
 }
 
+/// Reports whether a hostname looks like a public HTTPS host rather than an IP literal or an
+/// internal/localhost name.
+///
+/// # Arguments
+/// * `host` — hostname extracted from a URL (IPv6 hosts may include brackets).
+///
+/// # Returns
+/// `true` when the host is non-empty, contains a dot, is not an IP address, and does not end in
+/// `.localhost`, `.local`, or `.internal`.
 fn is_public_https_host(host: &str) -> bool {
     let normalized = host.trim_end_matches('.').to_ascii_lowercase();
     let ip_candidate = normalized
@@ -211,6 +249,18 @@ fn is_public_https_host(host: &str) -> bool {
         && !normalized.ends_with(".internal")
 }
 
+/// Validates an optional external application URL before it is stored on a saved job.
+///
+/// # Arguments
+/// * `raw` — the `application_url` supplied by the caller.
+///
+/// # Returns
+/// `Ok(())` when the URL is HTTPS, at most 2048 characters, credential-free, has no explicit port,
+/// and targets a public host.
+///
+/// # Errors
+/// Returns a validation error for oversized, unparsable, non-HTTPS, credentialed, or
+/// private/internal URLs.
 fn validate_application_url(raw: &str) -> Result<()> {
     if raw.chars().count() > 2048 {
         return Err(AppError::Validation(
@@ -233,6 +283,20 @@ fn validate_application_url(raw: &str) -> Result<()> {
     Ok(())
 }
 
+/// Builds the JSON `prepared_fields` object used by the application automation from the user's
+/// name/email plus optional candidate-profile contact details.
+///
+/// Only non-empty profile string fields are copied; name and email always come from the identity
+/// service, so stale saved-job location data cannot leak into the prepared fields.
+///
+/// # Arguments
+/// * `first_name` — given name resolved from the identity profile.
+/// * `last_name` — remaining name parts joined by spaces.
+/// * `user_email` — account email address.
+/// * `profile_obj` — optional candidate profile row supplying phone, location, and links.
+///
+/// # Returns
+/// A JSON object containing at least `first_name`, `last_name`, and `email`.
 fn build_prepared_fields(
     first_name: String,
     last_name: String,
@@ -260,6 +324,17 @@ fn build_prepared_fields(
     serde_json::Value::Object(fields)
 }
 
+/// Deserializes a raw `saved_job` row into the response DTO and normalizes record identifiers.
+///
+/// # Arguments
+/// * `value` — JSON object returned by a saved-job query.
+///
+/// # Returns
+/// The DTO with `id` and `job_application_id` reduced to bare IDs.
+///
+/// # Errors
+/// Returns a database error when the row does not match the DTO shape or contains a malformed
+/// nested value.
 fn saved_job_from_value(value: serde_json::Value) -> Result<SavedJobResponseDto> {
     let id_raw = value
         .get("id")
@@ -278,6 +353,10 @@ fn saved_job_from_value(value: serde_json::Value) -> Result<SavedJobResponseDto>
     Ok(dto)
 }
 
+/// Maps a saved-job status to the snake_case value stored in the database.
+///
+/// # Returns
+/// `"awaiting_approval"`, `"approved"`, or `"dismissed"`.
 fn saved_job_status_value(status: SavedJobStatus) -> &'static str {
     match status {
         SavedJobStatus::AwaitingApproval => "awaiting_approval",
@@ -298,6 +377,11 @@ struct MergedSavedJobFacts {
 }
 
 impl MergedSavedJobFacts {
+    /// Reports whether the merged facts differ from the currently stored saved job.
+    ///
+    /// # Returns
+    /// `true` when any tracked fact (source URL, title, company, description, location,
+    /// application URL, or contact email) differs from `existing`.
     fn differs_from(&self, existing: &SavedJobResponseDto) -> bool {
         self.source_url != existing.source_url
             || self.role_title != existing.role_title
@@ -309,6 +393,10 @@ impl MergedSavedJobFacts {
     }
 }
 
+/// Trims an optional saved-job fact and treats blank strings as absent.
+///
+/// # Returns
+/// `Some(trimmed)` for non-blank input, otherwise `None`.
 fn nonempty_saved_job_fact(value: &Option<String>) -> Option<String> {
     value
         .as_deref()
@@ -317,6 +405,16 @@ fn nonempty_saved_job_fact(value: &Option<String>) -> Option<String> {
         .map(str::to_string)
 }
 
+/// Merges a duplicate-save request over the stored saved job, letting non-blank incoming facts win
+/// while preserving existing values for omitted or blank fields.
+///
+/// # Arguments
+/// * `existing` — the currently stored saved job.
+/// * `incoming` — the new create request that duplicated its canonical URL.
+///
+/// # Returns
+/// The merged facts plus a flag indicating whether any material fact other than the source URL
+/// changed, which drives duplicate-save status transitions.
 fn merge_saved_job_facts(
     existing: &SavedJobResponseDto,
     incoming: &CreateSavedJobRequestDto,
@@ -352,6 +450,22 @@ fn merge_saved_job_facts(
     (merged, material_changed)
 }
 
+/// Decides the next saved-job status and review flag when a duplicate save arrives.
+///
+/// A dismissed job, or an approved job whose material facts changed, returns to
+/// `awaiting_approval`. Non-terminal linked applications are additionally marked for review, while
+/// terminal (`submitting`/`submitted`/`unknown`) applications block changes.
+///
+/// # Arguments
+/// * `current` — stored saved-job status.
+/// * `material_changed` — whether the merged facts materially changed.
+/// * `application` — status of the linked application, if one exists.
+///
+/// # Returns
+/// The next status and whether the linked application should move to `needs_review`.
+///
+/// # Errors
+/// Returns a conflict when a change is requested while the linked application is terminal.
 fn duplicate_save_transition(
     current: SavedJobStatus,
     material_changed: bool,
@@ -390,6 +504,18 @@ fn duplicate_save_transition(
     Ok((current, false))
 }
 
+/// Checks a multi-statement SurrealDB response and surfaces the first statement error.
+///
+/// # Arguments
+/// * `response` — indexed results returned by a transactional query.
+/// * `context` — human-readable label prefixed to the conflict message.
+///
+/// # Returns
+/// `Ok(())` when every statement succeeded.
+///
+/// # Errors
+/// Returns a conflict naming the failing statement index and error message when any statement
+/// failed (for example a `THROW` used for optimistic concurrency checks).
 fn transaction_result(mut response: surrealdb::IndexedResults, context: &str) -> Result<()> {
     if let Some((index, error)) = response.take_errors().into_iter().next() {
         return Err(AppError::Conflict(format!(
@@ -399,6 +525,20 @@ fn transaction_result(mut response: surrealdb::IndexedResults, context: &str) ->
     Ok(())
 }
 
+/// Loads a saved job by ID, scoped to its owning user, and attaches its linked application
+/// lifecycle fields.
+///
+/// # Arguments
+/// * `state` — application state with the DB client.
+/// * `id` — saved-job record ID, with or without a `saved_job:` prefix.
+/// * `uid` — authenticated owner's user ID.
+///
+/// # Returns
+/// The saved-job DTO with `application_status` and `workspace_status` populated when linked.
+///
+/// # Errors
+/// Returns a validation error for a non-UUID ID, `NotFound` when no owned row exists, and database
+/// errors from the load or lifecycle attachment queries.
 async fn load_owned_saved_job(
     state: &AppState,
     id: &str,
@@ -428,6 +568,23 @@ async fn load_owned_saved_job(
         .ok_or_else(|| AppError::NotFound("Saved job not found".into()))
 }
 
+/// Populates `application_status` and `workspace_status` on saved jobs from their linked
+/// applications in a single batched query.
+///
+/// Only valid, distinct `job_application` IDs owned by the user are fetched; jobs without a linked
+/// or accessible application keep their existing (usually `None`) values.
+///
+/// # Arguments
+/// * `state` — application state with the DB client.
+/// * `uid` — authenticated owner's user ID.
+/// * `jobs` — saved-job DTOs to enrich in place.
+///
+/// # Returns
+/// `Ok(())` after the slice is updated.
+///
+/// # Errors
+/// Returns a database error when the lookup fails or an application status/workspace status is
+/// malformed.
 async fn attach_application_lifecycle(
     state: &AppState,
     uid: &str,
@@ -500,6 +657,19 @@ struct LinkedApplicationRow {
     status: ApplicationStatus,
 }
 
+/// Loads the status of an application explicitly linked from a saved job.
+///
+/// # Arguments
+/// * `state` — application state with the DB client.
+/// * `uid` — authenticated owner's user ID.
+/// * `app_id` — linked application record ID.
+///
+/// # Returns
+/// `Some((clean id, status))` when the application exists for the user, otherwise `None`.
+///
+/// # Errors
+/// Returns a database error for a malformed ID, a query failure, or a row whose status cannot be
+/// deserialized.
 async fn load_linked_application(
     state: &AppState,
     uid: &str,
@@ -527,6 +697,22 @@ async fn load_linked_application(
         .transpose()
 }
 
+/// Looks up an application by its canonical job URL for the given user, returning its ID and
+/// status.
+///
+/// Used to detect an application that exists for the same job even when the saved job has no
+/// explicit link yet.
+///
+/// # Arguments
+/// * `state` — application state with the DB client.
+/// * `uid` — authenticated owner's user ID.
+/// * `canonical_url` — canonical job URL to match.
+///
+/// # Returns
+/// `Some((clean application id, status))` for the first match, otherwise `None`.
+///
+/// # Errors
+/// Returns a database error when the query fails or a row's status cannot be deserialized.
 async fn load_canonical_application(
     state: &AppState,
     uid: &str,
@@ -551,6 +737,19 @@ async fn load_canonical_application(
         .transpose()
 }
 
+/// Loads the full application DTO matching a canonical job URL for the given user.
+///
+/// # Arguments
+/// * `state` — application state with the DB client.
+/// * `uid` — authenticated owner's user ID.
+/// * `canonical_url` — canonical job URL to match.
+///
+/// # Returns
+/// `Some(dto)` for the first matching application, otherwise `None`.
+///
+/// # Errors
+/// Returns a database error when the query fails or the row cannot be converted by
+/// [`application_response_from_value`].
 async fn load_canonical_application_response(
     state: &AppState,
     uid: &str,
@@ -571,6 +770,25 @@ async fn load_canonical_application_response(
         .transpose()
 }
 
+/// Handles a create request whose canonical URL already exists by merging the new facts into the
+/// stored saved job and applying the duplicate-save transition.
+///
+/// When nothing material changed and no review is required, the existing record is returned
+/// unchanged. Otherwise the saved job is updated transactionally and any non-terminal linked
+/// application is marked `needs_review`.
+///
+/// # Arguments
+/// * `state` — application state with the DB client.
+/// * `id` — existing saved-job record ID.
+/// * `uid` — authenticated owner's user ID.
+/// * `incoming` — the duplicate create request.
+///
+/// # Returns
+/// The refreshed saved-job DTO after the merge.
+///
+/// # Errors
+/// Returns a conflict when a linked application is terminal or a guarded statement loses a race,
+/// `NotFound`/validation errors from loading, and database errors from queries.
 async fn merge_existing_saved_job(
     state: &AppState,
     id: &str,
@@ -637,6 +855,20 @@ async fn merge_existing_saved_job(
     load_owned_saved_job(state, id, uid).await
 }
 
+/// Checks whether a repeated prepare request is an idempotent retry of an existing application.
+///
+/// # Arguments
+/// * `existing` — the application already created or linked for this job.
+/// * `requested_upload_id` — resume upload ID from the new request.
+/// * `requested_method` — application method from the new request.
+/// * `requested_contact_email` — recipient from the new request, if any.
+///
+/// # Returns
+/// `Ok(())` when the resume, method, and (for email applications) the valid recipient all match.
+///
+/// # Errors
+/// Returns a conflict when the resume, method, or recipient differs, since the prepared
+/// application must be resubmitted through the review flow instead.
 fn evaluate_prepare_idempotency(
     existing: &JobApplicationResponseDto,
     requested_upload_id: &str,
@@ -669,6 +901,17 @@ fn evaluate_prepare_idempotency(
     Ok(())
 }
 
+/// Determines whether approving the saved job is a real state change.
+///
+/// # Arguments
+/// * `status` — current saved-job status.
+///
+/// # Returns
+/// `true` when the job is awaiting approval and must transition, `false` when already approved
+/// (idempotent no-op).
+///
+/// # Errors
+/// Returns a conflict when the job is dismissed and therefore cannot be approved.
 fn approve_transition(status: SavedJobStatus) -> Result<bool> {
     match status {
         SavedJobStatus::Approved => Ok(false),
@@ -679,6 +922,18 @@ fn approve_transition(status: SavedJobStatus) -> Result<bool> {
     }
 }
 
+/// Determines whether dismissing the saved job is a real state change.
+///
+/// # Arguments
+/// * `status` — current saved-job status.
+///
+/// # Returns
+/// `true` for awaiting-approval or approved jobs, `false` when already dismissed (idempotent
+/// no-op).
+///
+/// # Errors
+/// The signature is fallible for symmetry with the other transitions; this function currently
+/// never returns an error.
 fn dismiss_transition(status: SavedJobStatus) -> Result<bool> {
     match status {
         SavedJobStatus::Dismissed => Ok(false),
@@ -686,6 +941,16 @@ fn dismiss_transition(status: SavedJobStatus) -> Result<bool> {
     }
 }
 
+/// Ensures a saved job is approved before an application can be prepared from it.
+///
+/// # Arguments
+/// * `status` — current saved-job status.
+///
+/// # Returns
+/// `Ok(())` when the status is `approved`.
+///
+/// # Errors
+/// Returns a conflict for awaiting-approval or dismissed jobs.
 fn require_approved_for_prepare(status: SavedJobStatus) -> Result<()> {
     if status == SavedJobStatus::Approved {
         Ok(())
@@ -696,6 +961,23 @@ fn require_approved_for_prepare(status: SavedJobStatus) -> Result<()> {
     }
 }
 
+/// Resolves the contact email to store on a prepared application.
+///
+/// The email method requires a valid address (request value preferred, then the saved job's
+/// email). The web method must not have any valid email available, because a valid recipient
+/// implies the email flow.
+///
+/// # Arguments
+/// * `method` — requested application method.
+/// * `request_email` — recipient from the prepare request, if any.
+/// * `saved_email` — recipient previously stored on the saved job, if any.
+///
+/// # Returns
+/// `None` for web applications, or the validated recipient for email applications.
+///
+/// # Errors
+/// Returns a conflict when the web method is requested while a valid email exists, and a
+/// validation error when the email method lacks a valid address.
 fn resolve_prepare_contact_email(
     method: ApplicationMethod,
     request_email: Option<&str>,
@@ -729,6 +1011,19 @@ fn resolve_prepare_contact_email(
     }
 }
 
+/// Computes the SHA-256 revision hash identifying a prepared application's exact contents.
+///
+/// # Arguments
+/// * `canonical_url` — canonical job URL.
+/// * `resume_upload_id` — selected resume upload.
+/// * `company_name`, `role_title`, `job_description` — captured job text.
+/// * `prepared_fields` — form fields to submit.
+/// * `application_method` — `"email"` or `"web"`.
+/// * `contact_email` — recipient when the method is email.
+///
+/// # Returns
+/// A lowercase hex digest; identical inputs always yield the same revision, so retries can be
+/// detected and stale approvals rejected.
 fn compute_application_revision(
     canonical_url: &str,
     resume_upload_id: &str,
@@ -754,6 +1049,10 @@ fn compute_application_revision(
     ))
 }
 
+/// Builds the Axum router for the saved-job endpoints under `/api/v1/saved-jobs`.
+///
+/// # Returns
+/// A router wired to `state`; every route requires an authenticated user.
 pub fn saved_job_routes(state: AppState) -> Router {
     Router::new()
         .route(
@@ -766,53 +1065,110 @@ pub fn saved_job_routes(state: AppState) -> Router {
         .with_state(state)
 }
 
-fn normalize_saved_jobs_limit(limit: Option<u32>) -> Result<usize> {
-    let limit = limit.unwrap_or(25);
-    if limit == 0 {
-        return Err(AppError::Validation(
-            "limit must be greater than zero".into(),
-        ));
-    }
-    Ok(limit.min(50) as usize)
-}
-
-#[utoipa::path(get, path = "/api/v1/saved-jobs", params(SavedJobsQuery), responses((status = 200, body = SavedJobsPageResponseDto), (status = 400)))]
+#[utoipa::path(get, path = "/api/v1/saved-jobs", params(PageQuery), responses((status = 200, body = SavedJobsPageResponseDto), (status = 400)))]
+/// `GET /api/v1/saved-jobs` — lists the authenticated user's non-dismissed saved jobs with cursor
+/// pagination and optional text search.
+///
+/// # Arguments
+/// * `State(s)` — application state with DB and JWT configuration.
+/// * `a` — authenticated user; results are scoped to them.
+/// * `Query(q)` — `limit`, opaque `cursor`, and free-text `q`.
+///
+/// # Returns
+/// A page of saved-job DTOs (with linked application lifecycle fields) in descending creation
+/// order, the next cursor when more rows exist, and the total non-dismissed count.
+///
+/// # Errors
+/// Returns `400` for an invalid limit, filter, or cursor, and database errors when the page or
+/// count query fails.
 pub async fn list_saved_jobs(
     State(s): State<AppState>,
     a: AuthenticatedUser,
-    Query(q): Query<SavedJobsQuery>,
+    Query(q): Query<PageQuery>,
 ) -> Result<Json<SavedJobsPageResponseDto>> {
     let uid = clean_id(&a.user_id.0);
-    let limit = normalize_saved_jobs_limit(q.limit)?;
-    let cursor = q.cursor.as_deref().map(clean_id);
-    if let Some(value) = cursor.as_deref() {
-        Uuid::parse_str(value).map_err(|_| AppError::Validation("Invalid cursor".into()))?;
-    }
-    let fetch_limit = limit.saturating_add(1) as i64;
+    let limit = q.limit()?;
+    let search = q.normalized_q()?;
+    let filter_sha256 =
+        filter_fingerprint(&serde_json::json!({"status": "not_dismissed", "q": search}));
+    let scope = format!("user:{}", a.user_id.0);
+    let decoded_cursor = q
+        .cursor
+        .as_deref()
+        .map(|token| {
+            decode_cursor(
+                token,
+                s.config.jwt_secret.as_bytes(),
+                "saved_job",
+                &scope,
+                &filter_sha256,
+            )
+        })
+        .transpose()?;
+    let cursor_id = decoded_cursor.as_ref().map(|cursor| clean_id(&cursor.id));
+    let cursor_timestamp = decoded_cursor
+        .as_ref()
+        .map(|cursor| cursor.timestamp.as_str());
     let query = "
-        LET $cur = IF !$cursor { NONE } ELSE { (SELECT id, created_at FROM ONLY type::record('saved_job', $cursor) WHERE user_id=type::record('user',$uid) AND status != 'dismissed') };
-        RETURN !$cursor OR $cur != NONE;
-        SELECT id, source_url, canonical_url, source_site, status, role_title, company_name, job_description, location, application_url, contact_email, job_application_id, created_at, updated_at FROM saved_job
-        WHERE user_id=type::record('user',$uid) AND status != 'dismissed'
-          AND ($cur = NONE OR created_at < $cur.created_at OR (created_at = $cur.created_at AND id < $cur.id))
+        LET $cur = IF !$cursor_id { NONE } ELSE {
+            (SELECT id, created_at FROM ONLY type::record('saved_job', $cursor_id)
+             WHERE user_id = type::record('user', $uid)
+               AND status != 'dismissed'
+               AND ($q = NONE OR (company_name != NONE AND string::lowercase(company_name) CONTAINS string::lowercase($q))
+                    OR (role_title != NONE AND string::lowercase(role_title) CONTAINS string::lowercase($q))
+                    OR string::lowercase(canonical_url) CONTAINS string::lowercase($q)))
+        };
+        RETURN !$cursor_id OR (
+            $cur != NONE AND $cur.created_at = type::datetime($cursor_timestamp)
+        );
+        SELECT id, source_url, canonical_url, source_site, status, role_title, company_name,
+               job_description, location, application_url, contact_email, job_application_id,
+               created_at, updated_at
+        FROM saved_job
+        WHERE user_id = type::record('user', $uid)
+          AND status != 'dismissed'
+          AND ($q = NONE OR (company_name != NONE AND string::lowercase(company_name) CONTAINS string::lowercase($q))
+               OR (role_title != NONE AND string::lowercase(role_title) CONTAINS string::lowercase($q))
+               OR string::lowercase(canonical_url) CONTAINS string::lowercase($q))
+          AND ($cur = NONE OR created_at < $cur.created_at
+               OR (created_at = $cur.created_at AND id < $cur.id))
         ORDER BY created_at DESC, id DESC
         LIMIT $fetch_limit;
+        SELECT count() AS total_count FROM saved_job
+        WHERE user_id = type::record('user', $uid)
+          AND status != 'dismissed'
+          AND ($q = NONE OR (company_name != NONE AND string::lowercase(company_name) CONTAINS string::lowercase($q))
+               OR (role_title != NONE AND string::lowercase(role_title) CONTAINS string::lowercase($q))
+               OR string::lowercase(canonical_url) CONTAINS string::lowercase($q))
+        GROUP ALL;
     ";
-    let mut r =
+    let mut result =
         s.db.client
             .query(query)
             .bind(("uid", uid.clone()))
-            .bind(("cursor", cursor))
-            .bind(("fetch_limit", fetch_limit))
+            .bind(("q", search))
+            .bind(("cursor_id", cursor_id))
+            .bind(("cursor_timestamp", cursor_timestamp))
+            .bind(("fetch_limit", limit.saturating_add(1) as i64))
             .await
-            .map_err(|e| AppError::Database(e.to_string()))?;
-    let cursor_valid: Option<bool> = r
-        .take(1)
-        .map_err(|e| AppError::Database(format!("Failed to resolve saved job cursor: {e}")))?;
+            .map_err(|error| AppError::Database(error.to_string()))?;
+    let cursor_valid: Option<bool> = result.take(1).map_err(|error| {
+        AppError::Database(format!("Failed to resolve saved-job cursor: {error}"))
+    })?;
     if cursor_valid != Some(true) {
         return Err(AppError::Validation("Invalid cursor".into()));
     }
-    let rows: Vec<serde_json::Value> = r.take(2).map_err(|e| AppError::Database(e.to_string()))?;
+    let rows: Vec<serde_json::Value> = result
+        .take(2)
+        .map_err(|error| AppError::Database(error.to_string()))?;
+    let total_rows: Vec<serde_json::Value> = result
+        .take(3)
+        .map_err(|error| AppError::Database(error.to_string()))?;
+    let total_count = total_rows
+        .first()
+        .and_then(|row| row.get("total_count"))
+        .and_then(serde_json::Value::as_u64)
+        .ok_or_else(|| AppError::Database("Saved-job count query returned no total".into()))?;
     let has_more = rows.len() > limit;
     let mut items: Vec<SavedJobResponseDto> = rows
         .into_iter()
@@ -821,14 +1177,50 @@ pub async fn list_saved_jobs(
         .collect::<Result<Vec<_>>>()?;
     attach_application_lifecycle(&s, &uid, &mut items).await?;
     let next_cursor = if has_more {
-        items.last().map(|job| job.id.clone())
+        items
+            .last()
+            .map(|last| {
+                encode_cursor(
+                    &PageCursor {
+                        table: "saved_job".into(),
+                        scope,
+                        filter_sha256,
+                        timestamp: last.created_at.to_rfc3339(),
+                        id: last.id.clone(),
+                    },
+                    s.config.jwt_secret.as_bytes(),
+                )
+            })
+            .transpose()?
     } else {
         None
     };
-    Ok(Json(SavedJobsPageResponseDto { items, next_cursor }))
+    Ok(Json(SavedJobsPageResponseDto {
+        items,
+        next_cursor,
+        total_count,
+    }))
 }
 
 #[utoipa::path(post, path = "/api/v1/saved-jobs", request_body = CreateSavedJobRequestDto, responses((status = 201, body = SavedJobResponseDto), (status = 200, body = SavedJobResponseDto), (status = 400), (status = 409)))]
+/// `POST /api/v1/saved-jobs` — saves a job posting, or merges it into an existing saved job with
+/// the same canonical URL.
+///
+/// Validates the source URL against LinkedIn/TopCV, canonicalizes it, validates all optional
+/// fields, and either creates a new `awaiting_approval` row or delegates to
+/// [`merge_existing_saved_job`].
+///
+/// # Arguments
+/// * `State(s)` — application state with the DB client.
+/// * `a` — authenticated owner of the saved job.
+/// * `Json(p)` — source URL plus optional job facts and contact/application URLs.
+///
+/// # Returns
+/// `201 Created` with the new saved job, or `200 OK` with the merged existing saved job.
+///
+/// # Errors
+/// Returns `400` for an invalid URL, email, or oversized field, and `409` when the duplicate merge
+/// conflicts with a terminal application or a write loses a race.
 pub async fn create_saved_job(
     State(s): State<AppState>,
     a: AuthenticatedUser,
@@ -977,6 +1369,22 @@ pub async fn create_saved_job(
 }
 
 #[utoipa::path(post, path = "/api/v1/saved-jobs/{id}/approve", params(("id" = String, Path)), responses((status = 200, body = SavedJobResponseDto), (status = 404), (status = 409)))]
+/// `POST /api/v1/saved-jobs/{id}/approve` — approves a saved job so an application can be
+/// prepared from it.
+///
+/// Idempotent: approving an already approved job returns it unchanged.
+///
+/// # Arguments
+/// * `State(s)` — application state with the DB client.
+/// * `a` — authenticated owner.
+/// * `Path(id)` — saved-job record ID.
+///
+/// # Returns
+/// `200 OK` with the approved saved job.
+///
+/// # Errors
+/// Returns `404` when the job is missing or not owned, and `409` when it is dismissed or the state
+/// changes concurrently.
 pub async fn approve_saved_job(
     State(s): State<AppState>,
     a: AuthenticatedUser,
@@ -1007,6 +1415,22 @@ pub async fn approve_saved_job(
 }
 
 #[utoipa::path(post, path = "/api/v1/saved-jobs/{id}/dismiss", params(("id" = String, Path)), responses((status = 200, body = SavedJobResponseDto), (status = 404), (status = 409)))]
+/// `POST /api/v1/saved-jobs/{id}/dismiss` — dismisses a saved job that has no application.
+///
+/// Dismissal is rejected when any application (linked by ID or matching canonical URL) exists for
+/// the job. Repeating dismissal on an already dismissed job returns it unchanged.
+///
+/// # Arguments
+/// * `State(s)` — application state with the DB client.
+/// * `a` — authenticated owner.
+/// * `Path(id)` — saved-job record ID.
+///
+/// # Returns
+/// `200 OK` with the dismissed saved job.
+///
+/// # Errors
+/// Returns `404` when the job is missing or not owned, and `409` when an application exists or the
+/// state changes concurrently.
 pub async fn dismiss_saved_job(
     State(s): State<AppState>,
     a: AuthenticatedUser,
@@ -1052,6 +1476,26 @@ pub async fn dismiss_saved_job(
 }
 
 #[utoipa::path(post, path = "/api/v1/saved-jobs/{id}/prepare", params(("id" = String, Path)), request_body = PrepareSavedJobRequestDto, responses((status = 200, body = JobApplicationResponseDto), (status = 400), (status = 404), (status = 409)))]
+/// `POST /api/v1/saved-jobs/{id}/prepare` — turns an approved saved job into a prepared job
+/// application.
+///
+/// Requires role title, company name, and job description on the saved job, resolves the contact
+/// email, validates the resume upload, and then either reuses/re-prepares an existing application
+/// for the same job or creates and links a new one. Retries with identical inputs are idempotent.
+///
+/// # Arguments
+/// * `State(s)` — application state with DB, identity, and config services.
+/// * `a` — authenticated owner.
+/// * `Path(id)` — saved-job record ID.
+/// * `Json(p)` — resume upload, application method, and optional contact email.
+///
+/// # Returns
+/// `200 OK` with the linked or newly created application DTO.
+///
+/// # Errors
+/// Returns `404` when the job is missing or not owned, `400` for invalid IDs/emails/URLs, and
+/// `409` when the job is not approved, lacks required details, conflicts with an existing linked
+/// application, or a write loses a race.
 pub async fn prepare_saved_job(
     State(s): State<AppState>,
     a: AuthenticatedUser,
@@ -1241,6 +1685,23 @@ struct SavedJobApplicationInput<'a> {
     contact_email: Option<String>,
 }
 
+/// Builds the prepared form fields for a saved-job application from the user's identity and
+/// candidate profile.
+///
+/// The name is split into first/last parts and combined with the account email; profile phone,
+/// location, and links are added when present.
+///
+/// # Arguments
+/// * `state` — application state providing the identity service and DB client.
+/// * `auth` — authenticated user whose profile is loaded.
+/// * `uid` — cleaned owner user ID used for the profile query.
+///
+/// # Returns
+/// A JSON object of prepared fields.
+///
+/// # Errors
+/// Returns a validation error when the profile lacks a first name, last name, or email, and a
+/// database error when the profile lookup fails.
 async fn load_prepared_fields(
     state: &AppState,
     auth: &AuthenticatedUser,
@@ -1274,6 +1735,21 @@ async fn load_prepared_fields(
     ))
 }
 
+/// Creates a job application and links it to an approved saved job within one transaction.
+///
+/// The transaction re-checks that the saved job is approved and unlinked, that the resume upload
+/// is completed and owned by the user, and that the application row was created.
+///
+/// # Arguments
+/// * `state` — application state with the DB client.
+/// * `input` — all columns for the new application plus its saved-job/owner identifiers.
+///
+/// # Returns
+/// `Ok(())` once the application is created and linked.
+///
+/// # Errors
+/// Returns a database error, or a conflict when any guarded statement fails (state conflict,
+/// unavailable upload, or link conflict).
 async fn create_saved_job_application(
     state: &AppState,
     input: &SavedJobApplicationInput<'_>,
@@ -1325,6 +1801,26 @@ async fn create_saved_job_application(
     Ok(())
 }
 
+/// Re-prepares an application that is in `needs_review`, refreshing its details, resume, method,
+/// and revision, then links it back to the approved saved job in one transaction.
+///
+/// # Arguments
+/// * `state` — application state with DB and identity services.
+/// * `auth` — authenticated owner.
+/// * `saved` — approved saved job supplying job facts and canonical URL.
+/// * `app_id` — existing application record ID to update.
+/// * `upload` — validated resume upload ID.
+/// * `site` — source site string to store.
+/// * `method` — `"email"` or `"web"`.
+/// * `contact_email` — recipient for the email method.
+///
+/// # Returns
+/// The refreshed application DTO after the transaction commits.
+///
+/// # Errors
+/// Returns a validation error when prepared fields cannot be built, a conflict when the saved job
+/// or application is no longer in an updatable state or the upload is unavailable, and database
+/// errors when a query fails.
 async fn prepare_reviewed_application(
     state: &AppState,
     auth: &AuthenticatedUser,
@@ -1399,6 +1895,20 @@ async fn prepare_reviewed_application(
     load_owned_application(state, app_id, &auth.user_id.0).await
 }
 
+/// Links an already prepared application to the saved job when the job is approved and unlinked.
+///
+/// # Arguments
+/// * `state` — application state with the DB client.
+/// * `saved_id` — saved-job record ID.
+/// * `uid` — authenticated owner user ID.
+/// * `app_id` — application record ID to link.
+///
+/// # Returns
+/// `Ok(())` once the link is written.
+///
+/// # Errors
+/// Returns a conflict when the saved job is not approved or already linked, and a database error
+/// when the query fails.
 async fn link_existing_application(
     state: &AppState,
     saved_id: &str,
@@ -1427,6 +1937,10 @@ async fn link_existing_application(
 mod tests {
     use super::*;
 
+    /// Builds a minimal awaiting-approval saved job with no optional facts, for use in unit tests.
+    ///
+    /// # Returns
+    /// A fixed LinkedIn saved job using a constant ID and current timestamps.
     fn dummy_saved_job() -> SavedJobResponseDto {
         SavedJobResponseDto {
             id: "saved_1".into(),
@@ -1448,6 +1962,11 @@ mod tests {
         }
     }
 
+    /// Builds a job-application DTO with the given resume, method, recipient, status, and optional
+    /// workspace ID for use in unit tests.
+    ///
+    /// # Returns
+    /// A LinkedIn application with fixed job details and the supplied lifecycle fields.
     fn dummy_job_application(
         upload_id: &str,
         method: Option<ApplicationMethod>,
@@ -1486,6 +2005,7 @@ mod tests {
         }
     }
 
+    /// Verifies saved-job detection rejects URLs that are not LinkedIn/TopCV or not parseable.
     #[test]
     fn saved_job_rejects_non_linkedin_topcv_urls() {
         assert!(detect_site("https://greenhouse.io/jobs/123").is_err());
@@ -1493,6 +2013,7 @@ mod tests {
         assert!(detect_site("not-a-url").is_err());
     }
 
+    /// Verifies saved-job detection accepts both `www` and bare LinkedIn/TopCV hosts.
     #[test]
     fn saved_job_accepts_linkedin_and_topcv_urls() {
         assert!(detect_site("https://www.linkedin.com/jobs/view/12345").is_ok());
@@ -1501,6 +2022,8 @@ mod tests {
         assert!(detect_site("https://www.topcv.vn/viec-lam-456").is_ok());
     }
 
+    /// Verifies LinkedIn source URLs canonicalize to `https://linkedin.com/jobs/view/{id}` without
+    /// tracking parameters or fragments.
     #[test]
     fn canonical_saved_url_normalizes_linkedin() {
         assert_eq!(
@@ -1513,6 +2036,8 @@ mod tests {
         );
     }
 
+    /// Verifies TopCV source URLs canonicalize to `https://topcv.vn/viec-lam/...` without tracking
+    /// parameters.
     #[test]
     fn canonical_saved_url_normalizes_topcv() {
         assert_eq!(
@@ -1525,6 +2050,8 @@ mod tests {
         );
     }
 
+    /// Verifies TopCV canonicalization drops `/apply` and other trailing path segments and rejects
+    /// paths with an empty job slug.
     #[test]
     fn canonical_saved_url_reduces_topcv_trailing_paths() {
         assert_eq!(
@@ -1547,18 +2074,8 @@ mod tests {
         assert!(canonical_saved_url(SavedJobSite::Topcv, "https://topcv.vn/viec-lam-/").is_err());
     }
 
-    #[test]
-    fn saved_jobs_limit_defaults_rejects_zero_and_caps() {
-        assert_eq!(normalize_saved_jobs_limit(None).unwrap(), 25);
-        assert!(matches!(
-            normalize_saved_jobs_limit(Some(0)),
-            Err(AppError::Validation(_))
-        ));
-        assert_eq!(normalize_saved_jobs_limit(Some(1)).unwrap(), 1);
-        assert_eq!(normalize_saved_jobs_limit(Some(50)).unwrap(), 50);
-        assert_eq!(normalize_saved_jobs_limit(Some(51)).unwrap(), 50);
-    }
-
+    /// Verifies `validate_application_url` accepts public HTTPS URLs and rejects plain HTTP,
+    /// embedded credentials, explicit ports, malformed URLs, and private/internal hosts.
     #[test]
     fn application_url_requires_credential_free_https() {
         assert!(validate_application_url("https://jobs.lever.co/acme/123?job=1").is_ok());
@@ -1578,6 +2095,8 @@ mod tests {
         assert!(validate_application_url("https://boards.greenhouse.io/acme/jobs/1").is_ok());
     }
 
+    /// Verifies prepared fields take location and phone from the candidate profile rather than the
+    /// saved job, and degrade to nulls when no profile exists.
     #[test]
     fn prepared_fields_location_uses_candidate_profile_only() {
         let mut saved = dummy_saved_job();
@@ -1598,6 +2117,8 @@ mod tests {
         assert!(no_profile["location"].is_null());
     }
 
+    /// Verifies duplicate-save merging only overwrites facts with non-blank incoming values and
+    /// reports material changes, while identical requests report none.
     #[test]
     fn duplicate_merge_only_fills_nonempty_facts_and_marks_material_changes() {
         let existing = dummy_saved_job();
@@ -1635,6 +2156,8 @@ mod tests {
         assert!(!material_identical);
     }
 
+    /// Verifies duplicate-save transitions re-approve dismissed/changed jobs, mark non-terminal
+    /// applications for review, and reject changes to terminal applications.
     #[test]
     fn duplicate_save_transition_reapproves_nonterminal_applications_and_blocks_terminal_ones() {
         let (status, mark_review) =
@@ -1713,6 +2236,8 @@ mod tests {
         assert!(!mark_review);
     }
 
+    /// Verifies canonicalization rejects HTTP, search pages, and look-alike hosts for LinkedIn
+    /// URLs.
     #[test]
     fn canonical_saved_url_rejects_unsafe_urls() {
         assert!(
@@ -1730,6 +2255,8 @@ mod tests {
         .is_err());
     }
 
+    /// Verifies basic contact-email validation accepts common valid addresses and rejects missing
+    /// local parts, missing domains, and missing TLDs.
     #[test]
     fn email_validation_accepts_valid_rejects_invalid() {
         assert!(validate_email("user@example.com").is_ok());
@@ -1741,6 +2268,8 @@ mod tests {
         assert!(validate_email("").is_err());
     }
 
+    /// Verifies the contact-email validation matrix covering subdomains, plus tags, whitespace,
+    /// double `@`, double dots, and overlong local parts.
     #[test]
     fn email_validation_comprehensive_matrix() {
         assert!(validate_email("recruiter@tech.example.co").is_ok());
@@ -1756,6 +2285,7 @@ mod tests {
         assert!(validate_email(&format!("{}@example.com", "a".repeat(255))).is_err());
     }
 
+    /// Verifies create-saved-job requests reject unknown JSON fields via `deny_unknown_fields`.
     #[test]
     fn create_saved_job_request_rejects_unknown_fields() {
         assert!(
@@ -1767,6 +2297,7 @@ mod tests {
         );
     }
 
+    /// Verifies prepare-saved-job requests reject unknown JSON fields via `deny_unknown_fields`.
     #[test]
     fn prepare_saved_job_request_rejects_unknown_fields() {
         assert!(
@@ -1779,6 +2310,8 @@ mod tests {
         );
     }
 
+    /// Verifies contact-email resolution prefers the request for email applications, falls back to
+    /// the saved address, and rejects the web method when any valid email is available.
     #[test]
     fn prepare_contact_email_uses_email_first_precedence() {
         assert_eq!(
@@ -1843,6 +2376,8 @@ mod tests {
         assert!(resolve_prepare_contact_email(ApplicationMethod::Email, None, None).is_err());
     }
 
+    /// Verifies approve/dismiss transitions are idempotent and that preparation requires the
+    /// approved status.
     #[test]
     fn saved_job_transitions_enforce_approval_and_dismissal_rules() {
         assert!(approve_transition(SavedJobStatus::AwaitingApproval).unwrap());
@@ -1867,6 +2402,8 @@ mod tests {
         ));
     }
 
+    /// Verifies an identical prepare retry succeeds for email, web, legacy contact-email, and
+    /// legacy methodless applications.
     #[test]
     fn prepare_saved_job_identical_retry_succeeds() {
         let app = dummy_job_application(
@@ -1935,6 +2472,7 @@ mod tests {
         assert!(result_legacy.is_ok());
     }
 
+    /// Verifies preparing with a different resume upload conflicts with the existing application.
     #[test]
     fn prepare_saved_job_changed_resume_conflicts() {
         let app = dummy_job_application(
@@ -1957,6 +2495,8 @@ mod tests {
         }
     }
 
+    /// Verifies switching the application method (email↔web) conflicts with the existing
+    /// application.
     #[test]
     fn prepare_saved_job_changed_method_conflicts() {
         let app = dummy_job_application(
@@ -1989,6 +2529,7 @@ mod tests {
         assert!(result_web_to_email.is_err());
     }
 
+    /// Verifies changing the email recipient of an existing email application conflicts.
     #[test]
     fn prepare_saved_job_changed_recipient_for_email_conflicts() {
         let app = dummy_job_application(
@@ -2011,6 +2552,8 @@ mod tests {
         }
     }
 
+    /// Verifies an already submitted application is preserved and returned for an identical
+    /// prepare retry, while a changed resume still conflicts.
     #[test]
     fn prepare_saved_job_preserves_submitted_application() {
         let app_submitted = dummy_job_application(
@@ -2047,6 +2590,8 @@ mod tests {
         );
     }
 
+    /// Verifies the revision hash is stable for identical inputs and changes when the recipient or
+    /// application method changes.
     #[test]
     fn revision_snapshot_includes_method_and_recipient() {
         let fields = serde_json::json!({
@@ -2104,6 +2649,8 @@ mod tests {
         assert_ne!(rev_email_1, rev_web);
     }
 
+    /// Verifies recipients are immutable across retries: identical retries pass, changed or missing
+    /// recipients conflict, and web applications ignore the recipient argument.
     #[test]
     fn recipient_immutability_across_idempotent_retries() {
         let app_email = dummy_job_application(

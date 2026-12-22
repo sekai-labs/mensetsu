@@ -91,10 +91,14 @@ class GetTaskCommand(_message.Message):
     def __init__(self, run_id: _Optional[str] = ..., task_id: _Optional[str] = ...) -> None: ...
 
 class ListAgentsCommand(_message.Message):
-    __slots__ = ("run_id",)
+    __slots__ = ("run_id", "cursor", "limit")
     RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    CURSOR_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
     run_id: str
-    def __init__(self, run_id: _Optional[str] = ...) -> None: ...
+    cursor: str
+    limit: int
+    def __init__(self, run_id: _Optional[str] = ..., cursor: _Optional[str] = ..., limit: _Optional[int] = ...) -> None: ...
 
 class GetAgentCommand(_message.Message):
     __slots__ = ("run_id", "execution_id")
@@ -129,16 +133,24 @@ class GetToolOutputCommand(_message.Message):
     def __init__(self, run_id: _Optional[str] = ..., tool_invocation_id: _Optional[str] = ..., offset: _Optional[int] = ..., limit: _Optional[int] = ...) -> None: ...
 
 class ListDelegationsCommand(_message.Message):
-    __slots__ = ("run_id",)
+    __slots__ = ("run_id", "cursor", "limit")
     RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    CURSOR_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
     run_id: str
-    def __init__(self, run_id: _Optional[str] = ...) -> None: ...
+    cursor: str
+    limit: int
+    def __init__(self, run_id: _Optional[str] = ..., cursor: _Optional[str] = ..., limit: _Optional[int] = ...) -> None: ...
 
 class ListArtifactsCommand(_message.Message):
-    __slots__ = ("run_id",)
+    __slots__ = ("run_id", "cursor", "limit")
     RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    CURSOR_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
     run_id: str
-    def __init__(self, run_id: _Optional[str] = ...) -> None: ...
+    cursor: str
+    limit: int
+    def __init__(self, run_id: _Optional[str] = ..., cursor: _Optional[str] = ..., limit: _Optional[int] = ...) -> None: ...
 
 class GetLogsCommand(_message.Message):
     __slots__ = ("run_id", "cursor", "limit", "severity", "task_id", "execution_id")

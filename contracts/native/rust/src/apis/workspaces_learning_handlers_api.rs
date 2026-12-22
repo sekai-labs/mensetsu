@@ -31,10 +31,44 @@ pub enum GetWorkspaceLearningError {
     UnknownValue(serde_json::Value),
 }
 
+/// struct for typed errors of method [`get_workspace_learning_stats`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum GetWorkspaceLearningStatsError {
+    Status403(),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`get_workspace_learning_unit`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum GetWorkspaceLearningUnitError {
+    Status403(),
+    Status404(),
+    UnknownValue(serde_json::Value),
+}
+
 /// struct for typed errors of method [`get_workspace_match`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum GetWorkspaceMatchError {
+    Status403(),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`get_workspace_question`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum GetWorkspaceQuestionError {
+    Status403(),
+    Status404(),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`get_workspace_question_stats`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum GetWorkspaceQuestionStatsError {
     Status403(),
     UnknownValue(serde_json::Value),
 }
@@ -48,13 +82,33 @@ pub enum GetWorkspaceQuestionsError {
 }
 
 
-pub async fn get_workspace_knowledge(configuration: &configuration::Configuration, id: &str) -> Result<models::KnowledgeGraphResponse, Error<GetWorkspaceKnowledgeError>> {
+pub async fn get_workspace_knowledge(configuration: &configuration::Configuration, id: &str, limit: Option<i32>, nodes_cursor: Option<&str>, edges_cursor: Option<&str>, nodes_done: Option<bool>, edges_done: Option<bool>) -> Result<models::KnowledgeGraphPageResponseDto, Error<GetWorkspaceKnowledgeError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
+    let p_query_limit = limit;
+    let p_query_nodes_cursor = nodes_cursor;
+    let p_query_edges_cursor = edges_cursor;
+    let p_query_nodes_done = nodes_done;
+    let p_query_edges_done = edges_done;
 
     let uri_str = format!("{}/api/v1/workspaces/{id}/knowledge", configuration.base_path, id=crate::apis::urlencode(p_path_id));
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
+    if let Some(ref param_value) = p_query_limit {
+        req_builder = req_builder.query(&[("limit", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_nodes_cursor {
+        req_builder = req_builder.query(&[("nodes_cursor", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_edges_cursor {
+        req_builder = req_builder.query(&[("edges_cursor", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_nodes_done {
+        req_builder = req_builder.query(&[("nodes_done", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_edges_done {
+        req_builder = req_builder.query(&[("edges_done", &param_value.to_string())]);
+    }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
@@ -77,8 +131,8 @@ pub async fn get_workspace_knowledge(configuration: &configuration::Configuratio
         let content = resp.text().await?;
         match content_type {
             ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
-            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::KnowledgeGraphResponse`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::KnowledgeGraphResponse`")))),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::KnowledgeGraphPageResponseDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::KnowledgeGraphPageResponseDto`")))),
         }
     } else {
         let content = resp.text().await?;
@@ -87,11 +141,62 @@ pub async fn get_workspace_knowledge(configuration: &configuration::Configuratio
     }
 }
 
-pub async fn get_workspace_learning(configuration: &configuration::Configuration, id: &str) -> Result<Vec<models::LearningUnit>, Error<GetWorkspaceLearningError>> {
+pub async fn get_workspace_learning(configuration: &configuration::Configuration, id: &str, limit: Option<i32>, cursor: Option<&str>, q: Option<&str>) -> Result<models::LearningUnitPageResponseDto, Error<GetWorkspaceLearningError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+    let p_query_limit = limit;
+    let p_query_cursor = cursor;
+    let p_query_q = q;
+
+    let uri_str = format!("{}/api/v1/workspaces/{id}/learning", configuration.base_path, id=crate::apis::urlencode(p_path_id));
+    let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
+
+    if let Some(ref param_value) = p_query_limit {
+        req_builder = req_builder.query(&[("limit", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_cursor {
+        req_builder = req_builder.query(&[("cursor", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_q {
+        req_builder = req_builder.query(&[("q", &param_value.to_string())]);
+    }
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref token) = configuration.bearer_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+
+    let req = req_builder.build()?;
+    let resp = configuration.client.execute(req).await?;
+
+    let status = resp.status();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = resp.text().await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::LearningUnitPageResponseDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::LearningUnitPageResponseDto`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<GetWorkspaceLearningError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(ResponseContent { status, content, entity }))
+    }
+}
+
+pub async fn get_workspace_learning_stats(configuration: &configuration::Configuration, id: &str) -> Result<models::LearningStatsDto, Error<GetWorkspaceLearningStatsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
 
-    let uri_str = format!("{}/api/v1/workspaces/{id}/learning", configuration.base_path, id=crate::apis::urlencode(p_path_id));
+    let uri_str = format!("{}/api/v1/workspaces/{id}/learning/stats", configuration.base_path, id=crate::apis::urlencode(p_path_id));
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
@@ -116,12 +221,52 @@ pub async fn get_workspace_learning(configuration: &configuration::Configuration
         let content = resp.text().await?;
         match content_type {
             ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
-            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::LearningUnit&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::LearningUnit&gt;`")))),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::LearningStatsDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::LearningStatsDto`")))),
         }
     } else {
         let content = resp.text().await?;
-        let entity: Option<GetWorkspaceLearningError> = serde_json::from_str(&content).ok();
+        let entity: Option<GetWorkspaceLearningStatsError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(ResponseContent { status, content, entity }))
+    }
+}
+
+pub async fn get_workspace_learning_unit(configuration: &configuration::Configuration, id: &str, lesson_id: &str) -> Result<models::LearningUnit, Error<GetWorkspaceLearningUnitError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+    let p_path_lesson_id = lesson_id;
+
+    let uri_str = format!("{}/api/v1/workspaces/{id}/learning/{lesson_id}", configuration.base_path, id=crate::apis::urlencode(p_path_id), lesson_id=crate::apis::urlencode(p_path_lesson_id));
+    let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref token) = configuration.bearer_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+
+    let req = req_builder.build()?;
+    let resp = configuration.client.execute(req).await?;
+
+    let status = resp.status();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = resp.text().await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::LearningUnit`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::LearningUnit`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<GetWorkspaceLearningUnitError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }
@@ -165,11 +310,12 @@ pub async fn get_workspace_match(configuration: &configuration::Configuration, i
     }
 }
 
-pub async fn get_workspace_questions(configuration: &configuration::Configuration, id: &str) -> Result<Vec<models::InterviewQuestion>, Error<GetWorkspaceQuestionsError>> {
+pub async fn get_workspace_question(configuration: &configuration::Configuration, id: &str, question_id: &str) -> Result<models::InterviewQuestion, Error<GetWorkspaceQuestionError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
+    let p_path_question_id = question_id;
 
-    let uri_str = format!("{}/api/v1/workspaces/{id}/questions", configuration.base_path, id=crate::apis::urlencode(p_path_id));
+    let uri_str = format!("{}/api/v1/workspaces/{id}/questions/{question_id}", configuration.base_path, id=crate::apis::urlencode(p_path_id), question_id=crate::apis::urlencode(p_path_question_id));
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
@@ -194,8 +340,98 @@ pub async fn get_workspace_questions(configuration: &configuration::Configuratio
         let content = resp.text().await?;
         match content_type {
             ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
-            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::InterviewQuestion&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::InterviewQuestion&gt;`")))),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::InterviewQuestion`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::InterviewQuestion`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<GetWorkspaceQuestionError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(ResponseContent { status, content, entity }))
+    }
+}
+
+pub async fn get_workspace_question_stats(configuration: &configuration::Configuration, id: &str) -> Result<models::QuestionStatsDto, Error<GetWorkspaceQuestionStatsError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+
+    let uri_str = format!("{}/api/v1/workspaces/{id}/questions/stats", configuration.base_path, id=crate::apis::urlencode(p_path_id));
+    let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref token) = configuration.bearer_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+
+    let req = req_builder.build()?;
+    let resp = configuration.client.execute(req).await?;
+
+    let status = resp.status();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = resp.text().await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::QuestionStatsDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::QuestionStatsDto`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<GetWorkspaceQuestionStatsError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(ResponseContent { status, content, entity }))
+    }
+}
+
+pub async fn get_workspace_questions(configuration: &configuration::Configuration, id: &str, limit: Option<i32>, cursor: Option<&str>, q: Option<&str>) -> Result<models::InterviewQuestionPageResponseDto, Error<GetWorkspaceQuestionsError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+    let p_query_limit = limit;
+    let p_query_cursor = cursor;
+    let p_query_q = q;
+
+    let uri_str = format!("{}/api/v1/workspaces/{id}/questions", configuration.base_path, id=crate::apis::urlencode(p_path_id));
+    let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
+
+    if let Some(ref param_value) = p_query_limit {
+        req_builder = req_builder.query(&[("limit", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_cursor {
+        req_builder = req_builder.query(&[("cursor", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_q {
+        req_builder = req_builder.query(&[("q", &param_value.to_string())]);
+    }
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref token) = configuration.bearer_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+
+    let req = req_builder.build()?;
+    let resp = configuration.client.execute(req).await?;
+
+    let status = resp.status();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = resp.text().await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::InterviewQuestionPageResponseDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::InterviewQuestionPageResponseDto`")))),
         }
     } else {
         let content = resp.text().await?;

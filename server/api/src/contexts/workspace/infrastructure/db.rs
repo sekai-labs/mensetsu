@@ -14,6 +14,22 @@ pub struct DatabasePool {
 }
 
 impl DatabasePool {
+    /// Connects to SurrealDB, selects the configured namespace/database, preflights
+    /// legacy data, and applies migrations.
+    ///
+    /// The URL may be given with a `ws://` or `http://` scheme; both are stripped
+    /// because the WebSocket engine is used here.
+    ///
+    /// # Arguments
+    /// * `config` - Application configuration with connection URL, root credentials,
+    ///   namespace, and database name.
+    ///
+    /// # Returns
+    /// A [`DatabasePool`] holding a shared client.
+    ///
+    /// # Errors
+    /// Returns `Database` for connection, authentication, namespace selection,
+    /// preflight, or migration failures.
     pub async fn connect(config: &AppConfig) -> Result<Self> {
         let trimmed_url = config
             .surreal_url
@@ -52,6 +68,21 @@ impl DatabasePool {
             client: Arc::new(client),
         })
     }
+    /// Refuses to start when legacy inline base64 resume PDFs are still present.
+    ///
+    /// Scans the `resume` table for non-empty `source_pdf_base64` values and fails
+    /// with the count and a sample of record IDs, instructing operators to run the
+    /// migration binary first. If the table does not exist, the check is a no-op.
+    ///
+    /// # Arguments
+    /// * `client` - Connected SurrealDB client.
+    ///
+    /// # Returns
+    /// `Ok(())` when no unmigrated rows exist.
+    ///
+    /// # Errors
+    /// Returns `Database` when schema inspection or querying fails, or when
+    /// unmigrated legacy rows are found.
     async fn preflight_legacy_resume_base64(client: &Db) -> Result<()> {
         let mut info_resp = client
             .query("INFO FOR DB;")

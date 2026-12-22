@@ -2,18 +2,17 @@
 import Layout from '../layouts/Layout.astro';
 import HeroSection from '../components/landing/HeroSection.astro';
 import PipelineSection from '../components/landing/PipelineSection.astro';
-import FeatureGrid from '../components/landing/FeatureGrid.astro';
-import ArchitectureSection from '../components/landing/ArchitectureSection.astro';
+import FaqSection from '../components/landing/FaqSection.astro';
 import CTASection from '../components/landing/CTASection.astro';
+import { landingTranslations } from '../i18n/translations';
+
+const locale = 'en';
+const t = landingTranslations[locale];
 ---
 
-<Layout
-  title="Mensetsu | Evidence-Backed Technical Interview Workspace"
-  description="Self-hosted, evidence-backed technical interview preparation workspace for engineers and systems architects."
->
-  <HeroSection />
-  <PipelineSection />
-  <FeatureGrid />
-  <ArchitectureSection />
-  <CTASection />
+<Layout title={t.meta.title} description={t.meta.description} locale={locale}>
+  <HeroSection locale={locale} />
+  <PipelineSection locale={locale} />
+  <FaqSection locale={locale} />
+  <CTASection locale={locale} />
 </Layout>

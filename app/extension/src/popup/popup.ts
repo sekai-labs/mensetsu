@@ -1,7 +1,7 @@
 import { MESSAGE, SITE } from '../shared/constants.js';
 import { normalizeApiOrigin } from '../shared/api-origin.js';
 import { deriveViewState, VIEW } from '../features/connection/onboarding.js';
-import { queryActiveTab, requestHostPermission, sendRuntimeMessage } from '../shared/browser-api.js';
+import { containsHostPermission, queryActiveTab, requestHostPermission, sendRuntimeMessage } from '../shared/browser-api.js';
 import { matchDiscoveredJob } from '../features/jobs/matching.js';
 import { createApplicationEmailDraft, isValidApplicationEmail } from '../features/applications/email-draft.js';
 import { mergeSavedJobsPage, SAVED_JOBS_PAGE_LIMIT, savedJobView } from '../features/jobs/saved-jobs.js';
@@ -50,12 +50,13 @@ let savedJobsLoading = false;
 let currentEmailApplication: JobApplicationResponseDto | null = null;
 let currentEmailRecipient = '';
 let currentWebsiteApplication: JobApplicationResponseDto | null = null;
+let permissionRequestId = 0;
 
 function $(selector: string): UiElement {
   return document.querySelector(selector) as unknown as UiElement;
 }
 
-function showAlert(message: string | null, type: 'error' | 'info' = 'error'): void {
+function showAlert(message: string | null, type: 'error' | 'info' | 'success' | 'warning' = 'error'): void {
   const box = $('#alert-box');
   if (!message) {
     box.classList.add('hidden');
@@ -116,6 +117,37 @@ function setBadge(text: string, kind: string): void {
   badge.textContent = text;
 }
 
+async function renderPermissionState(origin: string): Promise<void> {
+  const requestId = ++permissionRequestId;
+  const nodes = [$('#setup-permission-state'), $('#settings-permission-state')];
+  if (!origin) {
+    for (const node of nodes) {
+      node.textContent = 'No API origin saved yet. Host access is requested only after you test a connection.';
+      node.className = 'permission-state';
+    }
+    return;
+  }
+
+  try {
+    const granted = await containsHostPermission(origin);
+    if (requestId !== permissionRequestId) return;
+    const tone = granted ? 'is-granted' : 'is-missing';
+    const text = granted
+      ? `Host access granted for ${origin}.`
+      : `Host access not granted for ${origin}. Test the connection to request it.`;
+    for (const node of nodes) {
+      node.textContent = text;
+      node.className = `permission-state ${tone}`;
+    }
+  } catch {
+    if (requestId !== permissionRequestId) return;
+    for (const node of nodes) {
+      node.textContent = 'Host access could not be checked in this browser.';
+      node.className = 'permission-state';
+    }
+  }
+}
+
 function applySettings(settings: Settings | null | undefined): void {
   const origin = settings?.apiOrigin || '';
   const allowLoopback = settings?.allowInsecureLoopback === true;
@@ -133,6 +165,8 @@ function applySettings(settings: Settings | null | undefined): void {
   } else {
     originState.textContent = `Saved origin ${origin} is not currently reachable.`;
   }
+
+  void renderPermissionState(origin);
 }
 
 function renderView(view: ViewName): void {
@@ -148,16 +182,16 @@ function renderView(view: ViewName): void {
     if (view === VIEW.CONNECTION_ERROR) {
       feedback.textContent = state?.connection?.message || 'The configured API could not be verified.';
       feedback.className = 'hint-error';
-      setBadge('Connection failed', 'warning');
+      setBadge('Connection failed', 'error');
     } else {
       feedback.textContent = 'Enter the Mensetsu API base URL to continue.';
       feedback.className = 'hint';
       setBadge('API URL required', 'warning');
     }
   } else if (view === VIEW.LOGIN) {
-    setBadge('Connected', 'success');
+    setBadge('API reachable', 'success');
   } else {
-    setBadge('Authenticated', 'success');
+    setBadge('Signed in', 'success');
   }
 }
 
@@ -190,7 +224,7 @@ async function refreshState(): Promise<void> {
     }
   } catch (error) {
     const message = String((error as Error)?.message || error);
-    setBadge('Connection failed', 'warning');
+    setBadge('Connection failed', 'error');
     $('#auth-panel').classList.add('hidden');
     $('#main-panel').classList.add('hidden');
     $('#setup-panel').classList.remove('hidden');
@@ -228,7 +262,9 @@ async function runConnection({
 
   const label = button.textContent || '';
   button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
   button.textContent = 'Testing connection...';
+  setBadge('Testing connection', 'neutral');
 
   try {
     const permission = requestHostPermission(origin);
@@ -245,18 +281,22 @@ async function runConnection({
     });
 
     if (!result?.connected) {
+      setBadge('Connection failed', 'error');
       showAlert(result?.connection?.message || `Could not connect to ${origin}.`, 'error');
       return false;
     }
 
+    if (!refreshAfterConnect) setBadge('API reachable', 'success');
     if (refreshAfterConnect) await refreshState();
-    if (successMessage) showAlert(successMessage, 'info');
+    if (successMessage) showAlert(successMessage, 'success');
     return true;
   } catch (error) {
+    setBadge('Connection failed', 'error');
     showAlert(String((error as Error)?.message || error), 'error');
     return false;
   } finally {
     button.disabled = false;
+    button.setAttribute('aria-busy', 'false');
     button.textContent = label;
   }
 }
@@ -339,6 +379,14 @@ function renderReview(review: ReviewSummary | null): void {
   }
 
   const phaseBadge = $('#review-phase-badge');
+  const phaseTone = review.phase === 'submitted'
+    ? 'success'
+    : review.phase === 'unknown' || review.phase === 'needs_review'
+      ? 'error'
+      : review.phase === 'filled' || review.phase === 'submitting'
+        ? 'warning'
+        : 'info';
+  phaseBadge.className = `badge badge-${phaseTone}`;
   phaseBadge.textContent = review.phase || review.status;
   $('#actions-card').classList.remove('hidden');
 
@@ -357,8 +405,8 @@ function renderReview(review: ReviewSummary | null): void {
   submitHint.classList.add('hidden');
   confirmedCard.classList.add('hidden');
   reconcileCard.classList.add('hidden');
-  prepareBtn.textContent = 'Prepare Application';
-  submitBtn.textContent = 'Submit';
+  prepareBtn.textContent = '1. Prepare application';
+  submitBtn.textContent = '4. Approve submit handoff & watch';
   submitBtn.disabled = false;
 
   switch (review.phase) {
@@ -376,7 +424,7 @@ function renderReview(review: ReviewSummary | null): void {
     case 'submitting':
       submitBtn.classList.remove('hidden');
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Submitting...';
+      submitBtn.textContent = '4. Watching for confirmation...';
       break;
     case 'submitted':
       confirmedCard.classList.remove('hidden');
@@ -389,7 +437,7 @@ function renderReview(review: ReviewSummary | null): void {
       break;
     case 'needs_review':
       prepareBtn.classList.remove('hidden');
-      prepareBtn.textContent = 'Re-prepare Application';
+      prepareBtn.textContent = '1. Re-prepare application';
       if (review.submitUsed === true) reconcileCard.classList.remove('hidden');
       break;
     default:
@@ -416,7 +464,7 @@ async function handleScan(): Promise<void> {
     } else if (currentScan.site === SITE.TOPCV || currentScan.site === SITE.LINKEDIN) {
       siteBadge.className = 'badge badge-warning';
     } else {
-      siteBadge.className = 'badge badge-neutral';
+      siteBadge.className = 'badge badge-error';
     }
 
     if (currentScan.blocked) {
@@ -424,7 +472,9 @@ async function handleScan(): Promise<void> {
       const canRecordBlock = Boolean(job.companyName?.trim() && job.title?.trim() && job.description?.trim());
       $('#blocked-card').classList.remove('hidden');
       $('#blocked-title').textContent = `${String(currentScan.site || 'unsupported').toUpperCase()} Blocked`;
-      $('#blocked-reason-badge').textContent = currentScan.blocked.reason;
+      const reasonBadge = $('#blocked-reason-badge');
+      reasonBadge.textContent = currentScan.blocked.reason;
+      reasonBadge.className = 'badge badge-error';
       $('#blocked-detail').textContent = canRecordBlock
         ? currentScan.blocked.detail || ''
         : `${currentScan.blocked.detail || ''} No application record can be created without verified company, role, and job-description text.`;
@@ -494,6 +544,8 @@ function renderDiscoveryResults(result: DiscoveryResult | null): void {
     const description = job.jobDescription;
     const sourceUrl = safeHttpsUrl(job.sourceUrl || job.canonicalUrl);
     const match = matchDiscoveredJob(job, state?.candidateProfile || {});
+    const matchTone = match.eligible ? (description ? 'supported' : 'preliminary') : 'review';
+    card.setAttribute('data-match', matchTone);
 
     appendText(card, 'h5', '', `${role} — ${company}`);
     if (job.location) appendText(card, 'div', 'result-meta', `Location: ${job.location}`);
@@ -505,8 +557,11 @@ function renderDiscoveryResults(result: DiscoveryResult | null): void {
     if (match.excludedMatches.length) {
       appendText(card, 'div', 'criteria-list', `Excluded keywords: ${criteriaDescription(match.excludedMatches)}`);
     }
-    if (description) appendText(card, 'div', 'result-description', description.slice(0, 900));
-    else appendText(card, 'div', 'hint', 'Listing data only. Open the job detail page and scan again for full matching and application preparation.');
+    if (description) {
+      const preview = appendText(card, 'div', 'result-description', description.slice(0, 900));
+      preview.setAttribute('tabindex', '0');
+      preview.setAttribute('aria-label', 'Captured job description preview');
+    } else appendText(card, 'div', 'hint', 'Listing data only. Open the job detail page and scan again for full matching and application preparation.');
     if (job.contactEmail) {
       appendText(card, 'div', 'result-meta', `Email captured from job details: ${job.contactEmail}`);
     }
@@ -517,11 +572,14 @@ function renderDiscoveryResults(result: DiscoveryResult | null): void {
       link.rel = 'noopener';
     }
 
-    const saveButton = appendText(card, 'button', 'btn btn-primary btn-block', match.excludedMatches.length ? 'Save anyway for review' : 'Save for approval');
+    const saveLabel = match.excludedMatches.length ? 'Save anyway for review' : 'Save for approval';
+    const saveButton = appendText(card, 'button', 'btn btn-primary btn-block', saveLabel);
     saveButton.type = 'button';
     saveButton.disabled = !sourceUrl;
     saveButton.addEventListener('click', async () => {
       saveButton.disabled = true;
+      saveButton.setAttribute('aria-busy', 'true');
+      saveButton.textContent = 'Saving for approval...';
       try {
         await sendBackground({
           type: MESSAGE.SAVE_JOB,
@@ -531,7 +589,10 @@ function renderDiscoveryResults(result: DiscoveryResult | null): void {
         await loadSavedJobs();
       } catch (error) {
         saveButton.disabled = false;
+        saveButton.textContent = saveLabel;
         showAlert(String((error as Error)?.message || error), 'error');
+      } finally {
+        saveButton.setAttribute('aria-busy', 'false');
       }
     });
     container.appendChild(card);
@@ -611,8 +672,10 @@ function renderSavedJobs(): void {
     const role = job.role_title || 'Job title not captured';
     const company = job.company_name || 'Company not captured';
     const view = savedJobView(job);
+    card.setAttribute('data-phase', view.phase);
     appendText(card, 'h5', '', `${role} — ${company}`);
-    appendText(card, 'div', 'result-meta', `Status: ${view.status}`);
+    const status = appendText(card, 'div', 'saved-job-status', `Status: ${view.status}`);
+    status.setAttribute('data-phase', view.phase);
     appendSafeLink(card, job.source_url, 'Open source job');
     if (job.location) appendText(card, 'div', 'result-meta', `Location: ${job.location}`);
     const contactEmail = job.contact_email || '';
@@ -827,7 +890,7 @@ async function handleEmailSent(): Promise<void> {
     currentEmailApplication = null;
     currentEmailRecipient = '';
     $('#email-draft-card').classList.add('hidden');
-    showAlert('Email submission recorded. Interview preparation is queued to start.', 'info');
+    showAlert('Email submission recorded. Interview preparation is queued to start.', 'success');
     await loadSavedJobs();
   } catch (error) {
     showAlert(String((error as Error)?.message || error), 'error');
@@ -845,7 +908,7 @@ async function handleWebsiteSubmitted(): Promise<void> {
     await sendBackground({ type: MESSAGE.CONFIRM_WEB_SUBMITTED, applicationId: id });
     currentWebsiteApplication = null;
     $('#web-application-card').classList.add('hidden');
-    showAlert('Website submission recorded. Interview preparation is queued to start.', 'info');
+    showAlert('Website submission recorded. Interview preparation is queued to start.', 'success');
     await loadSavedJobs();
   } catch (error) {
     showAlert(String((error as Error)?.message || error), 'error');
@@ -871,7 +934,7 @@ async function handlePrepare(): Promise<void> {
       resumeUploadId
     });
     renderReview(res.review);
-    showAlert('Application prepared and fields loaded from candidate profile.', 'info');
+    showAlert('Application prepared and fields loaded from candidate profile.', 'success');
   } catch (error) {
     showAlert(String((error as Error)?.message || error), 'error');
   }
@@ -887,7 +950,7 @@ async function handleApprove(): Promise<void> {
       scan: currentScan
     });
     renderReview(res.review);
-    showAlert('Application approved. You can now fill the form.', 'info');
+    showAlert('Application approved. You can now fill the form.', 'success');
   } catch (error) {
     showAlert(String((error as Error)?.message || error), 'error');
   }
@@ -907,9 +970,9 @@ async function handleFill(): Promise<void> {
     const attached = res.fill?.resumeAttached === true;
     const reason = res.fill?.resume?.reason ? ` (${res.fill.resume.reason})` : '';
     if (attached) {
-      showAlert(`Form filled: ${filledCount} fields filled, resume attached. Form was NOT submitted.`, 'info');
+      showAlert(`Form filled: ${filledCount} fields filled, resume attached. Form was NOT submitted.`, 'success');
     } else {
-      showAlert(`Form filled: ${filledCount} fields filled, resume NOT attached${reason}. Form was NOT submitted.`, 'error');
+      showAlert(`Form filled: ${filledCount} fields filled, resume NOT attached${reason}. Form was NOT submitted.`, 'warning');
     }
   } catch (error) {
     showAlert(String((error as Error)?.message || error), 'error');
@@ -921,8 +984,9 @@ async function handleSubmit(): Promise<void> {
   showAlert(null);
   const btn = $('#submit-btn');
   btn.disabled = true;
-  btn.textContent = 'Watching for Confirmation...';
-  showAlert('Handoff approved: Please submit on the job page. Watching for confirmation...', 'info');
+  btn.setAttribute('aria-busy', 'true');
+  btn.textContent = '4. Watching for confirmation...';
+  showAlert('Handoff approved: submit on the job page. Mensetsu is watching for confirmation evidence.', 'info');
 
   try {
     const res = await sendBackground<BeginSubmitResult & SubmitCompletionResult>({
@@ -933,10 +997,15 @@ async function handleSubmit(): Promise<void> {
     });
     renderReview(res.review);
     const notice = submitOutcomeNotice(res.review);
-    if (notice) showAlert(notice.message, notice.level);
+    if (notice) {
+      const level = res.review?.phase === 'submitted' ? 'success' : notice.level;
+      showAlert(notice.message, level);
+    }
   } catch (error) {
     showAlert(String((error as Error)?.message || error), 'error');
     await refreshState();
+  } finally {
+    btn.setAttribute('aria-busy', 'false');
   }
 }
 
@@ -1014,7 +1083,7 @@ function bindEvents(): void {
         optIn: linkedinOptIn
       });
       $('#settings-panel').classList.add('hidden');
-      showAlert('Settings saved.', 'info');
+      showAlert('Settings saved.', 'success');
       await refreshState();
     } catch (error) {
       showAlert(String((error as Error)?.message || error), 'error');

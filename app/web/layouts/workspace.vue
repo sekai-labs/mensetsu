@@ -4,10 +4,13 @@ import { useRoute } from 'vue-router'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
 import { useInterviewEventsService } from '~/features/interviews/services/interview-events.service'
 import { useWorkflowService } from '~/services/workflow.service'
+import { useWorkspaceTheme } from '~/composables/useWorkspaceTheme'
 import AppHeader from '~/components/navigation/AppHeader.vue'
-import WorkspaceSidebar from '~/components/navigation/WorkspaceSidebar.vue'
+import AppSidebar from '~/components/navigation/AppSidebar.vue'
 import MobileNavigationDrawer from '~/components/navigation/MobileNavigationDrawer.vue'
 import type { WorkspaceResponse } from '~/features/interviews/models/interview.model'
+
+useWorkspaceTheme()
 const route = useRoute()
 const isMobileMenuOpen = ref(false)
 
@@ -50,54 +53,121 @@ const { currentPhase, progressPercent, status: sseStatus, isConnected, message }
 const effectiveStatus = computed(() => sseStatus.value || workspace.value?.status || 'pending')
 const effectivePercent = computed(() => progressPercent.value || workspace.value?.progress_percent || 0)
 const effectivePhase = computed(() => currentPhase.value || workspace.value?.current_phase || 'preparing_input')
+const workspaceData = computed(() => workspace.value)
 </script>
 
 <template>
-  <div class="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 font-sans selection:bg-indigo-600 selection:text-white">
+  <div class="wb-app-shell">
+    <a class="skip-link" href="#main-content">{{ $t('common.skipToContent') }}</a>
 
-    <AppHeader
-      :workspace-id="isForbidden ? '' : workspaceId"
-      :workspace="workspace"
-      :status="effectiveStatus"
-      :current-phase="effectivePhase"
-      :progress-percent="effectivePercent"
-      :is-connected="isConnected"
-      :message="message"
-      :is-mobile-menu-open="isMobileMenuOpen"
-      :active-run-id="isForbidden ? null : activeRunId"
-      @toggle-mobile-menu="isMobileMenuOpen = !isMobileMenuOpen"
-    />
-
-
-    <MobileNavigationDrawer
-      v-if="!isForbidden"
-      :is-open="isMobileMenuOpen"
-      :workspace-id="workspaceId"
-      :workspace="workspace"
-      :status="effectiveStatus"
-      @close="isMobileMenuOpen = false"
-    />
-
-
-    <div class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 flex flex-col lg:flex-row gap-8">
-
-      <div v-if="!isForbidden" class="hidden lg:block shrink-0">
-        <WorkspaceSidebar
-          :workspace-id="workspaceId"
-          :workspace="workspace"
-          :status="effectiveStatus"
-        />
-      </div>
-
-
-      <main class="flex-1 min-w-0" id="main-content">
-        <slot />
-      </main>
+    <div class="shell-rail">
+      <AppSidebar
+        :workspace-id="isForbidden ? '' : workspaceId"
+        :workspace="workspaceData"
+        :status="effectiveStatus"
+        :current-phase="effectivePhase"
+        :progress-percent="effectivePercent"
+        :is-connected="isConnected"
+        :message="message"
+        :active-run-id="isForbidden ? null : activeRunId"
+      />
     </div>
 
+    <div class="shell-column">
+      <AppHeader
+        :workspace-id="isForbidden ? '' : workspaceId"
+        :workspace="workspaceData"
+        :status="effectiveStatus"
+        :current-phase="effectivePhase"
+        :progress-percent="effectivePercent"
+        :is-connected="isConnected"
+        :message="message"
+        :is-mobile-menu-open="isMobileMenuOpen"
+        :active-run-id="isForbidden ? null : activeRunId"
+        @toggle-mobile-menu="isMobileMenuOpen = !isMobileMenuOpen"
+      />
 
-    <footer class="border-t border-slate-200 dark:border-slate-800 py-4 text-center text-xs text-slate-400 dark:text-slate-500">
-      Mensetsu Workspace — Verified Evidence & Deep Technical Dossier
-    </footer>
+      <MobileNavigationDrawer
+        v-if="!isForbidden"
+        :is-open="isMobileMenuOpen"
+        :workspace-id="workspaceId"
+        :workspace="workspaceData"
+        :status="effectiveStatus"
+        @close="isMobileMenuOpen = false"
+      />
+
+      <main id="main-content" class="workspace-main">
+        <slot />
+      </main>
+
+      <footer class="wb-footer">
+        {{ $t('auth.workspaceFooter') }}
+      </footer>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.wb-app-shell {
+  min-height: 100vh;
+  display: flex;
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+}
+
+.shell-rail {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .shell-rail {
+    display: block;
+    flex: none;
+  }
+}
+
+.shell-column {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.skip-link {
+  position: fixed;
+  left: 0.75rem;
+  top: 0.75rem;
+  z-index: 80;
+  padding: 0.6rem 1rem;
+  border-radius: var(--radius-md);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-180%);
+  transition: transform 150ms ease;
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.workspace-main {
+  flex: 1;
+  width: 100%;
+  max-width: 78rem;
+  margin: 0 auto;
+  padding: clamp(1.25rem, 3vw, 2.25rem);
+}
+
+.wb-footer {
+  border-top: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  padding: 1rem 1.25rem;
+  text-align: center;
+  color: var(--ink-muted);
+  font-size: 0.76rem;
+}
+</style>

@@ -16,34 +16,59 @@ export const DEFAULT_PIPELINE_STEPS: AdminPipelinePhaseStep[] = [
   { id: 'final_validation', name: 'Final Validation', description: 'Verifying evidence consistency' },
 ]
 
+/**
+ * Maps a workspace/pipeline status to its Tailwind/CSS-variable badge classes.
+ *
+ * @param status Pipeline status; unknown values fall back to the pending style.
+ * @returns Space-separated background, text, and border utility classes.
+ */
 export const getPipelineStatusStyle = (status: WorkspaceStatus | string): string => {
   switch (status) {
     case 'ready':
-      return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800'
+      return 'bg-[var(--accent-teal-dim)] text-[var(--accent-teal)] border-[var(--accent-teal-border)]'
     case 'processing':
-      return 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-400 dark:border-indigo-800'
+      return 'bg-[var(--accent-blue-dim)] text-[var(--accent-blue)] border-[var(--accent-blue-border)]'
     case 'failed':
-      return 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800'
+      return 'bg-[var(--accent-coral-dim)] text-[var(--accent-coral)] border-[var(--accent-coral-border)]'
     case 'pending':
     default:
-      return 'bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-800/40 dark:text-slate-400 dark:border-slate-700'
+      return 'bg-[var(--bg-panel)] text-[var(--ink-muted)] border-[var(--border-hairline)]'
   }
 }
 
+/**
+ * Maps a log level to its badge styling.
+ *
+ * @param level Log level string (case-insensitive); unknown values use the debug style.
+ * @returns Space-separated background, text, and border utility classes.
+ */
 export const getLogLevelBadgeStyle = (level: string): string => {
   switch (level?.toLowerCase()) {
     case 'error':
-      return 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-400 dark:border-rose-800'
+      return 'bg-[var(--accent-coral-dim)] text-[var(--accent-coral)] border-[var(--accent-coral-border)]'
     case 'warn':
-      return 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-400 dark:border-amber-800'
+      return 'bg-[var(--accent-amber-dim)] text-[var(--accent-amber)] border-[var(--accent-amber-border)]'
     case 'info':
-      return 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-400 dark:border-blue-800'
+      return 'bg-[var(--accent-blue-dim)] text-[var(--accent-blue)] border-[var(--accent-blue-border)]'
     case 'debug':
     default:
-      return 'bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
+      return 'bg-[var(--bg-chrome)] text-[var(--ink-muted)] border-[var(--border-hairline)]'
   }
 }
 
+/**
+ * Derives a step's display state from the pipeline's current phase.
+ *
+ * A `ready` workspace marks every step completed. Otherwise steps before the
+ * current phase are completed, the current phase is active (or failed), and
+ * later steps are pending. Unknown ids return `pending`.
+ *
+ * @param stepId Step id to classify.
+ * @param currentPhase Id of the phase currently executing (or last reached).
+ * @param status Overall workspace status.
+ * @param steps Ordered pipeline steps used to compare positions.
+ * @returns Visual step state.
+ */
 export const calculateStepState = (
   stepId: string,
   currentPhase: PipelinePhase | string,
@@ -62,6 +87,17 @@ export const calculateStepState = (
   return 'pending'
 }
 
+/**
+ * Filters logs by free-text query and level.
+ *
+ * The query matches message or step case-insensitively; an empty query or
+ * `all` level filter disables that criterion.
+ *
+ * @param logs Logs to filter.
+ * @param query Case-insensitive substring matched against message and step.
+ * @param levelFilter Exact log level, or empty/`all` to keep every level.
+ * @returns Logs satisfying both criteria, preserving input order.
+ */
 export const filterPipelineLogs = (
   logs: AdminPipelineLog[],
   query: string,
@@ -77,6 +113,13 @@ export const filterPipelineLogs = (
   })
 }
 
+/**
+ * Renders a compact display timestamp, dropping the date and `Z` for ISO UTC
+ * values; non-ISO strings are returned unchanged.
+ *
+ * @param iso Timestamp string from a log entry.
+ * @returns `HH:MM:SS.sss` for `...T...Z` inputs, otherwise the original string.
+ */
 export const formatLogTimestamp = (iso: string): string => {
   if (iso.includes('T') && iso.endsWith('Z')) {
     const timePart = iso.split('T')[1]
@@ -85,6 +128,13 @@ export const formatLogTimestamp = (iso: string): string => {
   return iso
 }
 
+/**
+ * Serializes logs as newline-delimited plain text for download/copy.
+ *
+ * @param logs Logs to render in their current order.
+ * @param workspaceId Optional workspace id prepended as a header block.
+ * @returns Header (when provided) followed by `[timestamp] [LEVEL] [step]: message` lines.
+ */
 export const formatLogsForExport = (logs: AdminPipelineLog[], workspaceId?: string): string => {
   const header = workspaceId ? `Workspace ID: ${workspaceId}\n-----------------------------------\n` : ''
   const body = logs
@@ -93,16 +143,22 @@ export const formatLogsForExport = (logs: AdminPipelineLog[], workspaceId?: stri
   return header + body
 }
 
+/**
+ * Maps a step state to the card's container styling.
+ *
+ * @param state Visual step state.
+ * @returns Space-separated border, background, and ring utility classes.
+ */
 export const getStepCardStyle = (state: StepState): string => {
   switch (state) {
     case 'completed':
-      return 'border-emerald-500 bg-emerald-50/20 dark:bg-emerald-950/10'
+      return 'border-[var(--accent-teal-border)] bg-[var(--accent-teal-dim)]'
     case 'active':
-      return 'border-indigo-500 bg-indigo-50/20 dark:bg-indigo-950/10 ring-1 ring-indigo-500'
+      return 'border-[var(--accent-blue-border)] bg-[var(--accent-blue-dim)] ring-1 ring-[var(--accent-blue-border)]'
     case 'failed':
-      return 'border-rose-500 bg-rose-50/20 dark:bg-rose-950/10'
+      return 'border-[var(--accent-coral-border)] bg-[var(--accent-coral-dim)]'
     case 'pending':
     default:
-      return 'border-slate-200 dark:border-slate-800 opacity-60'
+      return 'border-[var(--border-hairline)] opacity-60'
   }
 }

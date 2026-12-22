@@ -19,6 +19,8 @@ import java.io.IOException
 import okhttp3.Call
 import okhttp3.HttpUrl
 
+import org.mensetsu.contracts.models.AdminPipelineListResponseDto
+import org.mensetsu.contracts.models.AdminPipelineLogsResponseDto
 import org.mensetsu.contracts.models.AdminProviderDto
 import org.mensetsu.contracts.models.UpsertAdminProviderRequestDto
 
@@ -117,6 +119,99 @@ class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
     }
 
     /**
+     * GET /api/v1/admin/pipelines/{workspace_id}/logs
+     * 
+     * 
+     * @param workspaceId 
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
+     * @return AdminPipelineLogsResponseDto
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun getPipelineLogs(workspaceId: kotlin.String, limit: kotlin.Int? = null, cursor: kotlin.String? = null, q: kotlin.String? = null) : AdminPipelineLogsResponseDto {
+        val localVarResponse = getPipelineLogsWithHttpInfo(workspaceId = workspaceId, limit = limit, cursor = cursor, q = q)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as AdminPipelineLogsResponseDto
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /api/v1/admin/pipelines/{workspace_id}/logs
+     * 
+     * 
+     * @param workspaceId 
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
+     * @return ApiResponse<AdminPipelineLogsResponseDto?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun getPipelineLogsWithHttpInfo(workspaceId: kotlin.String, limit: kotlin.Int?, cursor: kotlin.String?, q: kotlin.String?) : ApiResponse<AdminPipelineLogsResponseDto?> {
+        val localVariableConfig = getPipelineLogsRequestConfig(workspaceId = workspaceId, limit = limit, cursor = cursor, q = q)
+
+        return request<Unit, AdminPipelineLogsResponseDto>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation getPipelineLogs
+     *
+     * @param workspaceId 
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
+     * @return RequestConfig
+     */
+    fun getPipelineLogsRequestConfig(workspaceId: kotlin.String, limit: kotlin.Int?, cursor: kotlin.String?, q: kotlin.String?) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (limit != null) {
+                    put("limit", listOf(limit.toString()))
+                }
+                if (cursor != null) {
+                    put("cursor", listOf(cursor.toString()))
+                }
+                if (q != null) {
+                    put("q", listOf(q.toString()))
+                }
+            }
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/api/v1/admin/pipelines/{workspace_id}/logs".replace("{"+"workspace_id"+"}", encodeURIComponent(workspaceId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
      * GET /api/v1/admin/providers
      * 
      * 
@@ -179,6 +274,96 @@ class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
         return RequestConfig(
             method = RequestMethod.GET,
             path = "/api/v1/admin/providers",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /api/v1/admin/pipelines
+     * 
+     * 
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
+     * @return AdminPipelineListResponseDto
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun listPipelines(limit: kotlin.Int? = null, cursor: kotlin.String? = null, q: kotlin.String? = null) : AdminPipelineListResponseDto {
+        val localVarResponse = listPipelinesWithHttpInfo(limit = limit, cursor = cursor, q = q)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as AdminPipelineListResponseDto
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /api/v1/admin/pipelines
+     * 
+     * 
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
+     * @return ApiResponse<AdminPipelineListResponseDto?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun listPipelinesWithHttpInfo(limit: kotlin.Int?, cursor: kotlin.String?, q: kotlin.String?) : ApiResponse<AdminPipelineListResponseDto?> {
+        val localVariableConfig = listPipelinesRequestConfig(limit = limit, cursor = cursor, q = q)
+
+        return request<Unit, AdminPipelineListResponseDto>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation listPipelines
+     *
+     * @param limit  (optional)
+     * @param cursor  (optional)
+     * @param q  (optional)
+     * @return RequestConfig
+     */
+    fun listPipelinesRequestConfig(limit: kotlin.Int?, cursor: kotlin.String?, q: kotlin.String?) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (limit != null) {
+                    put("limit", listOf(limit.toString()))
+                }
+                if (cursor != null) {
+                    put("cursor", listOf(cursor.toString()))
+                }
+                if (q != null) {
+                    put("q", listOf(q.toString()))
+                }
+            }
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/api/v1/admin/pipelines",
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

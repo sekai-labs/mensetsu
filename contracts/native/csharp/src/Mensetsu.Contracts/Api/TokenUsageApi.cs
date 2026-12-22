@@ -466,8 +466,8 @@ namespace Mensetsu.Contracts.Api
                     uriBuilderLocalVar.Port = HttpClient.BaseAddress.Port;
                     uriBuilderLocalVar.Scheme = HttpClient.BaseAddress.Scheme;
                     uriBuilderLocalVar.Path = HttpClient.BaseAddress.AbsolutePath == "/"
-                        ? "/api/v1/admin/usage/tokens/daily"
-                        : string.Concat(HttpClient.BaseAddress.AbsolutePath, "/api/v1/admin/usage/tokens/daily");
+                        ? "/api/v1/admin/analytics/tokens/daily"
+                        : string.Concat(HttpClient.BaseAddress.AbsolutePath, "/api/v1/admin/analytics/tokens/daily");
 
                     List<TokenBase> tokenBaseLocalVars = new List<TokenBase>();
                     httpRequestMessageLocalVar.RequestUri = uriBuilderLocalVar.Uri;
@@ -499,7 +499,7 @@ namespace Mensetsu.Contracts.Api
                         switch ((int)httpResponseMessageLocalVar.StatusCode) {
                             default: {
                                 string responseContentLocalVar = await httpResponseMessageLocalVar.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                                apiResponseLocalVar = new(apiResponseLoggerLocalVar, httpRequestMessageLocalVar, httpResponseMessageLocalVar, responseContentLocalVar, "/api/v1/admin/usage/tokens/daily", requestedAtLocalVar, _jsonSerializerOptions);
+                                apiResponseLocalVar = new(apiResponseLoggerLocalVar, httpRequestMessageLocalVar, httpResponseMessageLocalVar, responseContentLocalVar, "/api/v1/admin/analytics/tokens/daily", requestedAtLocalVar, _jsonSerializerOptions);
 
                                 break;
                             }
@@ -519,7 +519,7 @@ namespace Mensetsu.Contracts.Api
             }
             catch(Exception e)
             {
-                OnErrorAdminDailyTokenUsageDefaultImplementation(e, "/api/v1/admin/usage/tokens/daily", uriBuilderLocalVar.Path);
+                OnErrorAdminDailyTokenUsageDefaultImplementation(e, "/api/v1/admin/analytics/tokens/daily", uriBuilderLocalVar.Path);
                 Events.ExecuteOnErrorAdminDailyTokenUsage(e);
                 throw;
             }
@@ -1157,8 +1157,8 @@ namespace Mensetsu.Contracts.Api
                     uriBuilderLocalVar.Port = HttpClient.BaseAddress.Port;
                     uriBuilderLocalVar.Scheme = HttpClient.BaseAddress.Scheme;
                     uriBuilderLocalVar.Path = HttpClient.BaseAddress.AbsolutePath == "/"
-                        ? "/api/v1/usage/tokens/daily"
-                        : string.Concat(HttpClient.BaseAddress.AbsolutePath, "/api/v1/usage/tokens/daily");
+                        ? "/api/v1/analytics/tokens/daily"
+                        : string.Concat(HttpClient.BaseAddress.AbsolutePath, "/api/v1/analytics/tokens/daily");
 
                     List<TokenBase> tokenBaseLocalVars = new List<TokenBase>();
                     httpRequestMessageLocalVar.RequestUri = uriBuilderLocalVar.Uri;
@@ -1190,7 +1190,7 @@ namespace Mensetsu.Contracts.Api
                         switch ((int)httpResponseMessageLocalVar.StatusCode) {
                             default: {
                                 string responseContentLocalVar = await httpResponseMessageLocalVar.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                                apiResponseLocalVar = new(apiResponseLoggerLocalVar, httpRequestMessageLocalVar, httpResponseMessageLocalVar, responseContentLocalVar, "/api/v1/usage/tokens/daily", requestedAtLocalVar, _jsonSerializerOptions);
+                                apiResponseLocalVar = new(apiResponseLoggerLocalVar, httpRequestMessageLocalVar, httpResponseMessageLocalVar, responseContentLocalVar, "/api/v1/analytics/tokens/daily", requestedAtLocalVar, _jsonSerializerOptions);
 
                                 break;
                             }
@@ -1210,7 +1210,7 @@ namespace Mensetsu.Contracts.Api
             }
             catch(Exception e)
             {
-                OnErrorUserDailyTokenUsageDefaultImplementation(e, "/api/v1/usage/tokens/daily", uriBuilderLocalVar.Path);
+                OnErrorUserDailyTokenUsageDefaultImplementation(e, "/api/v1/analytics/tokens/daily", uriBuilderLocalVar.Path);
                 Events.ExecuteOnErrorUserDailyTokenUsage(e);
                 throw;
             }

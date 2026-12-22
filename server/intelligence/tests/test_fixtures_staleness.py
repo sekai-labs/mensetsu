@@ -15,10 +15,8 @@ from src.contracts.v1 import (
 
 def test_contracts_fixtures_valid():
     repo_root = Path(__file__).resolve().parents[3]
-    fixture_dir = repo_root / "server" / "api" / "contracts" / "fixtures" / "workflows.v1"
-
-    if not fixture_dir.exists():
-        return
+    fixture_dir = repo_root / "contracts" / "rest" / "fixtures" / "workflows.v1"
+    assert fixture_dir.is_dir(), f"Canonical workflow fixtures are missing: {fixture_dir}"
 
     run_path = fixture_dir / "run.json"
     if run_path.exists():

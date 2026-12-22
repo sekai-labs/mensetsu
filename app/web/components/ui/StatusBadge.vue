@@ -12,64 +12,119 @@ const props = withDefaults(defineProps<Props>(), {
   showDot: true,
 })
 
-const config = computed(() => {
+const { t, te } = useI18n()
+
+/**
+ * Localized status label; falls back to a capitalized status string, or the
+ * localized `pending` label when no status is supplied.
+ */
+const label = computed(() => {
+  const key = `common.status.${props.status?.toLowerCase()}`
+  if (te(key)) return t(key)
+  return props.status ? props.status.charAt(0).toUpperCase() + props.status.slice(1) : t('common.status.pending')
+})
+
+/**
+ * Tone class for the status: ready/completed, processing/running/active,
+ * failed/error, and a pending default, matched case-insensitively.
+ */
+const tone = computed(() => {
   switch (props.status?.toLowerCase()) {
     case 'ready':
     case 'completed':
-      return {
-        label: 'Ready',
-        dotClass: 'bg-emerald-500',
-        badgeClass: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
-      }
+      return 'is-ready'
     case 'processing':
     case 'running':
     case 'active':
-      return {
-        label: 'Processing',
-        dotClass: 'bg-indigo-500 animate-pulse',
-        badgeClass: 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800',
-      }
+      return 'is-processing'
     case 'failed':
     case 'error':
-      return {
-        label: 'Failed',
-        dotClass: 'bg-rose-500',
-        badgeClass: 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
-      }
-    case 'pending':
+      return 'is-failed'
     default:
-      return {
-        label: props.status ? props.status.charAt(0).toUpperCase() + props.status.slice(1) : 'Pending',
-        dotClass: 'bg-slate-400 dark:bg-slate-500',
-        badgeClass: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700',
-      }
+      return 'is-pending'
   }
 })
 </script>
 
 <template>
   <span
-    class="inline-flex items-center gap-1.5 font-medium border rounded-full select-none"
-    :class="[
-      config.badgeClass,
-      size === 'xs' ? 'px-2 py-0.5 text-[10px]' : '',
-      size === 'sm' ? 'px-2.5 py-0.5 text-xs' : '',
-      size === 'md' ? 'px-3 py-1 text-sm' : '',
-    ]"
+    class="status-badge"
+    :class="[tone, size === 'xs' ? 'size-xs' : size === 'md' ? 'size-md' : 'size-sm']"
     role="status"
-    :aria-label="`Status: ${config.label}`"
+    :aria-label="`Status: ${label}`"
   >
-    <span
-      v-if="showDot"
-      class="rounded-full shrink-0"
-      :class="[
-        config.dotClass,
-        size === 'xs' ? 'w-1.5 h-1.5' : '',
-        size === 'sm' ? 'w-1.5 h-1.5' : '',
-        size === 'md' ? 'w-2 h-2' : '',
-      ]"
-      aria-hidden="true"
-    />
-    <span>{{ config.label }}</span>
+    <span v-if="showDot" class="status-dot" aria-hidden="true" />
+    <span>{{ label }}</span>
   </span>
 </template>
+
+<style scoped>
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.status-dot {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  flex: none;
+  background: currentColor;
+}
+
+.is-ready {
+  color: var(--accent-green-ink);
+  border-color: var(--accent-green-border);
+  background: var(--accent-green-dim);
+}
+
+.is-ready .status-dot {
+  background: var(--accent-green);
+}
+
+.is-processing {
+  color: var(--accent-amber);
+  border-color: var(--accent-amber-border);
+  background: var(--accent-amber-dim);
+}
+
+.is-processing .status-dot {
+  animation: status-blink 1.6s ease-in-out infinite;
+}
+
+.is-failed {
+  color: var(--accent-coral);
+  border-color: var(--accent-coral-border);
+  background: var(--accent-coral-dim);
+}
+
+.is-pending {
+  color: var(--ink-muted);
+}
+
+.size-xs { padding: 0.2rem 0.55rem; font-size: 0.68rem; }
+.size-sm { padding: 0.28rem 0.7rem; font-size: 0.75rem; }
+.size-md { padding: 0.36rem 0.85rem; font-size: 0.8125rem; }
+
+@keyframes status-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-processing .status-dot {
+    animation: none;
+  }
+}
+</style>

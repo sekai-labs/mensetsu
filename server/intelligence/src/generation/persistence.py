@@ -11,6 +11,24 @@ logger = logging.getLogger("mensetsu.activities.persistence")
 async def persist_record(
     db_client: SurrealDirectClient, table: str, record_id: str, fields: dict[str, Any]
 ) -> None:
+    """Upsert a normalized record into SurrealDB with typed field coercion.
+
+    Strips the table prefix and backticks from the id, embeds the table name
+    (already validated by callers) in the statement, and binds all values.
+    ``workspace_id``/``source_id`` become record links, known timestamp keys
+    are cast with ``type::datetime`` when their values are strings, and every
+    other field is assigned from a bound parameter.
+
+    Args:
+        db_client: Connected SurrealDB client.
+        table: Target table name; must be a trusted identifier.
+        record_id: Record id, optionally prefixed with ``table:``.
+        fields: Column values to set on the upserted record.
+
+    Raises:
+        Exception: Propagates any driver/query failure after logging it, so
+            callers can retry the enclosing activity.
+    """
     clean_rec_id = str(record_id).replace(f"{table}:", "").replace("`", "").strip()
     field_assignments = []
     vars_payload: dict[str, Any] = {"rec_id": clean_rec_id}

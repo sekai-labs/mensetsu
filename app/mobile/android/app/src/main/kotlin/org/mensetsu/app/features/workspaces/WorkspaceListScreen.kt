@@ -15,12 +15,17 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -28,6 +33,11 @@ import kotlinx.coroutines.withContext
 import org.mensetsu.app.core.network.NetworkManager
 import org.mensetsu.app.core.network.SelectedPdf
 import org.mensetsu.app.core.tags.AppTestTags
+import org.mensetsu.app.core.theme.NotebookLabel
+import org.mensetsu.app.core.theme.NotebookRule
+import org.mensetsu.app.core.theme.StatusTone
+import org.mensetsu.app.core.theme.notebookTeal
+import org.mensetsu.app.core.theme.statusColors
 import org.mensetsu.contracts.models.CreateWorkspaceRequestDto
 import org.mensetsu.contracts.models.WorkspaceResponseDto
 import org.mensetsu.contracts.models.WorkspaceStatus
@@ -38,30 +48,46 @@ fun WorkspaceListScreen(
     networkManager: NetworkManager,
     onNavigateToDetail: (workspaceId: String) -> Unit,
     onNavigateToSettings: () -> Unit,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    onSessionExpired: () -> Unit = {}
 ) {
     var workspaces by remember { mutableStateOf<List<WorkspaceResponseDto>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
+    var isInitialLoading by remember { mutableStateOf(true) }
+    var isRefreshing by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var selectedFilter by remember { mutableStateOf("all") }
+    var selectedFilter by rememberSaveable { mutableStateOf("all") }
 
     var showCreateDialog by remember { mutableStateOf(false) }
 
     val coroutineScope = rememberCoroutineScope()
 
     fun loadWorkspaces() {
-        isLoading = true
+        if (isRefreshing) return
+        if (workspaces.isEmpty()) isInitialLoading = true else isRefreshing = true
         errorMessage = null
         coroutineScope.launch {
             try {
                 val list = withContext(Dispatchers.IO) {
-                    networkManager.getWorkspacesApi().listWorkspaces()
+                    val api = networkManager.getWorkspacesApi()
+                    val loaded = mutableListOf<WorkspaceResponseDto>()
+                    var cursor: String? = null
+                    do {
+                        val page = api.listWorkspaces(limit = 100, cursor = cursor)
+                        loaded.addAll(page.items)
+                        cursor = page.nextCursor
+                    } while (cursor != null)
+                    loaded
                 }
                 workspaces = list
-                isLoading = false
             } catch (e: Exception) {
-                isLoading = false
-                errorMessage = e.message ?: "Failed to load workspaces from backend."
+                if (networkManager.isSessionExpired(e)) {
+                    onSessionExpired()
+                } else {
+                    errorMessage = networkManager.userFacingMessage(e)
+                }
+            } finally {
+                isInitialLoading = false
+                isRefreshing = false
             }
         }
     }
@@ -84,19 +110,46 @@ fun WorkspaceListScreen(
         modifier = Modifier.testTag(AppTestTags.WORKSPACE_LIST_SCREEN),
         topBar = {
             TopAppBar(
-                title = { Text("Workspaces") },
+                title = {
+                    Column {
+                        Text(
+                            "Workspaces",
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        Text(
+                            text = "Interview preparation register",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
                 actions = {
-                    IconButton(
-                        onClick = { loadWorkspaces() },
-                        modifier = Modifier.testTag(AppTestTags.WORKSPACE_LIST_RETRY_BUTTON)
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                    if (isRefreshing) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag(AppTestTags.WORKSPACE_LIST_RETRY_BUTTON),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp
+                            )
+                        }
+                    } else {
+                        IconButton(
+                            onClick = { loadWorkspaces() },
+                            enabled = !isInitialLoading,
+                            modifier = Modifier.testTag(AppTestTags.WORKSPACE_LIST_RETRY_BUTTON)
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Refresh workspaces")
+                        }
                     }
                     IconButton(
                         onClick = onNavigateToSettings,
                         modifier = Modifier.testTag(AppTestTags.BUTTON_SETTINGS)
                     ) {
-                        Icon(Icons.Default.Settings, contentDescription = "LLM Settings")
+                        Icon(Icons.Default.Settings, contentDescription = "LLM settings")
                     }
                     IconButton(
                         onClick = {
@@ -112,7 +165,7 @@ fun WorkspaceListScreen(
                         },
                         modifier = Modifier.testTag(AppTestTags.BUTTON_LOGOUT)
                     ) {
-                        Icon(Icons.Default.ExitToApp, contentDescription = "Logout")
+                        Icon(Icons.Default.ExitToApp, contentDescription = "Log out")
                     }
                 }
             )
@@ -122,7 +175,7 @@ fun WorkspaceListScreen(
                 onClick = { showCreateDialog = true },
                 modifier = Modifier.testTag(AppTestTags.BUTTON_NEW_WORKSPACE)
             ) {
-                Icon(Icons.Default.Add, contentDescription = "New Workspace")
+                Icon(Icons.Default.Add, contentDescription = "New workspace")
             }
         }
     ) { padding ->
@@ -137,8 +190,14 @@ fun WorkspaceListScreen(
                     "processing" -> 2
                     else -> 0
                 },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.primary
             ) {
+                val readyCount = workspaces.count { it.status == WorkspaceStatus.ready }
+                val processingCount = workspaces.count {
+                    it.status == WorkspaceStatus.processing || it.status == WorkspaceStatus.pending
+                }
                 Tab(
                     selected = selectedFilter == "all",
                     onClick = { selectedFilter = "all" },
@@ -148,82 +207,178 @@ fun WorkspaceListScreen(
                 Tab(
                     selected = selectedFilter == "ready",
                     onClick = { selectedFilter = "ready" },
-                    text = { Text("Ready") },
+                    text = { Text("Ready ($readyCount)") },
                     modifier = Modifier.testTag(AppTestTags.FILTER_TAB_READY)
                 )
                 Tab(
                     selected = selectedFilter == "processing",
                     onClick = { selectedFilter = "processing" },
-                    text = { Text("Processing") },
+                    text = { Text("Processing ($processingCount)") },
                     modifier = Modifier.testTag(AppTestTags.FILTER_TAB_PROCESSING)
                 )
             }
 
+            if (isRefreshing) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+
+            if (errorMessage != null && workspaces.isNotEmpty()) {
+                InlineErrorBanner(
+                    message = errorMessage ?: "",
+                    onRetry = { loadWorkspaces() }
+                )
+            }
+
             when {
-                isLoading -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .testTag(AppTestTags.WORKSPACE_LIST_LOADING),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
-                }
-                errorMessage != null -> {
-                    Box(
+                isInitialLoading && workspaces.isEmpty() -> {
+                    Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(24.dp)
-                            .testTag(AppTestTags.WORKSPACE_LIST_ERROR),
-                        contentAlignment = Alignment.Center
+                            .testTag(AppTestTags.WORKSPACE_LIST_LOADING)
+                            .semantics { liveRegion = LiveRegionMode.Polite },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        NotebookLabel(
+                            text = "REGISTER / LOADING",
+                            color = notebookTeal()
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        CircularProgressIndicator()
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text(
+                            text = "Loading workspaces…",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Fetching the workspace register from your server.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                errorMessage != null && workspaces.isEmpty() -> {
+                    val colors = statusColors(StatusTone.Failed)
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp)
+                            .testTag(AppTestTags.WORKSPACE_LIST_ERROR)
+                            .semantics { liveRegion = LiveRegionMode.Polite },
+                        color = colors.container,
+                        contentColor = colors.content,
+                        shape = MaterialTheme.shapes.extraSmall
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            NotebookLabel(text = "REGISTER / UNAVAILABLE", color = colors.content)
+                            Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = errorMessage ?: "Error loading workspaces",
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodyLarge
+                                text = "Workspaces couldn't load",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold
                             )
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = errorMessage ?: "Something went wrong.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(20.dp))
                             Button(onClick = { loadWorkspaces() }) {
-                                Text("Retry")
+                                Text("Try again")
                             }
                         }
                     }
                 }
                 filteredList.isEmpty() -> {
-                    Box(
+                    Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .padding(32.dp)
                             .testTag(AppTestTags.WORKSPACE_LIST_EMPTY),
-                        contentAlignment = Alignment.Center
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "No workspaces found",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "Tap '+' to start a new interview preparation workspace.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.outline
-                            )
+                        NotebookLabel(
+                            text = if (workspaces.isEmpty()) {
+                                "REGISTER / EMPTY"
+                            } else {
+                                "REGISTER / NO MATCHES"
+                            },
+                            color = notebookTeal()
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = if (workspaces.isEmpty()) {
+                                "No workspaces yet"
+                            } else {
+                                "No ${selectedFilter} workspaces"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = if (workspaces.isEmpty()) {
+                                "Create a workspace to start preparing for an interview."
+                            } else {
+                                "Change the filter to see the rest of your workspaces."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        if (workspaces.isEmpty()) {
+                            Button(onClick = { showCreateDialog = true }) {
+                                Text("New workspace")
+                            }
+                        } else {
+                            TextButton(onClick = { selectedFilter = "all" }) {
+                                Text("Show all workspaces")
+                            }
                         }
                     }
                 }
                 else -> {
-                    LazyColumn(
+                    Box(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        contentAlignment = Alignment.TopCenter
                     ) {
-                        items(filteredList, key = { it.id }) { ws ->
-                            WorkspaceCard(
-                                workspace = ws,
-                                onClick = { onNavigateToDetail(ws.id) }
-                            )
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .widthIn(max = 840.dp),
+                            contentPadding = PaddingValues(
+                                start = 20.dp,
+                                end = 20.dp,
+                                top = 16.dp,
+                                bottom = 96.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(0.dp)
+                        ) {
+                            item {
+                                NotebookLabel(
+                                    text = "WORKSPACE REGISTER / ${filteredList.size} " +
+                                        (if (filteredList.size == 1) "ENTRY" else "ENTRIES"),
+                                    color = notebookTeal()
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                NotebookRule()
+                            }
+                            items(filteredList, key = { it.id }) { ws ->
+                                WorkspaceCard(
+                                    workspace = ws,
+                                    onClick = { onNavigateToDetail(ws.id) }
+                                )
+                            }
                         }
                     }
                 }
@@ -244,76 +399,140 @@ fun WorkspaceListScreen(
     }
 }
 
+fun WorkspaceStatus.toStatusTone(): StatusTone = when (this) {
+    WorkspaceStatus.ready -> StatusTone.Ready
+    WorkspaceStatus.processing -> StatusTone.Processing
+    WorkspaceStatus.failed -> StatusTone.Failed
+    else -> StatusTone.Neutral
+}
+
 @Composable
-fun WorkspaceCard(
-    workspace: WorkspaceResponseDto,
-    onClick: () -> Unit
-) {
-    Card(
+private fun InlineErrorBanner(message: String, onRetry: () -> Unit) {
+    val colors = statusColors(StatusTone.Failed)
+    Surface(
+        color = colors.container,
+        contentColor = colors.content,
+        shape = MaterialTheme.shapes.extraSmall,
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("${AppTestTags.WORKSPACE_ITEM_PREFIX}${workspace.id}")
-            .clickable { onClick() },
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            .padding(start = 20.dp, end = 20.dp, top = 12.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite }
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            NotebookLabel(text = "REGISTER / STALE DATA", color = colors.content)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = workspace.companyName,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f)
                 )
-                StatusChip(status = workspace.status)
+                TextButton(onClick = onRetry) {
+                    Text("Retry")
+                }
             }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = workspace.roleTitle,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Progress: ${workspace.progressPercent}%",
-                    style = MaterialTheme.typography.labelSmall
-                )
-                Text(
-                    text = "Phase: ${workspace.currentPhase.value}",
-                    style = MaterialTheme.typography.labelSmall
-                )
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            LinearProgressIndicator(
-                progress = { (workspace.progressPercent.coerceIn(0, 100)) / 100f },
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     }
 }
 
 @Composable
-fun StatusChip(status: WorkspaceStatus) {
-    val (bgColor, textColor, label) = when (status) {
-        WorkspaceStatus.ready -> Triple(Color(0xFFECFDF5), Color(0xFF059669), "READY")
-        WorkspaceStatus.processing -> Triple(Color(0xFFEEF2FF), Color(0xFF4F46E5), "PROCESSING")
-        WorkspaceStatus.failed -> Triple(Color(0xFFFFF1F2), Color(0xFFE11D48), "FAILED")
-        else -> Triple(Color(0xFFFFFBEB), Color(0xFFD97706), status.value.uppercase())
+fun WorkspaceCard(
+    workspace: WorkspaceResponseDto,
+    onClick: () -> Unit
+) {
+    val tone = workspace.status.toStatusTone()
+    val toneColors = statusColors(tone)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("${AppTestTags.WORKSPACE_ITEM_PREFIX}${workspace.id}")
+            .clickable(
+                onClickLabel = "Open workspace ${workspace.companyName}",
+                onClick = onClick
+            )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 72.dp)
+                .padding(vertical = 14.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            NotebookLabel(
+                text = workspace.id.takeLast(6).uppercase(),
+                modifier = Modifier
+                    .width(52.dp)
+                    .padding(top = 3.dp),
+                color = notebookTeal()
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Text(
+                        text = workspace.companyName,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatusChip(status = workspace.status)
+                }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = workspace.roleTitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    NotebookLabel(
+                        text = workspace.currentPhase.value
+                            .replace('_', ' ')
+                            .uppercase()
+                    )
+                    Text(
+                        text = "${workspace.progressPercent.coerceIn(0, 100)}% READY",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = toneColors.content
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                LinearProgressIndicator(
+                    progress = { (workspace.progressPercent.coerceIn(0, 100)) / 100f },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp),
+                    color = toneColors.content,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            }
+        }
+        NotebookRule()
     }
+}
 
+@Composable
+fun StatusChip(status: WorkspaceStatus) {
+    val colors = statusColors(status.toStatusTone())
     Surface(
-        color = bgColor,
+        color = colors.container,
+        contentColor = colors.content,
         shape = MaterialTheme.shapes.extraSmall
     ) {
         Text(
-            text = label,
-            color = textColor,
+            text = status.value.uppercase(),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -356,7 +575,16 @@ fun CreateWorkspaceDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
-        title = { Text("New Workspace") },
+        title = {
+            Column {
+                NotebookLabel(text = "NEW ENTRY / WORKSPACE", color = notebookTeal())
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "New workspace",
+                    modifier = Modifier.semantics { heading() }
+                )
+            }
+        },
         text = {
             Column(
                 modifier = Modifier
@@ -372,13 +600,29 @@ fun CreateWorkspaceDialog(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 if (dialogError != null) {
-                    Text(
-                        text = dialogError ?: "",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.testTag(AppTestTags.CREATE_WORKSPACE_ERROR)
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    val colors = statusColors(StatusTone.Failed)
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { liveRegion = LiveRegionMode.Polite },
+                        color = colors.container,
+                        contentColor = colors.content,
+                        shape = MaterialTheme.shapes.extraSmall
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            NotebookLabel(
+                                text = "NEW ENTRY / CANNOT CREATE",
+                                color = colors.content
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = dialogError ?: "",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.testTag(AppTestTags.CREATE_WORKSPACE_ERROR)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
 
                 OutlinedTextField(
@@ -500,10 +744,17 @@ fun CreateWorkspaceDialog(
                 modifier = Modifier.testTag(AppTestTags.BUTTON_CREATE_SUBMIT)
             ) {
                 if (isSubmitting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                        Text("Creating…")
+                    }
                 } else {
                     Text("Create")
                 }

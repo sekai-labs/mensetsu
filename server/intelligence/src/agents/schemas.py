@@ -1,7 +1,7 @@
 import contextvars
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 current_saved_evidence_ids_var: contextvars.ContextVar[set[str] | None] = contextvars.ContextVar(
     "current_saved_evidence_ids", default=None
@@ -18,6 +18,15 @@ current_knowledge_graph_skill_names_var: contextvars.ContextVar[frozenset[str] |
 def _validate_skill_relation_names(
     skills: list["SkillNodeItem"], relations: list["SkillEdgeItem"]
 ) -> None:
+    """Ensure every skill relation endpoint names an existing skill.
+
+    Args:
+        skills: Skill nodes whose ``name`` values form the allowed set.
+        relations: Edges whose ``source`` and ``target`` must be known names.
+
+    Raises:
+        ValueError: Listing every unknown endpoint reference.
+    """
     known_names = {skill.name for skill in skills}
     invalid = sorted(
         {
@@ -37,6 +46,18 @@ def _validate_skill_relation_names(
 def _validate_question_skill_names(
     skills_tested: list[str], known_names: frozenset[str] | None = None
 ) -> None:
+    """Validate tested skill names against a known-name set when available.
+
+    When no explicit set is given, the context variable for the current
+    knowledge graph is consulted; if neither is present validation is skipped.
+
+    Args:
+        skills_tested: Skill names referenced by generated questions.
+        known_names: Canonical skill names, or ``None`` to read the context.
+
+    Raises:
+        ValueError: Listing tested names absent from the known set.
+    """
     if known_names is None:
         known_names = current_knowledge_graph_skill_names_var.get()
     if known_names is None:
@@ -52,10 +73,31 @@ def _validate_question_skill_names(
 def validate_question_skill_names(
     skills_tested: list[str], known_names: frozenset[str]
 ) -> None:
+    """Public wrapper validating tested skill names against explicit names.
+
+    Args:
+        skills_tested: Skill names referenced by generated questions.
+        known_names: Canonical skill names that may be cited.
+
+    Raises:
+        ValueError: If any tested name is not in ``known_names``.
+    """
     _validate_question_skill_names(skills_tested, known_names)
 
 
 def _validate_evidence_id_list(evidence_ids: list[str], field_name: str) -> None:
+    """Reject evidence IDs that were not saved in the current execution.
+
+    Validation is a no-op when the saved-ID context variable is unset, which
+    happens outside an active agent execution.
+
+    Args:
+        evidence_ids: IDs the model cited in a structured output field.
+        field_name: Field label used in the error message.
+
+    Raises:
+        ValueError: Listing unsaved IDs and the currently valid ones.
+    """
     valid_ids = current_saved_evidence_ids_var.get()
     if valid_ids is None:
         return
@@ -109,6 +151,18 @@ class SystemsDeepDiveOutput(BaseModel):
 
     @model_validator(mode="after")
     def validate_child_provenance(self) -> "SystemsDeepDiveOutput":
+        """Require at least two distinct evidence items saved by this child.
+
+        Helpers may not cite the parent's evidence, so only IDs registered in
+        the current execution's context are accepted.
+
+        Returns:
+            The validated model instance.
+
+        Raises:
+            ValueError: When an ID belongs to another execution or fewer than
+                two distinct IDs are supplied.
+        """
         execution_saved = current_execution_saved_evidence_ids_var.get()
         if execution_saved is not None:
             invalid = [eid for eid in self.evidence_ids if eid not in execution_saved]
@@ -209,6 +263,17 @@ class CompanyResearchOutput(BaseModel):
 
     @model_validator(mode="after")
     def validate_provenance(self) -> "CompanyResearchOutput":
+        """Validate claim and tech-stack citations against saved evidence.
+
+        Requires at least four distinct evidence IDs across claims and stack
+        entries, ensuring the dossier is grounded in fetched sources.
+
+        Returns:
+            The validated model instance.
+
+        Raises:
+            ValueError: On unsaved evidence IDs or fewer than four distinct IDs.
+        """
         all_ev_ids = []
         for claim in self.claims:
             _validate_evidence_id_list(claim.evidence_ids, f"claim: {claim.statement[:30]}")
@@ -256,6 +321,14 @@ class JobAnalysisOutput(BaseModel):
 
     @model_validator(mode="after")
     def validate_provenance(self) -> "JobAnalysisOutput":
+        """Validate that job-analysis evidence IDs were actually saved.
+
+        Returns:
+            The validated model instance.
+
+        Raises:
+            ValueError: If any evidence ID is unknown or unsaved.
+        """
         _validate_evidence_id_list(self.evidence_ids, "job_analysis: evidence_ids")
         return self
 
@@ -290,6 +363,15 @@ class TechnicalResearchOutput(BaseModel):
 
     @model_validator(mode="after")
     def validate_provenance(self) -> "TechnicalResearchOutput":
+        """Validate topic citations and enforce four distinct evidence IDs.
+
+        Returns:
+            The validated model instance.
+
+        Raises:
+            ValueError: On unsaved evidence IDs or fewer than four distinct IDs
+                across all topics.
+        """
         all_ev_ids = []
         for topic in self.topics:
             if topic.evidence_ids:
@@ -349,6 +431,15 @@ class InterviewQuestionItem(BaseModel):
 
     @model_validator(mode="after")
     def validate_skill_references(self) -> "InterviewQuestionItem":
+        """Ensure tested skills exist in the current knowledge graph.
+
+        Returns:
+            The validated model instance.
+
+        Raises:
+            ValueError: If a tested skill name is not in the known graph or
+                question skill set.
+        """
         _validate_question_skill_names(self.skills_tested)
         return self
 
@@ -423,6 +514,14 @@ class EvidenceEvaluatorOutput(BaseModel):
 
     @model_validator(mode="after")
     def validate_provenance(self) -> "EvidenceEvaluatorOutput":
+        """Validate that claim verdicts cite only saved evidence.
+
+        Returns:
+            The validated model instance.
+
+        Raises:
+            ValueError: If any verdict references unknown or unsaved evidence.
+        """
         for verdict in self.claim_verdicts:
             if verdict.evidence_ids:
                 _validate_evidence_id_list(
@@ -496,6 +595,14 @@ class CurriculumOutput(BaseModel):
 
     @model_validator(mode="after")
     def validate_skill_relations(self) -> "CurriculumOutput":
+        """Ensure curriculum edges connect only declared skills.
+
+        Returns:
+            The validated model instance.
+
+        Raises:
+            ValueError: If a relation endpoint does not match a skill name.
+        """
         _validate_skill_relation_names(self.skills, self.relations)
         return self
 
@@ -513,6 +620,14 @@ class CurriculumGraphOutput(BaseModel):
 
     @model_validator(mode="after")
     def validate_skill_relations(self) -> "CurriculumGraphOutput":
+        """Ensure graph edges connect only declared skill nodes.
+
+        Returns:
+            The validated model instance.
+
+        Raises:
+            ValueError: If a relation endpoint does not match a skill name.
+        """
         _validate_skill_relation_names(self.skills, self.relations)
         return self
 
@@ -555,6 +670,54 @@ class PlanOutput(BaseModel):
     summary: str = Field(description="Strategic summary of the orchestration plan.")
 
 
+class AdvisorReview(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    verdict: Literal["approve", "revise", "block"]
+    issue: Literal[
+        "none",
+        "off_objective",
+        "unsupported_claim",
+        "incomplete",
+        "unsafe_method",
+        "output_mismatch",
+    ]
+    target_stage: Literal[
+        "research", "job", "synthesis", "curriculum", "questions", "plan"
+    ] | None = None
+    reason: str = Field(min_length=1, max_length=500)
+    recovery_strategy: str | None = Field(default=None, max_length=600)
+
+    @model_validator(mode="after")
+    def validate_verdict_contract(self):
+        """Enforce the cross-field rules between verdict, issue and recovery.
+
+        ``approve`` must carry no issue or recovery data; ``revise`` requires a
+        target stage and strategy; ``block`` must not include either. Reasons
+        and strategies must not be whitespace-only.
+
+        Returns:
+            The validated model instance.
+
+        Raises:
+            ValueError: When any verdict/issue/recovery combination is invalid.
+        """
+        if not self.reason.strip():
+            raise ValueError("reason must not be blank")
+        if self.recovery_strategy is not None and len(self.recovery_strategy.strip()) == 0:
+            raise ValueError("recovery_strategy must not be blank")
+        if self.verdict == "approve":
+            if self.issue != "none" or self.target_stage is not None or self.recovery_strategy is not None:
+                raise ValueError("approve requires issue=none and no target or recovery strategy")
+        elif self.issue == "none":
+            raise ValueError("revise and block require a non-none issue")
+        elif self.verdict == "revise":
+            if self.target_stage is None or self.recovery_strategy is None:
+                raise ValueError("revise requires a target stage and recovery strategy")
+        elif self.target_stage is not None or self.recovery_strategy is not None:
+            raise ValueError("block must not include a target stage or recovery strategy")
+        return self
+
+
 AGENT_OUTPUT_SCHEMAS: dict[str, type[BaseModel]] = {
     "planner": PlanOutput,
     "company-research": CompanyResearchOutput,
@@ -564,4 +727,5 @@ AGENT_OUTPUT_SCHEMAS: dict[str, type[BaseModel]] = {
     "evidence-evaluator": EvidenceEvaluatorOutput,
     "curriculum": CurriculumOutput,
     "systems-deep-dive": SystemsDeepDiveOutput,
+    "advisor": AdvisorReview,
 }

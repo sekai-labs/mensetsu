@@ -14,6 +14,10 @@ use serde::{Deserialize, Serialize};
 /// 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, Deserialize)]
 pub enum ExecutionEventType {
+    #[serde(rename = "advisor.replan_requested")]
+    AdvisorReplanRequested,
+    #[serde(rename = "advisor.reviewed")]
+    AdvisorReviewed,
     #[serde(rename = "agent.activity")]
     AgentActivity,
     #[serde(rename = "agent.completed")]
@@ -90,6 +94,8 @@ pub enum ExecutionEventType {
 impl std::fmt::Display for ExecutionEventType {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         match self {
+            Self::AdvisorReplanRequested => write!(f, "advisor.replan_requested"),
+            Self::AdvisorReviewed => write!(f, "advisor.reviewed"),
             Self::AgentActivity => write!(f, "agent.activity"),
             Self::AgentCompleted => write!(f, "agent.completed"),
             Self::AgentFailed => write!(f, "agent.failed"),
@@ -131,7 +137,7 @@ impl std::fmt::Display for ExecutionEventType {
 
 impl Default for ExecutionEventType {
     fn default() -> ExecutionEventType {
-        Self::AgentActivity
+        Self::AdvisorReplanRequested
     }
 }
 

@@ -1,12 +1,15 @@
-import os
+import asyncio
+import time
 import uuid
 from types import SimpleNamespace
+from typing import ClassVar
+from unittest.mock import AsyncMock, patch
 
 import pytest
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.checkpoint.redis.aio import AsyncRedisSaver
 
 from src.agents.runtime import agent_runtime
 from src.contracts.v1 import WorkflowRun
@@ -20,11 +23,35 @@ from tests.test_agent_runtime_tools import ScriptedToolCallingFakeModel
 
 
 class DynamicPlanFakeModel(ScriptedToolCallingFakeModel):
+    model_calls: ClassVar[int] = 0
     async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+        type(self).model_calls += 1
+        if type(self).model_calls > 120:
+            raise AssertionError("Dynamic workflow exceeded its bounded fake-model call budget.")
         from src.agents.runtime import current_agent_id_var
 
-        if current_agent_id_var.get() != "planner":
-            return await super()._agenerate(messages, stop=stop, run_manager=run_manager, **kwargs)
+        agent_id = current_agent_id_var.get()
+        if agent_id == "advisor":
+            msg = AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "AdvisorReview",
+                        "args": {
+                            "verdict": "approve",
+                            "issue": "none",
+                            "reason": "The candidate meets its assigned contract.",
+                        },
+                        "id": f"tc_{uuid.uuid4().hex[:6]}",
+                        "type": "tool_call",
+                    }
+                ],
+            )
+            return ChatResult(generations=[ChatGeneration(message=msg)])
+        if agent_id != "planner":
+            return await super()._agenerate(
+                messages, stop=stop, run_manager=run_manager, **kwargs
+            )
         payload = {
             "tasks": [
                 {
@@ -57,6 +84,134 @@ class DynamicPlanFakeModel(ScriptedToolCallingFakeModel):
         )
         return ChatResult(generations=[ChatGeneration(message=msg)])
 
+
+def test_merge_results_removes_revision_cleared_keys():
+    from src.orchestration.dynamic_workflow import merge_results
+
+    assert merge_results({"company": {"a": 1}, "job": {"b": 2}}, {"company": None}) == {
+        "job": {"b": 2}
+    }
+
+
+def test_dynamic_graph_exposes_final_revision_routes():
+    from unittest.mock import MagicMock
+
+    graph = build_dynamic_workflow(checkpointer=InMemorySaver(), ledger=MagicMock())
+    nodes = set(graph.get_graph().nodes)
+    assert {"plan", "join", "outputs", "prepare_final_revision"} <= nodes
+
+
+
+@pytest.mark.asyncio
+async def test_dynamic_final_revision_executes_scoped_task_and_reviews_again(monkeypatch):
+    from types import SimpleNamespace
+
+    from src.orchestration import static_workflow
+
+    run_id = "run_dyn_final_revision"
+    base_tasks = [
+        {
+            "id": "task_company_old",
+            "name": "Company research",
+            "assigned_agent": "company-research",
+            "dependencies": [],
+            "required": True,
+        },
+        {
+            "id": "task_job_old",
+            "name": "Job analysis",
+            "assigned_agent": "job-analysis",
+            "dependencies": [],
+            "required": True,
+        },
+    ]
+
+    class Ledger:
+        db = None
+
+        def __init__(self):
+            self.tasks = {}
+            self.run = SimpleNamespace(plan_revision=2)
+
+        async def get_workflow_run(self, _run_id):
+            return self.run
+
+        async def save_task(self, task):
+            self.tasks[task.id] = task
+
+        async def get_task(self, _run_id, task_id):
+            return self.tasks.get(task_id)
+
+        async def next_task_attempt(self, _run_id, _task_id):
+            return 1
+
+        async def append_event_transactional(self, **_kwargs):
+            return None
+
+    class OutputGraph:
+        calls = 0
+        reviewed_revisions = []
+
+        async def ainvoke(self, state, config):
+            self.calls += 1
+            self.reviewed_revisions.append(state.final_revision)
+            if self.calls == 1:
+                return {
+                    "revision_returned_to_outer": True,
+                    "revision_target": "research",
+                    "revision_recovery_strategy": "Refetch company sources.",
+                }
+            return {"revision_returned_to_outer": False}
+
+    ledger = Ledger()
+    output_graph = OutputGraph()
+    monkeypatch.setattr(
+        static_workflow,
+        "build_static_workflow",
+        lambda **_kwargs: output_graph,
+    )
+    executed = []
+
+    async def execute_agent_loop(**kwargs):
+        executed.append(kwargs)
+        return SimpleNamespace(id="exec_final_revision", public_summary="Revised."), {
+            "summary": "Revised research"
+        }
+
+    monkeypatch.setattr(agent_runtime, "execute_agent_loop", execute_agent_loop)
+    graph = build_dynamic_workflow(checkpointer=InMemorySaver(), ledger=ledger)
+    config = {"configurable": {"thread_id": "dynamic-final-revision"}}
+    initial_state = DynamicWorkflowState(
+        run_id=run_id,
+        workspace_id="ws_dyn_final_revision",
+        company_name="Acme",
+        role_title="Staff Engineer",
+        tasks=base_tasks,
+        completed_task_ids=["task_company_old", "task_job_old"],
+        research_results={
+            "company": {"summary": "Old company research"},
+            "job": {"requirements": ["distributed systems"]},
+        },
+        revision_evaluated=True,
+    )
+    await graph.aupdate_state(config, initial_state.model_dump(), as_node="join")
+
+    result = await graph.ainvoke(None, config)
+
+    revised_task_id = "task_company_old_final_r1"
+    assert output_graph.calls == 2
+    assert output_graph.reviewed_revisions == [0, 1]
+    assert len(executed) == 1
+    assert executed[0]["task_id"] == revised_task_id
+    assert executed[0]["input_data"]["review_recovery_strategy"] == (
+        "Refetch company sources."
+    )
+    assert result["final_review_complete"] is True
+    assert result["final_revision"] == 1
+    assert result["research_results"]["company"] == {"summary": "Revised research"}
+    revision_task = ledger.tasks[revised_task_id]
+    assert revision_task.status == "completed"
+    assert revision_task.added_in_revision == 2
 
 def test_validate_plan_dag_rules():
     with pytest.raises(ValueError, match="maximum task count"):
@@ -161,12 +316,11 @@ async def test_dynamic_workflow_plan_revision_and_parallel_overlap():
             )
         )
 
+    previous_model_factory = agent_runtime._global_model_factory
+    DynamicPlanFakeModel.model_calls = 0
     agent_runtime.set_model_factory(lambda: DynamicPlanFakeModel())
 
-    redis_url = os.environ.get("REDIS_URL", "redis://127.0.0.1:16379")
-    saver = AsyncRedisSaver(redis_url=redis_url)
-    await saver.asetup()
-
+    saver = InMemorySaver()
     graph = build_dynamic_workflow(checkpointer=saver, ledger=ledger)
     initial_state = DynamicWorkflowState(
         run_id=run_id,
@@ -177,16 +331,42 @@ async def test_dynamic_workflow_plan_revision_and_parallel_overlap():
         job_description="Build distributed storage and networking systems in Rust.",
     )
 
-    from unittest.mock import AsyncMock, patch
+    class NodeTimings(BaseCallbackHandler):
+        def __init__(self):
+            self.started: dict[str, tuple[str, float]] = {}
+            self.durations: dict[str, list[float]] = {}
 
-    with patch(
-        "src.agents.agent_tools.SafeResearchFetcher.fetch_clean_text", new_callable=AsyncMock
-    ) as mock_fetch:
-        mock_fetch.return_value = (
-            "Careers at Acme",
-            "We build distributed systems in Python and Rust.",
-        )
-        res = await graph.ainvoke(initial_state, config={"configurable": {"thread_id": run_id}})
+        def on_chain_start(self, serialized, inputs, run_id, name=None, **kwargs):
+            self.started[str(run_id)] = (name or "chain", time.perf_counter())
+
+        def on_chain_end(self, outputs, run_id, **kwargs):
+            name, started = self.started.pop(str(run_id), ("chain", time.perf_counter()))
+            self.durations.setdefault(name, []).append(time.perf_counter() - started)
+
+    timings = NodeTimings()
+    try:
+        with patch(
+            "src.agents.agent_tools.SafeResearchFetcher.fetch_clean_text",
+            new_callable=AsyncMock,
+        ) as mock_fetch:
+            mock_fetch.return_value = (
+                "Careers at Acme",
+                "We build distributed systems in Python and Rust.",
+            )
+            res = await asyncio.wait_for(
+                graph.ainvoke(
+                    initial_state,
+                    config={
+                        "configurable": {"thread_id": run_id},
+                        "callbacks": [timings],
+                    },
+                ),
+                timeout=240,
+            )
+    finally:
+        agent_runtime.set_model_factory(previous_model_factory)
+    assert timings.durations, "No LangGraph node timing callbacks were recorded."
+    assert DynamicPlanFakeModel.model_calls <= 120
     assert res is not None
 
     all_events = []

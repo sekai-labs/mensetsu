@@ -23,16 +23,19 @@ export type WorkspaceId = Schemas['WorkspaceId'];
 export type Workspace = Schemas['Workspace'];
 export type CreateWorkspaceRequest = Schemas['CreateWorkspaceRequestDto'];
 export type WorkspaceResponse = Schemas['WorkspaceResponseDto'];
+export type WorkspacePageResponse = Schemas['WorkspacePageResponseDto'];
 export type WorkspaceProgressEvent = Schemas['WorkspaceProgressEventDto'];
 
 export type MatchAnalysisResponse = Schemas['MatchAnalysis'];
 export type StrengthEvidence = Schemas['StrengthEvidence'];
 export type GapEvidence = Schemas['GapEvidence'];
 export type WordingImprovement = Schemas['WordingImprovement'];
-export type CompanyResearchResponse = Schemas['CompanyResearch'];
-export type SourceCitation = Schemas['SourceCitation'];
-export type CompanyClaim = Schemas['CompanyClaim'];
-export type KnowledgeGraphResponse = Schemas['KnowledgeGraphResponse'];
+export type CompanyDossierResponseDto = Schemas['CompanyDossierResponseDto'];
+export type SourceCitationResponseDto = Schemas['SourceCitationResponseDto'];
+export type SourcePageResponseDto = Schemas['SourcePageResponseDto'];
+export type ClaimResponseDto = Schemas['ClaimResponseDto'];
+export type ClaimPageResponseDto = Schemas['ClaimPageResponseDto'];
+export type KnowledgeGraphPageResponseDto = Schemas['KnowledgeGraphPageResponseDto'];
 export type KnowledgeSkillNode = Schemas['KnowledgeSkillNode'];
 export type KnowledgeEdge = Schemas['KnowledgeEdge'];
 

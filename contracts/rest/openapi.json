@@ -1,6 +1,98 @@
 {
   "components": {
     "schemas": {
+      "AdminPipelineItemDto": {
+        "properties": {
+          "company_name": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "current_phase": {
+            "type": "string"
+          },
+          "execution": {},
+          "progress_percent": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "role_title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "workspace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "company_name",
+          "role_title",
+          "status",
+          "current_phase",
+          "progress_percent",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "AdminPipelineListResponseDto": {
+        "properties": {
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pipelines": {
+            "items": {
+              "$ref": "#/components/schemas/AdminPipelineItemDto"
+            },
+            "type": "array"
+          },
+          "total_count": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pipelines",
+          "total_count"
+        ],
+        "type": "object"
+      },
+      "AdminPipelineLogsResponseDto": {
+        "properties": {
+          "logs": {
+            "items": {},
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total_count": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "workspace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "logs",
+          "total_count"
+        ],
+        "type": "object"
+      },
       "AdminProviderDto": {
         "properties": {
           "allowed_models": {
@@ -146,6 +238,27 @@
         ],
         "type": "object"
       },
+      "AgentExecutionsPageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AgentExecution"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "ApplicationMethod": {
         "enum": [
           "email",
@@ -226,6 +339,9 @@
           "id": {
             "type": "string"
           },
+          "review_status": {
+            "$ref": "#/components/schemas/ArtifactReviewStatus"
+          },
           "run_id": {
             "type": "string"
           },
@@ -277,6 +393,15 @@
           }
         ]
       },
+      "ArtifactReviewStatus": {
+        "enum": [
+          "pending",
+          "approved",
+          "rejected",
+          "superseded"
+        ],
+        "type": "string"
+      },
       "ArtifactType": {
         "enum": [
           "research_report",
@@ -288,6 +413,27 @@
           "routing_decision"
         ],
         "type": "string"
+      },
+      "ArtifactsPageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Artifact"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
       },
       "AuthResponseDto": {
         "properties": {
@@ -395,7 +541,33 @@
         ],
         "type": "object"
       },
-      "CompanyClaim": {
+      "ClaimPageResponseDto": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimResponseDto"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total_count": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total_count"
+        ],
+        "type": "object"
+      },
+      "ClaimResponseDto": {
         "properties": {
           "claim_type": {
             "type": "string"
@@ -404,17 +576,29 @@
             "format": "float",
             "type": "number"
           },
+          "evidence_snippet": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "id": {
             "type": "string"
           },
           "source_id": {
             "type": "string"
           },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "statement": {
             "type": "string"
           },
           "workspace_id": {
-            "$ref": "#/components/schemas/WorkspaceId"
+            "type": "string"
           }
         },
         "required": [
@@ -427,10 +611,31 @@
         ],
         "type": "object"
       },
-      "CompanyResearch": {
+      "CompanyDossierResponseDto": {
         "properties": {
+          "architecture_notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "business_model": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/DossierChapterResponseDto"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "company_name": {
             "type": "string"
@@ -439,49 +644,93 @@
             "items": {
               "type": "string"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           },
-          "interview_process_insights": {
+          "interview_process_notes": {
             "items": {
               "type": "string"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "operational_realities": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "overview": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
-          "recent_developments": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
-          "sources": {
+          "tech_stack": {
             "items": {
-              "$ref": "#/components/schemas/SourceCitation"
+              "$ref": "#/components/schemas/CompanyTechStackItemDto"
             },
-            "type": "array"
-          },
-          "technology_stack": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "workspace_id": {
-            "$ref": "#/components/schemas/WorkspaceId"
+            "type": "string"
           }
         },
         "required": [
           "workspace_id",
-          "company_name",
-          "overview",
-          "business_model",
-          "engineering_culture",
-          "technology_stack",
-          "recent_developments",
-          "interview_process_insights",
-          "sources"
+          "company_name"
+        ],
+        "type": "object"
+      },
+      "CompanyTechStackItemDto": {
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verified": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "category"
         ],
         "type": "object"
       },
@@ -951,6 +1200,27 @@
         ],
         "type": "string"
       },
+      "DelegationsPageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Delegation"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "DependencyEdgeKind": {
         "enum": [
           "dependency"
@@ -978,6 +1248,38 @@
         },
         "required": [
           "provider_key"
+        ],
+        "type": "object"
+      },
+      "DossierChapterResponseDto": {
+        "properties": {
+          "content_markdown": {
+            "type": "string"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "summary",
+          "content_markdown"
         ],
         "type": "object"
       },
@@ -1195,6 +1497,8 @@
       },
       "ExecutionEventType": {
         "enum": [
+          "advisor.replan_requested",
+          "advisor.reviewed",
           "agent.activity",
           "agent.completed",
           "agent.failed",
@@ -1371,6 +1675,58 @@
         ],
         "type": "object"
       },
+      "InterviewQuestionPageResponseDto": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InterviewQuestion"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total_count": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total_count"
+        ],
+        "type": "object"
+      },
+      "JobApplicationPageResponseDto": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/JobApplicationResponseDto"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total_count": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total_count"
+        ],
+        "type": "object"
+      },
       "JobApplicationResponseDto": {
         "properties": {
           "application_method": {
@@ -1483,7 +1839,7 @@
         ],
         "type": "object"
       },
-      "KnowledgeGraphResponse": {
+      "KnowledgeGraphPageResponseDto": {
         "properties": {
           "edges": {
             "items": {
@@ -1491,16 +1847,36 @@
             },
             "type": "array"
           },
+          "edges_done": {
+            "type": "boolean"
+          },
+          "next_edges_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_nodes_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "nodes": {
             "items": {
               "$ref": "#/components/schemas/KnowledgeSkillNode"
             },
             "type": "array"
+          },
+          "nodes_done": {
+            "type": "boolean"
           }
         },
         "required": [
           "nodes",
-          "edges"
+          "edges",
+          "nodes_done",
+          "edges_done"
         ],
         "type": "object"
       },
@@ -1544,6 +1920,25 @@
           "category",
           "candidate_status",
           "importance"
+        ],
+        "type": "object"
+      },
+      "LearningStatsDto": {
+        "properties": {
+          "completed": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "completed"
         ],
         "type": "object"
       },
@@ -1627,6 +2022,32 @@
           "summary",
           "content_markdown",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "LearningUnitPageResponseDto": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LearningUnit"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total_count": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total_count"
         ],
         "type": "object"
       },
@@ -2603,6 +3024,43 @@
         ],
         "type": "string"
       },
+      "QuestionStatsDto": {
+        "properties": {
+          "by_category": {
+            "additionalProperties": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "by_difficulty": {
+            "additionalProperties": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "total": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "by_category",
+          "by_difficulty"
+        ],
+        "type": "object"
+      },
       "ReconcileApplicationRequestDto": {
         "additionalProperties": false,
         "properties": {
@@ -2688,6 +3146,32 @@
           "filename",
           "size_bytes",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "ResumeUploadPageResponseDto": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ResumeUploadItemDto"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total_count": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total_count"
         ],
         "type": "object"
       },
@@ -2842,10 +3326,16 @@
               "string",
               "null"
             ]
+          },
+          "total_count": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
-          "items"
+          "items",
+          "total_count"
         ],
         "type": "object"
       },
@@ -2882,7 +3372,7 @@
       "SessionId": {
         "type": "string"
       },
-      "SourceCitation": {
+      "SourceCitationResponseDto": {
         "properties": {
           "confidence": {
             "format": "float",
@@ -2895,7 +3385,6 @@
             "type": "string"
           },
           "retrieved_at": {
-            "format": "date-time",
             "type": "string"
           },
           "snippet": {
@@ -2904,20 +3393,20 @@
           "source_type": {
             "type": "string"
           },
+          "source_url": {
+            "type": "string"
+          },
           "title": {
             "type": "string"
           },
-          "url": {
-            "type": "string"
-          },
           "workspace_id": {
-            "$ref": "#/components/schemas/WorkspaceId"
+            "type": "string"
           }
         },
         "required": [
           "id",
           "workspace_id",
-          "url",
+          "source_url",
           "title",
           "domain",
           "snippet",
@@ -2940,6 +3429,32 @@
         "required": [
           "title",
           "url"
+        ],
+        "type": "object"
+      },
+      "SourcePageResponseDto": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SourceCitationResponseDto"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total_count": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total_count"
         ],
         "type": "object"
       },
@@ -3036,6 +3551,13 @@
           },
           "status": {
             "$ref": "#/components/schemas/TaskStatus"
+          },
+          "superseded_in_revision": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "task_type": {
             "type": "string"
@@ -3966,6 +4488,16 @@
               "null"
             ]
           },
+          "final_revision_target": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "final_revisions_used": {
+            "format": "int64",
+            "type": "integer"
+          },
           "id": {
             "type": "string"
           },
@@ -4076,6 +4608,13 @@
           },
           "status": {
             "$ref": "#/components/schemas/TaskStatus"
+          },
+          "superseded_in_revision": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "task_type": {
             "type": "string"
@@ -4194,6 +4733,32 @@
       "WorkspaceId": {
         "type": "string"
       },
+      "WorkspacePageResponseDto": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceResponseDto"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total_count": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total_count"
+        ],
+        "type": "object"
+      },
       "WorkspaceProgressEventDto": {
         "properties": {
           "message": {
@@ -4299,6 +4864,31 @@
         ],
         "type": "object"
       },
+      "WorkspaceStatsDto": {
+        "properties": {
+          "by_status": {
+            "additionalProperties": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "total": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "by_status"
+        ],
+        "type": "object"
+      },
       "WorkspaceStatus": {
         "enum": [
           "pending",
@@ -4327,6 +4917,34 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/admin/analytics/tokens/daily": {
+      "get": {
+        "operationId": "admin_daily_token_usage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyTokenUsageResponseDto"
+                }
+              }
+            },
+            "description": "Daily token usage analytics for the last 30 days across all users"
+          },
+          "403": {
+            "description": "Administrator privileges required"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "token_usage"
+        ]
+      }
+    },
     "/api/v1/admin/oauth/providers": {
       "get": {
         "operationId": "admin_list_providers",
@@ -4425,6 +5043,116 @@
         },
         "tags": [
           "oauth"
+        ]
+      }
+    },
+    "/api/v1/admin/pipelines": {
+      "get": {
+        "operationId": "list_pipelines",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPipelineListResponseDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/pipelines/{workspace_id}/logs": {
+      "get": {
+        "operationId": "get_pipeline_logs",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPipelineLogsResponseDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin"
         ]
       }
     },
@@ -4680,9 +5408,9 @@
         ]
       }
     },
-    "/api/v1/admin/usage/tokens/daily": {
+    "/api/v1/analytics/tokens/daily": {
       "get": {
-        "operationId": "admin_daily_token_usage",
+        "operationId": "user_daily_token_usage",
         "responses": {
           "200": {
             "content": {
@@ -4692,10 +5420,10 @@
                 }
               }
             },
-            "description": "Daily token usage analytics for the last 30 days across all users"
+            "description": "Daily token usage analytics for the last 30 days for authenticated user"
           },
-          "403": {
-            "description": "Administrator privileges required"
+          "401": {
+            "description": "Unauthenticated"
           }
         },
         "security": [
@@ -4711,18 +5439,55 @@
     "/api/v1/applications": {
       "get": {
         "operationId": "list_applications",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Exact canonical URL filter used for duplicate lookup.",
+            "in": "query",
+            "name": "canonical_url",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/JobApplicationResponseDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/JobApplicationPageResponseDto"
                 }
               }
             },
+            "description": ""
+          },
+          "400": {
             "description": ""
           }
         },
@@ -5666,19 +6431,47 @@
     "/api/v1/resume-uploads": {
       "get": {
         "operationId": "list_resume_uploads",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ResumeUploadItemDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/ResumeUploadPageResponseDto"
                 }
               }
             },
             "description": "List completed CV uploads"
+          },
+          "400": {
+            "description": "Invalid pagination query"
           },
           "401": {
             "description": "Unauthorized"
@@ -5878,6 +6671,14 @@
           {
             "in": "query",
             "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
             "required": false,
             "schema": {
               "type": "string"
@@ -6473,34 +7274,6 @@
         ]
       }
     },
-    "/api/v1/usage/tokens/daily": {
-      "get": {
-        "operationId": "user_daily_token_usage",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DailyTokenUsageResponseDto"
-                }
-              }
-            },
-            "description": "Daily token usage analytics for the last 30 days for authenticated user"
-          },
-          "401": {
-            "description": "Unauthenticated"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "tags": [
-          "token_usage"
-        ]
-      }
-    },
     "/api/v1/workflows": {
       "get": {
         "operationId": "list_workflows",
@@ -6721,6 +7494,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -6728,10 +7518,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/AgentExecution"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/AgentExecutionsPageResponse"
                 }
               }
             },
@@ -6866,6 +7653,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -6873,10 +7677,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Artifact"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/ArtifactsPageResponse"
                 }
               }
             },
@@ -6941,6 +7742,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -6948,10 +7766,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Delegation"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/DelegationsPageResponse"
                 }
               }
             },
@@ -7294,7 +8109,8 @@
             "name": "offset",
             "required": false,
             "schema": {
-              "format": "int64",
+              "format": "int32",
+              "minimum": 0,
               "type": "integer"
             }
           },
@@ -7303,7 +8119,8 @@
             "name": "limit",
             "required": false,
             "schema": {
-              "format": "int64",
+              "format": "int32",
+              "minimum": 0,
               "type": "integer"
             }
           }
@@ -7334,15 +8151,48 @@
     "/api/v1/workspaces": {
       "get": {
         "operationId": "list_workspaces",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceStatus"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/WorkspaceResponseDto"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/WorkspacePageResponseDto"
                 }
               }
             },
@@ -7378,6 +8228,26 @@
           },
           "400": {
             "description": "Invalid payload"
+          }
+        },
+        "tags": [
+          "workspaces"
+        ]
+      }
+    },
+    "/api/v1/workspaces/stats": {
+      "get": {
+        "operationId": "get_workspace_stats",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceStatsDto"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -7423,6 +8293,32 @@
         "operationId": "get_workspace_claims",
         "parameters": [
           {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "id",
             "required": true,
@@ -7435,7 +8331,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimPageResponseDto"
+                }
               }
             },
             "description": ""
@@ -7466,12 +8364,17 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyDossierResponseDto"
+                }
               }
             },
             "description": ""
           },
           "403": {
+            "description": ""
+          },
+          "404": {
             "description": ""
           }
         },
@@ -7552,6 +8455,48 @@
         "operationId": "get_workspace_knowledge",
         "parameters": [
           {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "nodes_cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "edges_cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "nodes_done",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "edges_done",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "in": "path",
             "name": "id",
             "required": true,
@@ -7565,7 +8510,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/KnowledgeGraphResponse"
+                  "$ref": "#/components/schemas/KnowledgeGraphPageResponseDto"
                 }
               }
             },
@@ -7585,6 +8530,32 @@
         "operationId": "get_workspace_learning",
         "parameters": [
           {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "id",
             "required": true,
@@ -7598,16 +8569,90 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/LearningUnit"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/LearningUnitPageResponseDto"
                 }
               }
             },
             "description": ""
           },
           "403": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspaces::learning_handlers"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{id}/learning/stats": {
+      "get": {
+        "operationId": "get_workspace_learning_stats",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearningStatsDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspaces::learning_handlers"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{id}/learning/{lesson_id}": {
+      "get": {
+        "operationId": "get_workspace_learning_unit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "lesson_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearningUnit"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
             "description": ""
           }
         },
@@ -7732,6 +8777,32 @@
         "operationId": "get_workspace_questions",
         "parameters": [
           {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "id",
             "required": true,
@@ -7745,16 +8816,90 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/InterviewQuestion"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/InterviewQuestionPageResponseDto"
                 }
               }
             },
             "description": ""
           },
           "403": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspaces::learning_handlers"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{id}/questions/stats": {
+      "get": {
+        "operationId": "get_workspace_question_stats",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionStatsDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspaces::learning_handlers"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{id}/questions/{question_id}": {
+      "get": {
+        "operationId": "get_workspace_question",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewQuestion"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
             "description": ""
           }
         },
@@ -7799,6 +8944,32 @@
         "operationId": "get_workspace_sources",
         "parameters": [
           {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "id",
             "required": true,
@@ -7811,12 +8982,58 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/SourcePageResponseDto"
+                }
               }
             },
             "description": ""
           },
           "403": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "workspaces::research_handlers"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{id}/sources/{source_id}": {
+      "get": {
+        "operationId": "get_workspace_source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceCitationResponseDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
             "description": ""
           }
         },

@@ -108,7 +108,7 @@ describe('Workflow Execution Studio Components & Store Replaying Fixtures', () =
     expect(wrapper.text()).toContain('att 2')
     expect(wrapper.text()).toContain('rev 2')
     expect(wrapper.text()).toContain('opt')
-    expect(wrapper.classes()).toContain('border-dashed')
+    expect(wrapper.classes()).toContain('is-optional')
   })
 
   it('renders DelegationNode strictly from delegation contract data', () => {
@@ -152,10 +152,10 @@ describe('Workflow Execution Studio Components & Store Replaying Fixtures', () =
     expect(wrapper.text()).toContain('task.started')
     expect(wrapper.text()).toContain('task.completed')
 
-    const searchInput = wrapper.find('input[type="text"]')
+    const searchInput = wrapper.find('input[type="search"]')
     await searchInput.setValue('company-research')
 
-    const listText = wrapper.find('.divide-y').text()
+    const listText = wrapper.find('.timeline-register').text()
     expect(listText).toContain('company-research')
   })
 

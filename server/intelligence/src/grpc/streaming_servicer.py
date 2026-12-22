@@ -16,6 +16,13 @@ TERMINAL_EVENT_TYPES = ("workflow.completed", "workflow.failed", "workflow.cance
 
 class WorkflowEventStreamServicer(streaming_pb2_grpc.WorkflowEventStreamServiceServicer):
     def __init__(self, ledger=None, queue=None):
+        """Create the servicer, optionally with injected ledger/queue backends.
+
+        Args:
+            ledger: Event ledger override; the shared ledger is looked up
+                lazily when omitted, so construction needs no global state.
+            queue: Job queue override; falls back to the shared queue.
+        """
         self.ledger = ledger
         self.queue = queue
 
@@ -24,8 +31,23 @@ class WorkflowEventStreamServicer(streaming_pb2_grpc.WorkflowEventStreamServiceS
         request_iterator: AsyncIterator[streaming_pb2.EventStreamClientMessage],
         context: grpc.aio.ServicerContext,
     ) -> AsyncIterator[streaming_pb2.ExecutionEventFrame]:
-        if hasattr(context, "send_initial_metadata"):
-            await context.send_initial_metadata(())
+        """Stream workflow execution events for client subscriptions.
+
+        Runs a reader loop that handles subscribe/unsubscribe/ack/ping
+        messages and, for each subscription, a subscriber task that replays
+        missed ledger events then follows the live queue. Frames are funneled
+        through a bounded queue to serialize output. The stream ends when the
+        client disconnects or a terminal event is observed.
+
+        Args:
+            request_iterator: Stream of client control messages.
+            context: gRPC servicer context; initial metadata is sent eagerly.
+
+        Yields:
+            Ordered ``ExecutionEventFrame`` messages, including synthetic ping
+            frames, with sequence numbers contiguous per subscription.
+        """
+        await context.send_initial_metadata(())
         out_queue: asyncio.Queue[streaming_pb2.ExecutionEventFrame | None] = asyncio.Queue(
             maxsize=1000
         )
@@ -36,9 +58,23 @@ class WorkflowEventStreamServicer(streaming_pb2_grpc.WorkflowEventStreamServiceS
         active_queue = self.queue if self.queue is not None else job_queue
 
         async def run_subscriber(run_id: str, start_seq: int):
+            """Replay history for a run, then forward live events.
+
+            Args:
+                run_id: Run whose event stream to follow.
+                start_seq: Sequence number after which to begin replay.
+            """
             curr_seq = start_seq
 
             async def missed_events() -> AsyncIterator[streaming_pb2.ExecutionEventFrame]:
+                """Yield ledger events after ``curr_seq`` page by page.
+
+                Advances ``curr_seq`` as events are emitted and stops when the
+                ledger reports no further pages.
+
+                Yields:
+                    Frames for each not-yet-forwarded event, in sequence order.
+                """
                 nonlocal curr_seq
                 while True:
                     history = await active_ledger.get_events_history(
@@ -65,7 +101,7 @@ class WorkflowEventStreamServicer(streaming_pb2_grpc.WorkflowEventStreamServiceS
 
             loop = asyncio.get_running_loop()
             live_gen = active_queue.subscribe_events(run_id)
-            next_event: asyncio.Future | None = asyncio.ensure_future(live_gen.__anext__())
+            next_event: asyncio.Future | None = asyncio.create_task(live_gen.__anext__())
             next_ping_at = loop.time() + SSE_PING_INTERVAL_S
             needs_replay = True
 
@@ -84,7 +120,7 @@ class WorkflowEventStreamServicer(streaming_pb2_grpc.WorkflowEventStreamServiceS
                         continue
 
                     if next_event is None:
-                        next_event = asyncio.ensure_future(live_gen.__anext__())
+                        next_event = asyncio.create_task(live_gen.__anext__())
 
                     wait_s = min(SSE_IDLE_REPLAY_S, max(0.0, next_ping_at - loop.time()))
                     done, _ = await asyncio.wait({next_event}, timeout=wait_s)
@@ -134,6 +170,12 @@ class WorkflowEventStreamServicer(streaming_pb2_grpc.WorkflowEventStreamServiceS
                 await live_gen.aclose()
 
         async def reader_loop():
+            """Consume client messages and drive subscriptions.
+
+            Handles subscribe (cancelling any prior subscriber), unsubscribe,
+            ack, and ping; on failure it cancels the active subscriber and
+            pushes a sentinel to close the output stream.
+            """
             nonlocal active_sub_task, current_run_id, last_ack_seq
             try:
                 async for client_msg in request_iterator:
