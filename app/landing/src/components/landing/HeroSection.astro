@@ -9,19 +9,14 @@ interface Props {
 
 const { locale = 'en' } = Astro.props;
 const t = landingTranslations[locale].hero;
-const docsLabel = landingTranslations[locale].cta.secondary;
 const workspace = getWorkspaceLinks();
-
-const previewSlides = [
-  { src: '/images/preview-match.png', alt: t.previewAlts[0] },
-  { src: '/images/preview-sources.png', alt: t.previewAlts[1] },
-  { src: '/images/preview-graph.png', alt: t.previewAlts[2] },
-];
 ---
 
 <section class="ms-hero" data-hero-root>
-  <div class="ms-hero-inner">
+  <div class="ms-hero-grid">
     <div class="ms-hero-copy">
+      <p class="ms-index-tag">{t.eyebrow}</p>
+
       <h1 class="ms-hero-title">
         <span class="ms-hero-rotator" data-hero-rotator>
           {t.slides.map((slide, idx) => (
@@ -40,64 +35,29 @@ const previewSlides = [
       <p class="ms-hero-lede">{t.lede}</p>
 
       <div class="ms-hero-actions">
-        <a class="rc-pill-cta" href={workspace.registerUrl}>
-          <span>{t.cta}</span>
-          <span class="rc-pill-arrow" aria-hidden="true">
-            <span class="rc-pill-arrow-track">
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                <path
-                  d="M3.5 8h9m0 0L8.5 4m4 4-4 4"
-                  stroke="currentColor"
-                  stroke-width="1.75"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                <path
-                  d="M3.5 8h9m0 0L8.5 4m4 4-4 4"
-                  stroke="currentColor"
-                  stroke-width="1.75"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </span>
-          </span>
-        </a>
-
-        <a class="rc-pill-secondary" href={canonicalDocPath('/docs')}>
-          {docsLabel}
-        </a>
+        <a class="ms-btn-primary" href={workspace.loginUrl}>{t.cta}</a>
+        <a class="ms-btn-secondary" href={canonicalDocPath('/docs')}>{t.docsCta}</a>
       </div>
     </div>
 
     <div class="ms-hero-visual">
-      <div class="rc-app-frame">
-        <div class="rc-app-frame-bar" aria-hidden="true">
-          <div class="rc-app-frame-dots">
-            <span></span>
-            <span></span>
-            <span></span>
-          </div>
-          <span class="rc-app-frame-title">app.mensetsu / workspace</span>
+      <figure class="ms-dossier-frame">
+        <figcaption class="ms-dossier-bar">
+          <span class="ms-dossier-tag">{t.frameTag}</span>
+          <span class="ms-dossier-meta">{t.frameMeta}</span>
+        </figcaption>
+        <div class="ms-dossier-viewport">
+          <img
+            src="/images/crop-match.png"
+            alt={t.frameAlt}
+            width="1788"
+            height="1328"
+            loading="eager"
+            decoding="sync"
+            class="ms-dossier-img"
+          />
         </div>
-        <div class="rc-app-frame-stage">
-          {previewSlides.map((slide, idx) => (
-            <img
-              src={slide.src}
-              alt={slide.alt}
-              width="2560"
-              height="1600"
-              loading="eager"
-              decoding="sync"
-              class={`rc-app-frame-img ${idx === 0 ? 'is-active' : ''}`}
-              data-scene={idx}
-              aria-hidden={idx === 0 ? undefined : 'true'}
-            />
-          ))}
-        </div>
-      </div>
+      </figure>
     </div>
   </div>
 </section>
@@ -110,8 +70,7 @@ const previewSlides = [
       root.dataset.bound = 'true';
 
       const slides = Array.from(root.querySelectorAll('[data-hero-slide]'));
-      const scenes = Array.from(root.querySelectorAll('[data-scene]'));
-      if (slides.length < 2 || scenes.length < 2) return;
+      if (slides.length < 2) return;
 
       let active = 0;
       let timer = null;
@@ -124,15 +83,6 @@ const previewSlides = [
         }
       };
 
-      const syncScenes = (idxActive) => {
-        scenes.forEach((el, idx) => {
-          const on = idx === idxActive;
-          el.classList.toggle('is-active', on);
-          if (on) el.removeAttribute('aria-hidden');
-          else el.setAttribute('aria-hidden', 'true');
-        });
-      };
-
       const snapToActive = () => {
         clearSwapTimer();
         slides.forEach((el, idx) => {
@@ -142,7 +92,6 @@ const previewSlides = [
           if (on) el.removeAttribute('aria-hidden');
           else el.setAttribute('aria-hidden', 'true');
         });
-        syncScenes(active);
       };
 
       const setActive = (next) => {
@@ -163,7 +112,6 @@ const previewSlides = [
         });
 
         prevSlide.classList.add('is-leaving');
-        syncScenes(nextIdx);
         active = nextIdx;
 
         swapTimer = window.setTimeout(() => {

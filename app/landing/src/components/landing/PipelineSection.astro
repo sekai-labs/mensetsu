@@ -8,27 +8,49 @@ interface Props {
 
 const { locale = 'en' } = Astro.props;
 const t = landingTranslations[locale].pipeline;
+const dimensions = [
+  { width: 1756, height: 858 },
+  { width: 1756, height: 1214 },
+];
 ---
 
-<section class="rc-section rc-section-grid-bg" id="how-it-works">
-  <div class="rc-container">
-    <div class="rc-section-head">
-      <h2>{t.title}</h2>
-      <p>{t.lede}</p>
+<section class="ms-dark-band" id="how-it-works">
+  <div class="ms-container">
+    <div class="ms-dark-head">
+      <div class="ms-dark-head-copy">
+        <p class="ms-index-tag ms-index-tag-dark">{t.eyebrow}</p>
+        <h2>{t.title}</h2>
+        <p>{t.lede}</p>
+      </div>
+      <a class="ms-dark-guide-link" href={canonicalDocPath('/docs')}>
+        {t.guideLink}
+      </a>
     </div>
 
-    <ol class="rc-seq-strip">
-      {t.steps.map((step) => (
-        <li class="rc-seq-step">
-          <span class="rc-seq-num">{step.num}</span>
-          <h3>{step.title}</h3>
-          <p>{step.description}</p>
-        </li>
+    <div class="ms-artifacts-grid">
+      {t.cards.map((card, idx) => (
+        <article class="ms-artifact-card">
+          <div class="ms-artifact-header">
+            <span class="ms-dossier-tag">{card.tag}</span>
+            <span class="ms-verified-dot" aria-hidden="true"></span>
+          </div>
+          <div class="ms-artifact-copy">
+            <h3>{card.title}</h3>
+            <p>{card.description}</p>
+          </div>
+          <div class="ms-artifact-viewport">
+            <img
+              src={card.image}
+              alt={card.alt}
+              width={dimensions[idx].width}
+              height={dimensions[idx].height}
+              loading="eager"
+              decoding="sync"
+              class="ms-dossier-img"
+            />
+          </div>
+        </article>
       ))}
-    </ol>
-
-    <p class="rc-seq-link">
-      {t.guidePrompt} <a href={canonicalDocPath('/docs')}>{t.guideLink}</a>
-    </p>
+    </div>
   </div>
 </section>

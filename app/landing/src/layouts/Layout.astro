@@ -44,11 +44,14 @@ const canonicalUrl = new URL(canonicalPath, Astro.site).toString();
         <meta name="twitter:description" content={description} />
       </>
     )}
-    <meta name="theme-color" content="#fafafa" />
+    <meta name="theme-color" content="#F7F6F2" />
     <title>{title}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800&display=swap" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/logo.svg" />
     <ClientRouter />
@@ -65,7 +68,7 @@ const canonicalUrl = new URL(canonicalPath, Astro.site).toString();
         const syncNav = () => {
           const nav = document.querySelector('[data-site-nav]');
           if (!nav) return;
-          nav.dataset.compact = window.scrollY > 48 ? 'true' : 'false';
+          nav.dataset.scrolled = window.scrollY > 12 ? 'true' : 'false';
         };
         syncNav();
         window.addEventListener('scroll', syncNav, { passive: true });

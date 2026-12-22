@@ -15,33 +15,31 @@ const isDocs = path === '/docs' || path.startsWith('/docs/');
 const homeHref = locale === 'en' ? '/' : `/${locale}/`;
 ---
 
-<header class="site-header">
-  <nav class="site-header-nav" data-site-nav data-compact="false" aria-label="Main navigation">
-    <div class="site-header-inner">
-      <a href={homeHref} class="site-brand" aria-label="Mensetsu home">
-        <img src="/logo.svg" alt="" width="32" height="32" />
-        <span class="site-brand-name">Mensetsu</span>
-      </a>
+<header class="ms-header" data-site-nav data-scrolled="false">
+  <div class="ms-header-inner">
+    <a href={homeHref} class="ms-brand" aria-label="Mensetsu home">
+      <img src="/logo.svg" alt="" width="28" height="28" />
+      <span class="ms-brand-name">Mensetsu</span>
+    </a>
 
-      <div class="site-nav-group">
-        <div class="site-nav">
-          <a href={`${homeHref}#how-it-works`}>{t.nav.howItWorks}</a>
-          <a href={`${homeHref}#what-you-can-do`}>{t.nav.whatYouCanDo}</a>
-          <a href={canonicalDocPath('/docs')} aria-current={isDocs ? 'page' : undefined}>{t.nav.docs}</a>
-        </div>
+    <div class="ms-nav-group">
+      <nav class="ms-nav" aria-label="Main navigation">
+        <a href={`${homeHref}#how-it-works`}>{t.nav.howItWorks}</a>
+        <a href={`${homeHref}#faq`}>{t.nav.questions}</a>
+        <a href={canonicalDocPath('/docs')} aria-current={isDocs ? 'page' : undefined}>{t.nav.docs}</a>
+      </nav>
 
-        <div class="site-actions">
-          <a class="site-action-primary" href={links.loginUrl}>{t.nav.openWorkspace}</a>
-        </div>
+      <div class="ms-actions">
+        <a class="ms-btn-primary" href={links.loginUrl}>{t.nav.openWorkspace}</a>
+      </div>
 
-        <div class="site-mobile-nav">
-          <a href={canonicalDocPath('/docs')} aria-current={isDocs ? 'page' : undefined}>{t.nav.docs}</a>
-          <a class="site-action-primary" href={links.registerUrl} aria-label={t.nav.openWorkspace}>
-            <span class="mobile-cta-long">{t.nav.openWorkspace}</span>
-            <span class="mobile-cta-short" aria-hidden="true">{t.nav.openShort}</span>
-          </a>
-        </div>
+      <div class="ms-mobile-nav">
+        <a href={canonicalDocPath('/docs')} aria-current={isDocs ? 'page' : undefined}>{t.nav.docs}</a>
+        <a class="ms-btn-primary ms-btn-compact" href={links.loginUrl} aria-label={t.nav.openWorkspace}>
+          <span class="mobile-cta-long">{t.nav.openWorkspace}</span>
+          <span class="mobile-cta-short" aria-hidden="true">{t.nav.openShort}</span>
+        </a>
       </div>
     </div>
-  </nav>
+  </div>
 </header>

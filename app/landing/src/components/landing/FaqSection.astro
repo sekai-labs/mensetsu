@@ -1,0 +1,93 @@
+---
+import { landingTranslations, type LandingLocale } from '../../i18n/translations';
+
+interface Props {
+  locale?: LandingLocale;
+}
+
+const { locale = 'en' } = Astro.props;
+const t = landingTranslations[locale].faq;
+---
+
+<section class="ms-section ms-faq-section" id="faq" data-faq-root>
+  <div class="ms-container">
+    <div class="ms-faq-layout">
+      <div class="ms-faq-head">
+        <p class="ms-index-tag">{t.eyebrow}</p>
+        <h2>{t.title}</h2>
+        <p class="ms-faq-lede">{t.lede}</p>
+      </div>
+
+      <div class="ms-faq-list">
+        {t.items.map((item, idx) => {
+          const panelId = `faq-panel-${locale}-${idx}`;
+          const btnId = `faq-btn-${locale}-${idx}`;
+          const isFirst = idx === 0;
+          return (
+            <div class={`ms-faq-item ${isFirst ? 'is-open' : ''}`} data-faq-item>
+              <button
+                type="button"
+                id={btnId}
+                class="ms-faq-trigger"
+                aria-expanded={isFirst ? 'true' : 'false'}
+                aria-controls={panelId}
+                data-faq-trigger
+              >
+                <span class="ms-faq-question">{item.question}</span>
+                <span class="ms-faq-icon" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <path
+                      d="M3.5 6l4.5 4.5L12.5 6"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </span>
+              </button>
+              <div
+                id={panelId}
+                role="region"
+                aria-labelledby={btnId}
+                class="ms-faq-panel"
+                hidden={!isFirst}
+                data-faq-panel
+              >
+                <p>{item.answer}</p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  </div>
+</section>
+
+<script is:inline>
+  (() => {
+    const initFaq = () => {
+      const root = document.querySelector('[data-faq-root]');
+      if (!root || root.dataset.bound === 'true') return;
+      root.dataset.bound = 'true';
+
+      const items = Array.from(root.querySelectorAll('[data-faq-item]'));
+      items.forEach((item) => {
+        const trigger = item.querySelector('[data-faq-trigger]');
+        const panel = item.querySelector('[data-faq-panel]');
+        if (!trigger || !panel) return;
+
+        trigger.addEventListener('click', () => {
+          const isOpen = trigger.getAttribute('aria-expanded') === 'true';
+          const nextOpen = !isOpen;
+          trigger.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+          item.classList.toggle('is-open', nextOpen);
+          panel.hidden = !nextOpen;
+        });
+      });
+    };
+
+    initFaq();
+    document.addEventListener('astro:after-swap', initFaq);
+  })();
+</script>

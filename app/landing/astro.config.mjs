@@ -23,6 +23,23 @@ export default defineConfig({
       title: 'Mensetsu',
       description: 'Guides for installing, operating, and using Mensetsu.',
       disable404Route: true,
+      head: [
+        {
+          tag: 'link',
+          attrs: { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
+        },
+        {
+          tag: 'link',
+          attrs: { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: true },
+        },
+        {
+          tag: 'link',
+          attrs: {
+            rel: 'stylesheet',
+            href: 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap',
+          },
+        },
+      ],
       customCss: ['./src/styles/docs.css'],
       components: {
         Header: './src/components/docs/StarlightHeader.astro',

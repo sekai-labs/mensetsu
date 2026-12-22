@@ -10,7 +10,7 @@ export interface LandingCopy {
   meta: { title: string; description: string };
   nav: {
     howItWorks: string;
-    whatYouCanDo: string;
+    questions: string;
     docs: string;
     signIn: string;
     openWorkspace: string;
@@ -19,37 +19,45 @@ export interface LandingCopy {
     codebergLabel: string;
   };
   hero: {
-    titleLead: string;
-    titleAccent: string;
+    eyebrow: string;
     slides: Array<{ titleLead: string; titleAccent: string }>;
     lede: string;
-    previewCompany: string;
-    previewRole: string;
-    previewScore: string;
-    previewRows: Array<{ title: string; detail: string; badge: string; tone: 'match' | 'gap' }>;
-    previewFoot: string;
-    previewLink: string;
-    previewAlts: [string, string, string];
-    pocketLeftTitle: string;
-    pocketLeftText: string;
-    tagline: string;
     cta: string;
-    pocketRightTitle: string;
-    pocketRightText: string;
+    docsCta: string;
+    frameTag: string;
+    frameMeta: string;
+    frameAlt: string;
   };
   pipeline: {
+    eyebrow: string;
     title: string;
     lede: string;
-    steps: Array<{ num: string; title: string; description: string }>;
-    guidePrompt: string;
+    cards: [
+      {
+        tag: string;
+        title: string;
+        description: string;
+        image: string;
+        alt: string;
+      },
+      {
+        tag: string;
+        title: string;
+        description: string;
+        image: string;
+        alt: string;
+      },
+    ];
     guideLink: string;
   };
-  features: {
+  faq: {
+    eyebrow: string;
     title: string;
     lede: string;
-    items: Array<{ tag: string; title: string; description: string }>;
+    items: Array<{ question: string; answer: string }>;
   };
   cta: {
+    eyebrow: string;
     title: string;
     lede: string;
     primary: string;
@@ -72,12 +80,12 @@ export interface LandingCopy {
 export const landingTranslations: Record<LandingLocale, LandingCopy> = {
   en: {
     meta: {
-      title: 'Mensetsu | Interview preparation, with evidence you can inspect',
-      description: 'Prepare for a technical interview by comparing your experience with a target role, reviewing sourced company research, and planning what to study.',
+      title: 'Mensetsu | Evidence-backed technical interview preparation',
+      description: 'Compare your résumé against a target role, verify cited company research, and study missing concepts in prerequisite order.',
     },
     nav: {
       howItWorks: 'How it works',
-      whatYouCanDo: 'What you can do',
+      questions: 'Questions',
       docs: 'Docs',
       signIn: 'Sign in',
       openWorkspace: 'Open workspace',
@@ -86,70 +94,72 @@ export const landingTranslations: Record<LandingLocale, LandingCopy> = {
       codebergLabel: 'Mensetsu on Codeberg',
     },
     hero: {
-      titleLead: 'Walk in',
-      titleAccent: 'ready.',
+      eyebrow: '01 / EVIDENCE',
       slides: [
-        { titleLead: 'Walk in', titleAccent: 'ready.' },
-        { titleLead: 'Know the', titleAccent: 'company.' },
-        { titleLead: 'Close the', titleAccent: 'gaps.' },
+        { titleLead: 'Prepare with', titleAccent: 'verified proof.' },
+        { titleLead: 'Prepare with', titleAccent: 'cited sources.' },
+        { titleLead: 'Prepare with', titleAccent: 'ordered study.' },
       ],
-      lede: 'Put your résumé, the job post, and cited company research in one place. See where your experience fits, what’s missing, and what to review first.',
-      previewCompany: 'Northwind Systems',
-      previewRole: 'Senior Platform Engineer',
-      previewScore: '82% Role Fit',
-      previewRows: [
-        {
-          title: 'Kubernetes control planes',
-          detail: '“Owned reconciliation path for 40+ clusters.”',
-          badge: 'Evidence found',
-          tone: 'match',
-        },
-        {
-          title: 'Multi-region failover',
-          detail: 'Practice fencing & write-conflict runbook.',
-          badge: 'Study gap',
-          tone: 'gap',
-        },
-      ],
-      previewFoot: '3 cited engineering sources · Illustrative sample',
-      previewLink: 'See how it works →',
-      previewAlts: [
-        'Mensetsu workspace showing CV and job description comparison',
-        'Mensetsu workspace showing cited company research sources',
-        'Mensetsu workspace showing the prerequisite knowledge graph',
-      ],
-      pocketLeftTitle: 'Evidence you can check',
-      pocketLeftText: 'Every company finding keeps its source URL, snippet, and confidence.',
-      tagline: 'Prepare the role before the room.',
+      lede: 'Put your résumé, the job description, and cited company engineering notes in one workspace. See what your past work proves, what is missing, and what to study first.',
       cta: 'Open workspace',
-      pocketRightTitle: 'Role-focused study',
-      pocketRightText: 'Practice from the actual job requirements and your own experience.',
+      docsCta: 'Read the docs',
+      frameTag: '01 / CV & JD MATCH',
+      frameMeta: 'Role fit · Evidence audit',
+      frameAlt: 'Mensetsu workspace comparing CV evidence against job description requirements with Role Fit 82%',
     },
     pipeline: {
-      title: 'How one preparation comes together',
-      lede: 'Start with your résumé and the job post, then work through company research, missing skills, and practice questions in order.',
-      steps: [
-        { num: '01', title: 'Add the role', description: 'Enter the company and role, then attach your résumé, the job description, and any public engineering links.' },
-        { num: '02', title: 'Check the sources', description: 'Read engineering notes alongside the original article links and quoted passages.' },
-        { num: '03', title: 'Spot the gaps', description: 'See which requirements your résumé already covers, where you’re thin, and how to tighten your examples.' },
-        { num: '04', title: 'Follow the study plan', description: 'Work through topics in prerequisite order and practice questions tailored to that role.' },
+      eyebrow: '02–03 / WORKSPACE ARTIFACTS',
+      title: 'Every claim cited. Every gap ordered.',
+      lede: 'After matching your résumé against the role, Mensetsu gathers inspectable company sources and maps missing topics into a prerequisite study graph.',
+      cards: [
+        {
+          tag: '02 / CITED RESEARCH',
+          title: 'Sources with URLs and quoted excerpts',
+          description: 'Engineering blog posts, architecture notes, and incident write-ups are stored with direct URLs, timestamps, and exact snippets.',
+          image: '/images/crop-sources.png',
+          alt: 'Mensetsu workspace listing cited company research sources with URLs and quoted excerpts',
+        },
+        {
+          tag: '03 / KNOWLEDGE GRAPH',
+          title: 'Concepts ordered by prerequisites',
+          description: 'Missing requirements are connected to foundational topics so you study dependencies in order before tackling system design drills.',
+          image: '/images/crop-graph.png',
+          alt: 'Mensetsu workspace displaying the skill relationships knowledge graph',
+        },
       ],
-      guidePrompt: 'Want the full walkthrough?',
-      guideLink: 'Read the preparation guide →',
+      guideLink: 'Read the preparation guide ->',
     },
-    features: {
-      title: 'What you get in each workspace',
-      lede: 'Everything stays tied to the role you’re applying for, with the original source links intact.',
+    faq: {
+      eyebrow: '04 / QUESTIONS',
+      title: 'Common questions',
+      lede: 'Straight answers about how Mensetsu handles sources, workspaces, and self-hosting.',
       items: [
-        { tag: 'Source-cited', title: 'Company research you can check', description: 'Every finding about a company links back to the original page, so you can verify it before bringing it up.' },
-        { tag: 'CV vs. JD', title: 'Side-by-side comparison', description: 'Match your past work directly against the job requirements and see which areas need stronger examples.' },
-        { tag: 'Study order', title: 'A plan built from your gaps', description: 'Missing topics turn into an ordered study path, a concept graph, and practice questions with answer outlines.' },
-        { tag: 'Per role', title: 'Separate space for each application', description: 'Keep each company, research notes, and practice scratchpad separate so you can pick up where you left off.' },
+        {
+          question: 'How does Mensetsu avoid made-up company claims?',
+          answer: 'Every company finding is stored with its source URL, page title, quoted snippet, and retrieval timestamp. If a claim has no inspectable source behind it, it does not enter the brief.',
+        },
+        {
+          question: 'What do I need to start a workspace?',
+          answer: 'Your résumé, the target company and role name, and the job description. You can also add public engineering blog or docs URLs you want checked.',
+        },
+        {
+          question: 'Can I self-host it with my own model keys?',
+          answer: 'Yes. Mensetsu is open source and runs locally or on your own server via Docker Compose with your own LLM and search provider keys.',
+        },
+        {
+          question: 'Are my résumé and notes kept separate per application?',
+          answer: 'Yes. Each target role gets its own isolated workspace for CV comparison, company sources, study plan, and practice notes.',
+        },
+        {
+          question: 'How is this different from asking a general AI chat?',
+          answer: 'General chats mix roles together, lose track of prerequisites, and rarely keep verifiable citations. Mensetsu keeps every finding linked to its source and orders what you study around your actual gaps.',
+        },
       ],
     },
     cta: {
+      eyebrow: '05 / WORKSPACE',
       title: 'Start with one role',
-      lede: 'Open a workspace for the interview you’re preparing for, or read the docs first.',
+      lede: 'Open a workspace for your next interview, or read the documentation first.',
       primary: 'Open workspace',
       secondary: 'Read the docs',
     },
@@ -169,11 +179,11 @@ export const landingTranslations: Record<LandingLocale, LandingCopy> = {
   ja: {
     meta: {
       title: 'Mensetsu | 根拠を検証できる技術面接対策ワークスペース',
-      description: '職務経歴書と求人要件を比較し、出典付きの企業リサーチと学習計画を一つのワークスペースで整理します。',
+      description: '職務経歴書と求人要件を比較し、出典付きの企業リサーチと前提順序付きの学習計画を一つのワークスペースで整理します。',
     },
     nav: {
       howItWorks: '仕組み',
-      whatYouCanDo: '機能',
+      questions: 'よくある質問',
       docs: 'ドキュメント',
       signIn: 'サインイン',
       openWorkspace: 'ワークスペースを開く',
@@ -182,68 +192,70 @@ export const landingTranslations: Record<LandingLocale, LandingCopy> = {
       codebergLabel: 'CodebergでMensetsuを見る',
     },
     hero: {
-      titleLead: '確かな根拠で、',
-      titleAccent: '面接へ。',
+      eyebrow: '01 / EVIDENCE',
       slides: [
-        { titleLead: '確かな根拠で、', titleAccent: '面接へ。' },
-        { titleLead: '出典を揃えて、', titleAccent: '面接へ。' },
-        { titleLead: '準備を整えて、', titleAccent: '面接へ。' },
+        { titleLead: '確かな根拠で、', titleAccent: '実力を示す。' },
+        { titleLead: '一次出典で、', titleAccent: '企業を知る。' },
+        { titleLead: '前提順序で、', titleAccent: '不足を埋める。' },
       ],
-      lede: '職務経歴書と求人票、出典付きの企業情報をひとつの場所にまとめます。どこが合っていて何が足りないかを見ながら、学ぶ順番を決められます。',
-      previewCompany: 'Northwind Systems',
-      previewRole: 'シニア プラットフォーム エンジニア',
-      previewScore: '82% 適合度',
-      previewRows: [
-        {
-          title: 'Kubernetes コントロールプレーン',
-          detail: '「40以上のクラスタで調整パスを主導」',
-          badge: '根拠あり',
-          tone: 'match',
-        },
-        {
-          title: 'マルチリージョン フェイルオーバー',
-          detail: 'フェンシングと書き込み競合のランブックを復習',
-          badge: '学習ギャップ',
-          tone: 'gap',
-        },
-      ],
-      previewFoot: '引用元エンジニアリング記事 3件 · サンプル表示',
-      previewLink: '仕組みを見る →',
-      previewAlts: [
-        '職務経歴書と求人票の比較を表示するMensetsuワークスペース',
-        '出典付きの企業リサーチ一覧を表示するMensetsuワークスペース',
-        '前提順序付きのナレッジグラフを表示するMensetsuワークスペース',
-      ],
-      pocketLeftTitle: '検証できる出典情報',
-      pocketLeftText: 'すべての企業リサーチに引用URL・抜粋・信頼度を保持します。',
-      tagline: '本番の前に、役割を整理する。',
+      lede: '職務経歴書、求人票、出典付きの企業技術情報をひとつのワークスペースにまとめます。強みと不足点を整理し、学ぶ順番を明確にします。',
       cta: 'ワークスペースを開く',
-      pocketRightTitle: '職務要件に直結した学習',
-      pocketRightText: '実際の求人要件とあなた自身の経験に基づいて演習します。',
+      docsCta: 'ドキュメントを読む',
+      frameTag: '01 / CV & JD MATCH',
+      frameMeta: '適合度 · 根拠監査',
+      frameAlt: '職務経歴書と求人要件の比較を表示するMensetsuワークスペース',
     },
     pipeline: {
-      title: 'ひとつの面接準備を、順を追って進める',
-      lede: '経歴書と求人票を起点に、企業リサーチ、不足項目の確認、演習まで順番に進められます。',
-      steps: [
-        { num: '01', title: 'ターゲットを設定', description: '企業名と職種を指定し、職務経歴書・求人票・公開技術リンクを登録します。' },
-        { num: '02', title: '出典付きリサーチを確認', description: 'アーキテクチャや技術的知見を、引用元URLと抜粋と並べて確認できます。' },
-        { num: '03', title: '経験とギャップを比較', description: '経歴書で証明済みの要件と不足観点を把握し、表現の改善点を見つけます。' },
-        { num: '04', title: '学習と実践演習', description: '前提順序付きの学習プランに沿って、職種特化の想定質問を演習します。' },
+      eyebrow: '02–03 / WORKSPACE ARTIFACTS',
+      title: 'すべての情報に出典を。すべての不足に順序を。',
+      lede: '経歴書と求人要件の比較に続き、検証可能な企業ソースと前提知識の依存関係グラフを整理します。',
+      cards: [
+        {
+          tag: '02 / CITED RESEARCH',
+          title: 'URLと抜粋付きの企業リサーチ',
+          description: '技術ブログや障害振り返り記事などを、元のURL・取得日時・抜粋テキストとセットで記録します。',
+          image: '/images/crop-sources.png',
+          alt: '出典付きの企業リサーチ一覧を表示するMensetsuワークスペース',
+        },
+        {
+          tag: '03 / KNOWLEDGE GRAPH',
+          title: '前提知識の順序で学ぶグラフ',
+          description: '不足している技術要件を基礎トピックと結びつけ、システム設計演習の前に学ぶ順番を示します。',
+          image: '/images/crop-graph.png',
+          alt: 'スキル関係と前提順序を示すナレッジグラフ',
+        },
       ],
-      guidePrompt: '詳しい手順を確認しますか？',
-      guideLink: '準備ガイドを読む →',
+      guideLink: '準備ガイドを読む ->',
     },
-    features: {
-      title: 'ワークスペースでできること',
-      lede: '応募するポジションごとに、一次情報のリンクを残したまま整理できます。',
+    faq: {
+      eyebrow: '04 / QUESTIONS',
+      title: 'よくある質問',
+      lede: '出典の扱い、ワークスペースの分離、セルフホストについての回答です。',
       items: [
-        { tag: '出典明記', title: '検証できるリサーチ', description: 'すべての技術情報に出典リンクと文脈を保持。面接で話す前に一次情報を確認できます。' },
-        { tag: '根拠ベース', title: 'ポジション別の比較分析', description: '経歴書の強みと不足要件を並べて表示し、求人票に即した改善案を提示します。' },
-        { tag: '段階的学習', title: '実行できる学習計画', description: 'ギャップを前提順序付きの学習項目、ナレッジグラフ、想定質問集に変換します。' },
-        { tag: '案件別管理', title: '応募ごとに独立した空間', description: '企業・職種・調査メモをワークスペース単位で分離し、いつでも途中から再開できます。' },
+        {
+          question: '根拠のない企業情報が混ざるのをどう防いでいますか？',
+          answer: 'すべての企業情報に出典URL・ページタイトル・抜粋・取得日時を紐づけて保存します。確認できる一次情報がない主張は出力に含めません。',
+        },
+        {
+          question: 'ワークスペースを始めるのに何が必要ですか？',
+          answer: '職務経歴書、応募先の企業名・職種名、求人票の3点です。確認したい公開技術ブログやドキュメントのURLも追加できます。',
+        },
+        {
+          question: '自分のモデルAPIキーでセルフホストできますか？',
+          answer: 'はい。Mensetsuはオープンソースで、Docker Composeを使って手元や自社サーバー上で自身のLLM・検索キーを用いて動かせます。',
+        },
+        {
+          question: '経歴書やメモは応募案件ごとに分かれていますか？',
+          answer: 'はい。応募するポジションごとに独立したワークスペースが作られ、比較結果や出典、学習メモが混ざることはありません。',
+        },
+        {
+          question: '一般的なAIチャットに相談するのと何が違いますか？',
+          answer: '通常のチャットは文脈や前提順序が散らかり、出典の検証も曖昧になりがちです。Mensetsuは全情報に一次リンクを残し、不足項目を前提順に整理します。',
+        },
       ],
     },
     cta: {
+      eyebrow: '05 / WORKSPACE',
       title: 'まずは1つの応募から',
       lede: '面接予定のポジション用ワークスペースを開くか、先にドキュメントをご覧ください。',
       primary: 'ワークスペースを開く',
@@ -265,11 +277,11 @@ export const landingTranslations: Record<LandingLocale, LandingCopy> = {
   fr: {
     meta: {
       title: 'Mensetsu | Préparation aux entretiens techniques appuyée par des preuves',
-      description: 'Comparez votre CV à un poste cible, consultez des recherches sourcées sur l’entreprise et suivez un plan d’étude structuré.',
+      description: 'Comparez votre CV à un poste cible, vérifiez des recherches sourcées sur l’entreprise et étudiez dans l’ordre des prérequis.',
     },
     nav: {
       howItWorks: 'Fonctionnement',
-      whatYouCanDo: 'Capacités',
+      questions: 'Questions',
       docs: 'Docs',
       signIn: 'Connexion',
       openWorkspace: 'Ouvrir l’espace',
@@ -278,68 +290,70 @@ export const landingTranslations: Record<LandingLocale, LandingCopy> = {
       codebergLabel: 'Mensetsu sur Codeberg',
     },
     hero: {
-      titleLead: 'Arrivez',
-      titleAccent: 'prêt.',
+      eyebrow: '01 / EVIDENCE',
       slides: [
-        { titleLead: 'Arrivez', titleAccent: 'prêt.' },
-        { titleLead: 'Connaissez', titleAccent: 'l’équipe.' },
-        { titleLead: 'Comblez', titleAccent: 'les écarts.' },
+        { titleLead: 'Préparez avec', titleAccent: 'des preuves vérifiées.' },
+        { titleLead: 'Préparez avec', titleAccent: 'des sources citées.' },
+        { titleLead: 'Préparez avec', titleAccent: 'un plan ordonné.' },
       ],
-      lede: 'Rassemblez votre CV, l’offre d’emploi et les articles techniques de l’entreprise au même endroit. Voyez ce qui correspond, ce qui manque et par quoi commencer.',
-      previewCompany: 'Northwind Systems',
-      previewRole: 'Senior Platform Engineer',
-      previewScore: '82 % d’adéquation',
-      previewRows: [
-        {
-          title: 'Plans de contrôle Kubernetes',
-          detail: '« Responsable du chemin de réconciliation sur 40+ clusters. »',
-          badge: 'Preuve trouvée',
-          tone: 'match',
-        },
-        {
-          title: 'Basculement multi-région',
-          detail: 'Réviser le runbook de fencing et conflits d’écriture.',
-          badge: 'Écart à travailler',
-          tone: 'gap',
-        },
-      ],
-      previewFoot: '3 sources techniques citées · Exemple illustratif',
-      previewLink: 'Voir le fonctionnement →',
-      previewAlts: [
-        'Espace Mensetsu affichant la comparaison entre le CV et l’offre d’emploi',
-        'Espace Mensetsu affichant les sources et citations de recherche sur l’entreprise',
-        'Espace Mensetsu affichant le graphe de connaissances par prérequis',
-      ],
-      pocketLeftTitle: 'Des preuves vérifiables',
-      pocketLeftText: 'Chaque information conserve son URL source, son extrait et sa confiance.',
-      tagline: 'Préparez le poste avant l’entretien.',
+      lede: 'Rassemblez votre CV, l’offre d’emploi et les notes techniques citées de l’entreprise dans un seul espace. Voyez ce qui correspond, ce qui manque et par où commencer.',
       cta: 'Ouvrir l’espace',
-      pocketRightTitle: 'Étude ciblée sur le poste',
-      pocketRightText: 'Entraînez-vous à partir des exigences réelles et de votre parcours.',
+      docsCta: 'Lire la doc',
+      frameTag: '01 / CV & JD MATCH',
+      frameMeta: 'Adéquation · Audit des preuves',
+      frameAlt: 'Espace Mensetsu comparant le CV aux exigences du poste',
     },
     pipeline: {
-      title: 'Comment se déroule une préparation',
-      lede: 'Partez de votre CV et de l’offre, puis avancez dans l’ordre entre sources techniques, écarts et exercices.',
-      steps: [
-        { num: '01', title: 'Définir la cible', description: 'Indiquez l’entreprise et le poste, puis joignez votre CV, la fiche de poste et vos liens techniques.' },
-        { num: '02', title: 'Inspecter les sources', description: 'Consultez les notes d’architecture et découvertes d’ingénierie avec leurs URLs d’origine.' },
-        { num: '03', title: 'Comparer expérience et écarts', description: 'Identifiez les exigences prouvées par votre CV, les manques et les formulations à affiner.' },
-        { num: '04', title: 'Étudier et répéter', description: 'Suivez un plan ordonné par prérequis et entraînez-vous sur des questions ciblées.' },
+      eyebrow: '02–03 / WORKSPACE ARTIFACTS',
+      title: 'Chaque fait sourcé. Chaque lacune ordonnée.',
+      lede: 'Après l’analyse de votre CV, Mensetsu rassemble des sources vérifiables et relie les notions manquantes dans un graphe de prérequis.',
+      cards: [
+        {
+          tag: '02 / CITED RESEARCH',
+          title: 'Sources avec URL et extraits cités',
+          description: 'Articles d’ingénierie, notes d’architecture et retours d’incidents conservés avec URL directe, horodatage et extrait exact.',
+          image: '/images/crop-sources.png',
+          alt: 'Espace Mensetsu listant les sources techniques citées',
+        },
+        {
+          tag: '03 / KNOWLEDGE GRAPH',
+          title: 'Notions ordonnées par prérequis',
+          description: 'Les compétences manquantes sont reliées aux bases nécessaires afin de réviser dans le bon ordre.',
+          image: '/images/crop-graph.png',
+          alt: 'Espace Mensetsu affichant le graphe des relations de compétences',
+        },
       ],
-      guidePrompt: 'Envie du guide détaillé ?',
-      guideLink: 'Lire le guide de préparation →',
+      guideLink: 'Lire le guide de préparation ->',
     },
-    features: {
-      title: 'Ce que vous trouvez dans chaque espace',
-      lede: 'Tout reste lié au poste visé, avec les liens vers les sources d’origine.',
+    faq: {
+      eyebrow: '04 / QUESTIONS',
+      title: 'Questions fréquentes',
+      lede: 'Réponses directes sur les sources, l’isolation des espaces et l’auto-hébergement.',
       items: [
-        { tag: 'Sourcé', title: 'Des recherches vérifiables', description: 'Consultez chaque information technique avec son lien source et son extrait avant de la citer en entretien.' },
-        { tag: 'Factuel', title: 'Une comparaison ciblée', description: 'Visualisez côte à côte vos points forts extraits du CV et les exigences manquantes du poste.' },
-        { tag: 'Ordonné', title: 'Un plan d’étude concret', description: 'Transformez les écarts en modules ordonnés, graphe de connaissances et questions d’entraînement.' },
-        { tag: 'Isolé', title: 'Un espace par opportunité', description: 'Gardez chaque entreprise, poste, dossier de recherche et brouillon séparés pour reprendre à tout moment.' },
+        {
+          question: 'Comment Mensetsu évite-t-il les informations inventées sur l’entreprise ?',
+          answer: 'Chaque découverte est enregistrée avec son URL source, son titre, l’extrait cité et la date de collecte. Sans source vérifiable, l’affirmation n’est pas retenue.',
+        },
+        {
+          question: 'Que faut-il pour démarrer un espace ?',
+          answer: 'Votre CV, le nom de l’entreprise et du poste, ainsi que la fiche de poste. Vous pouvez aussi ajouter des liens publics vers le blog ou la doc technique.',
+        },
+        {
+          question: 'Puis-je l’auto-héberger avec mes propres clés de modèle ?',
+          answer: 'Oui. Mensetsu est open source et se déploie en local ou sur votre serveur via Docker Compose avec vos propres clés LLM et de recherche.',
+        },
+        {
+          question: 'Mon CV et mes notes sont-ils séparés par candidature ?',
+          answer: 'Oui. Chaque poste visé dispose de son propre espace isolé pour la comparaison, les sources, le plan d’étude et les notes.',
+        },
+        {
+          question: 'En quoi est-ce différent d’un chat IA généraliste ?',
+          answer: 'Un chat généraliste mélange les contextes, perd les prérequis et cite rarement ses sources. Mensetsu garde chaque preuve liée à son URL et ordonne vos révisions selon vos écarts réels.',
+        },
       ],
     },
     cta: {
+      eyebrow: '05 / WORKSPACE',
       title: 'Commencez par un poste',
       lede: 'Ouvrez un espace pour votre prochain entretien, ou lisez d’abord la documentation.',
       primary: 'Ouvrir l’espace',

@@ -2,7 +2,7 @@
 import Layout from '../../layouts/Layout.astro';
 import HeroSection from '../../components/landing/HeroSection.astro';
 import PipelineSection from '../../components/landing/PipelineSection.astro';
-import FeatureGrid from '../../components/landing/FeatureGrid.astro';
+import FaqSection from '../../components/landing/FaqSection.astro';
 import CTASection from '../../components/landing/CTASection.astro';
 import { landingTranslations } from '../../i18n/translations';
 
@@ -13,6 +13,6 @@ const t = landingTranslations[locale];
 <Layout title={t.meta.title} description={t.meta.description} locale={locale}>
   <HeroSection locale={locale} />
   <PipelineSection locale={locale} />
-  <FeatureGrid locale={locale} />
+  <FaqSection locale={locale} />
   <CTASection locale={locale} />
 </Layout>

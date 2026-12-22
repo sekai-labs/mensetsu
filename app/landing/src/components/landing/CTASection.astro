@@ -12,40 +12,18 @@ const t = landingTranslations[locale].cta;
 const workspace = getWorkspaceLinks();
 ---
 
-<section class="rc-cta-section">
-  <div class="rc-container">
-    <div class="rc-cta-card">
-      <h2>{t.title}</h2>
-      <p>{t.lede}</p>
+<section class="ms-cta-section">
+  <div class="ms-container">
+    <div class="ms-cta-card">
+      <div class="ms-cta-copy">
+        <p class="ms-index-tag">{t.eyebrow}</p>
+        <h2>{t.title}</h2>
+        <p>{t.lede}</p>
+      </div>
 
-      <div class="rc-cta-actions">
-        <a class="rc-pill-cta" href={workspace.registerUrl}>
-          <span>{t.primary}</span>
-          <span class="rc-pill-arrow" aria-hidden="true">
-            <span class="rc-pill-arrow-track">
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                <path
-                  d="M3.5 8h9m0 0L8.5 4m4 4-4 4"
-                  stroke="currentColor"
-                  stroke-width="1.75"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                <path
-                  d="M3.5 8h9m0 0L8.5 4m4 4-4 4"
-                  stroke="currentColor"
-                  stroke-width="1.75"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </span>
-          </span>
-        </a>
-
-        <a class="rc-pill-secondary" href={canonicalDocPath('/docs')}>{t.secondary}</a>
+      <div class="ms-cta-actions">
+        <a class="ms-btn-primary" href={workspace.loginUrl}>{t.primary}</a>
+        <a class="ms-btn-secondary" href={canonicalDocPath('/docs')}>{t.secondary}</a>
       </div>
     </div>
   </div>
