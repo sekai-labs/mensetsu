@@ -1,4 +1,5 @@
 ---
+import { canonicalDocPath } from '../../data/docsNavigation';
 import { landingTranslations, type LandingLocale } from '../../i18n/translations';
 
 interface Props {
@@ -16,18 +17,18 @@ const t = landingTranslations[locale].pipeline;
       <p>{t.lede}</p>
     </div>
 
-    <div class="rc-seq-grid">
+    <ol class="rc-seq-strip">
       {t.steps.map((step) => (
-        <article class="rc-seq-card">
+        <li class="rc-seq-step">
           <span class="rc-seq-num">{step.num}</span>
           <h3>{step.title}</h3>
           <p>{step.description}</p>
-        </article>
+        </li>
       ))}
-    </div>
+    </ol>
 
     <p class="rc-seq-link">
-      {t.guidePrompt} <a href="/docs/">{t.guideLink}</a>
+      {t.guidePrompt} <a href={canonicalDocPath('/docs')}>{t.guideLink}</a>
     </p>
   </div>
 </section>

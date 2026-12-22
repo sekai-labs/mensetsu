@@ -30,7 +30,7 @@ const statusCategory = computed(() => getSkillNodeStatusCategory(props.data))
     :data-state="statusCategory"
     :class="{ 'is-selected': selected }"
   >
-    <Handle type="target" :position="Position.Top" class="kg-handle" />
+    <Handle type="target" :position="Position.Left" class="kg-handle" />
 
     <div class="kg-node-head">
       <span class="kg-node-label" :title="label">{{ label }}</span>
@@ -44,7 +44,7 @@ const statusCategory = computed(() => getSkillNodeStatusCategory(props.data))
       <span class="kg-node-imp">{{ props.data.importance || 'core' }}</span>
     </div>
 
-    <Handle type="source" :position="Position.Bottom" class="kg-handle" />
+    <Handle type="source" :position="Position.Right" class="kg-handle" />
   </div>
 </template>
 

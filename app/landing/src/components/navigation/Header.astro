@@ -20,7 +20,7 @@ const homeHref = locale === 'en' ? '/' : `/${locale}/`;
     <div class="site-header-inner">
       <a href={homeHref} class="site-brand" aria-label="Mensetsu home">
         <img src="/logo.svg" alt="" width="32" height="32" />
-        <span class="site-brand-name">Mensetsu<span class="site-brand-reading" lang="ja">面接</span></span>
+        <span class="site-brand-name">Mensetsu</span>
       </a>
 
       <div class="site-nav-group">
@@ -31,8 +31,7 @@ const homeHref = locale === 'en' ? '/' : `/${locale}/`;
         </div>
 
         <div class="site-actions">
-          <a class="site-action-link" href={links.loginUrl}>{t.nav.signIn}</a>
-          <a class="site-action-primary" href={links.registerUrl}>{t.nav.openWorkspace}</a>
+          <a class="site-action-primary" href={links.loginUrl}>{t.nav.openWorkspace}</a>
         </div>
 
         <div class="site-mobile-nav">

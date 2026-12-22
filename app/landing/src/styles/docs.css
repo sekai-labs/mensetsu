@@ -23,15 +23,20 @@
   --sl-color-accent-low: #e6eefc;
   --sl-color-accent: #185cc0;
   --sl-color-accent-high: #1d3a73;
-  --sl-color-white: #171717;
+  --sl-color-white: #262626;
   --sl-color-gray-1: #262626;
   --sl-color-gray-2: #404040;
   --sl-color-gray-3: #595959;
   --sl-color-gray-4: #8c8c8c;
-  --sl-color-gray-5: #e5e5e5;
+  --sl-color-gray-5: #ececec;
   --sl-color-gray-6: #fafafa;
   --sl-color-gray-7: #fafafa;
   --sl-color-black: #ffffff;
+  --sl-color-bg: #fafafa;
+  --sl-color-bg-nav: #fafafa;
+  --sl-color-bg-sidebar: #ffffff;
+  --sl-color-hairline: #ececec;
+  --sl-color-hairline-light: #ececec;
   --sl-content-width: 46rem;
   --sl-sidebar-width: 16.5rem;
 }
@@ -49,6 +54,11 @@
   --sl-color-gray-6: #191a1c;
   --sl-color-gray-7: #191a1c;
   --sl-color-black: #111214;
+  --sl-color-bg: #191a1c;
+  --sl-color-bg-nav: #191a1c;
+  --sl-color-bg-sidebar: #111214;
+  --sl-color-hairline: #2c2f34;
+  --sl-color-hairline-light: #2c2f34;
 }
 
 .sl-markdown-content {
@@ -70,9 +80,21 @@
   color: var(--sl-color-gray-3);
 }
 
+.sl-markdown-content pre {
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 0.85rem;
+}
+
+.sl-card {
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 1rem;
+  background: var(--sl-color-black);
+}
+
 .starlight-aside {
-  border-radius: 0.625rem;
+  border: 1px solid var(--sl-color-hairline);
   border-inline-start-width: 3px;
+  border-radius: 0.85rem;
 }
 
 .ms-docs-header {
@@ -81,8 +103,7 @@
   width: 100%;
   height: 100%;
   padding-inline: clamp(0.75rem, 2vw, 1.5rem);
-  background: color-mix(in srgb, var(--sl-color-gray-7) 90%, transparent);
-  backdrop-filter: blur(12px);
+  background: transparent;
 }
 
 .ms-docs-header-inner {
@@ -92,6 +113,18 @@
   gap: 1.25rem;
   width: min(100%, 82rem);
   margin: 0 auto;
+  padding: 0.45rem 1rem;
+  border: 1px solid #ececec;
+  border-radius: 9999px;
+  background: color-mix(in srgb, #ffffff 92%, transparent);
+  box-shadow: 0 4px 16px rgb(38 38 38 / 5%);
+  backdrop-filter: blur(12px);
+}
+
+:root[data-theme="dark"] .ms-docs-header-inner {
+  border-color: var(--sl-color-gray-5);
+  background: color-mix(in srgb, var(--sl-color-black) 90%, transparent);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 28%);
 }
 
 .ms-docs-brand {
@@ -135,8 +168,7 @@
   }
 }
 
-.ms-docs-nav a,
-.ms-docs-link {
+.ms-docs-nav a {
   text-decoration: none;
   font-size: 0.85rem;
   font-weight: 500;
@@ -146,8 +178,7 @@
 }
 
 .ms-docs-nav a:hover,
-.ms-docs-nav a[aria-current="page"],
-.ms-docs-link:hover {
+.ms-docs-nav a[aria-current="page"] {
   color: var(--sl-color-accent);
 }
 
@@ -167,25 +198,20 @@
   align-items: center;
   justify-content: center;
   height: 2.05rem;
-  padding: 0 0.85rem;
+  padding: 0 0.9rem;
   border-radius: 9999px;
-  background: var(--sl-color-accent);
+  background: #185cc0;
   color: #ffffff;
   text-decoration: none;
   font-size: 0.8125rem;
   font-weight: 600;
   white-space: nowrap;
-  transition: opacity 140ms ease;
+  transition: background-color 140ms ease;
 }
 
 .ms-docs-cta:hover {
-  opacity: 0.88;
-}
-
-@media (max-width: 48rem) {
-  .ms-docs-link {
-    display: none;
-  }
+  background: #1d3a73;
+  color: #ffffff;
 }
 
 .ms-mermaid-frame {

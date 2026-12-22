@@ -45,11 +45,11 @@ const { fitView, zoomIn, zoomOut } = useVueFlow()
 const layoutDagre = (
   nodes: Array<{ id: string; type: string; data: KnowledgeSkillNode; position: { x: number; y: number } }>,
   edges: Array<{ id: string; source: string; target: string; label?: string }>,
-  direction = 'TB',
+  direction = 'LR',
   nodeWidth = 240,
   nodeHeight = 90,
-  nodesep = 50,
-  ranksep = 80
+  nodesep = 90,
+  ranksep = 120
 ) => {
   const dagreGraph = new dagre.graphlib.Graph()
   dagreGraph.setDefaultEdgeLabel(() => ({}))

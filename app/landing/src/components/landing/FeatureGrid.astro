@@ -7,6 +7,11 @@ interface Props {
 
 const { locale = 'en' } = Astro.props;
 const t = landingTranslations[locale].features;
+const heroAlts = landingTranslations[locale].hero.previewAlts;
+
+const spotlightSources = t.items[0];
+const spotlightStudy = t.items[2];
+const supportingNotes = [t.items[1], t.items[3]];
 ---
 
 <section class="rc-section" id="what-you-can-do">
@@ -16,12 +21,72 @@ const t = landingTranslations[locale].features;
       <p>{t.lede}</p>
     </div>
 
-    <div class="rc-feature-grid">
-      {t.items.map((item) => (
-        <article class="rc-feature-card">
-          <span class="rc-feature-tag">{item.tag}</span>
-          <h3>{item.title}</h3>
-          <p>{item.description}</p>
+    <div class="rc-spotlight-list">
+      <article class="rc-spotlight-row">
+        <div class="rc-spotlight-copy">
+          <span class="rc-spotlight-tag">{spotlightSources.tag}</span>
+          <h3>{spotlightSources.title}</h3>
+          <p>{spotlightSources.description}</p>
+        </div>
+        <div class="rc-spotlight-media">
+          <div class="rc-app-frame">
+            <div class="rc-app-frame-bar" aria-hidden="true">
+              <div class="rc-app-frame-dots">
+                <span></span>
+                <span></span>
+                <span></span>
+              </div>
+              <span class="rc-app-frame-title">app.mensetsu / sources</span>
+            </div>
+            <img
+              src="/images/preview-sources.png"
+              alt={heroAlts[1]}
+              width="2560"
+              height="1600"
+              loading="eager"
+              decoding="sync"
+              class="rc-app-frame-static"
+            />
+          </div>
+        </div>
+      </article>
+
+      <article class="rc-spotlight-row is-reversed">
+        <div class="rc-spotlight-copy">
+          <span class="rc-spotlight-tag">{spotlightStudy.tag}</span>
+          <h3>{spotlightStudy.title}</h3>
+          <p>{spotlightStudy.description}</p>
+        </div>
+        <div class="rc-spotlight-media">
+          <div class="rc-app-frame">
+            <div class="rc-app-frame-bar" aria-hidden="true">
+              <div class="rc-app-frame-dots">
+                <span></span>
+                <span></span>
+                <span></span>
+              </div>
+              <span class="rc-app-frame-title">app.mensetsu / knowledge-graph</span>
+            </div>
+            <img
+              src="/images/preview-graph.png"
+              alt={heroAlts[2]}
+              width="2560"
+              height="1600"
+              loading="eager"
+              decoding="sync"
+              class="rc-app-frame-static"
+            />
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <div class="rc-feature-notes">
+      {supportingNotes.map((note) => (
+        <article class="rc-feature-note">
+          <span class="rc-spotlight-tag">{note.tag}</span>
+          <h3>{note.title}</h3>
+          <p>{note.description}</p>
         </article>
       ))}
     </div>

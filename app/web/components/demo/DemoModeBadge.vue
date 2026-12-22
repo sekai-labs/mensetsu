@@ -12,8 +12,8 @@ const demoMode = computed(() => String(useRuntimeConfig().public.demoMode) === '
 <style scoped>
 .demo-chip {
   position: fixed;
-  left: 0.85rem;
-  bottom: 0.85rem;
+  right: 1rem;
+  bottom: 0.75rem;
   z-index: 45;
   display: inline-flex;
   align-items: center;

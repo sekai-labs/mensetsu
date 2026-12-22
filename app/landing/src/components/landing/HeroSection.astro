@@ -2,7 +2,6 @@
 import { canonicalDocPath } from '../../data/docsNavigation';
 import { getWorkspaceLinks } from '../../data/workspace';
 import { landingTranslations, type LandingLocale } from '../../i18n/translations';
-import HeroIllustration from './HeroIllustration.astro';
 
 interface Props {
   locale?: LandingLocale;
@@ -10,7 +9,14 @@ interface Props {
 
 const { locale = 'en' } = Astro.props;
 const t = landingTranslations[locale].hero;
+const docsLabel = landingTranslations[locale].cta.secondary;
 const workspace = getWorkspaceLinks();
+
+const previewSlides = [
+  { src: '/images/preview-match.png', alt: t.previewAlts[0] },
+  { src: '/images/preview-sources.png', alt: t.previewAlts[1] },
+  { src: '/images/preview-graph.png', alt: t.previewAlts[2] },
+];
 ---
 
 <section class="ms-hero" data-hero-root>
@@ -61,13 +67,37 @@ const workspace = getWorkspaceLinks();
         </a>
 
         <a class="rc-pill-secondary" href={canonicalDocPath('/docs')}>
-          {t.previewLink}
+          {docsLabel}
         </a>
       </div>
     </div>
 
     <div class="ms-hero-visual">
-      <HeroIllustration />
+      <div class="rc-app-frame">
+        <div class="rc-app-frame-bar" aria-hidden="true">
+          <div class="rc-app-frame-dots">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+          <span class="rc-app-frame-title">app.mensetsu / workspace</span>
+        </div>
+        <div class="rc-app-frame-stage">
+          {previewSlides.map((slide, idx) => (
+            <img
+              src={slide.src}
+              alt={slide.alt}
+              width="2560"
+              height="1600"
+              loading="eager"
+              decoding="sync"
+              class={`rc-app-frame-img ${idx === 0 ? 'is-active' : ''}`}
+              data-scene={idx}
+              aria-hidden={idx === 0 ? undefined : 'true'}
+            />
+          ))}
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -85,26 +115,65 @@ const workspace = getWorkspaceLinks();
 
       let active = 0;
       let timer = null;
+      let swapTimer = null;
 
-      const setActive = (next) => {
-        active = next % slides.length;
-        slides.forEach((el, idx) => {
-          const on = idx === active;
+      const clearSwapTimer = () => {
+        if (swapTimer !== null) {
+          window.clearTimeout(swapTimer);
+          swapTimer = null;
+        }
+      };
+
+      const syncScenes = (idxActive) => {
+        scenes.forEach((el, idx) => {
+          const on = idx === idxActive;
           el.classList.toggle('is-active', on);
           if (on) el.removeAttribute('aria-hidden');
           else el.setAttribute('aria-hidden', 'true');
         });
-        scenes.forEach((el, idx) => {
-          el.classList.toggle('is-active', idx === active);
-        });
       };
 
-      const startTimer = () => {
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        stopTimer();
-        timer = window.setInterval(() => {
-          if (!document.hidden) setActive(active + 1);
-        }, 4200);
+      const snapToActive = () => {
+        clearSwapTimer();
+        slides.forEach((el, idx) => {
+          const on = idx === active;
+          el.classList.remove('is-leaving');
+          el.classList.toggle('is-active', on);
+          if (on) el.removeAttribute('aria-hidden');
+          else el.setAttribute('aria-hidden', 'true');
+        });
+        syncScenes(active);
+      };
+
+      const setActive = (next) => {
+        const nextIdx = next % slides.length;
+        if (nextIdx === active) return;
+
+        clearSwapTimer();
+        const prevIdx = active;
+        const prevSlide = slides[prevIdx];
+        const nextSlide = slides[nextIdx];
+
+        slides.forEach((el, idx) => {
+          el.classList.remove('is-leaving');
+          if (idx !== prevIdx) {
+            el.classList.remove('is-active');
+            el.setAttribute('aria-hidden', 'true');
+          }
+        });
+
+        prevSlide.classList.add('is-leaving');
+        syncScenes(nextIdx);
+        active = nextIdx;
+
+        swapTimer = window.setTimeout(() => {
+          swapTimer = null;
+          if (!root.isConnected) return;
+          prevSlide.classList.remove('is-active', 'is-leaving');
+          prevSlide.setAttribute('aria-hidden', 'true');
+          nextSlide.classList.add('is-active');
+          nextSlide.removeAttribute('aria-hidden');
+        }, 180);
       };
 
       const stopTimer = () => {
@@ -112,12 +181,30 @@ const workspace = getWorkspaceLinks();
           window.clearInterval(timer);
           timer = null;
         }
+        if (swapTimer !== null) {
+          snapToActive();
+        }
+      };
+
+      const startTimer = () => {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        stopTimer();
+        timer = window.setInterval(() => {
+          if (!root.isConnected) {
+            stopTimer();
+            return;
+          }
+          if (!document.hidden) setActive(active + 1);
+        }, 4200);
       };
 
       document.addEventListener('visibilitychange', () => {
+        if (!root.isConnected) return;
         if (document.hidden) stopTimer();
         else startTimer();
       });
+
+      document.addEventListener('astro:before-swap', stopTimer, { once: true });
 
       startTimer();
     };

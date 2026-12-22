@@ -29,6 +29,7 @@ export interface LandingCopy {
     previewRows: Array<{ title: string; detail: string; badge: string; tone: 'match' | 'gap' }>;
     previewFoot: string;
     previewLink: string;
+    previewAlts: [string, string, string];
     pocketLeftTitle: string;
     pocketLeftText: string;
     tagline: string;
@@ -112,6 +113,11 @@ export const landingTranslations: Record<LandingLocale, LandingCopy> = {
       ],
       previewFoot: '3 cited engineering sources · Illustrative sample',
       previewLink: 'See how it works →',
+      previewAlts: [
+        'Mensetsu workspace showing CV and job description comparison',
+        'Mensetsu workspace showing cited company research sources',
+        'Mensetsu workspace showing the prerequisite knowledge graph',
+      ],
       pocketLeftTitle: 'Evidence you can check',
       pocketLeftText: 'Every company finding keeps its source URL, snippet, and confidence.',
       tagline: 'Prepare the role before the room.',
@@ -203,6 +209,11 @@ export const landingTranslations: Record<LandingLocale, LandingCopy> = {
       ],
       previewFoot: '引用元エンジニアリング記事 3件 · サンプル表示',
       previewLink: '仕組みを見る →',
+      previewAlts: [
+        '職務経歴書と求人票の比較を表示するMensetsuワークスペース',
+        '出典付きの企業リサーチ一覧を表示するMensetsuワークスペース',
+        '前提順序付きのナレッジグラフを表示するMensetsuワークスペース',
+      ],
       pocketLeftTitle: '検証できる出典情報',
       pocketLeftText: 'すべての企業リサーチに引用URL・抜粋・信頼度を保持します。',
       tagline: '本番の前に、役割を整理する。',
@@ -294,6 +305,11 @@ export const landingTranslations: Record<LandingLocale, LandingCopy> = {
       ],
       previewFoot: '3 sources techniques citées · Exemple illustratif',
       previewLink: 'Voir le fonctionnement →',
+      previewAlts: [
+        'Espace Mensetsu affichant la comparaison entre le CV et l’offre d’emploi',
+        'Espace Mensetsu affichant les sources et citations de recherche sur l’entreprise',
+        'Espace Mensetsu affichant le graphe de connaissances par prérequis',
+      ],
       pocketLeftTitle: 'Des preuves vérifiables',
       pocketLeftText: 'Chaque information conserve son URL source, son extrait et sa confiance.',
       tagline: 'Préparez le poste avant l’entretien.',
