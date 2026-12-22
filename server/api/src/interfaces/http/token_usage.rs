@@ -750,7 +750,6 @@ async fn load_token_usage(
         None
     };
 
-    // Scope-wide totals across user or platform scope
     let totals = load_scope_totals(
         db,
         user_id,

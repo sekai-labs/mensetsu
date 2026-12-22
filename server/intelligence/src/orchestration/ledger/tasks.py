@@ -36,6 +36,7 @@ class TaskMixin:
             "assigned_agent = $assigned_agent",
             "dependencies = $dependencies",
             "status = $status",
+            "attempt = $attempt",
             "required = $required",
             "added_in_revision = $added_in_revision",
             "superseded_in_revision = $superseded_in_revision",

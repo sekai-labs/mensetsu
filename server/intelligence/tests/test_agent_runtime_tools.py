@@ -21,7 +21,6 @@ def curriculum_stage_from_messages(messages) -> str | None:
                 return "units"
     return None
 
-
 def requested_question_count(messages, default: int = 4) -> int:
     for m in messages:
         content = getattr(m, "content", "")
@@ -30,7 +29,6 @@ def requested_question_count(messages, default: int = 4) -> int:
             if match and '"target_category"' in content:
                 return int(match.group(1))
     return default
-
 
 def requested_question_batch(messages, default: tuple[str, int] = ("general", 1)) -> tuple[str, int]:
     for m in messages:
@@ -41,7 +39,6 @@ def requested_question_batch(messages, default: tuple[str, int] = ("general", 1)
             if category and part:
                 return category.group(1), int(part.group(1))
     return default
-
 
 def shape_curriculum_payload(payload: dict, messages) -> tuple[type, dict]:
     from src.agents.schemas import CURRICULUM_STAGE_SCHEMAS, CurriculumOutput
@@ -59,7 +56,6 @@ def shape_curriculum_payload(payload: dict, messages) -> tuple[type, dict]:
             "summary": payload["summary"],
         }
     return CurriculumOutput, payload
-
 
 class ScriptedToolCallingFakeModel(BaseChatModel):
     call_index: int = 0
@@ -83,6 +79,26 @@ class ScriptedToolCallingFakeModel(BaseChatModel):
         from src.agents.runtime import current_agent_id_var
 
         curr_agent = current_agent_id_var.get()
+        if curr_agent == "advisor":
+            from langchain_core.outputs import ChatGeneration, ChatResult
+
+            msg = AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "AdvisorReview",
+                        "args": {
+                            "verdict": "approve",
+                            "issue": "none",
+                            "reason": "Deliverable satisfies the objective and contract.",
+                        },
+                        "id": "tc_advisor_approve",
+                        "type": "tool_call",
+                    }
+                ],
+                usage_metadata={"input_tokens": 20, "output_tokens": 15, "total_tokens": 35},
+            )
+            return ChatResult(generations=[ChatGeneration(message=msg)])
         defn = registry.get(curr_agent) if curr_agent else None
         allowed = set(defn.allowed_tools) if defn else set()
 
@@ -366,7 +382,6 @@ class ScriptedToolCallingFakeModel(BaseChatModel):
 
         return ChatResult(generations=[ChatGeneration(message=msg)])
 
-
 @pytest.mark.asyncio
 async def test_agent_loop_real_tool_sequence_and_provenance():
     import uuid
@@ -433,7 +448,9 @@ async def test_agent_loop_real_tool_sequence_and_provenance():
 
     artifacts = await ledger.list_artifacts_for_run(run_id)
     assert len(artifacts) >= 1
-    evidence_art = next(a for a in artifacts if a.type == "evidence")
+    evidence_art = next(
+        a for a in artifacts if a.type == "evidence" and a.agent_execution_id == exec_rec.id
+    )
     assert evidence_art.evidence is not None
     assert evidence_art.evidence.source_url == "https://www.python.org/about/"
     assert evidence_art.evidence.confidence == 0.95
@@ -456,7 +473,6 @@ async def test_agent_loop_real_tool_sequence_and_provenance():
     )
     assert all(event.payload.model_name and event.payload.agent_id for event in request_usage)
 
-
 class EmptyFirstReplyModel(ScriptedToolCallingFakeModel):
     empty_replies: int = 1
     calls: int = 0
@@ -465,6 +481,10 @@ class EmptyFirstReplyModel(ScriptedToolCallingFakeModel):
     async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
         from langchain_core.outputs import ChatGeneration, ChatResult
 
+        from src.agents.runtime import current_agent_id_var
+
+        if current_agent_id_var.get() == "advisor":
+            return await super()._agenerate(messages, stop=stop, run_manager=run_manager, **kwargs)
         self.calls += 1
         self.nudges_seen = sum(
             1 for m in messages if "contained no tool call" in str(getattr(m, "content", ""))
@@ -472,7 +492,6 @@ class EmptyFirstReplyModel(ScriptedToolCallingFakeModel):
         if self.calls <= self.empty_replies:
             return ChatResult(generations=[ChatGeneration(message=AIMessage(content=""))])
         return await super()._agenerate(messages, stop=stop, run_manager=run_manager, **kwargs)
-
 
 async def create_scripted_run(prefix: str) -> str:
     import uuid
@@ -504,7 +523,6 @@ async def create_scripted_run(prefix: str) -> str:
         )
     return run_id
 
-
 @pytest.mark.asyncio
 async def test_empty_model_reply_is_reprompted_for_output_tool_within_execution():
     run_id = await create_scripted_run("empty_reply")
@@ -531,7 +549,6 @@ async def test_empty_model_reply_is_reprompted_for_output_tool_within_execution(
     ]
     assert len(reprompts) == 1
 
-
 @pytest.mark.asyncio
 async def test_persistently_empty_model_reply_fails_after_bounded_reprompts():
     from src.agents.runtime import MAX_MISSING_OUTPUT_TOOL_NUDGES
@@ -549,7 +566,6 @@ async def test_persistently_empty_model_reply_fails_after_bounded_reprompts():
         )
     assert model.calls == 1 + MAX_MISSING_OUTPUT_TOOL_NUDGES
 
-
 class PlannerForcedSearchModel(BaseChatModel):
     call_count: int = 0
 
@@ -566,6 +582,27 @@ class PlannerForcedSearchModel(BaseChatModel):
     async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
         from langchain_core.messages import AIMessage
         from langchain_core.outputs import ChatGeneration, ChatResult
+
+        from src.agents.runtime import current_agent_id_var
+
+        if current_agent_id_var.get() == "advisor":
+            msg = AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "AdvisorReview",
+                        "args": {
+                            "verdict": "approve",
+                            "issue": "none",
+                            "reason": "Plan approved.",
+                        },
+                        "id": "tc_advisor_plan",
+                        "type": "tool_call",
+                    }
+                ],
+                usage_metadata={"input_tokens": 20, "output_tokens": 15, "total_tokens": 35},
+            )
+            return ChatResult(generations=[ChatGeneration(message=msg)])
 
         self.call_count += 1
         if self.call_count == 1:
@@ -609,7 +646,6 @@ class PlannerForcedSearchModel(BaseChatModel):
             )
             return ChatResult(generations=[ChatGeneration(message=msg)])
 
-
 @pytest.mark.asyncio
 async def test_forced_forbidden_planner_web_search_denied_with_no_fetch_while_company_research_retains_search(
     offline_search_engine,
@@ -622,7 +658,6 @@ async def test_forced_forbidden_planner_web_search_denied_with_no_fetch_while_co
     queries_before_planner = len(offline_search_engine.queries)
     planner_model = PlannerForcedSearchModel()
 
-    # 1. Planner attempts forbidden web_search
     exec_planner, _ = await agent_runtime.execute_agent_loop(
         agent_id="planner",
         objective="Generate DAG plan",
@@ -632,17 +667,14 @@ async def test_forced_forbidden_planner_web_search_denied_with_no_fetch_while_co
         model_override=planner_model,
     )
 
-    # No search fetch was performed for planner
     assert len(offline_search_engine.queries) == queries_before_planner
 
-    # Tool was logged as failed
     tools_page = await ledger.list_tools_for_execution(exec_planner.id)
     failed_tools = [t for t in tools_page.items if t.tool_name == "web_search"]
     assert len(failed_tools) == 1
     assert failed_tools[0].status == "failed"
     assert "not allowed for agent 'planner'" in failed_tools[0].error
 
-    # 2. Company research attempts allowed web_search
     run_id_company = await create_scripted_run("company_allow")
     company_model = ScriptedToolCallingFakeModel()
 
@@ -662,13 +694,11 @@ async def test_forced_forbidden_planner_web_search_denied_with_no_fetch_while_co
             model_override=company_model,
         )
 
-    # Search fetch was performed for company-research
     assert len(offline_search_engine.queries) > queries_before_planner
     tools_company = await ledger.list_tools_for_execution(exec_company.id)
     company_search_invs = [t for t in tools_company.items if t.tool_name == "web_search"]
     assert len(company_search_invs) >= 1
     assert company_search_invs[0].status == "completed"
-
 
 @pytest.mark.asyncio
 async def test_no_evaluator_tool_remains():
@@ -691,7 +721,6 @@ async def test_no_evaluator_tool_remains():
     tool_names = [t.name for t in tools]
     assert "evaluate_findings" not in tool_names
 
-    # Check that evaluate_findings is not in registry allowlists for any agent
     for agent_id in ["company-research", "evidence-evaluator", "job-analysis", "technical-research"]:
         defn = registry.get(agent_id)
         assert "evaluate_findings" not in defn.allowed_tools
@@ -705,6 +734,10 @@ async def test_recovery_context_changes_strategy_without_changing_output_schema(
         diagnostic_boundary_seen: bool = False
 
         async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+            from src.agents.runtime import current_agent_id_var
+
+            if current_agent_id_var.get() == "advisor":
+                return await super()._agenerate(messages, stop, run_manager, **kwargs)
             system_text = "\n".join(
                 str(message.content)
                 for message in messages

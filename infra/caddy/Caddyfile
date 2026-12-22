@@ -1,0 +1,70 @@
+{
+	order rate_limit before basicauth
+}
+
+{$LANDING_DOMAIN:http://localhost:9090} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	rate_limit {
+		zone landing_per_ip {
+			key {remote_host}
+			events 60
+			window 10s
+		}
+	}
+
+	reverse_proxy landing:80
+}
+
+{$APP_DOMAIN:http://app.localhost:9090} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	handle /api/auth/* {
+		rate_limit {
+			zone auth_per_ip {
+				key {remote_host}
+				events 15
+				window 1m
+			}
+		}
+		reverse_proxy web:3000
+	}
+
+	handle /api/backend/* {
+		rate_limit {
+			zone api_per_ip {
+				key {remote_host}
+				events 120
+				window 1m
+			}
+		}
+		reverse_proxy web:3000 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		rate_limit {
+			zone app_per_ip {
+				key {remote_host}
+				events 120
+				window 10s
+			}
+		}
+		reverse_proxy web:3000
+	}
+}

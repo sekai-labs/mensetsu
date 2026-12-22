@@ -17,22 +17,17 @@ BLOCKED_CIDRS = [
     ipaddress.ip_network("fc00::/7"), ipaddress.ip_network("fe80::/10"),
 ]
 
-
 class SSRFSecurityError(ValueError):
     pass
-
 
 class ResponseTooLargeError(ValueError):
     pass
 
-
 class PlaceholderDomainError(ValueError):
     pass
 
-
 PLACEHOLDER_DOMAINS = ("example.com", "example.org", "example.net", "localhost")
 PLACEHOLDER_TLDS = ("test", "invalid", "example", "localhost")
-
 
 def reject_placeholder_domain(url: str) -> None:
     """Reject reserved placeholder hosts that never carry real content.
@@ -59,7 +54,6 @@ def reject_placeholder_domain(url: str) -> None:
             f"'{hostname}' is a reserved placeholder domain with no real company content. "
             "Do not fetch it; search for and read the company's real engineering sources instead."
         )
-
 
 def _normalize_hostname(hostname: str) -> str:
     """Canonicalize a hostname or IP literal for comparison and DNS lookup.
@@ -134,7 +128,6 @@ def resolve_public_addresses(url: str) -> tuple[str, ...]:
             )
     return addresses
 
-
 def validate_url_for_ssrf(url: str) -> None:
     """Validate that a URL resolves only to public addresses.
 
@@ -146,7 +139,6 @@ def validate_url_for_ssrf(url: str) -> None:
             :func:`resolve_public_addresses`.
     """
     resolve_public_addresses(url)
-
 
 class _PinnedNetworkBackend:
     def __init__(self, hostname: str, addresses: tuple[str, ...]):
@@ -269,8 +261,6 @@ class _LimitedContentDecoder:
         """
         return self.decoder.flush(output_limit)
 
-
-
 def pinned_async_client(url: str, *, timeout: float) -> httpx.AsyncClient:
     """Build an HTTP client whose DNS answers are pinned to validated IPs.
 
@@ -290,7 +280,6 @@ def pinned_async_client(url: str, *, timeout: float) -> httpx.AsyncClient:
     """
     parsed = urlparse(url)
     addresses = resolve_public_addresses(url)
-    # HTTPX exposes no resolver hook; private backend access is version-pinned and tested.
     transport = httpx.AsyncHTTPTransport(trust_env=False)
     transport._pool._network_backend = _PinnedNetworkBackend(parsed.hostname, addresses)
     return httpx.AsyncClient(
@@ -299,7 +288,6 @@ def pinned_async_client(url: str, *, timeout: float) -> httpx.AsyncClient:
         trust_env=False,
         transport=transport,
     )
-
 
 async def fetch_limited_response(
     url: str,
@@ -382,7 +370,6 @@ async def fetch_limited_response(
                 content=b"".join(chunks),
                 request=response.request,
             )
-
 
 class SafeResearchFetcher:
     def __init__(self, timeout_seconds: float = 10.0, max_bytes: int = 5 * 1024 * 1024):

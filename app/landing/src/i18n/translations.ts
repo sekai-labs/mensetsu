@@ -27,6 +27,8 @@ export interface LandingCopy {
     leftNoteText: string;
     rightNoteTitle: string;
     rightNoteText: string;
+    bottomRightTitle: string;
+    bottomRightText: string;
     slides: Array<{
       topWord: string;
       bottomWord: string;
@@ -108,6 +110,8 @@ export const landingTranslations: Record<LandingLocale, LandingCopy> = {
       leftNoteText: 'Every company note keeps its URL and excerpt.',
       rightNoteTitle: 'Role-Isolated',
       rightNoteText: 'Résumé, gaps, and study graph per target job.',
+      bottomRightTitle: 'Self-host ready',
+      bottomRightText: 'Run locally via Docker with your own model keys.',
       slides: [
         {
           topWord: 'SOURCES',
@@ -257,6 +261,8 @@ export const landingTranslations: Record<LandingLocale, LandingCopy> = {
       leftNoteText: 'すべての企業調査にURLと抜粋を記録。',
       rightNoteTitle: '応募ごとに分離',
       rightNoteText: '経歴書・不足・学習グラフを専用室で管理。',
+      bottomRightTitle: 'セルフホスト対応',
+      bottomRightText: 'Dockerと自身のAPIキーで手元でも動作。',
       slides: [
         {
           topWord: 'SOURCES',
@@ -406,6 +412,8 @@ export const landingTranslations: Record<LandingLocale, LandingCopy> = {
       leftNoteText: 'Chaque fait garde son URL et son extrait.',
       rightNoteTitle: 'Isolé par poste',
       rightNoteText: 'CV, écarts et graphe dédiés à chaque offre.',
+      bottomRightTitle: 'Auto-hébergeable',
+      bottomRightText: 'Déployez via Docker avec vos propres clés.',
       slides: [
         {
           topWord: 'SOURCES',

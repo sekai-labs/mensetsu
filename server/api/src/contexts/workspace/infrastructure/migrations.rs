@@ -153,9 +153,6 @@ pub async fn apply(client: &Db, ns: &str, db: &str) -> Result<()> {
         AppError::Database("Migration preflight returned no database information".into())
     })?;
 
-    // Capture the table inventory before schema_migration is created. An empty
-    // history may only bootstrap a truly empty database; a populated database
-    // without history must be adopted explicitly by an operator.
     let tables = table_names_from_info(&info)?;
     let history_exists = tables.iter().any(|table| table == MIGRATION_HISTORY_TABLE);
 

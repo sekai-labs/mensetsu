@@ -77,7 +77,6 @@ export default defineConfig({
             { label: 'API reference', slug: 'docs/api-reference' },
             { label: 'Database and storage', slug: 'docs/database' },
             { label: 'Workflows and pipelines', slug: 'docs/workflows' },
-            { label: 'Modules', slug: 'docs/modules' },
             { label: 'Contributing', slug: 'docs/contributing' },
           ],
         },

@@ -535,7 +535,19 @@ class TaskRetryingPayload(BaseModel):
 class TaskBlockedPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     task_id: str
-    blocked_by_task_id: str
+    blocked_by_task_id: str | None = None
+    agent_id: str | None = None
+    attempt: int | None = None
+    attempts: int | None = None
+    can_retry: bool | None = None
+    reason: str | None = None
+    category: str | None = None
+    allowed_tools: list[str] | None = None
+    delegation_permissions: list[str] | None = None
+    last_strategy: str | None = None
+    partial_output_available: bool | None = None
+    needs: str | None = None
+    unit_failures: list[dict[str, Any]] | None = None
 
 
 class AgentStartedPayload(BaseModel):
@@ -544,6 +556,11 @@ class AgentStartedPayload(BaseModel):
     agent_id: str
     objective: str
     model: str
+    stage: str | None = None
+    context_measurement: dict[str, Any] | None = None
+    wall_time_budget_ms: float | None = None
+    model_calls_budget: int | None = None
+    tool_calls_budget: int | None = None
 
 
 class AgentActivityPayload(BaseModel):

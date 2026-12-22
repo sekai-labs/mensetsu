@@ -140,8 +140,9 @@ asyncio.run(main())
     env["PYTHONPATH"] = "."
     env["PYTHONUNBUFFERED"] = "1"
     env["INTERNAL_SERVICE_TOKEN"] = "test_internal_service_token_12345"
-    env["SURREAL_ENDPOINT"] = "http://127.0.0.1:8000"
-    env["SURREAL_URL"] = "http://127.0.0.1:8000"
+    surreal_endpoint = os.environ.get("SURREAL_ENDPOINT", "http://127.0.0.1:8000")
+    env["SURREAL_ENDPOINT"] = surreal_endpoint
+    env["SURREAL_URL"] = surreal_endpoint
     env["SURREAL_NS"] = test_ns
     env["SURREAL_DB"] = test_db
     env["REDIS_URL"] = redis_url

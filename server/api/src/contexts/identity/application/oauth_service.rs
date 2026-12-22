@@ -592,7 +592,6 @@ impl OAuthService {
                     claim_string(userinfo.get(provider.email_claim.as_deref().unwrap_or("email")))
                         .map(|email| email.trim().to_lowercase())
                         .filter(|email| !email.is_empty());
-                // Facebook only returns confirmed primary email addresses.
                 return Ok(ExternalIdentity {
                     subject,
                     email_verified: email.is_some(),
@@ -727,8 +726,6 @@ impl OAuthService {
             self.identity_repo.touch_last_login(&identity.id).await?;
             user
         } else {
-            // Never auto-link by email. A verified email is required to create
-            // a fresh account; an existing email requires explicit linking.
             let email_raw = external.email.clone().ok_or_else(|| {
                 AppError::Forbidden("Provider did not return an email address".into())
             })?;
@@ -1145,8 +1142,6 @@ impl OAuthService {
             self.provider_client.validate_endpoint(endpoint).await?;
         }
 
-        // Resolve (and for OIDC, discover) once so unsafe discovered endpoints
-        // are rejected at configuration time as well as at use time.
         self.provider_client.resolve_endpoints(provider).await?;
         Ok(())
     }

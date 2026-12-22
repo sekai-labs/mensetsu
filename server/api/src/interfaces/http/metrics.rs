@@ -83,11 +83,8 @@ fn escape_prometheus_label_value(value: &str) -> String {
 }
 
 pub struct MetricsCollector {
-    // Key: (method, path, status) -> count
     requests_total: RwLock<HashMap<(String, String, u16), u64>>,
-    // Key: (method, path) -> HistogramData
     latencies: RwLock<HashMap<(String, String), HistogramData>>,
-    // Sliding window of requests for service metrics calculations
     recent_requests: Mutex<VecDeque<RequestLogEntry>>,
 }
 
@@ -129,14 +126,12 @@ impl MetricsCollector {
         let is_success = status < 500;
         let now = Instant::now();
 
-        // 1. Update request counter with bounded cardinality (method, template path, status)
         {
             let mut counters = self.requests_total.write();
             let key = (method.to_string(), path.to_string(), status);
             *counters.entry(key).or_insert(0) += 1;
         }
 
-        // 2. Update latency histogram
         {
             let mut latencies = self.latencies.write();
             let key = (method.to_string(), path.to_string());
@@ -154,7 +149,6 @@ impl MetricsCollector {
             }
         }
 
-        // 3. Update sliding window for service metrics
         {
             let mut queue = self.recent_requests.lock();
             let five_mins = Duration::from_secs(300);
@@ -222,7 +216,6 @@ impl MetricsCollector {
     pub fn render_prometheus(&self) -> String {
         let mut buffer = String::new();
 
-        // 1. Counter: http_requests_total
         buffer.push_str("# HELP http_requests_total Total number of HTTP requests processed\n");
         buffer.push_str("# TYPE http_requests_total counter\n");
         {
@@ -239,7 +232,6 @@ impl MetricsCollector {
             }
         }
 
-        // 2. Histogram: http_request_duration_seconds
         buffer.push_str("# HELP http_request_duration_seconds HTTP request latency in seconds\n");
         buffer.push_str("# TYPE http_request_duration_seconds histogram\n");
         {
@@ -271,7 +263,6 @@ impl MetricsCollector {
             }
         }
 
-        // 3. Service admin metrics gauges
         let (success_rate, rps) = self.get_admin_metrics();
         buffer.push_str("# HELP mensetsu_service_success_rate_percent Service success rate percentage over the last 5 minutes\n");
         buffer.push_str("# TYPE mensetsu_service_success_rate_percent gauge\n");

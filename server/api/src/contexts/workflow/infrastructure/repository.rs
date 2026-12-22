@@ -102,7 +102,6 @@ impl WorkflowRunRepository for SurrealWorkflowRunRepository {
         limit: usize,
         cursor: Option<&str>,
     ) -> Result<(Vec<WorkflowRunId>, Option<String>)> {
-        // Fetch one extra row to detect whether another page exists.
         let clean_uid = user_id.0.replace("user:", "").replace('`', "");
         let clean_ws = workspace_id.map(|w| w.0.replace("workspace:", "").replace('`', ""));
         let clean_cursor = cursor.map(|c| c.replace("workflow_run:", "").replace('`', ""));

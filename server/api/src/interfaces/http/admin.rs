@@ -98,6 +98,11 @@ pub fn admin_routes(state: AppState) -> Router {
             "/api/v1/admin/settings",
             get(get_admin_settings).put(update_admin_settings),
         )
+        .route("/api/v1/admin/users", get(list_admin_users))
+        .route(
+            "/api/v1/admin/users/{user_id}",
+            axum::routing::patch(update_admin_user),
+        )
         .with_state(state)
 }
 
@@ -1029,4 +1034,200 @@ pub async fn update_admin_settings(
     }
 
     Ok(axum::http::StatusCode::OK)
+}
+
+#[derive(Debug, serde::Serialize, utoipa::ToSchema)]
+pub struct AdminUserSummaryDto {
+    pub id: String,
+    pub email: String,
+    pub name: String,
+    pub role: String,
+    pub status: String,
+    pub totp_enabled: bool,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, serde::Serialize, utoipa::ToSchema)]
+pub struct AdminUserListResponseDto {
+    pub items: Vec<AdminUserSummaryDto>,
+    pub total: usize,
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct ListAdminUsersQuery {
+    pub q: Option<String>,
+    pub limit: Option<usize>,
+}
+
+#[derive(Debug, serde::Deserialize, utoipa::ToSchema)]
+pub struct UpdateAdminUserRequestDto {
+    pub role: Option<String>,
+    pub status: Option<String>,
+}
+
+fn normalize_user_record_id(val: Option<&serde_json::Value>) -> String {
+    match val {
+        Some(serde_json::Value::String(s)) => s.strip_prefix("user:").unwrap_or(s).to_string(),
+        Some(serde_json::Value::Object(obj)) => obj
+            .get("id")
+            .and_then(|inner| inner.get("String").or(Some(inner)))
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string(),
+        _ => String::new(),
+    }
+}
+
+fn map_admin_user_row(row: &serde_json::Value) -> AdminUserSummaryDto {
+    AdminUserSummaryDto {
+        id: normalize_user_record_id(row.get("id")),
+        email: row["email"].as_str().unwrap_or_default().to_string(),
+        name: row["name"].as_str().unwrap_or_default().to_string(),
+        role: row["role"].as_str().unwrap_or("member").to_string(),
+        status: row["status"].as_str().unwrap_or("active").to_string(),
+        totp_enabled: row["totp_enabled"].as_bool().unwrap_or(false),
+        created_at: row["created_at"].as_str().unwrap_or_default().to_string(),
+        updated_at: row["updated_at"].as_str().unwrap_or_default().to_string(),
+    }
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/users",
+    responses(
+        (status = 200, description = "List of platform users for admins", body = AdminUserListResponseDto),
+        (status = 403, description = "Forbidden")
+    )
+)]
+pub async fn list_admin_users(
+    State(state): State<AppState>,
+    auth_user: AuthenticatedUser,
+    Query(query): Query<ListAdminUsersQuery>,
+) -> Result<Json<AdminUserListResponseDto>, AppError> {
+    verify_admin(&state, &auth_user.user_id.0).await?;
+    let db = &state.db.client;
+    let limit = query.limit.unwrap_or(50).clamp(1, 100);
+    let search = query
+        .q
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_lowercase);
+
+    let sql = if search.is_some() {
+        "SELECT id, email, name, role, status, totp_enabled, created_at, updated_at
+         FROM user
+         WHERE string::contains(string::lowercase(email), $q)
+            OR string::contains(string::lowercase(name), $q)
+         ORDER BY created_at DESC
+         LIMIT $limit;"
+    } else {
+        "SELECT id, email, name, role, status, totp_enabled, created_at, updated_at
+         FROM user
+         ORDER BY created_at DESC
+         LIMIT $limit;"
+    };
+
+    let mut q_builder = db.query(sql).bind(("limit", limit));
+    if let Some(ref s) = search {
+        q_builder = q_builder.bind(("q", s.clone()));
+    }
+
+    let mut res = q_builder
+        .await
+        .map_err(|e| AppError::Database(format!("Failed to list users: {e}")))?;
+
+    let rows: Vec<serde_json::Value> = res.take(0).unwrap_or_default();
+    let items: Vec<AdminUserSummaryDto> = rows.iter().map(map_admin_user_row).collect();
+    let total = items.len();
+    Ok(Json(AdminUserListResponseDto { items, total }))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/api/v1/admin/users/{user_id}",
+    request_body = UpdateAdminUserRequestDto,
+    responses(
+        (status = 200, description = "Updated user record", body = AdminUserSummaryDto),
+        (status = 400, description = "Validation error"),
+        (status = 403, description = "Forbidden"),
+        (status = 404, description = "User not found")
+    )
+)]
+pub async fn update_admin_user(
+    State(state): State<AppState>,
+    auth_user: AuthenticatedUser,
+    Path(user_id): Path<String>,
+    Json(payload): Json<UpdateAdminUserRequestDto>,
+) -> Result<Json<AdminUserSummaryDto>, AppError> {
+    verify_admin(&state, &auth_user.user_id.0).await?;
+    let target_id = user_id.trim().strip_prefix("user:").unwrap_or(user_id.trim()).to_string();
+    if target_id.is_empty() {
+        return Err(AppError::Validation("User ID must not be empty".into()));
+    }
+
+    if let Some(ref role) = payload.role {
+        if role != "admin" && role != "member" {
+            return Err(AppError::Validation("Role must be 'admin' or 'member'".into()));
+        }
+        if target_id == auth_user.user_id.0 && role != "admin" {
+            return Err(AppError::Validation(
+                "You cannot demote your own admin account".into(),
+            ));
+        }
+    }
+
+    if let Some(ref status) = payload.status {
+        if status != "active" && status != "disabled" {
+            return Err(AppError::Validation("Status must be 'active' or 'disabled'".into()));
+        }
+        if target_id == auth_user.user_id.0 && status == "disabled" {
+            return Err(AppError::Validation(
+                "You cannot disable your own admin account".into(),
+            ));
+        }
+    }
+
+    if payload.role.is_none() && payload.status.is_none() {
+        return Err(AppError::Validation("Provide role or status to update".into()));
+    }
+
+    let db = &state.db.client;
+    let mut sets = vec!["updated_at = time::now()"];
+    if payload.role.is_some() {
+        sets.push("role = $role");
+    }
+    if payload.status.is_some() {
+        sets.push("status = $status");
+    }
+
+    let sql = format!(
+        "UPDATE type::record('user', $uid) SET {} RETURN id, email, name, role, status, totp_enabled, created_at, updated_at;",
+        sets.join(", ")
+    );
+
+    let mut q = db.query(&sql).bind(("uid", target_id.clone()));
+    if let Some(ref role) = payload.role {
+        q = q.bind(("role", role.clone()));
+    }
+    if let Some(ref status) = payload.status {
+        q = q.bind(("status", status.clone()));
+    }
+
+    let mut res = q
+        .await
+        .map_err(|e| AppError::Database(format!("Failed to update user: {e}")))?;
+
+    let updated: Option<serde_json::Value> = res.take(0).unwrap_or_default();
+    let row = updated.ok_or_else(|| AppError::NotFound("User not found".into()))?;
+
+    if payload.status.as_deref() == Some("disabled") {
+        let _ = db
+            .query("UPDATE auth_session SET revoked = true WHERE user_id = type::record('user', $uid);")
+            .bind(("uid", target_id))
+            .await;
+    }
+
+    Ok(Json(map_admin_user_row(&row)))
 }

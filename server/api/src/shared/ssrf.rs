@@ -183,11 +183,9 @@ mod tests {
     /// ranges are blocked while public addresses are allowed.
     #[test]
     fn test_is_blocked_ip_ipv4() {
-        // Loopback
         assert!(is_blocked_ip(IpAddr::from_str("127.0.0.1").unwrap()));
         assert!(is_blocked_ip(IpAddr::from_str("127.0.1.1").unwrap()));
 
-        // RFC 1918 Private
         assert!(is_blocked_ip(IpAddr::from_str("10.0.0.1").unwrap()));
         assert!(is_blocked_ip(IpAddr::from_str("10.254.1.1").unwrap()));
         assert!(is_blocked_ip(IpAddr::from_str("172.16.0.1").unwrap()));
@@ -195,20 +193,16 @@ mod tests {
         assert!(is_blocked_ip(IpAddr::from_str("192.168.1.1").unwrap()));
         assert!(is_blocked_ip(IpAddr::from_str("192.168.254.254").unwrap()));
 
-        // Cloud Metadata & Link-local
         assert!(is_blocked_ip(IpAddr::from_str("169.254.169.254").unwrap()));
         assert!(is_blocked_ip(IpAddr::from_str("169.254.1.1").unwrap()));
 
-        // CGNAT (100.64.0.0/10)
         assert!(is_blocked_ip(IpAddr::from_str("100.64.0.1").unwrap()));
         assert!(is_blocked_ip(IpAddr::from_str("100.127.255.255").unwrap()));
 
-        // Unspecified, Broadcast, Multicast
         assert!(is_blocked_ip(IpAddr::from_str("0.0.0.0").unwrap()));
         assert!(is_blocked_ip(IpAddr::from_str("255.255.255.255").unwrap()));
         assert!(is_blocked_ip(IpAddr::from_str("224.0.0.1").unwrap()));
 
-        // Public IPs should NOT be blocked
         assert!(!is_blocked_ip(IpAddr::from_str("8.8.8.8").unwrap()));
         assert!(!is_blocked_ip(IpAddr::from_str("1.1.1.1").unwrap()));
         assert!(!is_blocked_ip(IpAddr::from_str("93.184.216.34").unwrap()));
@@ -218,23 +212,19 @@ mod tests {
     /// private addresses are blocked while public IPv6 addresses are allowed.
     #[test]
     fn test_is_blocked_ip_ipv6() {
-        // Loopback & Unspecified
         assert!(is_blocked_ip(IpAddr::from_str("::1").unwrap()));
         assert!(is_blocked_ip(IpAddr::from_str("::").unwrap()));
 
-        // Unique local & Link local
         assert!(is_blocked_ip(IpAddr::from_str("fc00::1").unwrap()));
         assert!(is_blocked_ip(IpAddr::from_str("fd00::1").unwrap()));
         assert!(is_blocked_ip(IpAddr::from_str("fe80::1").unwrap()));
 
-        // IPv4-mapped IPv6
         assert!(is_blocked_ip(IpAddr::from_str("::ffff:127.0.0.1").unwrap()));
         assert!(is_blocked_ip(
             IpAddr::from_str("::ffff:169.254.169.254").unwrap()
         ));
         assert!(is_blocked_ip(IpAddr::from_str("::ffff:10.0.0.1").unwrap()));
 
-        // Public IPv6 should NOT be blocked
         assert!(!is_blocked_ip(
             IpAddr::from_str("2606:4700:4700::1111").unwrap()
         ));
@@ -247,33 +237,27 @@ mod tests {
     /// non-HTTP, and non-HTTPS URLs, and permits allowlisted private hosts.
     #[tokio::test]
     async fn test_resolve_and_verify_url_validation() {
-        // Loopback URL blocked
         let res = resolve_and_verify_url("http://127.0.0.1:8080/token", false, &[]).await;
         assert!(res.is_err());
         assert!(matches!(res.unwrap_err(), AppError::Forbidden(_)));
 
-        // Metadata IP blocked
         let res =
             resolve_and_verify_url("http://169.254.169.254/latest/meta-data", false, &[]).await;
         assert!(res.is_err());
         assert!(matches!(res.unwrap_err(), AppError::Forbidden(_)));
 
-        // Embedded credentials rejected
         let res = resolve_and_verify_url("https://user:pass@example.com/token", true, &[]).await;
         assert!(res.is_err());
         assert!(matches!(res.unwrap_err(), AppError::Forbidden(_)));
 
-        // Non-http/https scheme rejected
         let res = resolve_and_verify_url("ftp://example.com/resource", false, &[]).await;
         assert!(res.is_err());
         assert!(matches!(res.unwrap_err(), AppError::Forbidden(_)));
 
-        // HTTP rejected when require_https is true
         let res = resolve_and_verify_url("http://example.com/oauth/authorize", true, &[]).await;
         assert!(res.is_err());
         assert!(matches!(res.unwrap_err(), AppError::Forbidden(_)));
 
-        // Allowlisted host permits private IP or HTTP
         let allowlist = vec!["local-idp.test".to_string(), "127.0.0.1".to_string()];
         let res = resolve_and_verify_url("http://127.0.0.1:9090/token", false, &allowlist).await;
         assert!(res.is_ok());

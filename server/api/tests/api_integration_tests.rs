@@ -18,7 +18,6 @@ use mensetsu_api::{
     shared::config::AppConfig,
 };
 use std::sync::Arc;
-use tokio::sync::OnceCell;
 use tower::ServiceExt;
 
 const TEST_INTERNAL_TOKEN: &str = "test-internal-service-token";
@@ -67,6 +66,9 @@ async fn setup_test_app_with_upstream_state(
     intelligence_url: &str,
 ) -> (axum::Router, AppConfig, DatabasePool, AppState) {
     let mut config = AppConfig::from_env();
+    let suffix = uuid::Uuid::new_v4().simple().to_string();
+    config.surreal_ns = format!("test_api_ns_{suffix}");
+    config.surreal_db = format!("test_api_db_{suffix}");
     config.jwt_secret = "integration_test_jwt_secret_distinct_from_default".to_string();
     config.encryption_key =
         "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789".to_string();
@@ -2216,72 +2218,7 @@ async fn test_workflow_endpoints_auth_and_routing() {
     assert_eq!(unauth_runs.status(), StatusCode::UNAUTHORIZED);
 }
 
-static APPLICATION_MIGRATIONS: OnceCell<()> = OnceCell::const_new();
-
-async fn ensure_application_migrations(db: &DatabasePool) {
-    APPLICATION_MIGRATIONS
-        .get_or_init(|| async {
-            let migrations = [
-                (
-                    "006_store_workspace_run_inputs",
-                    include_str!("../../../infra/migrations/006_store_workspace_run_inputs.surql"),
-                ),
-                (
-                    "007_workflow_run_degraded",
-                    include_str!("../../../infra/migrations/007_workflow_run_degraded.surql"),
-                ),
-                (
-                    "008_llm_provider_routing_cutover",
-                    include_str!(
-                        "../../../infra/migrations/008_llm_provider_routing_cutover.surql"
-                    ),
-                ),
-                (
-                    "009_workflow_run_hybrid_type",
-                    include_str!("../../../infra/migrations/009_workflow_run_hybrid_type.surql"),
-                ),
-                (
-                    "010_resume_objects",
-                    include_str!("../../../infra/migrations/010_resume_objects.surql"),
-                ),
-                (
-                    "011_drop_resume_base64",
-                    include_str!("../../../infra/migrations/011_drop_resume_base64.surql"),
-                ),
-                (
-                    "012_token_usage_event_index",
-                    include_str!("../../../infra/migrations/012_token_usage_event_index.surql"),
-                ),
-                (
-                    "013_run_idempotency",
-                    include_str!("../../../infra/migrations/013_run_idempotency.surql"),
-                ),
-                (
-                    "014_cv_library",
-                    include_str!("../../../infra/migrations/014_cv_library.surql"),
-                ),
-                (
-                    "015_saved_jobs_application_flow",
-                    include_str!("../../../infra/migrations/015_saved_jobs_application_flow.surql"),
-                ),
-                (
-                    "016_application_dispatch_and_saved_job_index",
-                    include_str!(
-                        "../../../infra/migrations/016_application_dispatch_and_saved_job_index.surql"
-                    ),
-                ),
-            ];
-            for (version, sql) in migrations {
-                db.client
-                    .query(sql)
-                    .await
-                    .unwrap_or_else(|error| panic!("migration {version} query failed: {error}"))
-                    .check()
-                    .unwrap_or_else(|error| panic!("migration {version} failed: {error}"));
-            }
-        })
-        .await;
-}
+async fn ensure_application_migrations(_db: &DatabasePool) {}
 
 struct ApplicationTestUser {
     user_id: String,
@@ -2841,7 +2778,9 @@ async fn test_application_prepare_no_workspace_and_duplicate_replay_with_missing
     )
     .await;
     assert_eq!(list_status, StatusCode::OK);
-    let list_arr = list_body.as_array().expect("list response must be array");
+    let list_arr = list_body["items"]
+        .as_array()
+        .expect("list response must be array");
     let listed_app = list_arr
         .iter()
         .find(|item| item["id"].as_str() == Some(&app_id))
@@ -3959,7 +3898,9 @@ async fn test_application_foreign_app_owner_404_and_isolation() {
     )
     .await;
     assert_eq!(list_status, StatusCode::OK);
-    let list_arr = list_body.as_array().expect("list must be array");
+    let list_arr = list_body["items"]
+        .as_array()
+        .expect("list must be array");
     assert!(
         !list_arr
             .iter()
@@ -4237,7 +4178,9 @@ async fn resume_upload_listing_is_owner_scoped_and_completed_only() {
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    let uploads = uploads.as_array().expect("upload list must be an array");
+    let uploads = uploads["items"]
+        .as_array()
+        .expect("upload list must be an array");
     assert_eq!(uploads.len(), 1);
     assert_eq!(uploads[0]["upload_id"], owner.upload_id);
     assert_eq!(uploads[0]["filename"], "resume.pdf");
@@ -4262,7 +4205,6 @@ async fn test_completed_resume_upload_is_reusable_across_manual_workspaces() {
     let user =
         setup_application_user_and_resume(&app, &db, "Katherine Johnson", "manual_cv_reuse").await;
 
-    // 1. Malformed upload ID rejection (400 Bad Request)
     let (malformed_status, malformed_body) = send_app_request(
         &app,
         Request::builder()
@@ -4286,7 +4228,6 @@ async fn test_completed_resume_upload_is_reusable_across_manual_workspaces() {
     assert_eq!(malformed_status, StatusCode::BAD_REQUEST);
     assert_error_dto_shape(&malformed_body, StatusCode::BAD_REQUEST);
 
-    // 2. Missing upload ID rejection (404 Not Found)
     let missing_uuid = uuid::Uuid::new_v4().to_string();
     let (missing_status, missing_body) = send_app_request(
         &app,
@@ -4311,7 +4252,6 @@ async fn test_completed_resume_upload_is_reusable_across_manual_workspaces() {
     assert_eq!(missing_status, StatusCode::NOT_FOUND);
     assert_error_dto_shape(&missing_body, StatusCode::NOT_FOUND);
 
-    // 3. Foreign upload ID rejection (403 Forbidden)
     let user_b =
         setup_application_user_and_resume(&app, &db, "Dorothy Vaughan", "manual_cv_b").await;
     let (foreign_status, foreign_body) = send_app_request(
@@ -4337,7 +4277,6 @@ async fn test_completed_resume_upload_is_reusable_across_manual_workspaces() {
     assert_eq!(foreign_status, StatusCode::FORBIDDEN);
     assert_error_dto_shape(&foreign_body, StatusCode::FORBIDDEN);
 
-    // 4. Deleted/non-completed upload ID rejection (409 Conflict)
     db.client
         .query("UPDATE type::record('resume_upload', $id) SET status = 'deleting';")
         .bind(("id", user_b.upload_id.clone()))
@@ -4368,7 +4307,6 @@ async fn test_completed_resume_upload_is_reusable_across_manual_workspaces() {
     assert_eq!(del_status, StatusCode::CONFLICT);
     assert_error_dto_shape(&del_body, StatusCode::CONFLICT);
 
-    // 5. Sequential reuse across multiple workspaces for completed upload
     let mut workspace_ids = Vec::new();
 
     for (company, role) in [
