@@ -1,41 +1,36 @@
 ---
 title: Prepare an interview
-description: Create a workspace, attach a resume, and run a research pipeline.
+description: Create a role workspace, attach your résumé, and start a company & gap analysis.
 ---
 
 import { Steps, Aside } from '@astrojs/starlight/components';
 
-Each interview target lives in its own **workspace** containing your resume, target company, role description, research evidence, skill graph, study plan, and question book.
+Each interview target lives in its own **workspace** so your résumé comparison, company notes, study plan, and practice questions never mix across applications.
 
-## Create a workspace
+## Create a role workspace
 
 <Steps>
 
-1. Sign in at `http://app.localhost:9090/login`.
-2. Open **Workspaces** and select **New workspace**.
-3. Upload your **PDF resume** (stored privately in MinIO; reused across workspaces).
-4. Enter the **company name**, **role title**, **job description**, and optional official URLs (careers page, engineering blog, job posting).
-5. Choose a workflow mode:
-   - **Static** — deterministic stage-by-stage research, synthesis, learning path, and questions.
-   - **Hybrid / Dynamic** — planner-driven research DAG with advisor review and revision loops.
-6. Select **Start** to enqueue the run on Redis for the Python intelligence worker.
+1. Open the workspace and sign in to your account.
+2. Select **New workspace** from the sidebar.
+3. Choose an existing **PDF résumé** from your library or upload a new one.
+4. Enter the **company name**, **role title**, and paste the **job description**.
+5. Optionally add public company links (careers page, engineering blog, architecture docs, or the job post URL) you want checked.
+6. Choose how thorough you want the preparation to be:
+   - **Standard** — fast, step-by-step résumé matching, cited research, study path, and question book.
+   - **Deep** — runs extra planning and review passes to cross-check requirements and follow-up topics.
+7. Select **Start** to begin preparing your room.
 
 </Steps>
 
-<Aside type="tip" title="Better evidence starts with real URLs">
-  Providing the company's engineering blog or job posting URL helps the fetcher gather verified citations faster. All user-supplied URLs pass strict SSRF checks before fetching.
+<Aside type="tip" title="Better sources start with real links">
+  Adding the company's public engineering blog or documentation URL helps Mensetsu gather specific, verifiable technical notes faster. Private or internal network addresses are automatically blocked.
 </Aside>
 
-## Monitor progress
+## Watch progress live
 
-Open the run view under **Workflows** to inspect:
+While your workspace is preparing, you can follow each stage in real time—seeing which sources are being checked, which requirements are matched, and when your study plan and question book are ready.
 
-- Live **SSE event stream** of stage and agent activity
-- **Tool invocations** (search queries, fetched sources, saved evidence)
-- **Artifacts** generated for each stage with source URLs and confidence scores
-- **Execution logs** filterable by level, agent, and search query
+## Next step
 
-## Next steps
-
-- [Review results](/docs/results/)
-- [Workflows and pipelines](/docs/workflows/)
+- [Review your results](/docs/results/)

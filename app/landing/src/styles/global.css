@@ -49,6 +49,25 @@
   --ms-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --ms-canvas: #0F141E;
+  --ms-surface: #161D2B;
+  --ms-footer-bg: #0B0F17;
+  --ms-ink: #F1F5F9;
+  --ms-ink-secondary: #CBD5E1;
+  --ms-ink-muted: #94A3B8;
+  --ms-hairline: #253045;
+  --ms-faq-divider: #253045;
+  --ms-border-strong: #32415E;
+  --ms-cobalt: #3B82F6;
+  --ms-cobalt-hover: #2563EB;
+  --ms-cobalt-soft: #1B2B4B;
+  --ms-emerald: #4ADE80;
+  --ms-shadow-card: 0 16px 36px -14px rgb(0 0 0 / 55%), 0 1px 3px rgb(0 0 0 / 35%);
+}
+
 html {
   scroll-behavior: smooth;
   scroll-padding-top: 5rem;
@@ -262,6 +281,130 @@ body.site-shell {
 .ms-actions {
   display: none;
   align-items: center;
+  gap: 0.65rem;
+}
+
+.ms-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  padding: 0;
+  border-radius: 9999px;
+  border: 1px solid var(--ms-hairline);
+  background: var(--ms-surface);
+  color: var(--ms-ink-secondary);
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+
+.ms-theme-toggle:hover {
+  border-color: var(--ms-border-strong);
+  color: var(--ms-ink);
+}
+
+.ms-theme-toggle-compact {
+  width: 2.1rem;
+  height: 2.1rem;
+}
+
+.ms-theme-sun { display: none; }
+.ms-theme-moon { display: block; }
+:root[data-theme="dark"] .ms-theme-sun { display: block; }
+:root[data-theme="dark"] .ms-theme-moon { display: none; }
+
+:root[data-theme="dark"] .ms-header[data-hero-tab="true"][data-scrolled="false"] .ms-brand {
+  background: #162136;
+  border-color: #28395A;
+  border-bottom-color: transparent;
+}
+
+:root[data-theme="dark"] .ms-header[data-hero-tab="true"][data-scrolled="false"] .ms-brand::before {
+  background: #162136;
+}
+
+:root[data-theme="dark"] .ms-header[data-hero-tab="true"][data-scrolled="false"] .ms-brand::after {
+  border-left-color: #28395A;
+  border-bottom-color: #28395A;
+  box-shadow: -6px 6px 0 0 #162136;
+}
+
+:root[data-theme="dark"] .ms-folder-back {
+  background: #1D2B47;
+  border-color: #2F4269;
+}
+
+:root[data-theme="dark"] .ms-folder-paper {
+  background: #23314D;
+  border-color: #364B75;
+}
+
+:root[data-theme="dark"] .ms-hero-stage {
+  background: linear-gradient(180deg, #162136 0%, #121B2D 100%);
+  border-color: #28395A;
+  box-shadow: 0 22px 48px -20px rgb(0 0 0 / 60%), inset 0 1px 0 rgb(255 255 255 / 6%);
+}
+
+:root[data-theme="dark"] .ms-hero-display,
+:root[data-theme="dark"] .ms-hero-side-copy,
+:root[data-theme="dark"] .ms-hero-side-copy strong,
+:root[data-theme="dark"] .ms-steps-head h2,
+:root[data-theme="dark"] .ms-step-card h3,
+:root[data-theme="dark"] .ms-cta-copy h2 {
+  color: #F8FAFC;
+}
+
+:root[data-theme="dark"] .ms-hero-display-accent {
+  color: #60A5FA;
+}
+
+:root[data-theme="dark"] .ms-hero-ghost {
+  color: #60A5FA;
+  opacity: 0.1;
+}
+
+:root[data-theme="dark"] .ms-hero-folder-footer {
+  background: transparent;
+  border-color: #28395A;
+}
+
+:root[data-theme="dark"] .ms-steps-section {
+  background-color: #121824;
+  background-image:
+    linear-gradient(rgb(255 255 255 / 4%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 4%) 1px, transparent 1px);
+}
+
+:root[data-theme="dark"] .ms-step-card {
+  border-color: rgb(255 255 255 / 8%);
+}
+
+:root[data-theme="dark"] .ms-step-card-mint { background: #102A22; }
+:root[data-theme="dark"] .ms-step-card-butter { background: #2B2311; }
+:root[data-theme="dark"] .ms-step-card-peach { background: #2E1A16; }
+
+:root[data-theme="dark"] .ms-step-icon {
+  background: rgb(15 20 30 / 55%);
+}
+
+:root[data-theme="dark"] .ms-step-card-mint .ms-step-icon { color: #4ADE80; }
+:root[data-theme="dark"] .ms-step-card-butter .ms-step-icon { color: #FBBF24; }
+:root[data-theme="dark"] .ms-step-card-peach .ms-step-icon { color: #FB923C; }
+
+:root[data-theme="dark"] .ms-step-card p {
+  color: #CBD5E1;
+}
+
+:root[data-theme="dark"] .ms-faq-cute-source { background: #1B2B4B; color: #60A5FA; }
+:root[data-theme="dark"] .ms-faq-cute-resume { background: #102A22; color: #4ADE80; }
+:root[data-theme="dark"] .ms-faq-cute-docker { background: #2B2311; color: #FBBF24; }
+:root[data-theme="dark"] .ms-faq-cute-room   { background: #2E1A16; color: #FB923C; }
+:root[data-theme="dark"] .ms-faq-cute-spark  { background: #261B3D; color: #C084FC; }
+
+:root[data-theme="dark"] .ms-cta-card {
+  background: #162136;
+  border-color: #28395A;
 }
 
 .ms-mobile-nav {
@@ -1207,11 +1350,24 @@ body.site-shell {
   line-height: 1.55;
 }
 
-.ms-footer-langs {
+.ms-footer-controls {
   margin-top: 1rem;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ms-footer-langs {
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.35rem;
+}
+
+.ms-theme-toggle-footer {
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 6px;
 }
 
 .ms-lang-pill {

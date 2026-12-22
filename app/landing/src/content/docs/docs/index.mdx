@@ -1,45 +1,47 @@
 ---
-title: Mensetsu documentation
-description: Technical reference and operator guides for running and using Mensetsu.
+title: Start here
+description: How Mensetsu helps you prepare for technical interviews with cited research, CV-to-role matching, and ordered study plans.
 ---
 
-import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+import { CardGrid, LinkCard, Steps } from '@astrojs/starlight/components';
 
-Mensetsu is a self-hosted web application for interview preparation. You upload a PDF resume, add a target company, role title, and job description, and the backend stores sourced company notes, skill-gap comparisons, study units, and interview questions inside a workspace.
+Mensetsu is a calm, evidence-backed workspace for preparing for a specific technical interview. Instead of keeping scattered notes in one place and guessing what to study next, each target role gets its own isolated room.
 
-Use these guides to install the stack, run it day to day, and trace how requests move through each service.
+## How a preparation works
 
-## Guides
+<Steps>
+
+1. **Add your résumé and the job post** — Upload your PDF résumé once, then enter the company name, role title, job description, and any public company links you want checked.
+2. **Audit your match and company sources** — See which requirements your experience already proves, which ones are missing, and inspect every company finding with its source URL and quoted excerpt.
+3. **Study in prerequisite order and rehearse** — Follow the skill graph from foundational concepts upward, then practice with role-scoped interview questions, answer outlines, pitfalls, and follow-ups.
+
+</Steps>
+
+## Candidate guides
 
 <CardGrid>
   <LinkCard
-    title="Install and configure"
-    description="Environment variables, Docker Compose startup, Caddy domains, and first user setup."
+    title="Prepare an interview"
+    description="Create a role workspace, attach your résumé, and start a company & gap analysis."
+    href="/docs/prepare/"
+  />
+  <LinkCard
+    title="Review your results"
+    description="Read your CV match audit, verify cited company sources, and navigate the study graph."
+    href="/docs/results/"
+  />
+  <LinkCard
+    title="Account and privacy"
+    description="Manage your saved résumés, personal model keys, and two-step sign-in."
+    href="/docs/account/"
+  />
+  <LinkCard
+    title="Run your own instance"
+    description="Self-host Mensetsu privately with Docker using your own AI and search keys."
     href="/docs/setup/"
-  />
-  <LinkCard
-    title="System architecture"
-    description="Network boundaries, ports, data ownership, and how each service communicates."
-    href="/docs/architecture/"
-  />
-  <LinkCard
-    title="Workflows and pipelines"
-    description="Static, hybrid, and dynamic execution modes, task states, retries, and lease handling."
-    href="/docs/workflows/"
-  />
-  <LinkCard
-    title="Operate and maintain"
-    description="Health checks, logs, restarts, backups, restores, and Caddy rate limits."
-    href="/docs/operations/"
   />
 </CardGrid>
 
-## Default local URLs
+---
 
-Caddy listens on host port `9090` and routes by hostname:
-
-| Host | Upstream | Purpose |
-| --- | --- | --- |
-| `http://localhost:9090` | `landing:80` | Static marketing site and documentation |
-| `http://app.localhost:9090` | `web:3000` | Nuxt 3 web application and Nitro proxy routes |
-| Internal only (`http://api:3000`) | `api:3000` | Rust HTTP API (not published to the host) |
+Looking to contribute code, inspect the API, or work on the codebase? Open the **For developers** section at the bottom of the sidebar, starting with [Contributing & development](/docs/contributing/).

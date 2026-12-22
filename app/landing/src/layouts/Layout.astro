@@ -54,6 +54,19 @@ const canonicalUrl = new URL(canonicalPath, Astro.site).toString();
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/logo.svg" />
+    <script is:inline>
+      (() => {
+        const applyTheme = () => {
+          const saved = localStorage.getItem('starlight-theme');
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          const theme = saved === 'dark' || saved === 'light' ? saved : (prefersDark ? 'dark' : 'light');
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.classList.toggle('dark', theme === 'dark');
+        };
+        applyTheme();
+        document.addEventListener('astro:after-swap', applyTheme);
+      })();
+    </script>
     <ClientRouter />
   </head>
   <body class="site-shell">

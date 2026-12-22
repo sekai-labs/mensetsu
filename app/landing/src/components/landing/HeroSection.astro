@@ -93,6 +93,19 @@ const lottieSources = [
         </div>
 
         <div class="ms-hero-folder-footer">
+          <div class="ms-hero-captions">
+            {t.slides.map((slide, idx) => (
+              <div
+                class={`ms-hero-caption ${idx === 0 ? 'is-active' : ''}`}
+                data-hero-caption={idx}
+                aria-hidden={idx === 0 ? undefined : 'true'}
+              >
+                <p class="ms-hero-caption-title">{slide.captionTitle}</p>
+                <p class="ms-hero-caption-text">{slide.captionText}</p>
+              </div>
+            ))}
+          </div>
+
           <div class="ms-hero-cutout-cta">
             <a class="ms-btn-primary ms-hero-cta-btn" href={workspace.loginUrl}>
               <span>{t.cta}</span>
@@ -117,6 +130,7 @@ const lottieSources = [
 
     const topItems = Array.from(root.querySelectorAll('[data-reel="top"] [data-reel-item]'));
     const bottomItems = Array.from(root.querySelectorAll('[data-reel="bottom"] [data-reel-item]'));
+    const captions = Array.from(root.querySelectorAll('[data-hero-caption]'));
     const canvas = root.querySelector('[data-hero-lottie]') as HTMLCanvasElement | null;
 
     let sources: string[] = ['/lottie/Recruitment.lottie'];
@@ -167,6 +181,7 @@ const lottieSources = [
 
       rollGroup(topItems, prevIdx, nextIdx);
       rollGroup(bottomItems, prevIdx, nextIdx);
+      rollGroup(captions, prevIdx, nextIdx);
 
       if (player && sources[nextIdx]) {
         player.load({

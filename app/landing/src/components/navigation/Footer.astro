@@ -21,16 +21,33 @@ const links = getWorkspaceLinks();
           <p class="ms-footer-title">Mensetsu</p>
         </div>
         <p class="ms-footer-summary">{t.footer.summary}</p>
-        <div class="ms-footer-langs" aria-label="Language switcher">
-          {LANDING_LOCALES.map((loc) => (
-            <a
-              href={loc.path}
-              class:list={['ms-lang-pill', locale === loc.code && 'is-active']}
-              hreflang={loc.code}
-            >
-              {loc.name}
-            </a>
-          ))}
+        <div class="ms-footer-controls">
+          <div class="ms-footer-langs" aria-label="Language switcher">
+            {LANDING_LOCALES.map((loc) => (
+              <a
+                href={loc.path}
+                class:list={['ms-lang-pill', locale === loc.code && 'is-active']}
+                hreflang={loc.code}
+              >
+                {loc.name}
+              </a>
+            ))}
+          </div>
+          <button
+            type="button"
+            class="ms-theme-toggle ms-theme-toggle-footer"
+            data-theme-toggle
+            aria-label="Toggle color theme"
+            title="Toggle color theme"
+          >
+            <svg class="ms-theme-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+            <svg class="ms-theme-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+          </button>
         </div>
       </div>
 
@@ -81,3 +98,23 @@ const links = getWorkspaceLinks();
     </div>
   </div>
 </footer>
+
+<script is:inline>
+  (() => {
+    const bindThemeToggles = () => {
+      document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+        if (btn.getAttribute('data-theme-bound') === 'true') return;
+        btn.setAttribute('data-theme-bound', 'true');
+        btn.addEventListener('click', () => {
+          const current = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+          const next = current === 'dark' ? 'light' : 'dark';
+          localStorage.setItem('starlight-theme', next);
+          document.documentElement.dataset.theme = next;
+          document.documentElement.classList.toggle('dark', next === 'dark');
+        });
+      });
+    };
+    bindThemeToggles();
+    document.addEventListener('astro:after-swap', bindThemeToggles);
+  })();
+</script>

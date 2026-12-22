@@ -1,24 +1,24 @@
 ---
-title: Account and profile
-description: Manage your candidate profile, CV library, LLM provider keys, and workspace theme.
+title: Account and privacy
+description: Manage your candidate profile, saved résumés, model keys, two-step sign-in, and appearance.
 ---
 
 ## Candidate profile
 
-Under **Profile**, maintain reusable contact details (name, email, phone, location, LinkedIn, GitHub, portfolio) used when preparing applications.
+Under **Profile**, keep your reusable details (name, email, location, LinkedIn, GitHub, portfolio) ready when organizing applications.
 
-## CV library
+## Résumé library
 
-Upload one or more PDF resumes once and reuse them across multiple interview workspaces and applications. Uploads are stored privately in MinIO and scoped to your user account.
+Upload one or more PDF résumés once and reuse them across multiple role workspaces. Your files stay private to your account.
 
-## LLM settings and routing
+## Model keys (BYOK)
 
-Under **Settings**, configure your own provider keys (BYOK) or rely on platform-level provider routing configured by an administrator. API keys are encrypted at rest with `ENCRYPTION_KEY` in the Rust backend and never returned in plaintext.
+Under **Settings**, you can add your own AI provider keys or use the keys configured by your instance administrator. Saved keys are encrypted at rest and never shown back in plaintext.
 
-## Two-factor authentication (TOTP)
+## Two-step verification
 
-Enable TOTP from **Settings** to require a one-time authenticator code on sign-in.
+Enable two-step verification from **Settings** to require a one-time authenticator code when signing in.
 
-## Theme
+## Appearance
 
-The workspace supports **Light**, **Dark**, and **System** appearance modes via the header theme menu. Preference is stored locally under `mensetsu.workspace-theme`.
+Switch between **Light**, **Dark**, and **System** themes anytime from the workspace sidebar.

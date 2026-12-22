@@ -47,37 +47,33 @@ export default defineConfig({
       },
       sidebar: [
         {
-          label: 'Get started',
+          label: 'For candidates',
           items: [
-            { label: 'Overview', slug: 'docs' },
-            { label: 'Install and configure', slug: 'docs/setup' },
-          ],
-        },
-        {
-          label: 'Using Mensetsu',
-          items: [
+            { label: 'Start here', slug: 'docs' },
             { label: 'Prepare an interview', slug: 'docs/prepare' },
-            { label: 'Review results', slug: 'docs/results' },
-            { label: 'Account and profile', slug: 'docs/account' },
+            { label: 'Review your results', slug: 'docs/results' },
+            { label: 'Account and privacy', slug: 'docs/account' },
           ],
         },
         {
-          label: 'Operations',
+          label: 'Self-hosting & privacy',
           items: [
-            { label: 'Operate and maintain', slug: 'docs/operations' },
-            { label: 'Authentication and OAuth', slug: 'docs/auth' },
-            { label: 'Metrics and usage', slug: 'docs/metrics' },
-            { label: 'Security boundaries', slug: 'docs/security' },
+            { label: 'Run your own instance', slug: 'docs/setup' },
+            { label: 'Sign-in & accounts', slug: 'docs/auth' },
+            { label: 'Privacy & source trust', slug: 'docs/security' },
+            { label: 'Operate & back up', slug: 'docs/operations' },
+            { label: 'Usage & limits', slug: 'docs/metrics' },
           ],
         },
         {
-          label: 'Architecture & development',
+          label: 'For developers',
+          collapsed: true,
           items: [
+            { label: 'Contributing & development', slug: 'docs/contributing' },
             { label: 'System architecture', slug: 'docs/architecture' },
+            { label: 'Workflows & pipelines', slug: 'docs/workflows' },
             { label: 'API reference', slug: 'docs/api-reference' },
-            { label: 'Database and storage', slug: 'docs/database' },
-            { label: 'Workflows and pipelines', slug: 'docs/workflows' },
-            { label: 'Contributing', slug: 'docs/contributing' },
+            { label: 'Database & storage', slug: 'docs/database' },
           ],
         },
       ],

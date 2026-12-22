@@ -1,52 +1,588 @@
 ---
 title: Database and storage
-description: SurrealDB migrations, core tables, Redis usage, and MinIO object storage layout.
+description: Complete SurrealDB schema reference (all tables and fields), Redis Stack usage, and MinIO object storage.
 ---
 
-Mensetsu persists structured data in **SurrealDB v3**, ephemeral state and queues in **Redis Stack**, and PDF binaries in **MinIO**.
+Mensetsu persists structured relational, document, and graph data in **SurrealDB v3**, ephemeral queues and checkpoints in **Redis Stack**, and PDF binaries in **MinIO**.
 
-## SurrealDB migrations
+Schema migrations live in `infra/migrations/` and run automatically on `mensetsu-api` startup; `schema_migration` tracks applied versions so the API never overwrites unknown data.
 
-Migrations live in `infra/migrations/` and run in canonical order on `mensetsu-api` startup:
+---
 
-1. `001_initial_schema.surql` — base tables and relations
-2. `002_user_roles_and_llm_settings.surql` — user roles and encrypted LLM config
-3. `003_research_and_jd_intelligence.surql` — research and role analysis records
-4. `004_workflow_ledger_and_runs.surql` — workflow runs, tasks, artifacts, events
-5. `005_converge_with_schema_surql.surql` — schema convergence baseline
-6. `006_store_workspace_run_inputs.surql` — persisted run inputs
-7. `007_workflow_run_degraded.surql` — degraded run status support
-8. `008_llm_provider_routing_cutover.surql` — provider routing table cutover
-9. `009_workflow_run_hybrid_type.surql` — `hybrid` run type
-10. `010_resume_objects.surql` — MinIO object metadata for resumes
-11. `011_drop_resume_base64.surql` — removed legacy base64 PDF column
-12. `012_token_usage_event_index.surql` — token usage query index
-13. `013_run_idempotency.surql` — idempotency keys on workflow runs
-14. `014_cv_library.surql` — reusable owner-scoped CV library
-15. `015_saved_jobs_application_flow.surql` — saved jobs and prepared applications
-16. `016_application_dispatch_and_saved_job_index.surql` — dispatch queue and indexes
-17. `017_oauth_identity_providers.surql` — OAuth/OIDC providers, flows, and handoff codes
-18. `018_advisor_review_and_list_indexes.surql` — advisor review fields and list indexes
-19. `019_collection_pagination_indexes.surql` — keyset pagination indexes
-20. `020_pipeline_log_pagination.surql` — pipeline log pagination index
-21. `021_remove_duplicate_pipeline_log_index.surql` — cleanup of duplicate index
+## 1. Identity, Sessions & OAuth
 
-`schema_migration` records every applied version. If `schema_migration` is empty while application tables already exist, `mensetsu-api` refuses to start rather than overwriting unknown data.
+### `user`
+Stores local and OAuth-linked user accounts.
 
-## Core tables
+| Field | Type | Description |
+| --- | --- | --- |
+| `email` | `string` | Validated email address (`string::is_email`) |
+| `name` | `string` | Display name |
+| `password_hash` | `string` | Argon2 password hash |
+| `role` | `string` | Access role: `'admin'` or `'member'` (default `'member'`) |
+| `status` | `option<string>` | Optional account status flag |
+| `totp_enabled` | `bool` | Whether two-step authenticator verification is active (`false` default) |
+| `totp_secret` | `option<string>` | Authenticator secret when two-step verification is enabled |
+| `created_at` | `datetime` | Account creation timestamp |
+| `updated_at` | `datetime` | Last profile or security update timestamp |
 
-| Table | Purpose |
-| --- | --- |
-| `user` | Accounts, Argon2 password hash, `role` (`member` / `admin`), TOTP state |
-| `auth_session` | Active refresh sessions linked to `user` |
-| `workspace` | Target company, role title, status, current phase, progress percent |
-| `resume_upload` | PDF metadata, object key in MinIO, owner, upload status |
-| `workflow_run` | Run mode (`static`, `hybrid`, `dynamic`), status, plan revision, last sequence |
-| `workflow_task` | Run-scoped task (`<run_id>__<task_id>`), attempt count, dependencies, output |
-| `artifact` | Saved evidence, reports, learning units, questions, advisor reviews |
-| `execution_event` | Ordered event log (`seq`, `type`, `payload`) including `agent.model_usage` |
-| `pipeline_log` | Bounded operational logs streamed to admin views |
-| `job_application` | Prepared/approved/submitted application records and provenance |
+### `auth_session`
+Active refresh sessions tied to a `user`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `user_id` | `record<user>` | Owning user record |
+| `refresh_token_hash` | `string` | Hashed refresh token |
+| `user_agent` | `option<string>` | Client user-agent string |
+| `ip_address` | `option<string>` | Client IP address at session creation |
+| `expires_at` | `datetime` | Session expiration timestamp |
+| `revoked` | `bool` | Whether the session has been invalidated (`false` default) |
+| `last_used_at` | `datetime` | Last token refresh timestamp |
+| `created_at` | `datetime` | Session creation timestamp |
+| `updated_at` | `option<datetime>` | Last modification timestamp |
+
+### `oauth_provider`
+Admin-configured OAuth 2.0 / OIDC identity providers.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `provider_key` | `string` | Unique provider slug (e.g. `google`, `github`) |
+| `name` | `string` | Human-readable label shown on sign-in |
+| `provider_type` | `string` | `'google'`, `'github'`, `'facebook'`, `'oidc'`, or `'oauth2'` |
+| `issuer` | `option<string>` | OIDC issuer URL |
+| `client_id` | `string` | OAuth client ID |
+| `encrypted_client_secret` | `string` | Encrypted OAuth client secret |
+| `redirect_uri` | `string` | Registered callback URL |
+| `scopes` | `array<string>` | Requested OAuth scopes |
+| `authorization_endpoint` | `option<string>` | Override authorization URL |
+| `token_endpoint` | `option<string>` | Override token exchange URL |
+| `userinfo_endpoint` | `option<string>` | Override userinfo URL |
+| `email_endpoint` | `option<string>` | Override email lookup URL |
+| `jwks_uri` | `option<string>` | JWKS endpoint for ID token verification |
+| `subject_claim` | `option<string>` | Custom claim key for external user ID |
+| `email_claim` | `option<string>` | Custom claim key for email |
+| `name_claim` | `option<string>` | Custom claim key for display name |
+| `email_verified_claim` | `option<string>` | Custom claim key for verified-email boolean |
+| `is_enabled` | `bool` | Whether provider sign-in is active (`true` default) |
+| `created_at` / `updated_at` | `datetime` | Record timestamps |
+
+### `user_oauth_account`
+Links an external OAuth identity to a local `user`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `user_id` | `record<user>` | Local Mensetsu user |
+| `provider_key` | `string` | Provider identifier |
+| `provider_user_id` | `string` | Subject / user ID from the external provider |
+| `email` | `option<string>` | Email returned by the provider |
+| `email_verified` | `bool` | Provider verification status (`false` default) |
+| `display_name` | `option<string>` | Name returned by the provider |
+| `created_at` | `datetime` | Link creation timestamp |
+| `last_login_at` | `datetime` | Last login via this link |
+
+### `oauth_state`
+Short-lived PKCE and CSRF state for in-flight OAuth flows.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `state` | `string` | Random CSRF state token |
+| `provider_key` | `string` | Target OAuth provider key |
+| `purpose` | `string` | `'login'` or `'link'` |
+| `code_verifier` | `string` | PKCE code verifier |
+| `nonce` | `option<string>` | OIDC nonce value |
+| `redirect_uri` | `string` | Callback URI for this attempt |
+| `link_user_id` | `option<record<user>>` | Existing user when `purpose = 'link'` |
+| `expires_at` | `datetime` | State expiration timestamp |
+| `used` | `bool` | Replay guard (`false` default) |
+| `created_at` | `datetime` | Creation timestamp |
+
+### `auth_handoff`
+One-time login handoff codes exchanged after OAuth callback.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `code` | `string` | One-time handoff code |
+| `user_id` | `record<user>` | Authenticated user |
+| `encrypted_payload` | `string` | Encrypted session/token payload |
+| `expires_at` | `datetime` | Code expiration timestamp |
+| `used` | `bool` | Replay guard (`false` default) |
+| `created_at` | `datetime` | Creation timestamp |
+
+---
+
+## 2. Candidate Profile, Résumés & Applications
+
+### `candidate_profile`
+Reusable candidate contact info and job-search preferences.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `user_id` | `record<user>` | Owning candidate |
+| `phone` | `option<string>` | Phone number |
+| `location` | `option<string>` | Preferred city or region |
+| `linkedin_url` | `option<string>` | LinkedIn profile URL |
+| `github_url` | `option<string>` | GitHub profile URL |
+| `portfolio_url` | `option<string>` | Personal site or portfolio URL |
+| `target_role` | `option<string>` | Default target role title |
+| `required_keywords` | `array<string>` | Must-have job keywords |
+| `excluded_keywords` | `array<string>` | Keywords to filter out |
+| `target_locations` | `array<string>` | Desired job locations |
+| `created_at` / `updated_at` | `datetime` | Record timestamps |
+
+### `resume_upload`
+Tracks uploaded PDF files stored in MinIO.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `user_id` | `record<user>` | Owning candidate |
+| `workspace_id` | `option<record<workspace>>` | Optional workspace association |
+| `object_key` | `string` | Final MinIO object key |
+| `staging_key` | `option<string>` | Temporary staging key during upload |
+| `filename` | `string` | Original PDF filename |
+| `size_bytes` | `int` | File size in bytes (`1` to `5,242,880`) |
+| `content_type` | `string` | Must equal `'application/pdf'` |
+| `status` | `string` | `'pending'`, `'completed'`, or `'deleting'` |
+| `created_at` / `updated_at` | `datetime` | Record timestamps |
+
+### `resume`
+Parsed résumé entities extracted for a workspace.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `workspace_id` | `record<workspace>` | Owning workspace |
+| `candidate_name` | `option<string>` | Extracted candidate name |
+| `summary` | `option<string>` | Parsed career summary |
+| `raw_text` | `string` | Full extracted plain text |
+| `parsed_skills` | `array<string>` | Flat list of extracted skill names |
+| `extracted_skills` | `option<array<object>>` | Structured skill objects |
+| `experience` | `array<object>` | Parsed work history entries |
+| `experience_highlights` | `option<array<string>>` | Key bullet achievements |
+| `education` | `array<object>` | Parsed education entries |
+| `source_upload_id` | `option<record<resume_upload>>` | Reference to the source PDF upload |
+| `source_filename` | `option<string>` | Original PDF filename |
+| `source_object_key` | `option<string>` | MinIO object key |
+| `source_pdf_base64` | `option<string>` | Legacy optional base64 field (superseded by MinIO) |
+| `created_at` | `datetime` | Extraction timestamp |
+
+### `saved_job`
+Saved job postings awaiting user review before creating an application.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `string` | Stable saved-job identifier |
+| `user_id` | `record<user>` | Owning candidate |
+| `source_url` | `string` | Original job post URL |
+| `canonical_url` | `string` | Normalized canonical URL |
+| `source_site` | `string` | `'linkedin'` or `'topcv'` |
+| `status` | `string` | `'awaiting_approval'`, `'approved'`, or `'dismissed'` |
+| `role_title` | `option<string>` | Extracted role title |
+| `company_name` | `option<string>` | Extracted company name |
+| `job_description` | `option<string>` | Extracted job description text |
+| `location` | `option<string>` | Job location |
+| `application_url` | `option<string>` | Direct apply URL if separate |
+| `contact_email` | `option<string>` | Recruiter/contact email if present |
+| `job_application_id` | `option<record<job_application>>` | Linked application once approved |
+| `created_at` / `updated_at` | `datetime` | Record timestamps |
+
+### `job_application`
+Prepared and human-approved job applications with provenance.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `user_id` | `record<user>` | Owning candidate |
+| `resume_upload_id` | `record<resume_upload>` | Attached PDF résumé upload |
+| `workspace_id` | `option<record<workspace>>` | Linked preparation workspace |
+| `site` | `string` | `'greenhouse'`, `'topcv'`, or `'linkedin'` |
+| `canonical_url` / `source_url` | `string` | Normalized and original job URLs |
+| `company_name` / `role_title` | `string` | Target company and role |
+| `job_description` | `string` | Snapshot of the job description |
+| `source_title` | `string` | Page title at capture time |
+| `retrieved_at` | `datetime` | Capture timestamp |
+| `revision` | `string` | Application payload revision |
+| `status` | `string` | `'prepared'`, `'approved'`, `'submitting'`, `'submitted'`, `'needs_review'`, or `'unknown'` |
+| `prepared_fields` | `object` | Contact fields (`first_name`, `last_name`, `email`, `phone`, `location`, `linkedin_url`, `github_url`, `portfolio_url`) |
+| `application_method` | `option<string>` | `'email'` or `'web'` |
+| `contact_email` | `option<string>` | Destination email when `application_method = 'email'` |
+| `reason_code` | `option<string>` | Review or failure reason code |
+| `confirmation_url` | `option<string>` | Confirmation page URL after submission |
+| `created_at` / `updated_at` | `datetime` | Record timestamps |
+
+### `application_dispatch`
+Leased dispatch queue for approved applications.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `workspace_id` | `record<workspace>` | Associated workspace |
+| `user_id` | `record<user>` | Owning candidate |
+| `application_id` | `record<job_application>` | Target application record |
+| `state` | `string` | `'pending'`, `'leased'`, or `'delivered'` |
+| `attempts` | `int` | Delivery attempt counter (`0` default) |
+| `due_at` | `datetime` | Next eligible dispatch time |
+| `lease_until` | `option<datetime>` | Current worker lease expiration |
+| `lease_token` | `option<string>` | Active lease ownership token |
+| `run_id` | `option<string>` | Associated workflow run ID |
+| `last_error` | `option<string>` | Most recent dispatch error |
+| `created_at` / `updated_at` | `datetime` | Record timestamps |
+
+---
+
+## 3. Interview Workspaces & Role Intelligence
+
+### `workspace`
+Top-level container for one target interview preparation.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `user_id` | `record<user>` | Owning candidate |
+| `company_name` | `string` | Target company name |
+| `role_title` | `string` | Target role title |
+| `status` | `string` | `'pending'`, `'processing'`, `'ready'`, or `'failed'` |
+| `current_phase` | `string` | Active preparation stage |
+| `progress_percent` | `number` | Completion progress (`0` to `100`) |
+| `workflow_mode` | `string` | `'hybrid'` (default), `'static'`, or `'dynamic'` |
+| `seniority` | `option<string>` | Target seniority level |
+| `target_date` | `option<datetime>` | Scheduled interview date |
+| `prep_time_weeks` | `option<int>` | Planned preparation window in weeks |
+| `company_urls` | `option<array<string>>` | User-supplied public company URLs |
+| `user_prompt` | `option<string>` | Custom focus instructions |
+| `current_objective` | `option<string>` | Editable workspace objective |
+| `created_at` / `updated_at` | `datetime` | Record timestamps |
+
+### `job_description`
+Structured job posting parsed for a workspace.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `workspace_id` | `record<workspace>` | Owning workspace |
+| `raw_text` | `string` | Full pasted or fetched job text |
+| `title` / `role_summary` | `option<string>` | Normalized role title and summary |
+| `canonical_url` / `jd_url` / `source_url` / `application_url` | `option<string>` | Source and application URLs |
+| `department` / `employment_type` / `seniority` / `remote_policy` | `option<string>` | Role metadata |
+| `locations` | `option<array<string>>` | Work locations |
+| `salary` | `option<object>` | Parsed compensation range |
+| `requirements` | `array<object>` | Structured requirement items |
+| `responsibilities` / `required_qualifications` / `preferred_qualifications` | `option<array<string>>` | Categorized JD bullets |
+| `technical_skills` / `soft_skills` | `option<array<string>>` | Extracted skill lists |
+| `experience_requirements` / `education_requirements` / `benefits` | `option<array<string>>` | Additional JD sections |
+| `posted_at` / `valid_through` / `retrieved_at` | `option<datetime>` | Posting and retrieval timestamps |
+| `extraction_method` / `extraction_confidence` / `schema_version` | `option<string \| number>` | Parser metadata |
+| `source_evidence` | `option<array<object>>` | Supporting extraction quotes |
+| `raw_content_reference` | `option<string>` | Reference to raw snapshot |
+| `created_at` / `updated_at` | `datetime` | Record timestamps |
+
+### `match_analysis`
+CV-to-JD evidence comparison and gap identification.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `workspace_id` | `record<workspace>` | Owning workspace |
+| `overall_match_ratio` | `number` | Computed role-fit score (`0`–`1` or ratio) |
+| `strengths` | `array<object>` | Matched items (`skill`, `evidence_quote`, `relevance`) |
+| `gaps` | `array<object>` | Missing requirements (`skill`, `importance`, `requirement_quote`, `recommended_focus`) |
+| `risks` | `array<string>` | Highlighted interview risks |
+| `wording_improvements` | `array<object>` | Résumé suggestions (`original_text`, `suggested_revision`, `rationale`) |
+| `created_at` | `datetime` | Analysis timestamp |
+
+### `company_research`
+Synthesized company brief for a workspace.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `workspace_id` | `record<workspace>` | Owning workspace |
+| `company_name` | `string` | Target company name |
+| `dossier` | `object` | Structured research brief |
+| `created_at` / `updated_at` | `datetime` | Record timestamps |
+
+### `source`
+Verified external web sources with provenance metadata.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `workspace_id` | `record<workspace>` | Owning workspace |
+| `url` | `string` | Fetched source URL |
+| `title` | `string` | Page title at retrieval time |
+| `domain` | `string` | Source hostname/domain |
+| `snippet` | `string` | Quoted supporting excerpt |
+| `source_type` | `string` | Source category (blog, docs, careers, etc.) |
+| `confidence` | `number` | Relevance/trust score |
+| `retrieved_at` | `datetime` | Retrieval timestamp |
+| `content_hash` | `option<string>` | Hash of fetched content |
+| `retrieval_method` | `option<string>` | Fetcher method used |
+| `raw_snapshot_reference` | `option<string>` | Snapshot storage reference |
+| `publisher` / `published_date` | `option<string>` | Publication metadata |
+| `access_status` | `option<string>` | HTTP/fetch status |
+| `freshness_metadata` | `option<object>` | Freshness check details |
+
+### `source_chunk`
+Chunked text segments indexed from fetched `source` documents.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `workspace_id` | `record<workspace>` | Owning workspace |
+| `source_id` | `record<source>` | Parent source record |
+| `chunk_index` | `int` | Zero-based chunk position |
+| `content` | `string` | Chunk text |
+| `start_char` / `end_char` | `option<int>` | Character offsets in source text |
+| `created_at` | `datetime` | Creation timestamp |
+
+### `claim`
+Individual company claims backed by a `source` citation.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `workspace_id` | `record<workspace>` | Owning workspace |
+| `statement` | `string` | Extracted factual claim |
+| `claim_type` | `string` | Category of claim |
+| `confidence` | `number` | Confidence score |
+| `source_id` | `record<source>` | Backing source record |
+| `evidence_snippet` | `option<string>` | Exact supporting quote |
+| `source_url` | `option<string>` | Direct URL reference |
+| `classification` | `option<string>` | Verification label |
+| `contradiction_note` | `option<string>` | Note if conflicting evidence exists |
+| `conflicting_claim_id` | `option<record<claim>>` | Reference to conflicting claim |
+| `created_at` | `datetime` | Creation timestamp |
+
+### `learning_unit`
+Prerequisite-ordered study lessons generated for identified skill gaps.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `workspace_id` | `record<workspace>` | Owning workspace |
+| `skill` | `string` | Target skill covered |
+| `title` | `string` | Lesson title |
+| `prerequisites` | `array<string>` | Prerequisite skill/unit names |
+| `estimated_minutes` | `int` | Estimated study time |
+| `summary` | `string` | Short lesson summary |
+| `content_markdown` | `string` | Full study notes in Markdown |
+| `diagram` | `option<object>` | Optional structured flow/diagram data |
+| `chapters` | `option<array<object>>` | Section breakdown |
+| `video_url` / `video_title` | `option<string>` | Optional curated reference video |
+| `completed` | `bool` | Candidate completion state (`false` default) |
+| `created_at` | `datetime` | Creation timestamp |
+
+### `interview_question`
+Role-scoped question book with rubrics and follow-ups.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `workspace_id` | `record<workspace>` | Owning workspace |
+| `category` | `string` | Question category (e.g. architecture, behavioral) |
+| `question` | `string` | The interview prompt |
+| `difficulty` | `string` | `'easy'`, `'medium'`, or `'hard'` |
+| `skills_tested` | `array<string>` | Targeted skills |
+| `interviewer_intent` | `string` | What the interviewer is evaluating |
+| `answer_outline` | `array<string>` | Key points to cover |
+| `strong_answer_rubric` | `array<string>` | Signals of a strong answer |
+| `common_weaknesses` | `array<string>` | Common pitfalls to avoid |
+| `follow_up_questions` | `array<string>` | Likely follow-up probes |
+| `created_at` | `datetime` | Creation timestamp |
+
+---
+
+## 4. Knowledge Graph Nodes & Relations
+
+SurrealDB stores skills, concepts, and company entities as native graph nodes connected by typed edge tables.
+
+### `skill`
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | Display name of the skill |
+| `slug` | `string` | Normalized slug identifier |
+| `category` | `string` | Skill category |
+| `description` | `option<string>` | Short skill description |
+| `workspace_id` | `option<record<workspace>>` | Optional workspace scope |
+| `candidate_status` | `option<string>` | Match status (`matched`, `partial`, `missing`) |
+| `importance` | `option<string>` | Role importance level |
+
+### `concept` & `company_entity`
+| Table | Field | Type | Description |
+| --- | --- | --- | --- |
+| `concept` | `name` | `string` | Foundational concept name |
+| `concept` | `description` | `string` | Concept explanation |
+| `company_entity` | `name` | `string` | Company entity name |
+| `company_entity` | `domain` | `option<string>` | Primary company domain |
+| `company_entity` | `overview` | `string` | Company summary |
+| `company_entity` | `business_model` | `string` | Business model summary |
+
+### `skill_relation` & Graph Edges (`rel_*`)
+| Table | Fields & Types | Purpose |
+| --- | --- | --- |
+| `skill_relation` | `workspace_id` (`option<record<workspace>>`), `source` (`string`), `target` (`string`), `relation` (`string`) | Flattened skill-to-skill edge projection for UI rendering |
+| `rel_requires` | `importance` (`'mandatory' \| 'preferred'`) | Links a job description/workspace to required skills |
+| `rel_has_skill` | `confidence` (`number`), `evidence_quote` (`string`) | Links a résumé to proven skills |
+| `rel_depends_on` | `order` (`int`) | Prerequisite dependency order between skills/concepts |
+| `rel_supports` | `quote` (`string`) | Links sources/claims to supporting evidence |
+| `rel_describes` | *(edge metadata only)* | Connects entities and descriptive claims |
+
+---
+
+## 5. Workflow Orchestration & Observability
+
+### `workflow_run`
+Tracks each asynchronous preparation run.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `workspace_id` | `record<workspace>` | Owning workspace |
+| `user_id` | `string` | Triggering user ID |
+| `workflow_id` / `workflow_name` | `string` | External workflow ID and name |
+| `type` | `string` | `'static'`, `'dynamic'`, or `'hybrid'` |
+| `status` | `string` | `'pending'`, `'running'`, `'completed'`, `'failed'`, or `'cancelled'` |
+| `current_phase` | `string` | Current execution phase |
+| `plan_revision` | `int` | Current planner revision (`1` default) |
+| `progress` | `object` | Stage progress payload |
+| `last_seq` | `int` | Last emitted `execution_event` sequence number |
+| `started_at` / `completed_at` | `option<datetime>` | Execution start and end timestamps |
+| `duration_ms` | `option<float>` | Total runtime in milliseconds |
+| `error_message` | `option<string>` | Failure reason if failed |
+| `degraded` | `bool` | Whether run completed with degraded fallback (`false` default) |
+| `degraded_reasons` | `array<string>` | Reasons for degraded completion |
+| `final_revisions_used` / `final_revision_target` | `int` / `option<string>` | Revision budget accounting |
+| `created_at` / `updated_at` | `datetime` | Record timestamps |
+
+### `workflow_task`
+Individual DAG/stage tasks within a `workflow_run`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `run_id` | `record<workflow_run>` | Parent workflow run |
+| `task_type` / `name` | `string` | Task type and human-readable name |
+| `assigned_agent` | `string` | Agent assigned to execute the task |
+| `dependencies` | `array<string>` | Upstream task IDs |
+| `status` | `string` | `'pending'`, `'queued'`, `'running'`, `'completed'`, `'failed'`, `'retrying'`, `'blocked'`, `'cancelled'`, or `'skipped'` |
+| `attempt` | `int` | Current attempt number (`1` default) |
+| `required` | `bool` | Whether failure blocks run completion |
+| `added_in_revision` / `superseded_in_revision` | `int` / `option<int>` | Plan revision lifecycle |
+| `execution_ids` | `array<string>` | Linked `agent_execution` IDs |
+| `input_data` / `output_data` | `object` | Task input and output payloads |
+| `error` | `option<string>` | Task error message |
+| `created_at` / `updated_at` | `datetime` | Record timestamps |
+
+### `agent_execution`
+Tracks each agent invocation, model usage, and budget.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `run_id` | `record<workflow_run>` | Parent workflow run |
+| `task_id` | `string` | Associated task ID |
+| `parent_execution_id` / `child_execution_ids` | `option<string>` / `array<string>` | Delegation tree links |
+| `agent_id` | `string` | Agent identifier |
+| `objective` | `string` | Execution objective |
+| `status` | `string` | `'pending'`, `'running'`, `'completed'`, `'failed'`, or `'cancelled'` |
+| `delegation_depth` / `retries` | `int` | Nesting depth and retry count |
+| `current_activity` | `option<string>` | Live status description |
+| `model_provider` / `model_name` | `string` | Active LLM provider and model |
+| `budgets` / `budgets_used` | `object` | Allocated and consumed budgets |
+| `tool_call_count` | `int` | Number of tool calls made |
+| `notes` | `array<object>` | Structured agent notes |
+| `artifact_ids` | `array<string>` | Produced artifact IDs |
+| `public_summary` | `string` | User-visible summary |
+| `error` | `option<string>` | Error message if failed |
+| `started_at` / `completed_at` | `datetime` | Execution timestamps |
+
+### `delegated_to`
+Records agent-to-agent task delegations.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `delegation_id` | `string` | Unique delegation ID |
+| `run_id` | `record<workflow_run>` | Parent workflow run |
+| `parent_execution_id` / `child_execution_id` | `string` | Caller and callee execution IDs |
+| `parent_agent_id` / `child_agent_id` | `string` | Caller and callee agent IDs |
+| `delegation_task_id` | `string` | Delegated task ID |
+| `objective` / `reason` | `string` | Delegation goal and rationale |
+| `depth` | `int` | Delegation depth (`1` default) |
+| `status` | `string` | `'requested'`, `'accepted'`, `'running'`, `'completed'`, `'failed'`, or `'rejected'` |
+| `input_artifact_ids` / `output_artifact_ids` | `array<string>` | Artifacts passed in and returned |
+| `error` | `option<string>` | Error message if failed/rejected |
+| `created_at` / `completed_at` | `datetime` | Lifecycle timestamps |
+
+### `tool_invocation`
+Logs sanitized inputs, timings, and outputs for every tool call.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `run_id` | `record<workflow_run>` | Parent workflow run |
+| `execution_id` | `string` | Calling `agent_execution` ID |
+| `tool_name` | `string` | Invoked tool name |
+| `status` | `string` | `'pending'`, `'running'`, `'completed'`, or `'failed'` |
+| `duration_ms` | `float` | Execution duration in milliseconds |
+| `sanitized_input` | `object` | Redacted tool arguments |
+| `output_summary` | `string` | Concise summary of output |
+| `output_ref` | `option<string>` | Reference to full output if stored |
+| `error` | `option<string>` | Error message if failed |
+| `started_at` / `completed_at` | `datetime` | Invocation timestamps |
+
+### `artifact`
+Versioned outputs produced during a workflow run.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `run_id` | `record<workflow_run>` | Parent workflow run |
+| `task_id` / `agent_execution_id` | `string` | Producing task and execution |
+| `type` | `string` | `'research_report'`, `'finding'`, `'evidence'`, `'question_set'`, `'recommendation'`, `'validation_result'`, or `'routing_decision'` |
+| `title` | `string` | Artifact title |
+| `version` | `int` | Revision number (`1` default) |
+| `surreal_record_id` | `option<string>` | Linked domain record ID |
+| `evidence_ids` | `array<string>` | Supporting evidence IDs |
+| `source_links` | `array<object>` | Cited source link objects |
+| `evidence` | `option<object>` | Embedded evidence metadata |
+| `content` | `object` | Structured artifact body |
+| `review_status` | `string` | `'pending'`, `'approved'`, `'rejected'`, or `'superseded'` |
+| `created_at` | `datetime` | Creation timestamp |
+
+### `execution_event` & `execution_log`
+Ordered SSE event stream and structured diagnostic logs.
+
+| Table | Field | Type | Description |
+| --- | --- | --- | --- |
+| `execution_event` | `schema_version` / `event_id` | `string` | Event schema version (`'1.0'`) and ID |
+| `execution_event` | `run_id` | `record<workflow_run>` | Parent workflow run |
+| `execution_event` | `seq` / `ts` | `int` / `datetime` | Monotonic sequence number and timestamp |
+| `execution_event` | `type` | `string` | Event type (e.g. `agent.model_usage`) |
+| `execution_event` | `task_id` / `execution_id` / `parent_execution_id` / `tool_invocation_id` | `option<string>` | Correlation IDs |
+| `execution_event` | `correlation_id` / `trace_id` | `option<string>` | Distributed tracing IDs |
+| `execution_event` | `payload` | `object` | Event body |
+| `execution_log` | `run_id` | `record<workflow_run>` | Parent workflow run |
+| `execution_log` | `seq` / `ts` | `option<int>` / `datetime` | Sequence and timestamp |
+| `execution_log` | `component` / `severity` | `string` | Emitting component and level (`'debug' \| 'info' \| 'warn' \| 'error'`) |
+| `execution_log` | `message` | `string` | Log message |
+| `execution_log` | `duration_ms` / `error_category` | `option<float>` / `option<string>` | Timing and error classification |
+| `execution_log` | `task_id` / `execution_id` / `tool_invocation_id` / `trace_id` | `option<string>` | Correlation IDs |
+| `execution_log` | `attributes` | `object` | Structured log attributes |
+
+### `run_idempotency`, `pipeline_execution` & `pipeline_log`
+| Table | Fields & Types | Purpose |
+| --- | --- | --- |
+| `run_idempotency` | `request_hash` (`string`), `run_id` (`record<workflow_run>`), `user_id` (`string`), `workspace_id` (`record<workspace>`), `operation` (`string`), `created_at` (`datetime`) | Prevents duplicate workflow starts for identical requests |
+| `pipeline_execution` | `workspace_id` (`record<workspace>`), `status` (`string`), `current_step` (`string`), `total_steps` (`int`), `completed_steps` (`int`), `error_message` (`option<string>`), `started_at` (`datetime`), `completed_at` (`option<datetime>`) | Coarse stage progress tracking |
+| `pipeline_log` | `workspace_id` (`record<workspace>`), `execution_id` (`string`), `step` (`string`), `level` (`'info' \| 'warn' \| 'error' \| 'debug'`), `message` (`string`), `details` (`option<object>`), `timestamp` (`datetime`) | Operational logs streamed to admin views |
+
+---
+
+## 6. LLM Providers & System Configuration
+
+### `system_llm_provider` & `user_llm_provider`
+| Table | Field | Type | Description |
+| --- | --- | --- | --- |
+| `system_llm_provider` | `provider_key` / `name` | `string` | Platform provider key and display name |
+| `system_llm_provider` | `base_url` / `encrypted_api_key` | `option<string>` | Endpoint URL and encrypted platform API key |
+| `system_llm_provider` | `is_enabled` | `bool` | Whether provider is active (`true` default) |
+| `system_llm_provider` | `allowed_models` | `array<string>` | Allowlisted model names |
+| `system_llm_provider` | `created_at` / `updated_at` | `datetime` | Record timestamps |
+| `user_llm_provider` | `user_id` | `record<user>` | Owning user (BYOK) |
+| `user_llm_provider` | `provider_key` | `string` | Provider identifier |
+| `user_llm_provider` | `encrypted_api_key` / `base_url` | `option<string>` | Encrypted user key and custom endpoint |
+| `user_llm_provider` | `created_at` / `updated_at` | `datetime` | Record timestamps |
+
+### `user_model_routing`, `user_llm_config` & `system_config`
+| Table | Fields & Types | Purpose |
+| --- | --- | --- |
+| `user_model_routing` | `user_id` (`record<user>`), `slots` (`object`), `created_at` / `updated_at` (`datetime`) | Maps model slots to user/system provider + model pairs |
+| `user_llm_config` | `user_id` (`record<user>`), `provider` (`'openai' \| 'anthropic' \| 'openrouter' \| 'ollama' \| 'custom'`), `encrypted_api_key` (`option<string>`), `base_url` (`option<string>`), `model_chat` / `model_search` / `model_embed` (`option<string>`), `is_shared` (`bool`), `created_at` / `updated_at` (`datetime`) | Legacy/direct per-user LLM configuration |
+| `system_config` | `key` (`string`), `value` (`any`), `is_secret` (`bool`), `updated_by` (`option<record<user>>`), `updated_at` (`datetime`) | Key-value platform settings managed by admins |
+
+---
 
 ## Redis Stack
 
