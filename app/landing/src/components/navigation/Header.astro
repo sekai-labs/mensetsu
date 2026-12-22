@@ -15,7 +15,7 @@ const isDocs = path === '/docs' || path.startsWith('/docs/');
 const homeHref = locale === 'en' ? '/' : `/${locale}/`;
 ---
 
-<header class="ms-header" data-site-nav data-scrolled="false">
+<header class="ms-header" data-site-nav data-scrolled="false" data-hero-tab={!isDocs ? 'true' : 'false'}>
   <div class="ms-header-inner">
     <a href={homeHref} class="ms-brand" aria-label="Mensetsu home">
       <img src="/logo.svg" alt="" width="28" height="28" />

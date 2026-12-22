@@ -1,5 +1,4 @@
 ---
-import { canonicalDocPath } from '../../data/docsNavigation';
 import { getWorkspaceLinks } from '../../data/workspace';
 import { landingTranslations, type LandingLocale } from '../../i18n/translations';
 
@@ -10,154 +9,238 @@ interface Props {
 const { locale = 'en' } = Astro.props;
 const t = landingTranslations[locale].hero;
 const workspace = getWorkspaceLinks();
+
+const lottieSources = [
+  '/lottie/Recruitment.lottie',
+  '/lottie/Interview.lottie',
+  '/lottie/Hired.lottie',
+];
 ---
 
-<section class="ms-hero" data-hero-root>
-  <div class="ms-hero-grid">
-    <div class="ms-hero-copy">
-      <p class="ms-index-tag">{t.eyebrow}</p>
+<section class="ms-hero-band" data-hero-root aria-label={t.ariaTitle}>
+  <div class="ms-container">
+    <div class="ms-hero-stage">
+      <h1 class="sr-only">{t.ariaTitle}</h1>
 
-      <h1 class="ms-hero-title">
-        <span class="ms-hero-rotator" data-hero-rotator>
-          {t.slides.map((slide, idx) => (
-            <span
-              class={`ms-hero-slide ${idx === 0 ? 'is-active' : ''}`}
-              data-hero-slide={idx}
-              aria-hidden={idx === 0 ? undefined : 'true'}
-            >
-              {slide.titleLead}{' '}
-              <span class="ms-hero-title-accent">{slide.titleAccent}</span>
-            </span>
-          ))}
-        </span>
-      </h1>
+      <!-- Desktop organic folder surface with bottom cutout -->
+      <svg
+        aria-hidden="true"
+        class="ms-hero-surface-svg"
+        viewBox="0 0 1440 750"
+        preserveAspectRatio="none"
+      >
+        <path
+          d="M 0.5 0.5 L 1414 0.5 Q 1439.5 0.5 1439.5 26 L 1439.5 538 Q 1439.5 564 1414 564 L 1055 564 C 975 564, 925 632, 880 688 C 845 732, 815 749.5, 770 749.5 L 670 749.5 C 625 749.5, 595 732, 560 688 C 515 632, 465 564, 385 564 L 26 564 Q 0.5 564 0.5 538 Z"
+          fill="#EAF0FD"
+          stroke="#D7E3FC"
+          stroke-width="1"
+          vector-effect="non-scaling-stroke"
+        />
+      </svg>
 
-      <p class="ms-hero-lede">{t.lede}</p>
+      <!-- Mobile clean rounded surface -->
+      <div class="ms-hero-surface-mobile" aria-hidden="true"></div>
 
-      <div class="ms-hero-actions">
-        <a class="ms-btn-primary" href={workspace.loginUrl}>{t.cta}</a>
-        <a class="ms-btn-secondary" href={canonicalDocPath('/docs')}>{t.docsCta}</a>
-      </div>
-    </div>
-
-    <div class="ms-hero-visual">
-      <figure class="ms-dossier-frame">
-        <figcaption class="ms-dossier-bar">
-          <span class="ms-dossier-tag">{t.frameTag}</span>
-          <span class="ms-dossier-meta">{t.frameMeta}</span>
-        </figcaption>
-        <div class="ms-dossier-viewport">
-          <img
-            src="/images/crop-match.png"
-            alt={t.frameAlt}
-            width="1788"
-            height="1328"
-            loading="eager"
-            decoding="sync"
-            class="ms-dossier-img"
-          />
+      <div class="ms-hero-inner">
+        <!-- Top-left scrolling word + left callout -->
+        <div class="ms-hero-word-row ms-hero-word-top">
+          <div class="ms-word-reel" data-reel="top">
+            {t.slides.map((slide, idx) => (
+              <div
+                class={`ms-word-item ${idx === 0 ? 'is-active' : ''}`}
+                data-reel-item={idx}
+                aria-hidden={idx === 0 ? undefined : 'true'}
+              >
+                <span class="ms-hero-ghost" aria-hidden="true">{slide.topWord}</span>
+                <span class="ms-hero-display">{slide.topWord}</span>
+              </div>
+            ))}
+          </div>
         </div>
-      </figure>
+
+        <!-- Center stage: RoleCue-inspired angled callouts flanking large 3D Lottie -->
+        <div class="ms-hero-center-grid">
+          <aside class="ms-hero-side-note ms-hero-side-left">
+            <div class="ms-hero-side-copy">
+              <strong>{t.leftNoteTitle}</strong>
+              <span>{t.leftNoteText}</span>
+            </div>
+            <svg class="ms-hero-connector ms-hero-connector-left" viewBox="0 0 112 48" fill="none" aria-hidden="true">
+              <path d="M 0 24 H 72 L 101 8" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.25" />
+              <circle cx="105" cy="6" r="3.5" fill="#1D4ED8" />
+              <circle cx="105" cy="6" r="6" stroke="#1D4ED8" stroke-opacity="0.3" />
+            </svg>
+          </aside>
+
+          <div class="ms-hero-lottie-wrap" aria-hidden="true">
+            <canvas
+              class="ms-hero-lottie-canvas"
+              data-hero-lottie
+              data-sources={JSON.stringify(lottieSources)}
+            ></canvas>
+          </div>
+
+          <aside class="ms-hero-side-note ms-hero-side-right">
+            <svg class="ms-hero-connector ms-hero-connector-right" viewBox="0 0 112 48" fill="none" aria-hidden="true">
+              <path d="M 112 24 H 40 L 11 40" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.25" />
+              <circle cx="7" cy="42" r="3.5" fill="#1D4ED8" />
+              <circle cx="7" cy="42" r="6" stroke="#1D4ED8" stroke-opacity="0.3" />
+            </svg>
+            <div class="ms-hero-side-copy">
+              <strong>{t.rightNoteTitle}</strong>
+              <span>{t.rightNoteText}</span>
+            </div>
+          </aside>
+        </div>
+
+        <!-- Bottom-right scrolling word -->
+        <div class="ms-hero-word-row ms-hero-word-bottom">
+          <div class="ms-word-reel ms-word-reel-bottom" data-reel="bottom">
+            {t.slides.map((slide, idx) => (
+              <div
+                class={`ms-word-item ${idx === 0 ? 'is-active' : ''}`}
+                data-reel-item={idx}
+                aria-hidden={idx === 0 ? undefined : 'true'}
+              >
+                <span class="ms-hero-ghost" aria-hidden="true">{slide.bottomWord}</span>
+                <span class="ms-hero-display ms-hero-display-accent">{slide.bottomWord}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom pockets + centered organic cutout CTA -->
+      <div class="ms-hero-cutout-bar">
+        <div class="ms-hero-pocket ms-hero-pocket-left">
+          <div class="ms-hero-captions">
+            {t.slides.map((slide, idx) => (
+              <div
+                class={`ms-hero-caption ${idx === 0 ? 'is-active' : ''}`}
+                data-hero-caption={idx}
+                aria-hidden={idx === 0 ? undefined : 'true'}
+              >
+                <p class="ms-hero-caption-title">{slide.captionTitle}</p>
+                <p class="ms-hero-caption-text">{slide.captionText}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div class="ms-hero-cutout-cta">
+          <a class="ms-btn-primary ms-hero-cta-btn" href={workspace.loginUrl}>
+            <span>{t.cta}</span>
+            <span class="ms-hero-cta-arrow" aria-hidden="true">→</span>
+          </a>
+        </div>
+
+        <div class="ms-hero-pocket ms-hero-pocket-right">
+          <p class="ms-hero-caption-title">{t.rightNoteTitle}</p>
+          <p class="ms-hero-caption-text">{t.rightNoteText}</p>
+        </div>
+      </div>
     </div>
   </div>
 </section>
 
-<script is:inline>
-  (() => {
-    const initHeroCycle = () => {
-      const root = document.querySelector('[data-hero-root]');
-      if (!root || root.dataset.bound === 'true') return;
-      root.dataset.bound = 'true';
+<script>
+  import { DotLottie } from '@lottiefiles/dotlottie-web';
 
-      const slides = Array.from(root.querySelectorAll('[data-hero-slide]'));
-      if (slides.length < 2) return;
+  DotLottie.setWasmUrl('/lottie/dotlottie-player.wasm');
 
-      let active = 0;
-      let timer = null;
-      let swapTimer = null;
+  const initHero = () => {
+    const root = document.querySelector('[data-hero-root]');
+    if (!root || root.getAttribute('data-bound') === 'true') return;
+    root.setAttribute('data-bound', 'true');
 
-      const clearSwapTimer = () => {
-        if (swapTimer !== null) {
-          window.clearTimeout(swapTimer);
-          swapTimer = null;
-        }
-      };
+    const topItems = Array.from(root.querySelectorAll('[data-reel="top"] [data-reel-item]'));
+    const bottomItems = Array.from(root.querySelectorAll('[data-reel="bottom"] [data-reel-item]'));
+    const captions = Array.from(root.querySelectorAll('[data-hero-caption]'));
+    const canvas = root.querySelector('[data-hero-lottie]') as HTMLCanvasElement | null;
 
-      const snapToActive = () => {
-        clearSwapTimer();
-        slides.forEach((el, idx) => {
-          const on = idx === active;
-          el.classList.remove('is-leaving');
-          el.classList.toggle('is-active', on);
-          if (on) el.removeAttribute('aria-hidden');
-          else el.setAttribute('aria-hidden', 'true');
-        });
-      };
+    let sources: string[] = ['/lottie/Recruitment.lottie'];
+    if (canvas?.dataset.sources) {
+      try {
+        sources = JSON.parse(canvas.dataset.sources);
+      } catch {}
+    }
 
-      const setActive = (next) => {
-        const nextIdx = next % slides.length;
-        if (nextIdx === active) return;
-
-        clearSwapTimer();
-        const prevIdx = active;
-        const prevSlide = slides[prevIdx];
-        const nextSlide = slides[nextIdx];
-
-        slides.forEach((el, idx) => {
-          el.classList.remove('is-leaving');
-          if (idx !== prevIdx) {
-            el.classList.remove('is-active');
-            el.setAttribute('aria-hidden', 'true');
-          }
-        });
-
-        prevSlide.classList.add('is-leaving');
-        active = nextIdx;
-
-        swapTimer = window.setTimeout(() => {
-          swapTimer = null;
-          if (!root.isConnected) return;
-          prevSlide.classList.remove('is-active', 'is-leaving');
-          prevSlide.setAttribute('aria-hidden', 'true');
-          nextSlide.classList.add('is-active');
-          nextSlide.removeAttribute('aria-hidden');
-        }, 180);
-      };
-
-      const stopTimer = () => {
-        if (timer !== null) {
-          window.clearInterval(timer);
-          timer = null;
-        }
-        if (swapTimer !== null) {
-          snapToActive();
-        }
-      };
-
-      const startTimer = () => {
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        stopTimer();
-        timer = window.setInterval(() => {
-          if (!root.isConnected) {
-            stopTimer();
-            return;
-          }
-          if (!document.hidden) setActive(active + 1);
-        }, 4200);
-      };
-
-      document.addEventListener('visibilitychange', () => {
-        if (!root.isConnected) return;
-        if (document.hidden) stopTimer();
-        else startTimer();
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let player: DotLottie | null = null;
+    if (canvas) {
+      player = new DotLottie({
+        canvas,
+        src: sources[0],
+        autoplay: !reducedMotion,
+        loop: !reducedMotion,
       });
+    }
 
-      document.addEventListener('astro:before-swap', stopTimer, { once: true });
+    if (topItems.length < 2) return;
 
-      startTimer();
+    let active = 0;
+    let timer: number | null = null;
+
+    const rollGroup = (items: Element[], prevIdx: number, nextIdx: number) => {
+      items.forEach((el, i) => {
+        el.classList.remove('is-leaving');
+        if (i === prevIdx) {
+          el.classList.remove('is-active');
+          el.classList.add('is-leaving');
+          el.setAttribute('aria-hidden', 'true');
+        } else if (i === nextIdx) {
+          el.classList.add('is-active');
+          el.removeAttribute('aria-hidden');
+        } else {
+          el.classList.remove('is-active');
+          el.setAttribute('aria-hidden', 'true');
+        }
+      });
     };
 
-    initHeroCycle();
-    document.addEventListener('astro:after-swap', initHeroCycle);
-  })();
+    const showSlide = (next: number) => {
+      const nextIdx = (next + topItems.length) % topItems.length;
+      if (nextIdx === active) return;
+      const prevIdx = active;
+      active = nextIdx;
+
+      rollGroup(topItems, prevIdx, nextIdx);
+      rollGroup(bottomItems, prevIdx, nextIdx);
+      rollGroup(captions, prevIdx, nextIdx);
+
+      if (player && sources[nextIdx]) {
+        player.load({
+          src: sources[nextIdx],
+          autoplay: !reducedMotion,
+          loop: !reducedMotion,
+        });
+      }
+    };
+
+    const stopTimer = () => {
+      if (timer !== null) {
+        window.clearInterval(timer);
+        timer = null;
+      }
+    };
+
+    const startTimer = () => {
+      if (reducedMotion) return;
+      stopTimer();
+      timer = window.setInterval(() => {
+        if (!root.isConnected) {
+          stopTimer();
+          return;
+        }
+        if (!document.hidden) showSlide(active + 1);
+      }, 4200);
+    };
+
+    root.addEventListener('mouseenter', stopTimer);
+    root.addEventListener('mouseleave', startTimer);
+    startTimer();
+  };
+
+  initHero();
+  document.addEventListener('astro:after-swap', initHero);
 </script>

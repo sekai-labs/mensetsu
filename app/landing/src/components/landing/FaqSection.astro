@@ -1,4 +1,5 @@
 ---
+import AnimatedIcon from '../ui/AnimatedIcon.astro';
 import { landingTranslations, type LandingLocale } from '../../i18n/translations';
 
 interface Props {
@@ -7,13 +8,20 @@ interface Props {
 
 const { locale = 'en' } = Astro.props;
 const t = landingTranslations[locale].faq;
+
+const faqIconMap = {
+  source: 'link',
+  resume: 'document-twotone',
+  docker: 'cog-loop',
+  room: 'folder-twotone',
+  spark: 'star-pulsating-twotone-loop',
+} as const;
 ---
 
 <section class="ms-section ms-faq-section" id="faq" data-faq-root>
   <div class="ms-container">
     <div class="ms-faq-layout">
       <div class="ms-faq-head">
-        <p class="ms-index-tag">{t.eyebrow}</p>
         <h2>{t.title}</h2>
         <p class="ms-faq-lede">{t.lede}</p>
       </div>
@@ -33,7 +41,12 @@ const t = landingTranslations[locale].faq;
                 aria-controls={panelId}
                 data-faq-trigger
               >
+                <span class={`ms-faq-cute-badge ms-faq-cute-${item.icon}`} aria-hidden="true">
+                  <AnimatedIcon name={faqIconMap[item.icon]} size={20} />
+                </span>
+
                 <span class="ms-faq-question">{item.question}</span>
+
                 <span class="ms-faq-icon" aria-hidden="true">
                   <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                     <path

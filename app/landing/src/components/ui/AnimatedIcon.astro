@@ -1,0 +1,26 @@
+---
+import lineMd from '@iconify-json/line-md/icons.json';
+
+interface Props {
+  name: keyof typeof lineMd.icons;
+  size?: number;
+  class?: string;
+}
+
+const { name, size = 24, class: className = '' } = Astro.props;
+const icon = lineMd.icons[name];
+const body = icon?.body ?? '';
+const width = (icon as { width?: number } | undefined)?.width ?? lineMd.width ?? 24;
+const height = (icon as { height?: number } | undefined)?.height ?? lineMd.height ?? 24;
+---
+
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width={size}
+  height={size}
+  viewBox={`0 0 ${width} ${height}`}
+  class={`ms-animated-icon ${className}`.trim()}
+  aria-hidden="true"
+  data-animated-icon
+  set:html={body}
+/>

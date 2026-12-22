@@ -6,6 +6,9 @@ export const LANDING_LOCALES: Array<{ code: LandingLocale; label: string; name: 
   { code: 'fr', label: 'FR', name: 'Français', path: '/fr/' },
 ];
 
+export type StepIconKind = 'proof' | 'graph' | 'rehearse';
+export type FaqIconKind = 'source' | 'resume' | 'docker' | 'room' | 'spark';
+
 export interface LandingCopy {
   meta: { title: string; description: string };
   nav: {
@@ -19,45 +22,51 @@ export interface LandingCopy {
     codebergLabel: string;
   };
   hero: {
-    eyebrow: string;
-    slides: Array<{ titleLead: string; titleAccent: string }>;
-    lede: string;
+    ariaTitle: string;
+    leftNoteTitle: string;
+    leftNoteText: string;
+    rightNoteTitle: string;
+    rightNoteText: string;
+    slides: Array<{
+      topWord: string;
+      bottomWord: string;
+      captionTitle: string;
+      captionText: string;
+      kind: 'sources' | 'match' | 'graph';
+    }>;
     cta: string;
-    docsCta: string;
-    frameTag: string;
-    frameMeta: string;
-    frameAlt: string;
   };
   pipeline: {
-    eyebrow: string;
-    title: string;
-    lede: string;
-    cards: [
-      {
-        tag: string;
-        title: string;
-        description: string;
-        image: string;
-        alt: string;
-      },
-      {
-        tag: string;
-        title: string;
-        description: string;
-        image: string;
-        alt: string;
-      },
-    ];
+    showcaseTitle: string;
+    showcaseLede: string;
+    showcaseItems: Array<{
+      title: string;
+      caption: string;
+      image: string;
+      alt: string;
+      width: number;
+      height: number;
+    }>;
+    stepsTitle: string;
+    stepsLede: string;
+    steps: Array<{
+      icon: StepIconKind;
+      tone: 'mint' | 'butter' | 'peach';
+      title: string;
+      description: string;
+    }>;
     guideLink: string;
   };
   faq: {
-    eyebrow: string;
     title: string;
     lede: string;
-    items: Array<{ question: string; answer: string }>;
+    items: Array<{
+      icon: FaqIconKind;
+      question: string;
+      answer: string;
+    }>;
   };
   cta: {
-    eyebrow: string;
     title: string;
     lede: string;
     primary: string;
@@ -85,7 +94,7 @@ export const landingTranslations: Record<LandingLocale, LandingCopy> = {
     },
     nav: {
       howItWorks: 'How it works',
-      questions: 'Questions',
+      questions: 'Q&A',
       docs: 'Docs',
       signIn: 'Sign in',
       openWorkspace: 'Open workspace',
@@ -94,72 +103,123 @@ export const landingTranslations: Record<LandingLocale, LandingCopy> = {
       codebergLabel: 'Mensetsu on Codeberg',
     },
     hero: {
-      eyebrow: '01 / EVIDENCE',
+      ariaTitle: 'Mensetsu: Cited company research, CV-to-role gap matching, and ordered study paths.',
+      leftNoteTitle: '100% Source-Backed',
+      leftNoteText: 'Every company note keeps its URL and excerpt.',
+      rightNoteTitle: 'Role-Isolated',
+      rightNoteText: 'Résumé, gaps, and study graph per target job.',
       slides: [
-        { titleLead: 'Prepare with', titleAccent: 'verified proof.' },
-        { titleLead: 'Prepare with', titleAccent: 'cited sources.' },
-        { titleLead: 'Prepare with', titleAccent: 'ordered study.' },
+        {
+          topWord: 'SOURCES',
+          bottomWord: 'CITED.',
+          captionTitle: 'Provenance first',
+          captionText: 'Every company finding keeps its URL, title, and quoted excerpt.',
+          kind: 'sources',
+        },
+        {
+          topWord: 'CV & ROLE',
+          bottomWord: 'MATCHED.',
+          captionTitle: 'Line-by-line audit',
+          captionText: 'See what your résumé proves and which requirements are missing.',
+          kind: 'match',
+        },
+        {
+          topWord: 'STUDY',
+          bottomWord: 'ORDERED.',
+          captionTitle: 'Prerequisite graph',
+          captionText: 'Learn missing foundations first, then drill role-scoped questions.',
+          kind: 'graph',
+        },
       ],
-      lede: 'Put your résumé, the job description, and cited company engineering notes in one workspace. See what your past work proves, what is missing, and what to study first.',
       cta: 'Open workspace',
-      docsCta: 'Read the docs',
-      frameTag: '01 / CV & JD MATCH',
-      frameMeta: 'Role fit · Evidence audit',
-      frameAlt: 'Mensetsu workspace comparing CV evidence against job description requirements with Role Fit 82%',
     },
     pipeline: {
-      eyebrow: '02–03 / WORKSPACE ARTIFACTS',
-      title: 'Every claim cited. Every gap ordered.',
-      lede: 'After matching your résumé against the role, Mensetsu gathers inspectable company sources and maps missing topics into a prerequisite study graph.',
-      cards: [
+      showcaseTitle: 'Inside a prepared workspace.',
+      showcaseLede: 'Scroll to spread the actual screens — CV fit audit, cited company sources, and prerequisite skill graph.',
+      showcaseItems: [
         {
-          tag: '02 / CITED RESEARCH',
-          title: 'Sources with URLs and quoted excerpts',
-          description: 'Engineering blog posts, architecture notes, and incident write-ups are stored with direct URLs, timestamps, and exact snippets.',
-          image: '/images/crop-sources.png',
-          alt: 'Mensetsu workspace listing cited company research sources with URLs and quoted excerpts',
+          title: 'CV & JD Match',
+          caption: 'Evidence-tagged fit score with explicit gaps.',
+          image: '/images/crop-match.png',
+          alt: 'Mensetsu workspace comparing CV evidence against job description requirements',
+          width: 1788,
+          height: 1328,
         },
         {
-          tag: '03 / KNOWLEDGE GRAPH',
-          title: 'Concepts ordered by prerequisites',
-          description: 'Missing requirements are connected to foundational topics so you study dependencies in order before tackling system design drills.',
+          title: 'Cited Research',
+          caption: 'Engineering posts stored with URLs and snippets.',
+          image: '/images/crop-sources.png',
+          alt: 'Mensetsu workspace listing cited company research sources with URLs',
+          width: 1756,
+          height: 858,
+        },
+        {
+          title: 'Knowledge Graph',
+          caption: 'Missing topics ordered by prerequisites.',
           image: '/images/crop-graph.png',
           alt: 'Mensetsu workspace displaying the skill relationships knowledge graph',
+          width: 1756,
+          height: 1214,
         },
       ],
-      guideLink: 'Read the preparation guide ->',
+      stepsTitle: 'Three steps to the door.',
+      stepsLede: 'From raw résumé and job post to a calm, verifiable study plan.',
+      steps: [
+        {
+          icon: 'proof',
+          tone: 'mint',
+          title: 'See the proof',
+          description: 'Each job requirement is matched to a line from your résumé, or clearly marked missing.',
+        },
+        {
+          icon: 'graph',
+          tone: 'butter',
+          title: 'Climb in order',
+          description: 'Missing skills become a prerequisite graph so you cover basics before system design.',
+        },
+        {
+          icon: 'rehearse',
+          tone: 'peach',
+          title: 'Rehearse',
+          description: 'Practice from a role-scoped question book with answer outlines, pitfalls, and follow-ups.',
+        },
+      ],
+      guideLink: 'Read the preparation guide',
     },
     faq: {
-      eyebrow: '04 / QUESTIONS',
-      title: 'Common questions',
-      lede: 'Straight answers about how Mensetsu handles sources, workspaces, and self-hosting.',
+      title: 'Quick Q&A',
+      lede: 'Straight answers on citations, isolated role rooms, and self-hosting.',
       items: [
         {
+          icon: 'source',
           question: 'How does Mensetsu avoid made-up company claims?',
           answer: 'Every company finding is stored with its source URL, page title, quoted snippet, and retrieval timestamp. If a claim has no inspectable source behind it, it does not enter the brief.',
         },
         {
+          icon: 'resume',
           question: 'What do I need to start a workspace?',
           answer: 'Your résumé, the target company and role name, and the job description. You can also add public engineering blog or docs URLs you want checked.',
         },
         {
+          icon: 'docker',
           question: 'Can I self-host it with my own model keys?',
           answer: 'Yes. Mensetsu is open source and runs locally or on your own server via Docker Compose with your own LLM and search provider keys.',
         },
         {
+          icon: 'room',
           question: 'Are my résumé and notes kept separate per application?',
           answer: 'Yes. Each target role gets its own isolated workspace for CV comparison, company sources, study plan, and practice notes.',
         },
         {
+          icon: 'spark',
           question: 'How is this different from asking a general AI chat?',
           answer: 'General chats mix roles together, lose track of prerequisites, and rarely keep verifiable citations. Mensetsu keeps every finding linked to its source and orders what you study around your actual gaps.',
         },
       ],
     },
     cta: {
-      eyebrow: '05 / WORKSPACE',
-      title: 'Start with one role',
-      lede: 'Open a workspace for your next interview, or read the documentation first.',
+      title: 'Your next role gets its own room.',
+      lede: 'Company research keeps its sources. Self-host with Docker if you prefer.',
       primary: 'Open workspace',
       secondary: 'Read the docs',
     },
@@ -183,7 +243,7 @@ export const landingTranslations: Record<LandingLocale, LandingCopy> = {
     },
     nav: {
       howItWorks: '仕組み',
-      questions: 'よくある質問',
+      questions: 'Q&A',
       docs: 'ドキュメント',
       signIn: 'サインイン',
       openWorkspace: 'ワークスペースを開く',
@@ -192,72 +252,123 @@ export const landingTranslations: Record<LandingLocale, LandingCopy> = {
       codebergLabel: 'CodebergでMensetsuを見る',
     },
     hero: {
-      eyebrow: '01 / EVIDENCE',
+      ariaTitle: 'Mensetsu：出典付き企業リサーチ、経歴書と求人のギャップ分析、前提順序付きの学習計画。',
+      leftNoteTitle: '一次出典を保持',
+      leftNoteText: 'すべての企業調査にURLと抜粋を記録。',
+      rightNoteTitle: '応募ごとに分離',
+      rightNoteText: '経歴書・不足・学習グラフを専用室で管理。',
       slides: [
-        { titleLead: '確かな根拠で、', titleAccent: '実力を示す。' },
-        { titleLead: '一次出典で、', titleAccent: '企業を知る。' },
-        { titleLead: '前提順序で、', titleAccent: '不足を埋める。' },
+        {
+          topWord: 'SOURCES',
+          bottomWord: 'CITED.',
+          captionTitle: '一次出典を保持',
+          captionText: 'すべての企業調査にURL・タイトル・抜粋テキストを記録します。',
+          kind: 'sources',
+        },
+        {
+          topWord: 'CV & ROLE',
+          bottomWord: 'MATCHED.',
+          captionTitle: '要件ごとの根拠照合',
+          captionText: '職務経歴書で証明できる点と不足している要件を一目で把握。',
+          kind: 'match',
+        },
+        {
+          topWord: 'STUDY',
+          bottomWord: 'ORDERED.',
+          captionTitle: '前提順序グラフ',
+          captionText: '基礎から順に学び、応募職種向けの想定質問で仕上げます。',
+          kind: 'graph',
+        },
       ],
-      lede: '職務経歴書、求人票、出典付きの企業技術情報をひとつのワークスペースにまとめます。強みと不足点を整理し、学ぶ順番を明確にします。',
       cta: 'ワークスペースを開く',
-      docsCta: 'ドキュメントを読む',
-      frameTag: '01 / CV & JD MATCH',
-      frameMeta: '適合度 · 根拠監査',
-      frameAlt: '職務経歴書と求人要件の比較を表示するMensetsuワークスペース',
     },
     pipeline: {
-      eyebrow: '02–03 / WORKSPACE ARTIFACTS',
-      title: 'すべての情報に出典を。すべての不足に順序を。',
-      lede: '経歴書と求人要件の比較に続き、検証可能な企業ソースと前提知識の依存関係グラフを整理します。',
-      cards: [
+      showcaseTitle: '実際のワークスペース画面。',
+      showcaseLede: 'スクロールすると、適合度分析・出典付きリサーチ・前提知識グラフの画面が広がります。',
+      showcaseItems: [
         {
-          tag: '02 / CITED RESEARCH',
-          title: 'URLと抜粋付きの企業リサーチ',
-          description: '技術ブログや障害振り返り記事などを、元のURL・取得日時・抜粋テキストとセットで記録します。',
+          title: '経歴書と求人の比較',
+          caption: '根拠付きの適合スコアと不足要件の明示。',
+          image: '/images/crop-match.png',
+          alt: '職務経歴書と求人要件の比較を表示するMensetsuワークスペース',
+          width: 1788,
+          height: 1328,
+        },
+        {
+          title: '出典付きリサーチ',
+          caption: 'URLと抜粋付きで保存される技術情報。',
           image: '/images/crop-sources.png',
           alt: '出典付きの企業リサーチ一覧を表示するMensetsuワークスペース',
+          width: 1756,
+          height: 858,
         },
         {
-          tag: '03 / KNOWLEDGE GRAPH',
-          title: '前提知識の順序で学ぶグラフ',
-          description: '不足している技術要件を基礎トピックと結びつけ、システム設計演習の前に学ぶ順番を示します。',
+          title: 'ナレッジグラフ',
+          caption: '前提知識の依存順で整理された学習マップ。',
           image: '/images/crop-graph.png',
           alt: 'スキル関係と前提順序を示すナレッジグラフ',
+          width: 1756,
+          height: 1214,
         },
       ],
-      guideLink: '準備ガイドを読む ->',
+      stepsTitle: '面接までの3ステップ。',
+      stepsLede: '経歴書と求人票から、検証可能で落ち着いた学習計画へ。',
+      steps: [
+        {
+          icon: 'proof',
+          tone: 'mint',
+          title: '根拠を確かめる',
+          description: '各求人要件を職務経歴書の記述と照合し、不足している箇所を明確にします。',
+        },
+        {
+          icon: 'graph',
+          tone: 'butter',
+          title: '前提順に学ぶ',
+          description: '不足スキルを依存関係グラフで整理し、基礎から順番に穴を埋めます。',
+        },
+        {
+          icon: 'rehearse',
+          tone: 'peach',
+          title: '実践に備える',
+          description: '応募職種に絞った想定質問集で、回答構成・落とし穴・深掘りを確認します。',
+        },
+      ],
+      guideLink: '準備ガイドを読む',
     },
     faq: {
-      eyebrow: '04 / QUESTIONS',
-      title: 'よくある質問',
-      lede: '出典の扱い、ワークスペースの分離、セルフホストについての回答です。',
+      title: 'よくある質問 (Q&A)',
+      lede: '出典の扱い、ワークスペース分離、セルフホストについての回答です。',
       items: [
         {
+          icon: 'source',
           question: '根拠のない企業情報が混ざるのをどう防いでいますか？',
           answer: 'すべての企業情報に出典URL・ページタイトル・抜粋・取得日時を紐づけて保存します。確認できる一次情報がない主張は出力に含めません。',
         },
         {
+          icon: 'resume',
           question: 'ワークスペースを始めるのに何が必要ですか？',
           answer: '職務経歴書、応募先の企業名・職種名、求人票の3点です。確認したい公開技術ブログやドキュメントのURLも追加できます。',
         },
         {
+          icon: 'docker',
           question: '自分のモデルAPIキーでセルフホストできますか？',
           answer: 'はい。Mensetsuはオープンソースで、Docker Composeを使って手元や自社サーバー上で自身のLLM・検索キーを用いて動かせます。',
         },
         {
+          icon: 'room',
           question: '経歴書やメモは応募案件ごとに分かれていますか？',
           answer: 'はい。応募するポジションごとに独立したワークスペースが作られ、比較結果や出典、学習メモが混ざることはありません。',
         },
         {
+          icon: 'spark',
           question: '一般的なAIチャットに相談するのと何が違いますか？',
           answer: '通常のチャットは文脈や前提順序が散らかり、出典の検証も曖昧になりがちです。Mensetsuは全情報に一次リンクを残し、不足項目を前提順に整理します。',
         },
       ],
     },
     cta: {
-      eyebrow: '05 / WORKSPACE',
-      title: 'まずは1つの応募から',
-      lede: '面接予定のポジション用ワークスペースを開くか、先にドキュメントをご覧ください。',
+      title: '次の応募ポジションに、専用の準備室を。',
+      lede: '企業リサーチは出典付きで保持。Dockerでのセルフホストにも対応しています。',
       primary: 'ワークスペースを開く',
       secondary: 'ドキュメントを読む',
     },
@@ -281,7 +392,7 @@ export const landingTranslations: Record<LandingLocale, LandingCopy> = {
     },
     nav: {
       howItWorks: 'Fonctionnement',
-      questions: 'Questions',
+      questions: 'Q&R',
       docs: 'Docs',
       signIn: 'Connexion',
       openWorkspace: 'Ouvrir l’espace',
@@ -290,72 +401,123 @@ export const landingTranslations: Record<LandingLocale, LandingCopy> = {
       codebergLabel: 'Mensetsu sur Codeberg',
     },
     hero: {
-      eyebrow: '01 / EVIDENCE',
+      ariaTitle: 'Mensetsu : recherches sourcées, adéquation CV/poste et parcours d’étude ordonné.',
+      leftNoteTitle: '100% Sourcé',
+      leftNoteText: 'Chaque fait garde son URL et son extrait.',
+      rightNoteTitle: 'Isolé par poste',
+      rightNoteText: 'CV, écarts et graphe dédiés à chaque offre.',
       slides: [
-        { titleLead: 'Préparez avec', titleAccent: 'des preuves vérifiées.' },
-        { titleLead: 'Préparez avec', titleAccent: 'des sources citées.' },
-        { titleLead: 'Préparez avec', titleAccent: 'un plan ordonné.' },
+        {
+          topWord: 'SOURCES',
+          bottomWord: 'CITÉES.',
+          captionTitle: 'Traçabilité d’abord',
+          captionText: 'Chaque fait sur l’entreprise garde son URL, son titre et un extrait exact.',
+          kind: 'sources',
+        },
+        {
+          topWord: 'CV & POSTE',
+          bottomWord: 'ALIGNÉS.',
+          captionTitle: 'Audit ligne par ligne',
+          captionText: 'Voyez ce que votre CV prouve et quelles exigences restent à combler.',
+          kind: 'match',
+        },
+        {
+          topWord: 'ÉTUDE',
+          bottomWord: 'ORDONNÉE.',
+          captionTitle: 'Graphe de prérequis',
+          captionText: 'Revoyez les bases nécessaires avant les questions ciblées du poste.',
+          kind: 'graph',
+        },
       ],
-      lede: 'Rassemblez votre CV, l’offre d’emploi et les notes techniques citées de l’entreprise dans un seul espace. Voyez ce qui correspond, ce qui manque et par où commencer.',
       cta: 'Ouvrir l’espace',
-      docsCta: 'Lire la doc',
-      frameTag: '01 / CV & JD MATCH',
-      frameMeta: 'Adéquation · Audit des preuves',
-      frameAlt: 'Espace Mensetsu comparant le CV aux exigences du poste',
     },
     pipeline: {
-      eyebrow: '02–03 / WORKSPACE ARTIFACTS',
-      title: 'Chaque fait sourcé. Chaque lacune ordonnée.',
-      lede: 'Après l’analyse de votre CV, Mensetsu rassemble des sources vérifiables et relie les notions manquantes dans un graphe de prérequis.',
-      cards: [
+      showcaseTitle: 'Dans un espace préparé.',
+      showcaseLede: 'Faites défiler pour déployer les écrans réels — analyse CV, sources citées et graphe des prérequis.',
+      showcaseItems: [
         {
-          tag: '02 / CITED RESEARCH',
-          title: 'Sources avec URL et extraits cités',
-          description: 'Articles d’ingénierie, notes d’architecture et retours d’incidents conservés avec URL directe, horodatage et extrait exact.',
+          title: 'Adéquation CV & Poste',
+          caption: 'Score appuyé sur des preuves et écarts explicites.',
+          image: '/images/crop-match.png',
+          alt: 'Espace Mensetsu comparant le CV aux exigences du poste',
+          width: 1788,
+          height: 1328,
+        },
+        {
+          title: 'Recherches citées',
+          caption: 'Articles techniques conservés avec URL et extraits.',
           image: '/images/crop-sources.png',
           alt: 'Espace Mensetsu listant les sources techniques citées',
+          width: 1756,
+          height: 858,
         },
         {
-          tag: '03 / KNOWLEDGE GRAPH',
-          title: 'Notions ordonnées par prérequis',
-          description: 'Les compétences manquantes sont reliées aux bases nécessaires afin de réviser dans le bon ordre.',
+          title: 'Graphe de connaissances',
+          caption: 'Notions manquantes ordonnées par prérequis.',
           image: '/images/crop-graph.png',
           alt: 'Espace Mensetsu affichant le graphe des relations de compétences',
+          width: 1756,
+          height: 1214,
         },
       ],
-      guideLink: 'Lire le guide de préparation ->',
+      stepsTitle: 'Trois étapes jusqu’à l’entretien.',
+      stepsLede: 'Du CV brut et de l’offre vers un plan d’étude clair et vérifiable.',
+      steps: [
+        {
+          icon: 'proof',
+          tone: 'mint',
+          title: 'Voir les preuves',
+          description: 'Chaque exigence est reliée à une ligne de votre CV, ou marquée comme manquante.',
+        },
+        {
+          icon: 'graph',
+          tone: 'butter',
+          title: 'Suivre l’ordre',
+          description: 'Les notions manquantes deviennent un graphe de prérequis pour réviser les bases d’abord.',
+        },
+        {
+          icon: 'rehearse',
+          tone: 'peach',
+          title: 'S’entraîner',
+          description: 'Un carnet de questions ciblées avec plans de réponse, pièges et relances.',
+        },
+      ],
+      guideLink: 'Lire le guide de préparation',
     },
     faq: {
-      eyebrow: '04 / QUESTIONS',
       title: 'Questions fréquentes',
       lede: 'Réponses directes sur les sources, l’isolation des espaces et l’auto-hébergement.',
       items: [
         {
+          icon: 'source',
           question: 'Comment Mensetsu évite-t-il les informations inventées sur l’entreprise ?',
           answer: 'Chaque découverte est enregistrée avec son URL source, son titre, l’extrait cité et la date de collecte. Sans source vérifiable, l’affirmation n’est pas retenue.',
         },
         {
+          icon: 'resume',
           question: 'Que faut-il pour démarrer un espace ?',
           answer: 'Votre CV, le nom de l’entreprise et du poste, ainsi que la fiche de poste. Vous pouvez aussi ajouter des liens publics vers le blog ou la doc technique.',
         },
         {
+          icon: 'docker',
           question: 'Puis-je l’auto-héberger avec mes propres clés de modèle ?',
           answer: 'Oui. Mensetsu est open source et se déploie en local ou sur votre serveur via Docker Compose avec vos propres clés LLM et de recherche.',
         },
         {
+          icon: 'room',
           question: 'Mon CV et mes notes sont-ils séparés par candidature ?',
           answer: 'Oui. Chaque poste visé dispose de son propre espace isolé pour la comparaison, les sources, le plan d’étude et les notes.',
         },
         {
+          icon: 'spark',
           question: 'En quoi est-ce différent d’un chat IA généraliste ?',
           answer: 'Un chat généraliste mélange les contextes, perd les prérequis et cite rarement ses sources. Mensetsu garde chaque preuve liée à son URL et ordonne vos révisions selon vos écarts réels.',
         },
       ],
     },
     cta: {
-      eyebrow: '05 / WORKSPACE',
-      title: 'Commencez par un poste',
-      lede: 'Ouvrez un espace pour votre prochain entretien, ou lisez d’abord la documentation.',
+      title: 'Chaque poste a son propre espace.',
+      lede: 'Les recherches gardent leurs sources. Auto-hébergez via Docker si vous préférez.',
       primary: 'Ouvrir l’espace',
       secondary: 'Lire la doc',
     },

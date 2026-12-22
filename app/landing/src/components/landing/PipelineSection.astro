@@ -1,4 +1,5 @@
 ---
+import AnimatedIcon from '../ui/AnimatedIcon.astro';
 import { canonicalDocPath } from '../../data/docsNavigation';
 import { landingTranslations, type LandingLocale } from '../../i18n/translations';
 
@@ -8,49 +9,111 @@ interface Props {
 
 const { locale = 'en' } = Astro.props;
 const t = landingTranslations[locale].pipeline;
-const dimensions = [
-  { width: 1756, height: 858 },
-  { width: 1756, height: 1214 },
-];
+
+const stepIconMap = {
+  proof: 'file-search-twotone',
+  graph: 'check-list-3-twotone',
+  rehearse: 'chat-bubble-twotone',
+} as const;
 ---
 
-<section class="ms-dark-band" id="how-it-works">
+<section class="ms-fan-section" id="how-it-works" data-fan-root>
   <div class="ms-container">
-    <div class="ms-dark-head">
-      <div class="ms-dark-head-copy">
-        <p class="ms-index-tag ms-index-tag-dark">{t.eyebrow}</p>
-        <h2>{t.title}</h2>
-        <p>{t.lede}</p>
+    <div class="ms-fan-head">
+      <h2>{t.showcaseTitle}</h2>
+      <p>{t.showcaseLede}</p>
+    </div>
+
+    <div class="ms-fan-stage" data-fan-stage>
+      {t.showcaseItems.map((item, idx) => (
+        <figure class={`ms-fan-card ms-fan-card-${idx}`} data-fan-card={idx}>
+          <div class="ms-fan-img-wrap">
+            <img
+              src={item.image}
+              alt={item.alt}
+              width={item.width}
+              height={item.height}
+              loading="eager"
+              decoding="sync"
+              class="ms-fan-img"
+            />
+          </div>
+          <figcaption class="ms-fan-caption">
+            <strong>{item.title}</strong>
+            <span>{item.caption}</span>
+          </figcaption>
+        </figure>
+      ))}
+    </div>
+  </div>
+</section>
+
+<section class="ms-steps-section">
+  <div class="ms-container">
+    <div class="ms-steps-head">
+      <div>
+        <h2>{t.stepsTitle}</h2>
+        <p>{t.stepsLede}</p>
       </div>
-      <a class="ms-dark-guide-link" href={canonicalDocPath('/docs')}>
+      <a class="ms-steps-guide-link" href={canonicalDocPath('/docs')}>
         {t.guideLink}
+        <span aria-hidden="true">→</span>
       </a>
     </div>
 
-    <div class="ms-artifacts-grid">
-      {t.cards.map((card, idx) => (
-        <article class="ms-artifact-card">
-          <div class="ms-artifact-header">
-            <span class="ms-dossier-tag">{card.tag}</span>
-            <span class="ms-verified-dot" aria-hidden="true"></span>
+    <div class="ms-steps-grid">
+      {t.steps.map((step, idx) => (
+        <article class={`ms-step-card ms-step-card-${step.tone} ms-step-offset-${idx}`}>
+          <div class="ms-step-icon" aria-hidden="true">
+            <AnimatedIcon name={stepIconMap[step.icon]} size={28} />
           </div>
-          <div class="ms-artifact-copy">
-            <h3>{card.title}</h3>
-            <p>{card.description}</p>
-          </div>
-          <div class="ms-artifact-viewport">
-            <img
-              src={card.image}
-              alt={card.alt}
-              width={dimensions[idx].width}
-              height={dimensions[idx].height}
-              loading="eager"
-              decoding="sync"
-              class="ms-dossier-img"
-            />
-          </div>
+          <h3>{step.title}</h3>
+          <p>{step.description}</p>
         </article>
       ))}
     </div>
   </div>
 </section>
+
+<script is:inline>
+  (() => {
+    const initFan = () => {
+      const stage = document.querySelector('[data-fan-stage]');
+      if (!stage || stage.dataset.bound === 'true') return;
+      stage.dataset.bound = 'true';
+
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        stage.classList.add('is-fanned');
+        return;
+      }
+
+      const updateFan = () => {
+        if (!stage.isConnected) return;
+        const rect = stage.getBoundingClientRect();
+        const vh = window.innerHeight || 900;
+        if (rect.top < vh * 0.84) {
+          stage.classList.add('is-fanned');
+        }
+      };
+
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              stage.classList.add('is-fanned');
+              observer.disconnect();
+            }
+          });
+        },
+        { threshold: 0.18 }
+      );
+
+      observer.observe(stage);
+      window.addEventListener('scroll', updateFan, { passive: true });
+      updateFan();
+    };
+
+    initFan();
+    document.addEventListener('astro:after-swap', initFan);
+  })();
+</script>
