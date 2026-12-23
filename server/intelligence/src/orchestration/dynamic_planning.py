@@ -118,6 +118,7 @@ def build_planning_nodes(*, ledger, check_lease, set_run_phase):
                 run_id=state.run_id,
                 input_data=planner_input,
                 recovery_context=recovery_context,
+                skip_advisor=True,
             )
             raw_tasks = plan_data["tasks"] if isinstance(plan_data, dict) else plan_data.tasks
             planned = [t if isinstance(t, dict) else t.model_dump() for t in raw_tasks]

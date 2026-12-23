@@ -118,6 +118,19 @@ def build_hybrid_execution_nodes(ledger, set_run_phase):
             Returns:
                 The agent execution record and structured task output.
             """
+            if agent_id in {"job-analysis", "company-research", "technical-research"}:
+                from src.agents.research_pipeline import run_two_step_research_task
+
+                return await run_two_step_research_task(
+                    agent_runtime,
+                    ledger,
+                    agent_id=agent_id,
+                    objective=objective,
+                    task_id=task.id,
+                    run_id=run_id,
+                    task_input=task_input,
+                    recovery_context=recovery_context,
+                )
             return await agent_runtime.execute_agent_loop(
                 agent_id=agent_id,
                 objective=objective,
@@ -184,8 +197,17 @@ def build_hybrid_execution_nodes(ledger, set_run_phase):
             added_in_revision=state.revision_plan_revision,
             status="running",
         )
+        from src.agents.research_pipeline import ensure_cv_evidence_artifact
+
+        cv_citation = await ensure_cv_evidence_artifact(
+            ledger,
+            run_id=state.run_id,
+            task_id=task.id,
+            parsed_resume=state.parsed_resume,
+        )
         synthesis_input = {
             "candidate_cv": state.parsed_resume,
+            "cv_evidence_citation": cv_citation,
             "job_requirements": state.research_results.get("job", {"requirements": []}),
             "company_intelligence": state.research_results.get("company", {}),
             "technical_stack": state.research_results.get("tech", {}),
@@ -193,6 +215,10 @@ def build_hybrid_execution_nodes(ledger, set_run_phase):
                 {"area": k, "reason": v} for k, v in state.missing_research.items()
             ],
             "user_prompt": state.user_prompt or "",
+            "verification_note": (
+                "All research and candidate CV evidence are pre-saved as art_... records; "
+                "cite cv_evidence_citation.id for CV claims and research artifact IDs for JD/company/tech claims."
+            ),
         }
         if state.final_revision > 0 and state.revision_recovery_strategy:
             synthesis_input["review_recovery_strategy"] = state.revision_recovery_strategy

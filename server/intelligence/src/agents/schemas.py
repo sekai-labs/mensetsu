@@ -1,7 +1,7 @@
 import contextvars
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 current_saved_evidence_ids_var: contextvars.ContextVar[set[str] | None] = contextvars.ContextVar(
     "current_saved_evidence_ids", default=None
@@ -13,6 +13,21 @@ current_execution_saved_evidence_ids_var: contextvars.ContextVar[set[str] | None
 current_knowledge_graph_skill_names_var: contextvars.ContextVar[frozenset[str] | None] = (
     contextvars.ContextVar("current_knowledge_graph_skill_names", default=None)
 )
+budget_finalizing_var: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "budget_finalizing", default=False
+)
+
+
+def _required_distinct_evidence_count(default_min: int) -> int:
+    """Return minimum distinct evidence IDs, capped to saved count during finalize."""
+    if not budget_finalizing_var.get():
+        return default_min
+    saved = current_execution_saved_evidence_ids_var.get()
+    if saved is None:
+        saved = current_saved_evidence_ids_var.get()
+    if saved is None:
+        return default_min
+    return min(default_min, len(saved))
 
 
 def _validate_skill_relation_names(
@@ -60,7 +75,7 @@ def _validate_question_skill_names(
     """
     if known_names is None:
         known_names = current_knowledge_graph_skill_names_var.get()
-    if known_names is None:
+    if not known_names:
         return
     invalid = sorted({reference for reference in skills_tested if reference not in known_names})
     if invalid:
@@ -283,10 +298,11 @@ class CompanyResearchOutput(BaseModel):
                 _validate_evidence_id_list(item.evidence_ids, f"tech_stack: {item.name}")
                 all_ev_ids.extend(item.evidence_ids)
         distinct_ev = set(all_ev_ids)
-        if len(distinct_ev) < 4:
+        required_min = _required_distinct_evidence_count(4)
+        if len(distinct_ev) < required_min:
             raise ValueError(
-                f"CompanyResearchOutput requires at least 4 distinct saved evidence IDs, but only {len(distinct_ev)} provided ({distinct_ev}). "
-                f"You MUST use 'read_source' and 'save_evidence' to collect at least 4 authoritative citations."
+                f"CompanyResearchOutput requires at least {required_min} distinct saved evidence IDs, but only {len(distinct_ev)} provided ({distinct_ev}). "
+                f"You MUST use 'read_source' and 'save_evidence' to collect at least {required_min} authoritative citations."
             )
         return self
 
@@ -378,10 +394,11 @@ class TechnicalResearchOutput(BaseModel):
                 _validate_evidence_id_list(topic.evidence_ids, f"topic: {topic.name}")
                 all_ev_ids.extend(topic.evidence_ids)
         distinct_ev = set(all_ev_ids)
-        if len(distinct_ev) < 4:
+        required_min = _required_distinct_evidence_count(4)
+        if len(distinct_ev) < required_min:
             raise ValueError(
-                f"TechnicalResearchOutput requires at least 4 distinct saved evidence IDs across topics, but only {len(distinct_ev)} provided ({distinct_ev}). "
-                f"You MUST use 'read_source' and 'save_evidence' to collect at least 4 technical citations."
+                f"TechnicalResearchOutput requires at least {required_min} distinct saved evidence IDs across topics, but only {len(distinct_ev)} provided ({distinct_ev}). "
+                f"You MUST use 'read_source' and 'save_evidence' to collect at least {required_min} technical citations."
             )
         return self
 
@@ -684,8 +701,16 @@ class AdvisorReview(BaseModel):
     target_stage: Literal[
         "research", "job", "synthesis", "curriculum", "questions", "plan"
     ] | None = None
-    reason: str = Field(min_length=1, max_length=500)
-    recovery_strategy: str | None = Field(default=None, max_length=600)
+    reason: str = Field(min_length=1, max_length=2000)
+    recovery_strategy: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("reason", "recovery_strategy", mode="before")
+    @classmethod
+    def _cap_advisor_text(cls, value: Any) -> Any:
+        """Trim overly verbose advisor text instead of failing structured output."""
+        if isinstance(value, str) and len(value) > 2000:
+            return value[:1997] + "..."
+        return value
 
     @model_validator(mode="after")
     def validate_verdict_contract(self):

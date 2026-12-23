@@ -1,8 +1,7 @@
 id: planner
 name: Adaptive DAG Planner
 description: Generates, validates, and revises executable DAG plans for dynamic interview prep.
-allowed_tools:
-  - update_notes
+allowed_tools: []
 delegation_permissions: []
 tool_calls_budget: 4
 model_calls_budget: 6

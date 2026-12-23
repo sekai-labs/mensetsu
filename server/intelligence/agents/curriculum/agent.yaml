@@ -1,12 +1,7 @@
 id: curriculum
 name: Curriculum & Knowledge Architect
 description: Synthesizes job description requirements, candidate gaps, and technical research into an interconnected knowledge graph and prerequisite-ordered learning units.
-allowed_tools:
-  - web_search
-  - read_source
-  - save_evidence
-  - save_finding
-  - update_notes
+allowed_tools: []
 tool_calls_budget: 10
 model_calls_budget: 15
 wall_time_seconds: 600

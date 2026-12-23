@@ -56,6 +56,7 @@ const statusConfig = computed(() => {
         iconClass: 'np-icon-amber np-spin',
       }
     case 'failed':
+    case 'timeout':
       return {
         badgeClass: 'np-badge np-badge-rust',
         borderClass: 'np-border-rust',

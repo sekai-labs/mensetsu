@@ -130,6 +130,17 @@ def build_hybrid_question_nodes(ledger, set_run_phase):
             for skill in state.curriculum.get("skills", [])
             if isinstance(skill, dict) and skill.get("name")
         ]
+        if not knowledge_graph_skills:
+            knowledge_graph_skills = list(
+                dict.fromkeys(
+                    [
+                        g.get("skill", "")
+                        for g in state.match_analysis.get("gaps", [])
+                        if isinstance(g, dict) and g.get("skill")
+                    ]
+                    + candidate_background["skills"]
+                )
+            )[:20]
         input_base = {
             "company_name": state.company_name,
             "role_title": state.role_title,
@@ -190,6 +201,7 @@ def build_hybrid_question_nodes(ledger, set_run_phase):
                         run_id=state.run_id,
                         input_data=batch_input,
                         recovery_context=recovery_context,
+                        skip_advisor=True,
                     )
                 finally:
                     current_knowledge_graph_skill_names_var.reset(skill_names_token)

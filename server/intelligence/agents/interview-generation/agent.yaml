@@ -1,9 +1,7 @@
 id: interview-generation
 name: Interview Curriculum Specialist
 description: Synthesizes research evidence into an exhaustive question bank of at least 100 deep technical interview questions, rubrics, and lessons.
-allowed_tools:
-  - save_finding
-  - update_notes
+allowed_tools: []
 delegation_permissions: []
 tool_calls_budget: 10
 model_calls_budget: 15

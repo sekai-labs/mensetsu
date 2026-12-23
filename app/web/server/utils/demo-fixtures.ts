@@ -1329,7 +1329,7 @@ export function resolveDemoBackendRequest(
     return { body: demoUserProviders }
   }
 
-  if (path.startsWith('settings/llm/providers/') && method === 'PUT') {
+  if (path === 'settings/llm/providers' && method === 'PUT') {
     return { body: {} }
   }
 

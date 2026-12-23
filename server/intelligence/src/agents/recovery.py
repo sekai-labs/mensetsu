@@ -376,11 +376,53 @@ def validate_helper_result(
     )
 
 
+def _compact_nested_value(value: Any, *, max_str: int = 1200, max_items: int = 12) -> Any:
+    """Recursively bound oversized strings and lists in downstream context payloads."""
+    if isinstance(value, str):
+        return value if len(value) <= max_str else f"{value[:max_str]}... [truncated]"
+    if isinstance(value, list):
+        items = [
+            _compact_nested_value(item, max_str=max_str, max_items=max_items)
+            for item in value[:max_items]
+        ]
+        if len(value) > max_items:
+            items.append(f"... ({len(value) - max_items} more items omitted)")
+        return items
+    if isinstance(value, dict):
+        return {
+            k: _compact_nested_value(v, max_str=max_str, max_items=max_items)
+            for k, v in value.items()
+        }
+    return value
+
+
 def bound_evidence_inputs(input_data: Mapping[str, Any]) -> dict[str, Any]:
-    """Cap evidence-heavy prompt fields so retries do not grow without bound."""
+    """Cap evidence-heavy and verbose downstream prompt fields."""
     if not input_data:
         return {}
     bounded = dict(input_data)
+
+    for text_key, limit in (("resume_text", 6000), ("job_description", 6000), ("candidate", 10000)):
+        raw = bounded.get(text_key)
+        if isinstance(raw, str) and len(raw) > limit:
+            bounded[text_key] = f"{raw[:limit]}... [truncated {len(raw) - limit} chars]"
+
+    for nested_key in (
+        "company_research",
+        "technical_research",
+        "job_analysis",
+        "match_analysis",
+        "curriculum",
+        "source_metadata",
+    ):
+        val = bounded.get(nested_key)
+        if val is not None:
+            try:
+                raw_len = len(json.dumps(val, ensure_ascii=False, default=str))
+            except (TypeError, ValueError):
+                raw_len = 0
+            if raw_len > 12000:
+                bounded[nested_key] = _compact_nested_value(val)
 
     prior_ids = bounded.get("prior_evidence_ids")
     if isinstance(prior_ids, list):

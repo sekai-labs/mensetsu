@@ -3149,12 +3149,12 @@
           "type": "integer"
         },
         "tokens_in": {
-          "default": 50000,
+          "default": 120000,
           "title": "Tokens In",
           "type": "integer"
         },
         "tokens_out": {
-          "default": 10000,
+          "default": 24000,
           "title": "Tokens Out",
           "type": "integer"
         },
@@ -4858,6 +4858,7 @@
             "running",
             "completed",
             "failed",
+            "timeout",
             "retrying",
             "blocked",
             "cancelled",
@@ -5347,6 +5348,18 @@
         "delay_ms": {
           "title": "Delay Ms",
           "type": "integer"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mode"
         }
       },
       "required": [
@@ -7431,6 +7444,7 @@
             "running",
             "completed",
             "failed",
+            "timeout",
             "retrying",
             "blocked",
             "cancelled",

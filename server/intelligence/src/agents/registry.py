@@ -15,6 +15,8 @@ class AgentDefinition(BaseModel):
     delegation_permissions: list[str] = Field(default_factory=list)
     tool_calls_budget: int = 50
     model_calls_budget: int = 50
+    tokens_in_budget: int = 120000
+    tokens_out_budget: int = 24000
     wall_time_seconds: int = 360
     llm_request_timeout_s: float = Field(default=90.0, gt=0)
     max_concurrency: int = Field(default=3, ge=1)

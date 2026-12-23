@@ -148,6 +148,13 @@ export type ExecutionId12 = string
 export type AgentId4 = string
 export type Objective1 = string
 export type Model = string
+export type Stage = string | null
+export type ContextMeasurement = {
+  [k: string]: unknown
+} | null
+export type WallTimeBudgetMs = number | null
+export type ModelCallsBudget = number | null
+export type ToolCallsBudget = number | null
 export type Id1 = string
 export type RunId8 = string
 export type TaskId8 = string | null
@@ -559,6 +566,7 @@ export type Type32 = 'task.retrying'
 export type TaskId38 = string
 export type NextAttempt1 = number
 export type DelayMs1 = number
+export type Mode = string | null
 export type SchemaVersion29 = string
 export type EventId29 = string
 export type RunId32 = string
@@ -572,7 +580,23 @@ export type CorrelationId29 = string | null
 export type TraceId29 = string | null
 export type Type33 = 'task.blocked'
 export type TaskId40 = string
-export type BlockedByTaskId = string
+export type BlockedByTaskId = string | null
+export type AgentId6 = string | null
+export type Attempt4 = number | null
+export type Attempts = number | null
+export type CanRetry1 = boolean | null
+export type Reason7 = string | null
+export type Category = string | null
+export type AllowedTools = string[] | null
+export type DelegationPermissions = string[] | null
+export type LastStrategy = string | null
+export type PartialOutputAvailable = boolean | null
+export type Needs = string | null
+export type UnitFailures =
+  | {
+      [k: string]: unknown
+    }[]
+  | null
 export type SchemaVersion30 = string
 export type EventId30 = string
 export type RunId33 = string
@@ -631,7 +655,7 @@ export type CorrelationId33 = string | null
 export type TraceId33 = string | null
 export type Type37 = 'finding.saved'
 export type FindingId = string
-export type Category = string
+export type Category1 = string
 export type Claim = string
 export type Confidence1 = number
 export type EvidenceIds1 = string[]
@@ -781,9 +805,18 @@ export type Id9 = string
 export type Label1 = string
 export type Type42 = string
 export type Status5 =
-  'pending' | 'queued' | 'running' | 'completed' | 'failed' | 'retrying' | 'blocked' | 'cancelled' | 'skipped'
+  | 'pending'
+  | 'queued'
+  | 'running'
+  | 'completed'
+  | 'failed'
+  | 'timeout'
+  | 'retrying'
+  | 'blocked'
+  | 'cancelled'
+  | 'skipped'
 export type AssignedAgent3 = string
-export type Attempt4 = number
+export type Attempt5 = number
 export type TaskType = string
 export type Required1 = boolean
 export type AddedInRevision1 = number
@@ -824,8 +857,17 @@ export type Name3 = string
 export type AssignedAgent4 = string
 export type Dependencies2 = string[]
 export type Status7 =
-  'pending' | 'queued' | 'running' | 'completed' | 'failed' | 'retrying' | 'blocked' | 'cancelled' | 'skipped'
-export type Attempt5 = number
+  | 'pending'
+  | 'queued'
+  | 'running'
+  | 'completed'
+  | 'failed'
+  | 'timeout'
+  | 'retrying'
+  | 'blocked'
+  | 'cancelled'
+  | 'skipped'
+export type Attempt6 = number
 export type Required2 = boolean
 export type AddedInRevision2 = number
 export type SupersededInRevision1 = number | null
@@ -1158,6 +1200,11 @@ export interface AgentStartedPayload {
   agent_id: AgentId4
   objective: Objective1
   model: Model
+  stage?: Stage
+  context_measurement?: ContextMeasurement
+  wall_time_budget_ms?: WallTimeBudgetMs
+  model_calls_budget?: ModelCallsBudget
+  tool_calls_budget?: ToolCallsBudget
 }
 
 export interface Artifact {
@@ -1750,6 +1797,7 @@ export interface TaskRetryingPayload {
   task_id: TaskId38
   next_attempt: NextAttempt1
   delay_ms: DelayMs1
+  mode?: Mode
 }
 
 export interface TaskBlockedEvent {
@@ -1770,7 +1818,19 @@ export interface TaskBlockedEvent {
 
 export interface TaskBlockedPayload {
   task_id: TaskId40
-  blocked_by_task_id: BlockedByTaskId
+  blocked_by_task_id?: BlockedByTaskId
+  agent_id?: AgentId6
+  attempt?: Attempt4
+  attempts?: Attempts
+  can_retry?: CanRetry1
+  reason?: Reason7
+  category?: Category
+  allowed_tools?: AllowedTools
+  delegation_permissions?: DelegationPermissions
+  last_strategy?: LastStrategy
+  partial_output_available?: PartialOutputAvailable
+  needs?: Needs
+  unit_failures?: UnitFailures
 }
 
 export interface ToolStartedEvent {
@@ -1861,7 +1921,7 @@ export interface FindingSavedEvent {
 
 export interface FindingSavedPayload {
   finding_id: FindingId
-  category: Category
+  category: Category1
   claim: Claim
   confidence: Confidence1
   evidence_ids?: EvidenceIds1
@@ -2021,7 +2081,7 @@ export interface TaskGraphNode {
 export interface TaskGraphNodeData {
   status: Status5
   assigned_agent: AssignedAgent3
-  attempt: Attempt4
+  attempt: Attempt5
   task_type: TaskType
   required: Required1
   added_in_revision: AddedInRevision1
@@ -2084,7 +2144,7 @@ export interface WorkflowTask {
   assigned_agent: AssignedAgent4
   dependencies?: Dependencies2
   status?: Status7
-  attempt?: Attempt5
+  attempt?: Attempt6
   required?: Required2
   added_in_revision?: AddedInRevision2
   superseded_in_revision?: SupersededInRevision1

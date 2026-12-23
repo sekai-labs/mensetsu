@@ -24,6 +24,7 @@ TaskStatus = Literal[
     "running",
     "completed",
     "failed",
+    "timeout",
     "retrying",
     "blocked",
     "cancelled",
@@ -139,8 +140,8 @@ class ExecutionBudgets(BaseModel):
 
     model_calls: int = 10
     tool_calls: int = 20
-    tokens_in: int = 50000
-    tokens_out: int = 10000
+    tokens_in: int = 120000
+    tokens_out: int = 24000
     wall_time_ms: float = 120000.0
     external_requests: int = 25
 
@@ -530,6 +531,7 @@ class TaskRetryingPayload(BaseModel):
     task_id: str
     next_attempt: int
     delay_ms: int
+    mode: str | None = None
 
 
 class TaskBlockedPayload(BaseModel):

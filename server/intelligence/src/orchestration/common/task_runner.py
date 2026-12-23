@@ -13,6 +13,7 @@ from typing import Any, Generic, TypeVar
 
 from src.agents.registry import AgentDefinition, registry
 from src.agents.runtime_support import (
+    FAILURE_TIMEOUT,
     AgentRecoveryContext,
     describe_blocked_outcome,
     failure_category_is_blocking,
@@ -157,8 +158,10 @@ async def run_task_attempts(
         logger.warning(f"{label} blocked ({blocked['category']}): {blocked['reason']}")
         await block_task(ledger, run_id, task, blocked, terminal_attempt)
     else:
+        is_timeout = blocked["category"] == FAILURE_TIMEOUT
+        terminal_status = "timeout" if is_timeout else "failed"
         logger.warning(
-            f"{label} failed ({blocked['category']}): {blocked['reason']}"
+            f"{label} {terminal_status} ({blocked['category']}): {blocked['reason']}"
         )
         await fail_task(
             ledger,
@@ -168,6 +171,7 @@ async def run_task_attempts(
             blocked["reason"],
             can_retry=False,
             output_data={"failure": blocked},
+            status=terminal_status,
         )
     return TaskRunOutcome(
         succeeded=False,

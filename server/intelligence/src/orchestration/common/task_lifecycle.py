@@ -71,9 +71,10 @@ async def fail_task(
     *,
     can_retry: bool = False,
     output_data: dict[str, Any] | None = None,
+    status: str = "failed",
 ) -> None:
-    """Persist a terminal (usually transient) failure and emit ``task.failed``."""
-    task.status = "failed"
+    """Persist a terminal failure (or timeout) and emit ``task.failed``."""
+    task.status = status  # type: ignore[assignment]
     task.error = error
     if output_data is not None:
         existing_output = task.output_data if isinstance(task.output_data, dict) else {}

@@ -31,6 +31,7 @@ pub enum TaskStatus {
     Running,
     Completed,
     Failed,
+    Timeout,
     Retrying,
     Blocked,
     Cancelled,

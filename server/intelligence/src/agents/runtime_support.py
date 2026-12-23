@@ -64,11 +64,10 @@ def has_explicit_llm_config(config: dict[str, Any] | None, role: str) -> bool:
     if not config:
         return False
 
-    from src.agents.model_router import ROLE_SLOT_MAP
+    from src.agents.model_router import resolve_slot_config
 
     routing = config.get("model_routing") or {}
-    slot_name = ROLE_SLOT_MAP.get(role, role)
-    if routing.get(slot_name) or routing.get(role):
+    if resolve_slot_config(routing, role):
         return True
 
     provider_key = "openai"

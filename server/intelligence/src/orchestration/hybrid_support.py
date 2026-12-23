@@ -130,6 +130,7 @@ def _stage_deliverable(
         for artifact in artifacts
         if artifact.review_status == "approved"
         and artifact.type == artifact_type
+        and not (artifact.agent_execution_id or "").startswith("exec_review_")
         and (
             artifact.task_id == base_task_id
             or artifact.task_id == f"{base_task_id}{suffix}"
@@ -184,7 +185,7 @@ def _resolve_hybrid_outputs(
     technical = state.research_results.get("tech") or deliverable(
         f"task_tech_{prefix}", "research_report"
     )
-    match = deliverable(f"task_synthesize_{prefix}", "validation_result") or state.match_analysis
+    match = state.match_analysis or deliverable(f"task_synthesize_{prefix}", "validation_result")
     curriculum_artifact = deliverable(f"task_curriculum_{prefix}", "research_report")
     curriculum = {**curriculum_artifact, **state.curriculum}
     questions = state.questions or deliverable(f"task_questions_{prefix}", "question_set").get(

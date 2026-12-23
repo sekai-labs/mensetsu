@@ -1,4 +1,5 @@
 """Bounded agent-call retries that rebuild recovery context from the prior failure."""
+import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Generic, TypeVar
@@ -91,8 +92,17 @@ async def run_with_recovery(
             )
         except Exception as error:  # noqa: BLE001 - the retry loop owns terminal handling
             last_error = error
-            if offset == max_attempts - 1:
-                break
+            is_timeout = isinstance(error, (asyncio.TimeoutError, TimeoutError)) or (
+                "wall-time budget exceeded" in str(error).lower()
+            )
+            if is_timeout or offset == max_attempts - 1:
+                return AttemptOutcome(
+                    succeeded=False,
+                    value=None,
+                    error=last_error,
+                    attempts=offset + 1,
+                    last_strategy=last_strategy,
+                )
             if on_retry is not None:
                 next_context: AgentRecoveryContext
                 if reflection_on_final and offset + 1 == max_attempts - 1:

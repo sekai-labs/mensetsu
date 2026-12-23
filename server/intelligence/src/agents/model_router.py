@@ -1,22 +1,48 @@
+import logging
 import os
 from typing import Any
 
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_openai import ChatOpenAI
 
+logger = logging.getLogger("mensetsu.model_router")
+
 ROLE_SLOT_MAP = {
-    "router": "router",
-    "workflow-router": "router",
-    "planner": "planner",
-    "advisor": "planner",
+    "router": "reasoning",
+    "workflow-router": "reasoning",
+    "planner": "reasoning",
+    "advisor": "reasoning",
+    "job-analysis": "extraction",
     "company-research": "research",
     "technical-research": "research",
-    "job-analysis": "research",
     "systems-deep-dive": "research",
-    "evidence-evaluator": "generation",
-    "curriculum": "generation",
-    "interview-generation": "generation",
+    "evidence-evaluator": "matching",
+    "curriculum": "qa",
+    "interview-generation": "qa",
 }
+
+ROLE_SLOT_CANDIDATES: dict[str, tuple[str, ...]] = {
+    "router": ("reasoning", "router"),
+    "workflow-router": ("reasoning", "router"),
+    "planner": ("reasoning", "planner"),
+    "advisor": ("reasoning", "planner"),
+    "job-analysis": ("extraction", "research"),
+    "company-research": ("research",),
+    "technical-research": ("research",),
+    "systems-deep-dive": ("research",),
+    "evidence-evaluator": ("matching", "generation"),
+    "curriculum": ("qa", "generation"),
+    "interview-generation": ("qa", "generation"),
+}
+
+
+def resolve_slot_config(routing: dict[str, Any], role: str) -> dict[str, Any] | None:
+    """Return the first matching routing slot configuration for an agent role."""
+    for key in (*ROLE_SLOT_CANDIDATES.get(role, ()), role):
+        cfg = routing.get(key)
+        if isinstance(cfg, dict) and cfg:
+            return cfg
+    return None
 
 
 def resolve_provider_credentials(
@@ -131,8 +157,7 @@ def resolve_chat_model_for_role(
     system_providers = cfg.get("system_providers") or {}
     routing = cfg.get("model_routing") or {}
 
-    slot_name = ROLE_SLOT_MAP.get(role, role)
-    slot_config = routing.get(slot_name) or routing.get(role)
+    slot_config = resolve_slot_config(routing, role)
 
     primary_def = None
     fallback_def = None
@@ -145,9 +170,18 @@ def resolve_chat_model_for_role(
         "OPENAI_MODEL", "gpt-4o"
     )
     if primary_def:
-        p_provider = primary_def.get("provider_key", "openai")
+        p_provider = primary_def.get("provider_key") or "openai"
         p_model = primary_def.get("model") or default_model
-        p_temp = float(primary_def.get("temperature", 0.2))
+        p_raw_temp = primary_def.get("temperature")
+        if p_raw_temp is None:
+            logger.warning(
+                "Missing/null primary temperature for role=%s model=%s; falling back to 0.2",
+                role,
+                p_model,
+            )
+            p_temp = 0.2
+        else:
+            p_temp = float(p_raw_temp)
     else:
         p_provider = "openai"
         p_model = default_model
@@ -157,9 +191,18 @@ def resolve_chat_model_for_role(
     primary_model = create_model_instance(p_provider, p_model, p_temp, p_key, p_base, timeout_s)
 
     if fallback_def and isinstance(fallback_def, dict) and fallback_def.get("model"):
-        f_provider = fallback_def.get("provider_key", "openai")
+        f_provider = fallback_def.get("provider_key") or "openai"
         f_model = fallback_def.get("model")
-        f_temp = float(fallback_def.get("temperature", 0.2))
+        f_raw_temp = fallback_def.get("temperature")
+        if f_raw_temp is None:
+            logger.warning(
+                "Missing/null fallback temperature for role=%s model=%s; falling back to 0.2",
+                role,
+                f_model,
+            )
+            f_temp = 0.2
+        else:
+            f_temp = float(f_raw_temp)
         f_key, f_base = resolve_provider_credentials(f_provider, user_providers, system_providers)
         fallback_model = create_model_instance(
             f_provider, f_model, f_temp, f_key, f_base, timeout_s

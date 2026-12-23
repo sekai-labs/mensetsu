@@ -1,4 +1,6 @@
 """LangGraph assembly for the adaptive hybrid workflow."""
+from typing import Any
+
 from langgraph.graph import END, START, StateGraph
 
 from src.orchestration.hybrid_nodes import build_hybrid_nodes
@@ -44,10 +46,15 @@ def build_hybrid_workflow(checkpointer=None, ledger: SurrealLedgerRepository | N
     route_from_final_review = output_nodes["route_from_final_review"]
     finalize_node = output_nodes["finalize_node"]
 
+    async def join_dynamic_tasks(state: HybridWorkflowState) -> dict[str, Any]:
+        """Synchronize parallel dynamic research branches before routing next tasks."""
+        return {}
+
     builder = StateGraph(HybridWorkflowState)
     builder.add_node("route_and_normalize", route_and_normalize_node)
     builder.add_node("planner", planner_node)
     builder.add_node("execute_dynamic_task", execute_dynamic_task_node)
+    builder.add_node("join", join_dynamic_tasks)
     builder.add_node("prepare_final_revision", prepare_final_revision_node)
     builder.add_node("synthesize", synthesize_node)
     builder.add_node("curriculum", curriculum_node)
@@ -58,8 +65,9 @@ def build_hybrid_workflow(checkpointer=None, ledger: SurrealLedgerRepository | N
     builder.add_edge(START, "route_and_normalize")
     builder.add_edge("route_and_normalize", "planner")
     builder.add_conditional_edges("planner", dynamic_router, ["execute_dynamic_task", "synthesize"])
+    builder.add_edge("execute_dynamic_task", "join")
     builder.add_conditional_edges(
-        "execute_dynamic_task", dynamic_router, ["execute_dynamic_task", "synthesize"]
+        "join", dynamic_router, ["execute_dynamic_task", "synthesize"]
     )
     builder.add_edge("synthesize", "curriculum")
     builder.add_edge("curriculum", "interview")

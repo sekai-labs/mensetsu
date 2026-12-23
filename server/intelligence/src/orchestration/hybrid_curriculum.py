@@ -228,6 +228,7 @@ async def execute_curriculum_node(
                     run_id=state.run_id,
                     input_data=unit_input,
                     recovery_context=unit_recovery_context,
+                    skip_advisor=True,
                 )
                 result_dict = result if isinstance(result, dict) else result.model_dump()
                 units = result_dict.get("learning_units", [])

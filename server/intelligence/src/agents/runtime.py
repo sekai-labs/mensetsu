@@ -120,6 +120,134 @@ UNTRUSTED_INPUT_KEY_LABELS = {
 }
 
 
+def _resolve_output_schema(agent_id: str, input_data: dict[str, Any] | None) -> type[BaseModel]:
+    """Return the exact structured output schema class for an agent/stage/batch."""
+    from src.agents.schemas import (
+        AGENT_OUTPUT_SCHEMAS,
+        CURRICULUM_STAGE_SCHEMAS,
+        AgentTaskOutput,
+        CategoryQuestionBatchOutput,
+    )
+
+    if agent_id == "interview-generation" and input_data and "target_category" in input_data:
+        return CategoryQuestionBatchOutput
+    if agent_id == "curriculum" and input_data and "curriculum_stage" in input_data:
+        stage = input_data["curriculum_stage"]
+        if stage in CURRICULUM_STAGE_SCHEMAS:
+            return CURRICULUM_STAGE_SCHEMAS[stage]
+    return AGENT_OUTPUT_SCHEMAS.get(agent_id, AgentTaskOutput)
+
+
+def _mask_and_compact_messages(
+    messages: list[Any],
+    *,
+    keep_recent_tools: int = 3,
+    max_total_chars: int = 45000,
+) -> list[Any]:
+    """Apply observation masking and sliding-window compaction like coding agents."""
+    from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+
+    tool_indices = [i for i, m in enumerate(messages) if isinstance(m, ToolMessage)]
+    keep_tool_set = set(tool_indices[-keep_recent_tools:]) if keep_recent_tools > 0 else set()
+
+    masked: list[Any] = []
+    for idx, msg in enumerate(messages):
+        if isinstance(msg, ToolMessage) and idx not in keep_tool_set:
+            raw = str(getattr(msg, "content", "") or "")
+            if len(raw) > 400:
+                tool_name = getattr(msg, "name", None) or "tool"
+                masked.append(
+                    ToolMessage(
+                        content=f"[Archived tool output: {tool_name} ({len(raw)} chars), already processed]",
+                        tool_call_id=msg.tool_call_id,
+                        name=getattr(msg, "name", None),
+                    )
+                )
+                continue
+        masked.append(msg)
+
+    clean = _sanitize_continuation_messages(masked)
+    total_chars = sum(len(str(getattr(m, "content", "") or "")) for m in clean)
+    if total_chars > max_total_chars and len(clean) > 6:
+        head = clean[:1]
+        tail = clean[-4:]
+        while tail and isinstance(tail[0], ToolMessage):
+            tail = tail[1:]
+        middle_count = max(0, len(clean) - len(head) - len(tail))
+        summary_msg = HumanMessage(
+            content=(
+                f"[Context compacted: {middle_count} earlier turn(s) archived to stay within token budget. "
+                "Continue using your saved evidence IDs and findings.]"
+            )
+        )
+        clean = _sanitize_continuation_messages([*head, summary_msg, *tail])
+    return clean
+
+
+def _sanitize_continuation_messages(messages: list[Any]) -> list[Any]:
+    """Ensure every ToolMessage follows an AIMessage with valid, matching tool_calls."""
+    from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+
+    sanitized: list[Any] = []
+    idx = 0
+    total = len(messages)
+    while idx < total:
+        msg = messages[idx]
+        if isinstance(msg, SystemMessage):
+            idx += 1
+            continue
+        if isinstance(msg, ToolMessage):
+            idx += 1
+            continue
+        if isinstance(msg, AIMessage):
+            valid_calls = getattr(msg, "tool_calls", None) or []
+            invalid_calls = getattr(msg, "invalid_tool_calls", None) or []
+            if valid_calls or invalid_calls:
+                valid_ids = {
+                    tc.get("id") for tc in valid_calls if isinstance(tc, dict) and tc.get("id")
+                }
+                invalid_ids = {
+                    tc.get("id") for tc in invalid_calls if isinstance(tc, dict) and tc.get("id")
+                }
+                all_ids = valid_ids | invalid_ids
+                matched_tools: list[Any] = []
+                lookahead = idx + 1
+                while lookahead < total and isinstance(messages[lookahead], ToolMessage):
+                    t_msg = messages[lookahead]
+                    if getattr(t_msg, "tool_call_id", None) in all_ids:
+                        matched_tools.append(t_msg)
+                    lookahead += 1
+                matched_ids = {getattr(t, "tool_call_id", None) for t in matched_tools}
+                # Never forward invalid_tool_calls (malformed JSON in function.arguments) to OpenAI/DeepSeek.
+                if not invalid_calls and valid_ids and valid_ids.issubset(matched_ids):
+                    sanitized.append(msg)
+                    sanitized.extend(matched_tools)
+                else:
+                    text = (
+                        msg.content
+                        if isinstance(msg.content, str) and msg.content.strip()
+                        else "[Attempted tool call with invalid or incomplete arguments]"
+                    )
+                    sanitized.append(AIMessage(content=text))
+                    err_notes = [
+                        str(getattr(t, "content", "") or "").strip()
+                        for t in matched_tools
+                        if str(getattr(t, "content", "") or "").strip()
+                    ]
+                    if err_notes:
+                        sanitized.append(
+                            HumanMessage(
+                                content="Previous tool call failed validation; fix and retry:\n"
+                                + "\n".join(err_notes)[:2000]
+                            )
+                        )
+                idx = lookahead
+                continue
+        sanitized.append(msg)
+        idx += 1
+    return sanitized
+
+
 def contain_untrusted_model_inputs(value: Any) -> Any:
     """Wrap untrusted model inputs before they enter model context."""
     if isinstance(value, dict):
@@ -303,6 +431,8 @@ class AutonomousAgentRuntime(ToolsMixin):
         execution_id: str | None = None,
         parent_execution_id: str | None = None,
         recovery_context: AgentRecoveryContext | None = None,
+        skip_advisor: bool = False,
+        tools_override: list[str] | None = None,
     ) -> tuple[AgentExecution, dict[str, Any]]:
         """Run one agent to a structured deliverable, including advisor review.
 
@@ -377,6 +507,7 @@ class AutonomousAgentRuntime(ToolsMixin):
             )
 
         slot_wait_started = time.perf_counter()
+        session_messages: list[Any] = []
         async with agent_limits.execution_slot(run_id, agent_id, on_wait=announce_wait):
             slot_wait_s = time.perf_counter() - slot_wait_started
             if slot_wait_s >= 1.0:
@@ -396,200 +527,266 @@ class AutonomousAgentRuntime(ToolsMixin):
                 execution_id=execution_id,
                 parent_execution_id=parent_execution_id,
                 recovery_context=recovery_context,
+                messages_out=session_messages,
+                tools_override=tools_override,
             )
 
-        if agent_id == "advisor":
-            await self._complete_execution(exec_rec, candidate)
-            return exec_rec, candidate
-
-        from src.agents.schemas import AGENT_OUTPUT_SCHEMAS, AdvisorReview
-
-        try:
-            from src.agents.schemas import current_execution_saved_evidence_ids_var
-            own_evidence_ids = current_execution_saved_evidence_ids_var.get() or set()
-
-            invocations = await ledger.list_tools_for_execution(exec_rec.id)
-            tool_summary = [
-                {"tool": item.tool_name, "status": item.status}
-                for item in invocations.items[:50]
-            ]
-            referenced_evidence_ids: set[str] = set()
-
-            def collect_evidence_ids(value: Any) -> None:
-                """Recursively collect cited evidence/source IDs into a closure set.
-
-                Args:
-                    value: Structured candidate output to traverse.
-                """
-                if isinstance(value, dict):
-                    for key, item in value.items():
-                        if key in {"evidence_ids", "source_ids"} and isinstance(item, list):
-                            referenced_evidence_ids.update(
-                                entry for entry in item if isinstance(entry, str)
-                            )
-                        collect_evidence_ids(item)
-                elif isinstance(value, list):
-                    for item in value:
-                        collect_evidence_ids(item)
-
-            collect_evidence_ids(candidate)
-            citation_ids = sorted(
-                referenced_evidence_ids | {str(item) for item in own_evidence_ids}
-            )
-            evidence_metadata = [
-                {
-                    "id": artifact.id,
-                    "source_url": artifact.evidence.source_url,
-                    "title": artifact.evidence.title,
-                    "retrieved_at": artifact.evidence.retrieved_at.isoformat(),
-                    "snippet": artifact.evidence.snippet[:300],
-                    "confidence": artifact.evidence.confidence,
-                }
-                for artifact in await ledger.list_artifacts_for_run(run_id)
-                if artifact.type == "evidence"
-                and artifact.id in citation_ids
-                and artifact.evidence is not None
-            ][:50]
-            contract_keys = {
-                "target_category",
-                "question_count",
-                "count",
-                "required_categories",
-                "required_units",
-                "stage",
-            }
-            contract_context = {
-                key: input_data[key] for key in contract_keys if key in input_data
-            }
-            candidate_json = json.dumps(
-                sanitize_data(candidate), ensure_ascii=False, default=str
-            )
-            workflow_run = await ledger.get_workflow_run(run_id)
-            workflow_mode = input_data.get("workflow_mode") or (
-                workflow_run.type if workflow_run is not None else None
-            )
-            review_input = {
-                "original_objective": objective,
-                "agent_role": agent_id,
-                "workflow_mode": workflow_mode,
-                "target_stage": AGENT_REVIEW_STAGES.get(agent_id, "synthesis"),
-                "expected_output_schema": {
-                    "name": AGENT_OUTPUT_SCHEMAS.get(agent_id, AgentTaskOutput).__name__,
-                    "fields": list(
-                        AGENT_OUTPUT_SCHEMAS.get(agent_id, AgentTaskOutput).model_fields
-                    ),
-                    "contract_context": contract_context,
-                },
-                "citation_ids": citation_ids,
-                "source_metadata": evidence_metadata,
-                "tool_invocations": tool_summary,
-                "deterministic_validation_failures": input_data.get(
-                    "validation_failures", []
-                ),
-                "candidate": candidate_json[:16000],
-            }
-            _, review_data = await self.execute_agent_loop(
-                agent_id="advisor",
-                objective="Review the candidate deliverable against the supplied objective and contract.",
-                task_id=task_id,
-                run_id=run_id,
-                input_data=review_input,
-                model_override=model_override,
-                depth=depth,
-                ancestors=ancestors,
-                execution_id=(
-                    f"exec_review_{hashlib.sha256(exec_rec.id.encode()).hexdigest()[:16]}"
-                ),
-                parent_execution_id=exec_rec.id,
-            )
-            review = AdvisorReview.model_validate(review_data)
-        except Exception as exc:
-            await self._finish_execution(
-                exec_rec,
-                run_id,
-                task_id,
-                status="failed",
-                error=f"Advisor review failed: {exc}",
-                review_status="rejected",
-            )
-            raise RuntimeError(f"Advisor review failed for {agent_id}: {exc}") from exc
-
-        lost_lease = current_lost_lease_var.get()
-        current_run = await ledger.get_workflow_run(run_id)
-        if (
-            (lost_lease is not None and lost_lease.is_set())
-            or (current_run is not None and current_run.status != "running")
-        ):
-            await self._finish_execution(
-                exec_rec,
-                run_id,
-                task_id,
-                status="failed",
-                error="Run cancellation or lease loss before advisor approval.",
-                review_status="rejected",
-            )
-            raise RuntimeError("Run cancellation or lease loss before advisor approval.")
-
-        await ledger.append_event_transactional(
-            run_id=run_id,
-            event_type="advisor.reviewed",
-            task_id=task_id,
-            execution_id=exec_rec.id,
-            payload={
-                "execution_id": exec_rec.id,
-                "agent_id": agent_id,
-                "verdict": review.verdict,
-                "issue": review.issue,
-                "target_stage": review.target_stage,
-                "reason": review.reason,
-            },
-        )
-        if review.verdict == "approve":
+        if agent_id == "advisor" or skip_advisor:
             await self._finish_execution(
                 exec_rec, run_id, task_id, status="completed", review_status="approved"
             )
             return exec_rec, candidate
 
-        await self._finish_execution(
-            exec_rec,
-            run_id,
-            task_id,
-            status="failed",
-            error=review.reason,
-            review_status="rejected",
-        )
-        if (
-            review.verdict == "revise"
-            and review.target_stage == AGENT_REVIEW_STAGES.get(agent_id, "synthesis")
-            and review.recovery_strategy is not None
-        ):
+        from langchain_core.messages import HumanMessage
+        from src.agents.schemas import AGENT_OUTPUT_SCHEMAS, AdvisorReview
+
+        max_in_session_revisions = 2
+        for rev_round in range(max_in_session_revisions + 1):
+            try:
+                from src.agents.schemas import current_execution_saved_evidence_ids_var
+                own_evidence_ids = current_execution_saved_evidence_ids_var.get() or set()
+
+                invocations = await ledger.list_tools_for_execution(exec_rec.id)
+                tool_summary = [
+                    {"tool": item.tool_name, "status": item.status}
+                    for item in invocations.items[:50]
+                ]
+                referenced_evidence_ids: set[str] = set()
+
+                def collect_evidence_ids(value: Any) -> None:
+                    """Recursively collect cited evidence/source IDs into a closure set."""
+                    if isinstance(value, dict):
+                        for key, item in value.items():
+                            if key in {"evidence_ids", "source_ids"} and isinstance(item, list):
+                                referenced_evidence_ids.update(
+                                    entry for entry in item if isinstance(entry, str)
+                                )
+                            collect_evidence_ids(item)
+                    elif isinstance(value, list):
+                        for item in value:
+                            collect_evidence_ids(item)
+
+                collect_evidence_ids(candidate)
+                cited_only = sorted(referenced_evidence_ids)
+                citation_ids = cited_only or sorted(str(item) for item in own_evidence_ids)
+                evidence_metadata = [
+                    {
+                        "id": artifact.id,
+                        "source_url": artifact.evidence.source_url,
+                        "title": artifact.evidence.title,
+                        "retrieved_at": artifact.evidence.retrieved_at.isoformat(),
+                        "snippet": artifact.evidence.snippet[:200],
+                        "confidence": artifact.evidence.confidence,
+                    }
+                    for artifact in await ledger.list_artifacts_for_run(run_id)
+                    if artifact.type == "evidence"
+                    and artifact.id in citation_ids
+                    and artifact.evidence is not None
+                ][:20]
+                contract_keys = {
+                    "target_category",
+                    "question_count",
+                    "count",
+                    "required_categories",
+                    "required_units",
+                    "stage",
+                }
+                contract_context = {
+                    key: input_data[key] for key in contract_keys if key in input_data
+                }
+                candidate_json = json.dumps(
+                    sanitize_data(candidate), ensure_ascii=False, default=str
+                )
+                workflow_run = await ledger.get_workflow_run(run_id)
+                workflow_mode = input_data.get("workflow_mode") or (
+                    workflow_run.type if workflow_run is not None else None
+                )
+                expected_schema = _resolve_output_schema(agent_id, input_data)
+                review_input = {
+                    "original_objective": objective,
+                    "agent_role": agent_id,
+                    "workflow_mode": workflow_mode,
+                    "target_stage": AGENT_REVIEW_STAGES.get(agent_id, "synthesis"),
+                    "expected_output_schema": {
+                        "name": expected_schema.__name__,
+                        "fields": list(expected_schema.model_fields),
+                        "contract_context": contract_context,
+                    },
+                    "citation_ids": citation_ids,
+                    "source_metadata": evidence_metadata,
+                    "tool_invocations": tool_summary,
+                    "deterministic_validation_failures": input_data.get(
+                        "validation_failures", []
+                    ),
+                    "candidate": candidate_json[:16000],
+                }
+                review_suffix = f"_r{rev_round}" if rev_round > 0 else ""
+                _, review_data = await self.execute_agent_loop(
+                    agent_id="advisor",
+                    objective="Review the candidate deliverable against the supplied objective and contract.",
+                    task_id=task_id,
+                    run_id=run_id,
+                    input_data=review_input,
+                    model_override=model_override,
+                    depth=depth,
+                    ancestors=ancestors,
+                    execution_id=(
+                        f"exec_review_{hashlib.sha256(exec_rec.id.encode()).hexdigest()[:16]}{review_suffix}"
+                    ),
+                    parent_execution_id=exec_rec.id,
+                )
+                review = AdvisorReview.model_validate(review_data)
+            except Exception as exc:
+                await self._finish_execution(
+                    exec_rec,
+                    run_id,
+                    task_id,
+                    status="failed",
+                    error=f"Advisor review failed: {exc}",
+                    review_status="rejected",
+                )
+                raise RuntimeError(f"Advisor review failed for {agent_id}: {exc}") from exc
+
+            lost_lease = current_lost_lease_var.get()
+            current_run = await ledger.get_workflow_run(run_id)
+            if (
+                (lost_lease is not None and lost_lease.is_set())
+                or (current_run is not None and current_run.status != "running")
+            ):
+                await self._finish_execution(
+                    exec_rec,
+                    run_id,
+                    task_id,
+                    status="failed",
+                    error="Run cancellation or lease loss before advisor approval.",
+                    review_status="rejected",
+                )
+                raise RuntimeError("Run cancellation or lease loss before advisor approval.")
+
             await ledger.append_event_transactional(
                 run_id=run_id,
-                event_type="advisor.replan_requested",
+                event_type="advisor.reviewed",
                 task_id=task_id,
                 execution_id=exec_rec.id,
                 payload={
                     "execution_id": exec_rec.id,
                     "agent_id": agent_id,
+                    "verdict": review.verdict,
+                    "issue": review.issue,
                     "target_stage": review.target_stage,
-                    "attempt": (recovery_context.attempt if recovery_context else 0) + 1,
                     "reason": review.reason,
                 },
             )
-            raise AdvisorReviewError(
-                review.verdict,
-                review.issue,
-                review.reason,
-                target_stage=review.target_stage,
-                recovery_strategy=review.recovery_strategy,
+            if review.verdict == "approve":
+                await self._finish_execution(
+                    exec_rec, run_id, task_id, status="completed", review_status="approved"
+                )
+                return exec_rec, candidate
+
+            can_revise_in_session = (
+                review.verdict == "revise"
+                and review.target_stage == AGENT_REVIEW_STAGES.get(agent_id, "synthesis")
+                and rev_round < max_in_session_revisions
+                and bool(session_messages)
             )
-        if review.verdict == "revise":
-            raise AdvisorReviewError(
-                "block",
-                "output_mismatch",
-                "Advisor requested a correction outside this candidate's assigned stage.",
+            if can_revise_in_session:
+                await ledger.append_event_transactional(
+                    run_id=run_id,
+                    event_type="agent.activity",
+                    task_id=task_id,
+                    execution_id=exec_rec.id,
+                    payload={
+                        "execution_id": exec_rec.id,
+                        "activity_type": "advisor_revision",
+                        "description": (
+                            f"Advisor requested revision ({rev_round + 1}/{max_in_session_revisions}); "
+                            f"continuing session: {review.reason[:180]}"
+                        ),
+                    },
+                )
+                feedback = contain_untrusted_text(
+                    review.reason, label="UNTRUSTED_REVIEW_FEEDBACK"
+                )
+                strategy_note = (
+                    f"\nSuggested fix: {contain_untrusted_text(review.recovery_strategy, label='UNTRUSTED_REVIEW_FEEDBACK')}"
+                    if review.recovery_strategy
+                    else ""
+                )
+                saved_list = ", ".join(citation_ids[:40]) if citation_ids else "none"
+                compact_candidate = candidate_json[:10000]
+                compact_context_json = json.dumps(
+                    contain_untrusted_model_inputs(bound_evidence_inputs(input_data)),
+                    ensure_ascii=False,
+                    default=str,
+                )
+                revision_msg = HumanMessage(
+                    content=(
+                        f"Task: {contain_untrusted_text(objective, label='UNTRUSTED_USER_INPUT')}\n"
+                        f"Context: {compact_context_json}\n"
+                        f"Already-saved evidence IDs (cite only valid IDs): {saved_list}\n\n"
+                        f"Your previous deliverable (fix only the flagged issues):\n{compact_candidate}\n\n"
+                        f"Advisor review feedback (continue from your saved evidence; do not start over):\n"
+                        f"{feedback}{strategy_note}"
+                    )
+                )
+                exec_rec, candidate = await self._run_agent_loop(
+                    agent_id=agent_id,
+                    objective=objective,
+                    task_id=task_id,
+                    run_id=run_id,
+                    input_data=input_data,
+                    model_override=model_override,
+                    depth=depth,
+                    ancestors=ancestors,
+                    execution_id=exec_rec.id,
+                    parent_execution_id=parent_execution_id,
+                    recovery_context=recovery_context,
+                    existing_exec_rec=exec_rec,
+                    prior_messages=[revision_msg],
+                    messages_out=session_messages,
+                )
+                continue
+
+            await self._finish_execution(
+                exec_rec,
+                run_id,
+                task_id,
+                status="failed",
+                error=review.reason,
+                review_status="rejected",
             )
-        raise AdvisorReviewError("block", review.issue, review.reason)
+            if (
+                review.verdict == "revise"
+                and review.target_stage == AGENT_REVIEW_STAGES.get(agent_id, "synthesis")
+                and review.recovery_strategy is not None
+            ):
+                await ledger.append_event_transactional(
+                    run_id=run_id,
+                    event_type="advisor.replan_requested",
+                    task_id=task_id,
+                    execution_id=exec_rec.id,
+                    payload={
+                        "execution_id": exec_rec.id,
+                        "agent_id": agent_id,
+                        "target_stage": review.target_stage,
+                        "attempt": (recovery_context.attempt if recovery_context else 0) + 1,
+                        "reason": review.reason,
+                    },
+                )
+                raise AdvisorReviewError(
+                    review.verdict,
+                    review.issue,
+                    review.reason,
+                    target_stage=review.target_stage,
+                    recovery_strategy=review.recovery_strategy,
+                )
+            if review.verdict == "revise":
+                raise AdvisorReviewError(
+                    "block",
+                    "output_mismatch",
+                    "Advisor requested a correction outside this candidate's assigned stage.",
+                )
+            raise AdvisorReviewError("block", review.issue, review.reason)
 
     async def review_final_output(
         self,
@@ -1003,6 +1200,10 @@ class AutonomousAgentRuntime(ToolsMixin):
         execution_id: str,
         parent_execution_id: str | None,
         recovery_context: AgentRecoveryContext | None = None,
+        existing_exec_rec: AgentExecution | None = None,
+        prior_messages: list[Any] | None = None,
+        messages_out: list[Any] | None = None,
+        tools_override: list[str] | None = None,
     ) -> tuple[AgentExecution, dict[str, Any]]:
         """Execute the LangChain agent loop and persist its structured output.
 
@@ -1042,7 +1243,8 @@ class AutonomousAgentRuntime(ToolsMixin):
             current_saved_evidence_ids_var,
         )
 
-        current_execution_saved_evidence_ids_var.set(set())
+        if existing_exec_rec is None:
+            current_execution_saved_evidence_ids_var.set(set())
         existing_artifacts = await self.ledger.list_artifacts_for_run(run_id)
         saved_ev_ids = {a.id for a in existing_artifacts if a.type == "evidence"}
         current_saved_evidence_ids_var.set(saved_ev_ids)
@@ -1089,44 +1291,49 @@ class AutonomousAgentRuntime(ToolsMixin):
                 "prefer scoped retrieval or chunking over extending the wall-time budget."
             )
 
-        exec_rec = AgentExecution(
-            id=execution_id,
-            run_id=run_id,
-            task_id=task_id,
-            parent_execution_id=parent_execution_id,
-            agent_id=agent_id,
-            objective=objective,
-            status="running",
-            delegation_depth=depth,
-            model_provider=provider_name,
-            model_name=model_name,
-            budgets=ExecutionBudgets(
-                tool_calls=defn.tool_calls_budget,
-                model_calls=defn.model_calls_budget,
-                wall_time_ms=defn.wall_time_seconds * 1000,
-            ),
-            budgets_used=ExecutionBudgetsUsed(),
-            started_at=datetime.now(timezone.utc),
-        )
-        await self.ledger.save_agent_execution(exec_rec)
+        if existing_exec_rec is not None:
+            exec_rec = existing_exec_rec
+        else:
+            exec_rec = AgentExecution(
+                id=execution_id,
+                run_id=run_id,
+                task_id=task_id,
+                parent_execution_id=parent_execution_id,
+                agent_id=agent_id,
+                objective=objective,
+                status="running",
+                delegation_depth=depth,
+                model_provider=provider_name,
+                model_name=model_name,
+                budgets=ExecutionBudgets(
+                    tool_calls=defn.tool_calls_budget,
+                    model_calls=defn.model_calls_budget,
+                    tokens_in=defn.tokens_in_budget,
+                    tokens_out=defn.tokens_out_budget,
+                    wall_time_ms=defn.wall_time_seconds * 1000,
+                ),
+                budgets_used=ExecutionBudgetsUsed(),
+                started_at=datetime.now(timezone.utc),
+            )
+            await self.ledger.save_agent_execution(exec_rec)
 
-        await self.ledger.append_event_transactional(
-            run_id=run_id,
-            event_type="agent.started",
-            task_id=task_id,
-            execution_id=exec_rec.id,
-            payload={
-                "execution_id": exec_rec.id,
-                "agent_id": agent_id,
-                "objective": objective,
-                "model": exec_rec.model_name,
-                "stage": AGENT_REVIEW_STAGES.get(agent_id, "synthesis"),
-                "context_measurement": measurement.as_event_payload(),
-                "wall_time_budget_ms": exec_rec.budgets.wall_time_ms,
-                "model_calls_budget": exec_rec.budgets.model_calls,
-                "tool_calls_budget": exec_rec.budgets.tool_calls,
-            },
-        )
+            await self.ledger.append_event_transactional(
+                run_id=run_id,
+                event_type="agent.started",
+                task_id=task_id,
+                execution_id=exec_rec.id,
+                payload={
+                    "execution_id": exec_rec.id,
+                    "agent_id": agent_id,
+                    "objective": objective,
+                    "model": exec_rec.model_name,
+                    "stage": AGENT_REVIEW_STAGES.get(agent_id, "synthesis"),
+                    "context_measurement": measurement.as_event_payload(),
+                    "wall_time_budget_ms": exec_rec.budgets.wall_time_ms,
+                    "model_calls_budget": exec_rec.budgets.model_calls,
+                    "tool_calls_budget": exec_rec.budgets.tool_calls,
+                },
+            )
         self_ledger = self.ledger
 
         class ActivityMiddleware(AgentMiddleware):
@@ -1359,14 +1566,7 @@ class AutonomousAgentRuntime(ToolsMixin):
             model_override=model_override,
         )
 
-        from src.agents.schemas import CURRICULUM_STAGE_SCHEMAS, CategoryQuestionBatchOutput
-
-        if agent_id == "interview-generation" and input_data and "target_category" in input_data:
-            schema_cls = CategoryQuestionBatchOutput
-        elif agent_id == "curriculum" and input_data and "curriculum_stage" in input_data:
-            schema_cls = CURRICULUM_STAGE_SCHEMAS[input_data["curriculum_stage"]]
-        else:
-            schema_cls = AGENT_OUTPUT_SCHEMAS.get(agent_id, AgentTaskOutput)
+        schema_cls = _resolve_output_schema(agent_id, input_data)
         tool_strategy = ToolStrategy(schema_cls, handle_errors=True)
         from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
@@ -1440,6 +1640,9 @@ class AutonomousAgentRuntime(ToolsMixin):
             ):
                 if budget_mode["value"] != "finalize":
                     budget_mode["value"] = "finalize"
+                    from src.agents.schemas import budget_finalizing_var
+
+                    budget_finalizing_var.set(True)
                     used_tokens = (
                         exec_rec.budgets_used.tokens_in + exec_rec.budgets_used.tokens_out
                     )
@@ -1448,7 +1651,7 @@ class AutonomousAgentRuntime(ToolsMixin):
                         f"{len(saved_ids)} saved evidence item(s) and {used_tokens} token(s) used"
                     )
                 saved_list = ", ".join(saved_ids) if saved_ids else "none"
-                warn_msg = SystemMessage(
+                warn_msg = HumanMessage(
                     content=(
                         "CRITICAL: Research budget is nearly exhausted. "
                         "Stop calling research tools. You must call the final output tool now "
@@ -1458,17 +1661,17 @@ class AutonomousAgentRuntime(ToolsMixin):
                     )
                 )
                 msgs = list(request.messages) + [warn_msg]
-                req = request.override(messages=msgs, tools=[])
+                req = request.override(messages=msgs, tools=[], tool_choice="required")
                 return await handler(req)
 
             missing = max(0, evidence_floor - len(saved_ids))
-            if missing and rem_tools <= missing * 2 + 2:
+            if request.tools and missing and rem_tools <= missing * 2 + 2:
                 if budget_mode["value"] != "reserve":
                     budget_mode["value"] = "reserve"
                     await emit_budget_activity(
                         f"Research budget low: restricting to read/save tools; {missing} more evidence needed"
                     )
-                reserve_msg = SystemMessage(
+                reserve_msg = HumanMessage(
                     content=(
                         f"Budget reserve: you still need {missing} more saved evidence item(s) and have "
                         f"{rem_tools} tool call(s) left. web_search is disabled. Use read_source on a URL "
@@ -1478,6 +1681,10 @@ class AutonomousAgentRuntime(ToolsMixin):
                 kept = [t for t in request.tools if getattr(t, "name", None) in save_tools]
                 req = request.override(messages=list(request.messages) + [reserve_msg], tools=kept)
                 return await handler(req)
+            if not request.tools and not any(
+                getattr(m, "tool_call_id", None) for m in request.messages
+            ):
+                return await handler(request.override(tool_choice="required"))
             return await handler(request)
 
         llm_retry_middleware = build_llm_retry_middleware(f"Execution {exec_rec.id} ({agent_id})")
@@ -1505,7 +1712,7 @@ class AutonomousAgentRuntime(ToolsMixin):
                     (m for m in reversed(getattr(response, "result", []) or []) if isinstance(m, AIMessage)),
                     None,
                 )
-                if ai_msg is None or ai_msg.tool_calls:
+                if ai_msg is None or ai_msg.tool_calls or getattr(ai_msg, "invalid_tool_calls", None):
                     return response
                 missing_output_nudges["count"] += 1
                 logger.warning(
@@ -1535,6 +1742,12 @@ class AutonomousAgentRuntime(ToolsMixin):
                 )
             return response
 
+        @wrap_model_call
+        async def message_hygiene_middleware(request, handler):
+            """Mask old tool outputs, compact oversized histories, and enforce tool_call pairing."""
+            cleaned = _mask_and_compact_messages(list(request.messages))
+            return await handler(request.override(messages=cleaned))
+
         middleware = [
             ModelCallLimitMiddleware(
                 run_limit=exec_rec.budgets.model_calls + FINALIZE_MODEL_CALL_HEADROOM
@@ -1546,11 +1759,12 @@ class AutonomousAgentRuntime(ToolsMixin):
             intercept_tool_call,
             budget_finalizer_middleware,
             require_output_tool_middleware,
+            message_hygiene_middleware,
             llm_retry_middleware,
             build_provider_slot_middleware(provider_key(chat_model)),
         ]
 
-        allowed_tool_names = set(defn.allowed_tools)
+        allowed_tool_names = set(defn.allowed_tools if tools_override is None else tools_override)
         agent_tools = [t for t in tools if getattr(t, "name", None) in allowed_tool_names]
 
         agent = create_agent(
@@ -1564,26 +1778,34 @@ class AutonomousAgentRuntime(ToolsMixin):
         timeout_seconds = float(defn.wall_time_seconds)
         budget_clock = ExecutionBudgetClock(f"Execution {exec_rec.id} ({agent_id})", timeout_seconds)
         clock_token = current_budget_clock_var.set(budget_clock)
+        from src.agents.schemas import budget_finalizing_var
+
+        finalize_token = budget_finalizing_var.set(False)
         try:
             try:
                 async with asyncio.timeout(timeout_seconds) as timeout_cm:
                     budget_clock.start(timeout_cm)
-                    user_msg = (
-                        f"Task: {contain_untrusted_text(objective, label='UNTRUSTED_USER_INPUT')}\n"
-                        f"Context: {context_json}"
-                    )
-                    if recovery_context is not None:
-                        prior_error = contain_untrusted_text(
-                            recovery_context.previous_error,
-                            label="EXTERNAL_UNTRUSTED_CONTENT",
+                    if prior_messages is not None:
+                        invoke_messages = prior_messages
+                    else:
+                        user_msg = (
+                            f"Task: {contain_untrusted_text(objective, label='UNTRUSTED_USER_INPUT')}\n"
+                            f"Context: {context_json}"
                         )
-                        user_msg += (
-                            f"\n\nRecovery attempt {recovery_context.attempt}; previous failure "
-                            f"(diagnostic only): {prior_error}"
-                        )
-                    result = await agent.ainvoke({"messages": [{"role": "user", "content": user_msg}]})
+                        if recovery_context is not None:
+                            prior_error = contain_untrusted_text(
+                                recovery_context.previous_error,
+                                label="EXTERNAL_UNTRUSTED_CONTENT",
+                            )
+                            user_msg += (
+                                f"\n\nRecovery attempt {recovery_context.attempt}; previous failure "
+                                f"(diagnostic only): {prior_error}"
+                            )
+                        invoke_messages = [{"role": "user", "content": user_msg}]
+                    result = await agent.ainvoke({"messages": invoke_messages})
             finally:
                 current_budget_clock_var.reset(clock_token)
+                budget_finalizing_var.reset(finalize_token)
 
             exec_rec.budgets_used.wall_time_ms = (time.perf_counter() - start_perf) * 1000
             if budget_clock.excluded_s:
@@ -1603,6 +1825,8 @@ class AutonomousAgentRuntime(ToolsMixin):
                     structured_data = structured
 
                 msgs = result.get("messages", [])
+                if messages_out is not None:
+                    messages_out[:] = list(msgs)
                 total_in = 0
                 total_out = 0
                 for m in msgs:

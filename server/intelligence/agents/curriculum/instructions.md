@@ -26,4 +26,5 @@ STAGE "units":
      - `focus_area`: Concrete sub-domain (e.g. Memory Internals, Concurrency Invariants, Kernel Bypass, Disaster Recovery).
      - `content_markdown`: Concrete, low-level technical lessons explaining how it works under the hood (data structures, assembly/byte layout, lock-free queues, edge cases, tracing) instead of generic tutorials.
    - `evidence_ids`: At least 1 evidence ID from `evidence_citations` cited as provenance.
-4. Finish by emitting the structured `LearningUnitBatchOutput`.
+4. Keep each markdown field dense and concise (aim for 450-1200 characters per `deep_dive_markdown` and 500-1000 characters per session `content_markdown`; 2-3 focused sessions per unit) so the complete `LearningUnitBatchOutput` JSON fits cleanly in a single response without truncation.
+5. Finish by emitting the structured `LearningUnitBatchOutput`.

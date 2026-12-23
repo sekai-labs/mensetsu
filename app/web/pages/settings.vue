@@ -130,12 +130,14 @@ const ROUTING_SLOTS = [
   { id: 'reasoning', label: 'Workflow checks', desc: 'Checks the workflow logic and results' },
 ] as const
 
+const DEFAULT_MODEL_TEMPERATURE = 0.2
+
 const createDefaultMatrix = (): Record<string, SlotConfig> => {
   const base: Record<string, SlotConfig> = {}
   for (const s of ROUTING_SLOTS) {
     base[s.id] = {
-      primary: { provider_key: '', model: '' },
-      fallback: { provider_key: '', model: '' },
+      primary: { provider_key: '', model: '', temperature: DEFAULT_MODEL_TEMPERATURE },
+      fallback: { provider_key: '', model: '', temperature: DEFAULT_MODEL_TEMPERATURE },
     }
   }
   return base
@@ -221,7 +223,7 @@ const toggleFallback = (slotId: string) => {
   const next = !fallbackEnabled.value[slotId]
   fallbackEnabled.value[slotId] = next
   if (!next && matrixState.value[slotId].fallback) {
-    matrixState.value[slotId].fallback = { provider_key: '', model: '' }
+    matrixState.value[slotId].fallback = { provider_key: '', model: '', temperature: DEFAULT_MODEL_TEMPERATURE }
   }
 }
 
@@ -253,12 +255,12 @@ watch(
           primary: {
             provider_key: cfg?.primary?.provider_key || '',
             model: cfg?.primary?.model || '',
-            temperature: cfg?.primary?.temperature,
+            temperature: cfg?.primary?.temperature ?? DEFAULT_MODEL_TEMPERATURE,
           },
           fallback: {
             provider_key: cfg?.fallback?.provider_key || '',
             model: cfg?.fallback?.model || '',
-            temperature: cfg?.fallback?.temperature,
+            temperature: cfg?.fallback?.temperature ?? DEFAULT_MODEL_TEMPERATURE,
           },
         }
       }
@@ -266,6 +268,24 @@ watch(
     matrixState.value = next
     fallbackEnabled.value = nextFallback
     await Promise.all([...providersToFetch].map((pk) => discoverProviderModels(pk)))
+    const nextCustom: Record<string, boolean> = {}
+    for (const [key, cfg] of Object.entries(next)) {
+      if (
+        cfg.primary.provider_key &&
+        cfg.primary.model &&
+        !getModelsForProvider(cfg.primary.provider_key).includes(cfg.primary.model)
+      ) {
+        nextCustom[`${key}:primary`] = true
+      }
+      if (
+        cfg.fallback?.provider_key &&
+        cfg.fallback?.model &&
+        !getModelsForProvider(cfg.fallback.provider_key).includes(cfg.fallback.model)
+      ) {
+        nextCustom[`${key}:fallback`] = true
+      }
+    }
+    customModelMode.value = nextCustom
   },
   { immediate: true }
 )
@@ -275,7 +295,7 @@ const handleSaveProviderKey = async (providerKey: string) => {
   isSavingProvider.value = true
   providerFeedback.value = ''
   try {
-    await request(`/api/v1/settings/llm/providers/${encodeURIComponent(providerKey)}`, {
+    await request('/api/v1/settings/llm/providers', {
       method: 'PUT',
       body: {
         provider_key: providerKey,
@@ -309,6 +329,20 @@ const handleClearProviderKey = async (providerKey: string) => {
   }
 }
 
+const resolveValidatedTemperature = (raw: unknown, label: string): number => {
+  if (raw === undefined || raw === null || raw === '') {
+    return DEFAULT_MODEL_TEMPERATURE
+  }
+  const num = typeof raw === 'number' ? raw : Number(raw)
+  if (!Number.isFinite(num)) {
+    return DEFAULT_MODEL_TEMPERATURE
+  }
+  if (num < 0 || num > 2) {
+    throw new Error(`Temperature for ${label} must be between 0 and 2.`)
+  }
+  return num
+}
+
 const handleSaveRoutingMatrix = async () => {
   isSavingMatrix.value = true
   matrixFeedback.value = ''
@@ -316,18 +350,23 @@ const handleSaveRoutingMatrix = async () => {
     const payloadSlots: Record<string, SlotConfig> = {}
     for (const [key, cfg] of Object.entries(matrixState.value)) {
       if (!cfg.primary.provider_key.trim() && !cfg.primary.model.trim()) continue
+      const slotLabel = ROUTING_SLOTS.find((s) => s.id === key)?.label || key
+      const primaryTemp = resolveValidatedTemperature(cfg.primary.temperature, `${slotLabel} (primary)`)
+      cfg.primary.temperature = primaryTemp
       const entry: SlotConfig = {
         primary: {
           provider_key: cfg.primary.provider_key.trim(),
           model: cfg.primary.model.trim(),
-          ...(cfg.primary.temperature !== undefined ? { temperature: cfg.primary.temperature } : {}),
+          temperature: primaryTemp,
         },
       }
       if (cfg.fallback && (cfg.fallback.provider_key.trim() || cfg.fallback.model.trim())) {
+        const fallbackTemp = resolveValidatedTemperature(cfg.fallback.temperature, `${slotLabel} (fallback)`)
+        cfg.fallback.temperature = fallbackTemp
         entry.fallback = {
           provider_key: cfg.fallback.provider_key.trim(),
           model: cfg.fallback.model.trim(),
-          ...(cfg.fallback.temperature !== undefined ? { temperature: cfg.fallback.temperature } : {}),
+          temperature: fallbackTemp,
         }
       }
       payloadSlots[key] = entry
@@ -704,13 +743,36 @@ const handleUnlinkOAuth = async (account: OAuthIdentityDto) => {
                     <option value="__custom__">Custom model ID…</option>
                   </select>
 
+                  <div v-else class="custom-model-wrap">
+                    <input
+                      v-model="matrixState[slot.id].primary.model"
+                      type="text"
+                      placeholder="Enter model ID (e.g. gpt-4o)"
+                      class="text-input is-mono"
+                      aria-label="Primary model ID"
+                      :disabled="pendingRouting"
+                    />
+                    <button
+                      v-if="getModelsForProvider(matrixState[slot.id].primary.provider_key).length > 0"
+                      type="button"
+                      class="btn-link-muted"
+                      title="Choose from model list"
+                      @click="customModelMode[`${slot.id}:primary`] = false"
+                    >
+                      List
+                    </button>
+                  </div>
+
                   <input
-                    v-else
-                    v-model="matrixState[slot.id].primary.model"
-                    type="text"
-                    placeholder="Enter model ID (e.g. gpt-4o)"
+                    v-model.number="matrixState[slot.id].primary.temperature"
+                    type="number"
+                    min="0"
+                    max="2"
+                    step="0.1"
+                    placeholder="0.2"
                     class="text-input is-mono"
-                    aria-label="Primary model ID"
+                    aria-label="Primary temperature"
+                    title="Temperature (0.0 - 2.0, default 0.2)"
                     :disabled="pendingRouting"
                   />
                 </div>
@@ -765,13 +827,36 @@ const handleUnlinkOAuth = async (account: OAuthIdentityDto) => {
                     <option value="__custom__">Custom model ID…</option>
                   </select>
 
+                  <div v-else class="custom-model-wrap">
+                    <input
+                      v-model="matrixState[slot.id].fallback!.model"
+                      type="text"
+                      placeholder="Fallback model ID"
+                      class="text-input is-mono"
+                      aria-label="Fallback model ID"
+                      :disabled="pendingRouting"
+                    />
+                    <button
+                      v-if="getModelsForProvider(matrixState[slot.id].fallback!.provider_key).length > 0"
+                      type="button"
+                      class="btn-link-muted"
+                      title="Choose from model list"
+                      @click="customModelMode[`${slot.id}:fallback`] = false"
+                    >
+                      List
+                    </button>
+                  </div>
+
                   <input
-                    v-else
-                    v-model="matrixState[slot.id].fallback!.model"
-                    type="text"
-                    placeholder="Fallback model ID"
+                    v-model.number="matrixState[slot.id].fallback!.temperature"
+                    type="number"
+                    min="0"
+                    max="2"
+                    step="0.1"
+                    placeholder="0.2"
                     class="text-input is-mono"
-                    aria-label="Fallback model ID"
+                    aria-label="Fallback temperature"
+                    title="Temperature (0.0 - 2.0, default 0.2)"
                     :disabled="pendingRouting"
                   />
                 </div>
@@ -1577,8 +1662,36 @@ const handleUnlinkOAuth = async (account: OAuthIdentityDto) => {
 
 .routing-pair {
   display: grid;
-  grid-template-columns: minmax(10rem, 13rem) minmax(0, 1fr);
+  grid-template-columns: minmax(10rem, 13rem) minmax(0, 1fr) 6rem;
   gap: 0.5rem;
+}
+
+.custom-model-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.custom-model-wrap .text-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.btn-link-muted {
+  background: transparent;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  padding: 0.35rem 0.55rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-link-muted:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
 }
 
 .oauth-list {
