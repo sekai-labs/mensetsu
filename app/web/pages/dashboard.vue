@@ -3,7 +3,7 @@ import { useInterviewService } from '~/features/interviews/services/interview.se
 import { useAuthService } from '~/features/auth/services/auth.service'
 import StatusBadge from '~/components/ui/StatusBadge.vue'
 import { formatDisplayDate } from '~/utils/date'
-import { ArrowRight, Coins, Sparkles } from 'lucide-vue-next'
+import { ArrowRight, Coins, FileText, Plus, Sparkles } from 'lucide-vue-next'
 
 definePageMeta({
   layout: 'default',
@@ -49,11 +49,9 @@ const newWorkspaceLabel = computed(() => t('dashboard.newWorkspace').replace(/^\
         </p>
       </div>
 
-      <NuxtLink to="/interviews/new" class="rc-primary-pill">
+      <NuxtLink to="/interviews/new" class="wb-btn wb-btn-primary">
+        <Plus class="action-icon" aria-hidden="true" />
         <span>{{ newWorkspaceLabel }}</span>
-        <span class="rc-pill-chip" aria-hidden="true">
-          <ArrowRight class="chip-icon" />
-        </span>
       </NuxtLink>
     </header>
 
@@ -159,7 +157,7 @@ const newWorkspaceLabel = computed(() => t('dashboard.newWorkspace').replace(/^\
       </ul>
     </section>
 
-    <section class="usage-callout" aria-label="Usage and telemetry">
+    <section v-if="user?.role === 'admin'" class="usage-callout" aria-label="Usage and telemetry">
       <div class="usage-callout-copy">
         <span class="usage-icon-wrap" aria-hidden="true">
           <Coins class="usage-icon" />
@@ -171,6 +169,22 @@ const newWorkspaceLabel = computed(() => t('dashboard.newWorkspace').replace(/^\
       </div>
       <NuxtLink to="/settings?tab=usage" class="wb-btn wb-btn-outline">
         <span>{{ $t('dashboard.metrics.viewDetail') }}</span>
+        <ArrowRight class="action-icon" aria-hidden="true" />
+      </NuxtLink>
+    </section>
+
+    <section v-else class="usage-callout" aria-label="CV Library">
+      <div class="usage-callout-copy">
+        <span class="usage-icon-wrap" aria-hidden="true">
+          <FileText class="usage-icon" />
+        </span>
+        <div>
+          <h3>{{ $t('navigation.items.cvLibrary') }}</h3>
+          <p>Keep your base résumé up to date before launching new role analyses.</p>
+        </div>
+      </div>
+      <NuxtLink to="/cvs" class="wb-btn wb-btn-outline">
+        <span>{{ $t('navigation.items.cvLibrary') }}</span>
         <ArrowRight class="action-icon" aria-hidden="true" />
       </NuxtLink>
     </section>

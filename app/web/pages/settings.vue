@@ -8,9 +8,6 @@ import {
   ShieldCheck,
   Coins,
   Puzzle,
-  Terminal,
-  Copy,
-  Check,
   Globe,
   Compass,
   Eye,
@@ -27,19 +24,6 @@ import AppButton from '~/components/ui/AppButton.vue'
 definePageMeta({
   layout: 'settings',
 })
-
-const copiedBuildCmd = ref(false)
-const copyBuildCommand = async () => {
-  try {
-    await navigator.clipboard.writeText('cd app/extension && npm run build')
-    copiedBuildCmd.value = true
-    setTimeout(() => {
-      copiedBuildCmd.value = false
-    }, 2000)
-  } catch {
-    // clipboard unavailable
-  }
-}
 
 const { t, te } = useI18n()
 const route = useRoute()
@@ -991,38 +975,27 @@ const handleUnlinkOAuth = async (account: OAuthIdentityDto) => {
 
         <section class="panel-card">
           <div class="ext-step-head">
-            <Terminal class="ext-step-icon" aria-hidden="true" />
+            <Puzzle class="ext-step-icon" aria-hidden="true" />
             <div>
-              <h3>1. Build &amp; load the extension</h3>
-              <p>Compile both browser targets from the repository root, then load the unpacked bundle.</p>
+              <h3>1. Install the Mensetsu extension</h3>
+              <p>Add the browser extension to Chrome or Firefox, or load a release bundle provided by your workspace administrator.</p>
             </div>
-          </div>
-
-          <div class="ext-cmd-bar">
-            <code>cd app/extension &amp;&amp; npm run build</code>
-            <AppButton variant="outline" size="xs" @click="copyBuildCommand">
-              <Check v-if="copiedBuildCmd" class="ext-btn-icon" aria-hidden="true" />
-              <Copy v-else class="ext-btn-icon" aria-hidden="true" />
-              <span>{{ copiedBuildCmd ? 'Copied' : 'Copy' }}</span>
-            </AppButton>
           </div>
 
           <div class="ext-browser-grid">
             <div class="ext-browser-card">
               <div class="ext-browser-title">Google Chrome</div>
               <ol class="ext-steps-list">
-                <li>Open <code>chrome://extensions</code> and enable <strong>Developer mode</strong>.</li>
-                <li>Click <strong>Load unpacked</strong>.</li>
-                <li>Select <code>app/extension/dist/chrome</code>.</li>
+                <li>Install the Mensetsu extension package or unpack the Chrome release folder.</li>
+                <li>Pin <strong>Mensetsu</strong> to your browser toolbar for one-click job capture.</li>
               </ol>
             </div>
 
             <div class="ext-browser-card">
               <div class="ext-browser-title">Mozilla Firefox</div>
               <ol class="ext-steps-list">
-                <li>Open <code>about:debugging#/runtime/this-firefox</code>.</li>
-                <li>Click <strong>Load Temporary Add-on</strong>.</li>
-                <li>Select <code>app/extension/dist/firefox/manifest.json</code>.</li>
+                <li>Install the Firefox add-on package or load the signed bundle from your admin.</li>
+                <li>Grant access when prompted on LinkedIn or TopCV job pages.</li>
               </ol>
             </div>
           </div>

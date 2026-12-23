@@ -60,6 +60,8 @@ const {
 )
 
 const isCreateDialogOpen = ref(false)
+const createRunError = ref<string | null>(null)
+const isCreatingRun = ref(false)
 
 /**
  * Current page of workflow runs, defaulting to an empty list.
@@ -104,12 +106,17 @@ const filteredRuns = computed(() => {
  * @returns Resolves after creation and navigation settle.
  */
 const handleCreateRun = async (payload: CreateWorkflowRunPayload) => {
+  createRunError.value = null
+  isCreatingRun.value = true
   try {
     const newRun = await createWorkflowRun(payload)
     isCreateDialogOpen.value = false
-    router.push(`/workflows/runs/${encodeURIComponent(newRun.id)}`)
-  } catch (err) {
-    console.error('Failed to create run:', err)
+    await router.push(`/workflows/runs/${encodeURIComponent(newRun.id)}`)
+  } catch (err: unknown) {
+    const apiErr = err as { data?: { error?: { message?: string } }; message?: string }
+    createRunError.value = apiErr?.data?.error?.message || apiErr?.message || 'Could not start workflow run.'
+  } finally {
+    isCreatingRun.value = false
   }
 }
 
@@ -187,7 +194,7 @@ const handlePrevPage = () => {
           <span>{{ $t('navigation.workflowRuns') }}</span>
           <strong>{{ $t('workflows.showingRuns', { count: runs.length }) }}</strong>
         </div>
-        <AppButton variant="primary" size="md" @click="isCreateDialogOpen = true">
+        <AppButton variant="primary" size="md" @click="createRunError = null; isCreateDialogOpen = true">
           <Plus class="action-icon" aria-hidden="true" />
           <span>{{ $t('workflows.newRun') }}</span>
         </AppButton>
@@ -378,7 +385,9 @@ const handlePrevPage = () => {
 
     <CreateWorkflowRunDialog
       :is-open="isCreateDialogOpen"
-      @close="isCreateDialogOpen = false"
+      :error="createRunError"
+      :submitting="isCreatingRun"
+      @close="createRunError = null; isCreateDialogOpen = false"
       @create="handleCreateRun"
     />
   </div>

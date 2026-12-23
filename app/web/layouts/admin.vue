@@ -1,17 +1,25 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { Shield, Menu, X } from 'lucide-vue-next'
+import { Shield } from 'lucide-vue-next'
 import { useAuthService } from '~/features/auth/services/auth.service'
 import { useNavigation } from '~/composables/useNavigation'
 import { useWorkspaceTheme } from '~/composables/useWorkspaceTheme'
 import SidebarShell from '~/components/navigation/SidebarShell.vue'
+import AppHeader from '~/components/navigation/AppHeader.vue'
+import MobileNavigationDrawer from '~/components/navigation/MobileNavigationDrawer.vue'
 
 useWorkspaceTheme()
 const router = useRouter()
+const { t, te } = useI18n()
 const { user } = useAuthService()
 const { adminGroups } = useNavigation()
 const isMobileMenuOpen = ref(false)
+
+const tr = (key: string, fallback: string) => (te(key) ? t(key) : fallback)
+const adminTitle = computed(() => tr('navigation.pipelineAdmin', 'Admin Console'))
+const backLabel = computed(() => tr('navigation.backToWorkspace', 'Back to workspace'))
+const skipLabel = computed(() => tr('common.skipToContent', 'Skip to main content'))
 
 if (user.value && user.value.role !== 'admin') {
   router.replace('/dashboard')
@@ -20,14 +28,14 @@ if (user.value && user.value.role !== 'admin') {
 
 <template>
   <div class="admin-shell">
-    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <a class="skip-link" href="#main-content">{{ skipLabel }}</a>
 
     <div class="shell-rail">
       <SidebarShell
         :groups="adminGroups"
         back-to="/dashboard"
-        back-label="Back to workspace"
-        aria-label="Admin console navigation"
+        :back-label="backLabel"
+        :aria-label="adminTitle"
       >
         <template #header>
           <NuxtLink to="/admin" class="admin-brand">
@@ -36,7 +44,7 @@ if (user.value && user.value.role !== 'admin') {
             </span>
             <div class="admin-brand-text">
               <span class="admin-word">Mensetsu</span>
-              <span class="admin-kicker">Admin Console</span>
+              <span class="admin-sub">{{ adminTitle }}</span>
             </div>
           </NuxtLink>
         </template>
@@ -44,51 +52,23 @@ if (user.value && user.value.role !== 'admin') {
     </div>
 
     <div class="admin-column">
-      <header class="admin-mobile-bar">
-        <button
-          type="button"
-          class="mobile-menu-btn"
-          :aria-expanded="isMobileMenuOpen"
-          aria-label="Open admin navigation"
-          @click="isMobileMenuOpen = !isMobileMenuOpen"
-        >
-          <Menu class="nav-icon" aria-hidden="true" />
-        </button>
-        <span class="mobile-title">Mensetsu Admin</span>
-        <NuxtLink to="/dashboard" class="mobile-back">Workspace</NuxtLink>
-      </header>
+      <AppHeader
+        :title="adminTitle"
+        brand-to="/admin"
+        back-to="/dashboard"
+        :back-label="tr('dashboard.shortcuts.workspaces', 'Workspace')"
+        :is-mobile-menu-open="isMobileMenuOpen"
+        @toggle-mobile-menu="isMobileMenuOpen = !isMobileMenuOpen"
+      />
 
-      <div v-if="isMobileMenuOpen" class="mobile-drawer" role="dialog" aria-modal="true" aria-label="Admin navigation">
-        <div class="mobile-scrim" @click="isMobileMenuOpen = false" />
-        <div class="mobile-panel">
-          <div class="mobile-panel-head">
-            <span class="mobile-title">Admin Console</span>
-            <button type="button" class="mobile-menu-btn" aria-label="Close" @click="isMobileMenuOpen = false">
-              <X class="nav-icon" aria-hidden="true" />
-            </button>
-          </div>
-          <nav class="mobile-nav">
-            <div v-for="group in adminGroups" :key="group.id" class="mobile-group">
-              <NuxtLink
-                v-for="item in group.items"
-                :key="item.id"
-                :to="item.to"
-                class="mobile-link"
-                :class="{ 'is-active': item.match ? item.match() : false }"
-                @click="isMobileMenuOpen = false"
-              >
-                <component :is="item.icon" class="nav-icon" aria-hidden="true" />
-                <span>{{ item.label }}</span>
-              </NuxtLink>
-            </div>
-          </nav>
-          <div class="mobile-footer">
-            <NuxtLink to="/dashboard" class="mobile-back-btn" @click="isMobileMenuOpen = false">
-              Back to workspace
-            </NuxtLink>
-          </div>
-        </div>
-      </div>
+      <MobileNavigationDrawer
+        :is-open="isMobileMenuOpen"
+        :groups="adminGroups"
+        :title="adminTitle"
+        back-to="/dashboard"
+        :back-label="backLabel"
+        @close="isMobileMenuOpen = false"
+      />
 
       <main id="main-content" class="admin-main">
         <slot />
@@ -170,11 +150,9 @@ if (user.value && user.value.role !== 'admin') {
   letter-spacing: -0.02em;
 }
 
-.admin-kicker {
-  font-size: 0.66rem;
+.admin-sub {
+  font-size: 0.7rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--brand-blue);
 }
 
@@ -183,134 +161,6 @@ if (user.value && user.value.role !== 'admin') {
   min-width: 0;
   display: flex;
   flex-direction: column;
-}
-
-.admin-mobile-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  height: 3.5rem;
-  padding: 0 1rem;
-  border-bottom: 1px solid var(--border-hairline);
-  background: var(--bg-panel);
-}
-
-@media (min-width: 64rem) {
-  .admin-mobile-bar {
-    display: none;
-  }
-}
-
-.mobile-menu-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.2rem;
-  height: 2.2rem;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  background: var(--bg-canvas);
-  color: var(--ink-secondary);
-  cursor: pointer;
-}
-
-.nav-icon {
-  width: 0.95rem;
-  height: 0.95rem;
-  flex: none;
-}
-
-.mobile-title {
-  font-size: 0.92rem;
-  font-weight: 700;
-}
-
-.mobile-back {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--brand-blue);
-  text-decoration: none;
-}
-
-.mobile-drawer {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-}
-
-.mobile-scrim {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.45);
-}
-
-.mobile-panel {
-  position: relative;
-  width: min(82vw, 18rem);
-  background: var(--bg-panel);
-  border-right: 1px solid var(--border-strong);
-  display: flex;
-  flex-direction: column;
-}
-
-.mobile-panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.85rem 1rem;
-  border-bottom: 1px solid var(--border-hairline);
-}
-
-.mobile-nav {
-  flex: 1;
-  padding: 0.85rem;
-  display: grid;
-  gap: 0.25rem;
-  align-content: start;
-  overflow-y: auto;
-}
-
-.mobile-group {
-  display: grid;
-  gap: 0.2rem;
-}
-
-.mobile-link {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.48rem 0.65rem;
-  border-radius: var(--radius-sm);
-  color: var(--ink-secondary);
-  text-decoration: none;
-  font-size: 0.84rem;
-  font-weight: 500;
-}
-
-.mobile-link.is-active {
-  background: var(--bg-active);
-  color: var(--brand-secondary-ink);
-  font-weight: 600;
-}
-
-.mobile-footer {
-  padding: 0.75rem;
-  border-top: 1px solid var(--border-hairline);
-}
-
-.mobile-back-btn {
-  display: block;
-  text-align: center;
-  padding: 0.5rem;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  background: var(--bg-canvas);
-  color: var(--ink-primary);
-  font-size: 0.82rem;
-  font-weight: 600;
-  text-decoration: none;
 }
 
 .admin-main {

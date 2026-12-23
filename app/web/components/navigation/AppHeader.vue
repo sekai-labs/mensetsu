@@ -16,6 +16,10 @@ interface Props {
   message?: string
   isMobileMenuOpen?: boolean
   activeRunId?: string | null
+  title?: string
+  brandTo?: string
+  backTo?: string
+  backLabel?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -27,6 +31,10 @@ const props = withDefaults(defineProps<Props>(), {
   isConnected: false,
   message: '',
   isMobileMenuOpen: false,
+  title: 'Mensetsu',
+  brandTo: '/dashboard',
+  backTo: '',
+  backLabel: '',
 })
 
 const emit = defineEmits<{
@@ -50,9 +58,9 @@ const hasWorkspaceContext = computed(() => Boolean(props.workspaceId))
           <Menu class="icon" aria-hidden="true" />
         </button>
 
-        <NuxtLink to="/dashboard" class="mobile-brand" aria-label="Mensetsu Dashboard">
+        <NuxtLink :to="brandTo" class="mobile-brand" aria-label="Mensetsu">
           <img src="/logo.svg" alt="" width="24" height="24" class="brand-logo" />
-          <span class="brand-word">Mensetsu</span>
+          <span class="brand-word">{{ title }}</span>
         </NuxtLink>
 
         <WorkspaceSwitcher
@@ -63,6 +71,10 @@ const hasWorkspaceContext = computed(() => Boolean(props.workspaceId))
       </div>
 
       <div class="header-right">
+        <NuxtLink v-if="backTo" :to="backTo" class="mobile-back-link">
+          {{ backLabel || $t('navigation.backToWorkspace', 'Workspace') }}
+        </NuxtLink>
+
         <NuxtLink
           v-if="activeRunId"
           :to="`/workflows/runs/${encodeURIComponent(activeRunId)}`"
@@ -177,5 +189,17 @@ const hasWorkspaceContext = computed(() => Boolean(props.workspaceId))
   height: 0.45rem;
   border-radius: 9999px;
   background: var(--brand-blue);
+}
+
+.mobile-back-link {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--brand-blue);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.mobile-back-link:hover {
+  text-decoration: underline;
 }
 </style>

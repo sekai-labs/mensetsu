@@ -2,7 +2,7 @@
 import { useApiClient } from '~/services/api.client'
 
 definePageMeta({
-  layout: 'default',
+  layout: 'auth',
 })
 
 const { request } = useApiClient()
@@ -28,7 +28,7 @@ const {
 })
 
 if (status.value?.is_initialized) {
-  router.push('/login')
+  await navigateTo('/login', { replace: true })
 }
 
 /**

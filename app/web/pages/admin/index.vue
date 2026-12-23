@@ -31,19 +31,33 @@ interface SystemConfigMap {
   ACTIVE_SEARCH_PROVIDER?: string
 }
 
-const [{ data: pipelinesData }, { data: providersData }, { data: configData }, { data: usageData }] =
-  await Promise.all([
-    useAsyncData('admin-overview-pipelines', () => listPipelines({ limit: 5 })),
-    useAsyncData('admin-overview-providers', () => request<AdminProvider[]>('/api/v1/admin/providers')),
-    useAsyncData('admin-overview-config', () => request<SystemConfigMap>('/api/v1/admin/settings')),
-    useAsyncData('admin-overview-usage', () => getTokenUsagePage({ limit: 1 }, true)),
-  ])
+const [
+  { data: pipelinesData, error: pipelinesError, pending: pipelinesPending, refresh: refreshPipelines },
+  { data: providersData, error: providersError, pending: providersPending, refresh: refreshProviders },
+  { data: configData, error: configError, pending: configPending, refresh: refreshConfig },
+  { data: usageData, error: usageError, pending: usagePending, refresh: refreshUsage },
+] = await Promise.all([
+  useAsyncData('admin-overview-pipelines', () => listPipelines()),
+  useAsyncData('admin-overview-providers', () => request<AdminProvider[]>('/api/v1/admin/providers')),
+  useAsyncData('admin-overview-config', () => request<SystemConfigMap>('/api/v1/admin/settings')),
+  useAsyncData('admin-overview-usage', () => getTokenUsagePage({ limit: 1 }, true)),
+])
+
+const isLoading = computed(() =>
+  pipelinesPending.value || providersPending.value || configPending.value || usagePending.value
+)
+const firstError = computed(() =>
+  pipelinesError.value || providersError.value || configError.value || usageError.value
+)
+const refreshAll = async () => {
+  await Promise.all([refreshPipelines(), refreshProviders(), refreshConfig(), refreshUsage()])
+}
 
 const enabledProvidersCount = computed(() =>
   (providersData.value || []).filter((p) => p.is_enabled).length
 )
 const totalProvidersCount = computed(() => (providersData.value || []).length)
-const recentPipelines = computed(() => pipelinesData.value?.items || [])
+const recentPipelines = computed(() => (pipelinesData.value?.pipelines || []).slice(0, 5))
 const totalTokens = computed(() => usageData.value?.totals?.total_tokens ?? 0)
 const totalRequests = computed(() => usageData.value?.totals?.request_count ?? 0)
 
@@ -64,14 +78,22 @@ const formatNumber = (val: number) => new Intl.NumberFormat().format(val)
       </div>
     </header>
 
+    <div v-if="firstError" class="admin-error-banner" role="alert">
+      <div>
+        <strong>Some platform telemetry could not be loaded.</strong>
+        <p>{{ firstError.message || 'Check backend connectivity and try again.' }}</p>
+      </div>
+      <AppButton variant="outline" size="sm" @click="refreshAll">Retry</AppButton>
+    </div>
+
     <section class="kpi-grid" aria-label="Platform summary">
       <NuxtLink to="/admin/tokens" class="kpi-card">
         <div class="kpi-top">
           <span class="kpi-label">Org token usage</span>
           <Coins class="kpi-icon" aria-hidden="true" />
         </div>
-        <strong class="kpi-value">{{ formatNumber(totalTokens) }}</strong>
-        <span class="kpi-meta">{{ formatNumber(totalRequests) }} logged requests</span>
+        <strong class="kpi-value">{{ usagePending ? '—' : formatNumber(totalTokens) }}</strong>
+        <span class="kpi-meta">{{ usagePending ? 'Loading…' : `${formatNumber(totalRequests)} logged requests` }}</span>
       </NuxtLink>
 
       <NuxtLink to="/admin/models" class="kpi-card">
@@ -79,7 +101,7 @@ const formatNumber = (val: number) => new Intl.NumberFormat().format(val)
           <span class="kpi-label">LLM providers</span>
           <Cpu class="kpi-icon" aria-hidden="true" />
         </div>
-        <strong class="kpi-value">{{ enabledProvidersCount }} / {{ totalProvidersCount }}</strong>
+        <strong class="kpi-value">{{ providersPending ? '—' : `${enabledProvidersCount} / ${totalProvidersCount}` }}</strong>
         <span class="kpi-meta">Enabled model providers</span>
       </NuxtLink>
 
@@ -88,7 +110,7 @@ const formatNumber = (val: number) => new Intl.NumberFormat().format(val)
           <span class="kpi-label">Guardrails</span>
           <SlidersHorizontal class="kpi-icon" aria-hidden="true" />
         </div>
-        <strong class="kpi-value">{{ configData?.LLM_MAX_INFLIGHT ?? '-' }} inflight</strong>
+        <strong class="kpi-value">{{ configPending ? '—' : `${configData?.LLM_MAX_INFLIGHT ?? '-'} inflight` }}</strong>
         <span class="kpi-meta">
           {{ configData?.MAX_CONCURRENT_AGENTS ?? '-' }} global / {{ configData?.MAX_CONCURRENT_AGENTS_PER_RUN ?? '-' }} per-run agents
         </span>
@@ -99,7 +121,7 @@ const formatNumber = (val: number) => new Intl.NumberFormat().format(val)
           <span class="kpi-label">Search provider</span>
           <ShieldCheck class="kpi-icon" aria-hidden="true" />
         </div>
-        <strong class="kpi-value is-mono">{{ configData?.ACTIVE_SEARCH_PROVIDER || 'searxng' }}</strong>
+        <strong class="kpi-value is-mono">{{ configPending ? '—' : (configData?.ACTIVE_SEARCH_PROVIDER || 'searxng') }}</strong>
         <span class="kpi-meta">Active research engine</span>
       </NuxtLink>
     </section>
@@ -116,7 +138,11 @@ const formatNumber = (val: number) => new Intl.NumberFormat().format(val)
         </AppButton>
       </div>
 
-      <div v-if="recentPipelines.length === 0" class="empty-box">
+      <div v-if="isLoading && recentPipelines.length === 0" class="empty-box" role="status">
+        <span>Loading recent pipelines…</span>
+      </div>
+
+      <div v-else-if="recentPipelines.length === 0" class="empty-box">
         <Workflow class="empty-icon" aria-hidden="true" />
         <span>No pipeline runs recorded yet.</span>
       </div>
@@ -157,6 +183,25 @@ const formatNumber = (val: number) => new Intl.NumberFormat().format(val)
 .admin-overview {
   display: grid;
   gap: 1.5rem;
+}
+
+.admin-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--accent-coral-border);
+  border-radius: var(--radius-md);
+  background: var(--accent-coral-dim);
+  color: var(--ink-primary);
+}
+
+.admin-error-banner p {
+  margin: 0.2rem 0 0;
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
 }
 
 .page-head {

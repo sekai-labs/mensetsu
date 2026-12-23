@@ -9,6 +9,8 @@ import type { WorkspaceResponse } from '~/features/interviews/models/interview.m
 
 const props = defineProps<{
   isOpen: boolean
+  error?: string | null
+  submitting?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -165,8 +167,8 @@ const handleSubmit = async () => {
       </div>
 
       <form class="p-5 space-y-4" @submit.prevent="handleSubmit">
-        <div v-if="validationError" class="p-2.5 rounded-[var(--radius-sm)] bg-[var(--accent-coral-dim)] border border-[var(--accent-coral-border)] text-xs text-[var(--accent-coral)] font-medium">
-          {{ validationError }}
+        <div v-if="validationError || props.error" role="alert" class="p-2.5 rounded-[var(--radius-sm)] bg-[var(--accent-coral-dim)] border border-[var(--accent-coral-border)] text-xs text-[var(--accent-coral)] font-medium">
+          {{ validationError || props.error }}
         </div>
 
         <div class="space-y-1.5">

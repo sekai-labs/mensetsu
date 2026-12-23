@@ -19,11 +19,13 @@ import {
   Moon,
 } from 'lucide-vue-next'
 import { WORKSPACE_NAV_SECTIONS } from './types'
+import type { NavGroup } from '~/composables/useNavigation'
 import type { WorkspaceResponse } from '~/features/interviews/models/interview.model'
 import { useAuthService } from '~/features/auth/services/auth.service'
 import { useWorkspaceTheme, type WorkspaceTheme } from '~/composables/useWorkspaceTheme'
 import { getUserInitials } from '~/utils/user-initials'
 import StatusBadge from '~/components/ui/StatusBadge.vue'
+import WorkspaceSwitcher from './WorkspaceSwitcher.vue'
 import LocaleSwitcher from './LocaleSwitcher.vue'
 
 interface Props {
@@ -31,6 +33,10 @@ interface Props {
   workspaceId?: string
   workspace?: WorkspaceResponse | null
   status?: string
+  groups?: NavGroup[] | null
+  backTo?: string
+  backLabel?: string
+  title?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -38,6 +44,10 @@ const props = withDefaults(defineProps<Props>(), {
   workspaceId: '',
   workspace: null,
   status: 'ready',
+  groups: null,
+  backTo: '',
+  backLabel: '',
+  title: 'Mensetsu',
 })
 
 const emit = defineEmits<{
@@ -153,7 +163,7 @@ const handleLogout = async () => {
         <div class="drawer-head">
           <NuxtLink to="/dashboard" class="drawer-brand" @click="emit('close')">
             <img src="/logo.svg" alt="" width="24" height="24" class="drawer-logo" />
-            <span>Mensetsu</span>
+            <span>{{ title }}</span>
           </NuxtLink>
 
           <button
@@ -167,7 +177,12 @@ const handleLogout = async () => {
           </button>
         </div>
 
-        <div v-if="hasWorkspaceContext && workspace" class="drawer-workspace">
+        <div v-if="hasWorkspaceContext && workspace && !groups" class="drawer-workspace">
+          <WorkspaceSwitcher
+            :current-workspace-id="workspaceId"
+            :current-workspace="workspace"
+            class="mb-2"
+          />
           <div class="drawer-workspace-top">
             <span class="drawer-label">{{ $t('navigation.targetRole') }}</span>
             <StatusBadge :status="status" size="xs" :show-dot="true" />
@@ -177,6 +192,33 @@ const handleLogout = async () => {
         </div>
 
         <div class="drawer-body">
+          <template v-if="groups && groups.length">
+            <div v-for="group in groups" :key="group.id" class="drawer-section">
+              <div v-if="group.title" class="drawer-heading">{{ group.title }}</div>
+              <nav class="drawer-items" :aria-label="group.title || 'Navigation'">
+                <NuxtLink
+                  v-for="item in group.items"
+                  :key="item.id"
+                  :to="item.to"
+                  class="drawer-item"
+                  :class="{ 'is-active': item.match ? item.match() : false }"
+                  :aria-current="item.match && item.match() ? 'page' : undefined"
+                  @click="emit('close')"
+                >
+                  <component :is="item.icon" class="drawer-item-icon" aria-hidden="true" />
+                  <span class="drawer-item-label">{{ item.label }}</span>
+                </NuxtLink>
+              </nav>
+            </div>
+
+            <div v-if="backTo" class="drawer-section">
+              <NuxtLink :to="backTo" class="drawer-item" @click="emit('close')">
+                <span class="drawer-item-label">{{ backLabel || 'Back to workspace' }}</span>
+              </NuxtLink>
+            </div>
+          </template>
+
+          <template v-else>
           <div class="drawer-section">
             <div class="drawer-heading">Workspace</div>
             <nav class="drawer-items" aria-label="Main navigation">
@@ -207,6 +249,7 @@ const handleLogout = async () => {
                   class="drawer-item"
                   :class="{ 'is-active': isRouteActive(item.path) }"
                   :aria-current="isRouteActive(item.path) ? 'page' : undefined"
+                  @click="emit('close')"
                 >
                   <component :is="item.icon" class="drawer-item-icon" aria-hidden="true" />
                   <span class="drawer-item-label">{{ itemKeyOrFallback(item.nameKey, item.name) }}</span>
@@ -216,7 +259,7 @@ const handleLogout = async () => {
           </template>
 
           <div class="drawer-section">
-            <div class="drawer-heading">Preferences</div>
+            <div class="drawer-heading">{{ itemKeyOrFallback('navigation.sections.settings', 'Preferences') }}</div>
             <nav class="drawer-items" aria-label="Settings and administration">
               <NuxtLink
                 to="/settings"
@@ -239,6 +282,7 @@ const handleLogout = async () => {
               </NuxtLink>
             </nav>
           </div>
+          </template>
         </div>
 
         <div class="drawer-footer">

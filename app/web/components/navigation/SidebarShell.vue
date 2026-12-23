@@ -32,15 +32,18 @@ withDefaults(defineProps<Props>(), {
 })
 
 const router = useRouter()
+const { t, te } = useI18n()
 const { user, logout, isAuthenticated } = useAuthService()
 const { theme, setTheme } = useWorkspaceTheme()
 const { isSidebarCollapsed, toggleSidebar, isGroupExpanded, toggleGroup } = useNavigation()
 
-const themeOptions: Array<{ value: WorkspaceTheme; label: string; icon: typeof Sun }> = [
-  { value: 'light', label: 'Light theme', icon: Sun },
-  { value: 'system', label: 'System theme', icon: Monitor },
-  { value: 'dark', label: 'Dark theme', icon: Moon },
-]
+const labelOrFallback = (key: string, fallback: string) => (te(key) ? t(key) : fallback)
+
+const themeOptions = computed<Array<{ value: WorkspaceTheme; label: string; icon: typeof Sun }>>(() => [
+  { value: 'light', label: labelOrFallback('navigation.themeLight', 'Light theme'), icon: Sun },
+  { value: 'system', label: labelOrFallback('navigation.themeSystem', 'System theme'), icon: Monitor },
+  { value: 'dark', label: labelOrFallback('navigation.themeDark', 'Dark theme'), icon: Moon },
+])
 
 const userInitials = computed(() => getUserInitials(user.value?.name, user.value?.email))
 
@@ -64,8 +67,8 @@ const handleLogout = async () => {
       <button
         type="button"
         class="collapse-btn"
-        :aria-label="isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
-        :title="isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+        :aria-label="isSidebarCollapsed ? labelOrFallback('navigation.expandSidebar', 'Expand sidebar') : labelOrFallback('navigation.collapseSidebar', 'Collapse sidebar')"
+        :title="isSidebarCollapsed ? labelOrFallback('navigation.expandSidebar', 'Expand sidebar') : labelOrFallback('navigation.collapseSidebar', 'Collapse sidebar')"
         @click="toggleSidebar"
       >
         <PanelLeftOpen v-if="isSidebarCollapsed" class="nav-icon" aria-hidden="true" />
@@ -166,8 +169,8 @@ const handleLogout = async () => {
           v-show="!isSidebarCollapsed"
           type="button"
           class="logout-btn"
-          aria-label="Sign out"
-          title="Sign out"
+          :aria-label="labelOrFallback('navigation.signOut', 'Sign out')"
+          :title="labelOrFallback('navigation.signOut', 'Sign out')"
           @click="handleLogout"
         >
           <LogOut class="nav-icon" aria-hidden="true" />

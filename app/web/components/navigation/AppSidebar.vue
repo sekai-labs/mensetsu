@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Plus } from 'lucide-vue-next'
+import { Plus, ArrowLeft } from 'lucide-vue-next'
 import type { WorkspaceResponse } from '~/features/interviews/models/interview.model'
 import type { WorkspaceStatus, PipelinePhase } from '~/models/common.model'
 import { useNavigation, type NavGroup } from '~/composables/useNavigation'
@@ -31,18 +31,24 @@ const props = withDefaults(defineProps<Props>(), {
   activeRunId: null,
 })
 
+const { t, te } = useI18n()
 const { workspaceMainGroup, getWorkspaceSubGroups, workspaceUtilityItems } = useNavigation()
 
-const navGroups = computed<NavGroup[]>(() => [
-  workspaceMainGroup.value,
-  ...getWorkspaceSubGroups(props.workspaceId),
-  {
+const navGroups = computed<NavGroup[]>(() => {
+  const groups: NavGroup[] = []
+  if (!props.workspaceId) {
+    groups.push(workspaceMainGroup.value)
+  } else {
+    groups.push(...getWorkspaceSubGroups(props.workspaceId))
+  }
+  groups.push({
     id: 'preferences',
-    title: 'Preferences',
+    title: te('navigation.sections.settings') ? t('navigation.sections.settings') : 'Preferences',
     collapsible: true,
     items: workspaceUtilityItems.value,
-  },
-])
+  })
+  return groups
+})
 </script>
 
 <template>
@@ -67,6 +73,11 @@ const navGroups = computed<NavGroup[]>(() => [
 
     <template v-if="workspaceId" #context>
       <div class="sidebar-context-stack">
+        <NuxtLink to="/interviews" class="sidebar-all-workspaces">
+          <ArrowLeft class="sidebar-back-icon" aria-hidden="true" />
+          <span>{{ te('dashboard.shortcuts.workspaces') ? t('dashboard.shortcuts.workspaces') : 'All Workspaces' }}</span>
+        </NuxtLink>
+
         <WorkspaceSwitcher
           :current-workspace-id="workspaceId"
           :current-workspace="workspace"
@@ -169,6 +180,28 @@ const navGroups = computed<NavGroup[]>(() => [
 .sidebar-context-stack {
   display: grid;
   gap: 0.55rem;
+}
+
+.sidebar-all-workspaces {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  text-decoration: none;
+  padding: 0.25rem 0.15rem;
+  transition: color 140ms ease;
+}
+
+.sidebar-all-workspaces:hover {
+  color: var(--brand-blue);
+}
+
+.sidebar-back-icon {
+  width: 0.85rem;
+  height: 0.85rem;
+  flex: none;
 }
 
 .sidebar-context-stack :deep(.workspace-switcher),

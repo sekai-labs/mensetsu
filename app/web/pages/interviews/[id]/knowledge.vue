@@ -90,14 +90,20 @@ const graphEdgeCount = computed(() => graphData.value?.edges?.length ?? 0)
 <style scoped>
 .graph-page {
   grid-template-rows: auto auto minmax(0, 1fr);
-  height: calc(100vh - 8.5rem);
+  height: calc(100vh - 7rem);
   min-height: 36rem;
+}
+
+@media (min-width: 64rem) {
+  .graph-page {
+    height: calc(100vh - 4.5rem);
+  }
 }
 
 .graph-facts {
   display: flex;
   border: 1px solid var(--border-hairline);
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   background: var(--bg-panel);
   flex: none;
 }
@@ -111,8 +117,8 @@ const graphEdgeCount = computed(() => graphData.value?.edges?.length ?? 0)
 }
 
 .fact-cell:last-child { border-right: 0; }
-.fact-cell span { color: var(--ink-muted); font: 600 0.6rem/1.2 "JetBrains Mono", ui-monospace, monospace; text-transform: uppercase; }
-.fact-cell strong { color: var(--ink-primary); font: 650 1.15rem/1 "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.fact-cell span { color: var(--ink-muted); font: 600 0.6rem/1.2 var(--font-mono); text-transform: uppercase; }
+.fact-cell strong { color: var(--ink-primary); font: 650 1.15rem/1 var(--font-mono); font-variant-numeric: tabular-nums; }
 
 .graph-key {
   display: flex;
@@ -122,12 +128,12 @@ const graphEdgeCount = computed(() => graphData.value?.edges?.length ?? 0)
   padding: 0.65rem 0.9rem;
 }
 
-.key-caption { color: var(--ink-muted); font: 600 0.62rem/1.2 "JetBrains Mono", ui-monospace, monospace; text-transform: uppercase; }
+.key-caption { color: var(--ink-muted); font: 600 0.62rem/1.2 var(--font-mono); text-transform: uppercase; }
 .key-item { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--ink-secondary); font-size: 0.78rem; }
 .key-mark { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--accent-teal); }
 .key-item[data-state="in_progress"] .key-mark { background: var(--accent-amber); }
 .key-item[data-state="gap"] .key-mark { background: var(--accent-coral); }
-.key-note { margin-left: auto; color: var(--ink-muted); font: 500 0.68rem/1.4 "JetBrains Mono", ui-monospace, monospace; }
+.key-note { margin-left: auto; color: var(--ink-muted); font: 500 0.68rem/1.4 var(--font-mono); }
 
 .graph-frame {
   display: grid;
@@ -136,7 +142,7 @@ const graphEdgeCount = computed(() => graphData.value?.edges?.length ?? 0)
   overflow: hidden;
 }
 
-.frame-note { color: var(--ink-muted); font: 500 0.68rem/1.4 "JetBrains Mono", ui-monospace, monospace; }
+.frame-note { color: var(--ink-muted); font: 500 0.68rem/1.4 var(--font-mono); }
 
 .graph-canvas {
   position: relative;
@@ -154,7 +160,7 @@ const graphEdgeCount = computed(() => graphData.value?.edges?.length ?? 0)
 .graph-empty { display: grid; place-items: center; min-height: 18rem; text-align: center; }
 .graph-fallback { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.35rem; text-align: center; }
 .fallback-title { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--ink-primary); }
-.fallback-meta { margin: 0; color: var(--ink-muted); font: 500 0.72rem/1.4 "JetBrains Mono", ui-monospace, monospace; }
+.fallback-meta { margin: 0; color: var(--ink-muted); font: 500 0.72rem/1.4 var(--font-mono); }
 
 @media (max-width: 760px) {
   .graph-page { height: auto; min-height: 0; grid-template-rows: auto auto auto; }
