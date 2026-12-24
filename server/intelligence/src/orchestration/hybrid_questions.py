@@ -15,6 +15,7 @@ from src.agents.schemas import (
     validate_question_skill_names,
 )
 from src.contracts.v1 import WorkflowTask
+from src.orchestration.common.batching import run_warmed_batches
 from src.orchestration.common.evidence import build_evidence_citations
 from src.orchestration.common.retry import run_with_recovery
 from src.orchestration.common.task_lifecycle import complete_task
@@ -279,11 +280,9 @@ def build_hybrid_question_nodes(ledger, set_run_phase):
                 BaseException: When a blocking batch fails or the bank is short.
             """
             plan = _question_batch_plan()
-            results = await asyncio.gather(
-                *(
-                    generate_batch_with_recovery(category, part, count)
-                    for category, part, count in plan
-                ),
+            results = await run_warmed_batches(
+                plan,
+                lambda item: generate_batch_with_recovery(*item),
                 return_exceptions=True,
             )
             per_category = {category: 0 for category in QUESTION_CATEGORIES}

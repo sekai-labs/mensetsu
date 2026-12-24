@@ -123,6 +123,30 @@ impl DataControlService for DynamicMockControlService {
                             String::new(),
                         )
                     }
+                    control_command::Command::DeleteRun(req) => {
+                        rec.lock().push(format!("delete_run:{}", req.run_id));
+                        (
+                            200,
+                            format!("{{\"deleted\":true,\"run_id\":\"{}\"}}", req.run_id),
+                            String::new(),
+                        )
+                    }
+                    control_command::Command::DeepenLearningUnit(req) => {
+                        rec.lock().push(format!("deepen_learning_unit:{}", req.lesson_id));
+                        (
+                            200,
+                            format!("{{\"id\":\"{}\",\"workspace_id\":\"{}\",\"title\":\"Deepened\"}}", req.lesson_id, req.workspace_id),
+                            String::new(),
+                        )
+                    }
+                    control_command::Command::WorkspaceChat(req) => {
+                        rec.lock().push(format!("workspace_chat:{}", req.workspace_id));
+                        (
+                            200,
+                            "{\"reply\":\"Mock tutor reply\",\"citations\":[]}".into(),
+                            String::new(),
+                        )
+                    }
                     control_command::Command::GetTaskGraph(_) => {
                         rec.lock().push("get_task_graph".into());
                         (200, "{\"nodes\":[],\"edges\":[]}".into(), String::new())

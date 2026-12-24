@@ -8,6 +8,7 @@ import {
   Network,
   BookOpen,
   HelpCircle,
+  MessageSquare,
   Code2,
   Quote,
   Settings,
@@ -52,6 +53,7 @@ export const WORKSPACE_NAV_SECTIONS: NavSection[] = [
     titleKey: 'navigation.sections.preparationAndQuestions',
     items: [
       { id: 'learning', name: 'Study Plan', nameKey: 'navigation.items.learning', path: 'learning', icon: BookOpen },
+      { id: 'chat', name: 'Study Chat', path: 'chat', icon: MessageSquare },
       { id: 'questions', name: 'Question Bank', nameKey: 'navigation.items.questions', path: 'questions', icon: HelpCircle },
       { id: 'practice', name: 'Mock Practice', nameKey: 'navigation.items.practice', path: 'practice', icon: Code2 },
       { id: 'knowledge', name: 'Knowledge Graph', nameKey: 'navigation.items.knowledge', path: 'knowledge', icon: Network },

@@ -17,7 +17,7 @@ pub struct ServerSetupProps {
 pub fn ServerSetupView(props: ServerSetupProps) -> Element {
     let mut url_text = use_signal(|| props.current_url.clone().unwrap_or_default());
     let mut error_msg = use_signal(|| Option::<String>::None);
-    let mut is_submitting = use_signal(|| false);
+    let is_submitting = use_signal(|| false);
 
     let handle_submit = {
         let mut is_submitting = is_submitting;

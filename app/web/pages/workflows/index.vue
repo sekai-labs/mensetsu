@@ -18,6 +18,8 @@ import {
   ChevronLeft,
   ChevronRight,
   RefreshCw,
+  RotateCcw,
+  Trash2,
 } from 'lucide-vue-next'
 import { useWorkflowService } from '~/services/workflow.service'
 import type {
@@ -32,7 +34,9 @@ definePageMeta({
 })
 
 const router = useRouter()
-const { listWorkflowRuns, createWorkflowRun } = useWorkflowService()
+const { listWorkflowRuns, createWorkflowRun, deleteWorkflowRun } = useWorkflowService()
+const busyRunId = ref<string | null>(null)
+const actionError = ref<string | null>(null)
 
 const filterType = ref<WorkflowType | 'all'>('all')
 const filterStatus = ref<RunStatus | 'all'>('all')
@@ -179,6 +183,43 @@ const handlePrevPage = () => {
   const prev = cursorHistory.value.pop()
   currentCursor.value = prev
 }
+
+const handleRetryRun = async (run: { id: string; workflow_id: string; workspace_id: string }) => {
+  actionError.value = null
+  busyRunId.value = run.id
+  try {
+    const newRun = await createWorkflowRun({
+      workflow_id: run.workflow_id,
+      workspace_id: run.workspace_id,
+    })
+    await router.push(`/workflows/runs/${encodeURIComponent(newRun.id)}`)
+  } catch (err: unknown) {
+    const apiErr = err as { data?: { error?: { message?: string } }; message?: string }
+    actionError.value = apiErr?.data?.error?.message || apiErr?.message || 'Could not retry workflow run.'
+  } finally {
+    busyRunId.value = null
+  }
+}
+
+const handleDeleteRun = async (run: { id: string; workflow_name?: string | null }) => {
+  if (typeof window !== 'undefined') {
+    const label = run.workflow_name || run.id
+    if (!window.confirm(`Delete workflow run "${label}"? This cannot be undone.`)) {
+      return
+    }
+  }
+  actionError.value = null
+  busyRunId.value = run.id
+  try {
+    await deleteWorkflowRun(run.id)
+    await refresh()
+  } catch (err: unknown) {
+    const apiErr = err as { data?: { error?: { message?: string } }; message?: string }
+    actionError.value = apiErr?.data?.error?.message || apiErr?.message || 'Could not delete workflow run.'
+  } finally {
+    busyRunId.value = null
+  }
+}
 </script>
 
 <template>
@@ -220,6 +261,7 @@ const handlePrevPage = () => {
           <label class="filter-label" for="workflow-type-filter">{{ $t('workflows.table.type') }}</label>
           <select id="workflow-type-filter" v-model="filterType" class="register-select">
             <option value="all">{{ $t('workflows.allTypes') }}</option>
+            <option value="hybrid">Hybrid</option>
             <option value="static">{{ $t('workflows.staticPipelines') }}</option>
             <option value="dynamic">{{ $t('workflows.dynamicAutonomous') }}</option>
           </select>
@@ -234,6 +276,16 @@ const handlePrevPage = () => {
           :placeholder="$t('workflows.searchPlaceholder')"
         />
       </div>
+    </section>
+
+    <section v-if="actionError" class="state-message state-error" role="alert">
+      <div>
+        <h2>Action failed</h2>
+        <p class="state-detail">{{ actionError }}</p>
+      </div>
+      <button type="button" class="inline-action" @click="actionError = null">
+        <span>Dismiss</span>
+      </button>
     </section>
 
     <section v-if="pending" class="notebook-loading" role="status" aria-live="polite">
@@ -343,15 +395,38 @@ const handlePrevPage = () => {
               <td class="time-cell">{{ formatDuration(run.duration_ms) }}</td>
 
               <td class="cell-action">
-                <button
-                  type="button"
-                  class="row-action"
-                  :title="$t('workflows.table.action')"
-                  :aria-label="`${$t('workflows.table.action')}: ${run.workflow_name}`"
-                  @click.stop="router.push(`/workflows/runs/${encodeURIComponent(run.id)}`)"
-                >
-                  <ArrowRight class="action-icon" aria-hidden="true" />
-                </button>
+                <div class="inline-flex items-center gap-1">
+                  <button
+                    v-if="run.status === 'failed' || run.status === 'cancelled'"
+                    type="button"
+                    class="row-action"
+                    :disabled="busyRunId === run.id"
+                    title="Retry workflow run"
+                    :aria-label="`Retry workflow run: ${run.workflow_name}`"
+                    @click.stop="handleRetryRun(run)"
+                  >
+                    <RotateCcw class="action-icon" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    class="row-action"
+                    :disabled="busyRunId === run.id"
+                    title="Delete workflow run"
+                    :aria-label="`Delete workflow run: ${run.workflow_name}`"
+                    @click.stop="handleDeleteRun(run)"
+                  >
+                    <Trash2 class="action-icon" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    class="row-action"
+                    :title="$t('workflows.table.action')"
+                    :aria-label="`${$t('workflows.table.action')}: ${run.workflow_name}`"
+                    @click.stop="router.push(`/workflows/runs/${encodeURIComponent(run.id)}`)"
+                  >
+                    <ArrowRight class="action-icon" aria-hidden="true" />
+                  </button>
+                </div>
               </td>
             </tr>
           </tbody>

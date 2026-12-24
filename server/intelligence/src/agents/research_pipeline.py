@@ -21,6 +21,7 @@ from src.agents.runtime_support import AgentRecoveryContext, current_llm_config_
 from src.contracts.v1 import AgentExecution, Artifact, EvidenceProvenance, SourceLink
 from src.fetcher.reader import SafeResearchFetcher
 from src.fetcher.search_engine import AgentSearchEngine
+from src.retrieval import retrieval_client
 
 logger = logging.getLogger("mensetsu.agents.research_pipeline")
 
@@ -71,6 +72,14 @@ async def _save_evidence_artifact(
         task_id=task_id,
         execution_id=task_id,
         payload={"source_id": art.id, "url": source_url, "title": art.title, "chunk_count": 1},
+    )
+    await retrieval_client.index_chunks(
+        workspace_id=run_id,
+        run_id=run_id,
+        artifact_id=art.id,
+        title=art.title,
+        text=snippet[:1500],
+        metadata={"source_url": source_url, "confidence": confidence},
     )
     return {
         "id": art.id,

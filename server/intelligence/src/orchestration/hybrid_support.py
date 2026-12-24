@@ -6,6 +6,9 @@ from pydantic import BaseModel, Field
 
 from src.contracts.v1 import Artifact
 from src.evals import validate_run_outputs
+from src.orchestration.common.deliverables import (
+    select_stage_deliverable as _stage_deliverable,  # noqa: F401
+)
 from src.orchestration.common.lease import check_lease as _check_lease
 from src.orchestration.common.merges import merge_completed, merge_results
 from src.orchestration.common.persistence import (
@@ -22,9 +25,6 @@ from src.orchestration.common.persistence import (
 )
 from src.orchestration.common.revisions import (
     hybrid_stage_task_id as hybrid_stage_task_id,
-)
-from src.orchestration.common.revisions import (
-    revision_suffix,
 )
 from src.orchestration.common.task_events import _task_failed_payload as _task_failed_payload
 from src.orchestration.ledger import SurrealLedgerRepository
@@ -106,41 +106,6 @@ class HybridWorkflowState(BaseModel):
     revision_recovery_strategy: str | None = None
     revision_plan_revision: int = 1
 
-
-def _stage_deliverable(
-    artifacts: list[Artifact],
-    base_task_id: str,
-    artifact_type: str,
-    revision: int,
-) -> dict[str, Any]:
-    """Return the newest approved deliverable for a stage and revision.
-
-    Args:
-        artifacts: Run artifacts to search.
-        base_task_id: Revision-less task identifier for the stage.
-        artifact_type: Required artifact type.
-        revision: Active revision whose suffixed task IDs are accepted.
-
-    Returns:
-        The artifact content mapping, or an empty mapping when none qualifies.
-    """
-    suffix = revision_suffix(revision)
-    candidates = [
-        artifact
-        for artifact in artifacts
-        if artifact.review_status == "approved"
-        and artifact.type == artifact_type
-        and not (artifact.agent_execution_id or "").startswith("exec_review_")
-        and (
-            artifact.task_id == base_task_id
-            or artifact.task_id == f"{base_task_id}{suffix}"
-            or artifact.task_id.startswith(f"{base_task_id}_final_r")
-        )
-    ]
-    if not candidates:
-        return {}
-    content = max(candidates, key=lambda artifact: (artifact.created_at, artifact.id)).content
-    return content if isinstance(content, dict) else {}
 
 
 def _resolve_hybrid_outputs(

@@ -112,6 +112,7 @@ const navGroups = computed<NavGroup[]>(() => {
               :progress-percent="progressPercent"
               :is-connected="isConnected"
               :message="message"
+              align="left"
             />
           </div>
         </section>

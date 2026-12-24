@@ -663,6 +663,41 @@ export const useInterviewService = () => {
     })
   }
 
+  const deepenLearningUnit = async (
+    workspaceId: string,
+    lessonId: string
+  ): Promise<{ status: string; workspace_id: string; lesson_id: string }> => {
+    const cleanId = cleanWorkspaceId(workspaceId)
+    const cleanLessonId = lessonId.replace(/^learning_unit:/, '').replace(/`/g, '')
+    return await request<{ status: string; workspace_id: string; lesson_id: string }>(
+      `/api/v1/workspaces/${encodeURIComponent(cleanId)}/learning/${encodeURIComponent(cleanLessonId)}/deepen`,
+      { method: 'POST' }
+    )
+  }
+
+  const sendWorkspaceChat = async (
+    workspaceId: string,
+    payload: {
+      message: string
+      history: Array<{ role: 'user' | 'assistant'; content: string }>
+      lesson_id?: string
+      session_title?: string
+      section_context?: string
+    }
+  ): Promise<{
+    reply: string
+    citations: Array<{ id: string; title: string; snippet: string }>
+  }> => {
+    const cleanId = cleanWorkspaceId(workspaceId)
+    return await request(
+      `/api/v1/workspaces/${encodeURIComponent(cleanId)}/chat`,
+      {
+        method: 'POST',
+        body: payload,
+      }
+    )
+  }
+
   return {
     cleanWorkspaceId,
     createWorkspace,
@@ -682,6 +717,8 @@ export const useInterviewService = () => {
     getWorkspaceLearning,
     getWorkspaceLearningUnit,
     toggleLearningUnitCompleted,
+    deepenLearningUnit,
+    sendWorkspaceChat,
     getWorkspaceQuestions,
     getWorkspaceQuestion,
     askWorkspaceKnowledgeQa,

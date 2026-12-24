@@ -639,6 +639,101 @@ pub async fn toggle_learning_unit_completed(
     })))
 }
 
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize, utoipa::ToSchema)]
+pub struct WorkspaceChatTurnDto {
+    pub role: String,
+    pub content: String,
+}
+
+#[derive(Debug, Clone, serde::Deserialize, utoipa::ToSchema)]
+pub struct WorkspaceChatRequestDto {
+    pub message: String,
+    #[serde(default)]
+    pub history: Vec<WorkspaceChatTurnDto>,
+    pub lesson_id: Option<String>,
+    pub session_title: Option<String>,
+    pub section_context: Option<String>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
+pub struct WorkspaceChatCitationDto {
+    pub id: String,
+    pub title: String,
+    pub snippet: String,
+}
+
+#[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
+pub struct WorkspaceChatResponseDto {
+    pub reply: String,
+    pub citations: Vec<WorkspaceChatCitationDto>,
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/workspaces/{id}/learning/{lesson_id}/deepen",
+    responses((status = 200, body = serde_json::Value), (status = 403), (status = 404))
+)]
+/// Expands a single learning unit on-demand with deeper sessions and RAG evidence.
+pub async fn deepen_workspace_learning_unit(
+    State(state): State<AppState>,
+    auth_user: AuthenticatedUser,
+    Path((id, lesson_id)): Path<(String, String)>,
+) -> std::result::Result<Json<serde_json::Value>, AppError> {
+    let clean_workspace_id = clean_record_id(&id);
+    verify_workspace_owner(&state.db.client, &clean_workspace_id, &auth_user.user_id.0).await?;
+    let clean_lesson_id = clean_record_id(&lesson_id);
+    let llm_config = super::resolve_llm_config(&state, &auth_user.user_id).await?;
+    let llm_config_json = llm_config.and_then(|v| serde_json::to_string(&v).ok());
+    let unit = state
+        .grpc_client
+        .deepen_learning_unit(&clean_workspace_id, &clean_lesson_id, llm_config_json)
+        .await?;
+    Ok(Json(unit))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/workspaces/{id}/chat",
+    request_body = WorkspaceChatRequestDto,
+    responses((status = 200, body = serde_json::Value), (status = 400), (status = 403))
+)]
+/// Answers a candidate's study question grounded in the active lesson or workspace RAG context.
+pub async fn workspace_tutor_chat(
+    State(state): State<AppState>,
+    auth_user: AuthenticatedUser,
+    Path(id): Path<String>,
+    Json(payload): Json<WorkspaceChatRequestDto>,
+) -> std::result::Result<Json<serde_json::Value>, AppError> {
+    let clean_workspace_id = clean_record_id(&id);
+    verify_workspace_owner(&state.db.client, &clean_workspace_id, &auth_user.user_id.0).await?;
+    let trimmed = payload.message.trim();
+    if trimmed.is_empty() {
+        return Err(AppError::Validation("Message cannot be empty".into()));
+    }
+    let history_json =
+        serde_json::to_string(&payload.history).unwrap_or_else(|_| "[]".to_string());
+    let llm_config = super::resolve_llm_config(&state, &auth_user.user_id).await?;
+    let llm_config_json = llm_config.and_then(|v| serde_json::to_string(&v).ok());
+    let clean_lesson = payload
+        .lesson_id
+        .as_deref()
+        .map(clean_record_id)
+        .filter(|s| !s.is_empty());
+    let res = state
+        .grpc_client
+        .workspace_chat(
+            &clean_workspace_id,
+            trimmed,
+            &history_json,
+            clean_lesson,
+            payload.session_title,
+            payload.section_context,
+            llm_config_json,
+        )
+        .await?;
+    Ok(Json(res))
+}
+
 #[utoipa::path(
     get,
     path = "/api/v1/workspaces/{id}/questions",

@@ -229,6 +229,15 @@ impl GrpcClient {
         &self,
         command_oneof: control_command::Command,
     ) -> Result<ControlDataEnvelope> {
+        self.send_command_with_timeout(command_oneof, Duration::from_secs(30))
+            .await
+    }
+
+    async fn send_command_with_timeout(
+        &self,
+        command_oneof: control_command::Command,
+        timeout: Duration,
+    ) -> Result<ControlDataEnvelope> {
         let correlation_id = Uuid::new_v4().to_string();
         let (tx, mut rx) = mpsc::channel::<ControlDataEnvelope>(32);
         self.pending_requests.insert(correlation_id.clone(), tx);
@@ -261,7 +270,7 @@ impl GrpcClient {
         let mut last_status = 200;
         let mut last_binary = Vec::new();
 
-        let result = tokio::time::timeout(Duration::from_secs(30), async {
+        let result = tokio::time::timeout(timeout, async {
             while let Some(envelope) = rx.recv().await {
                 last_status = envelope.status_code;
                 if !envelope.payload_json.is_empty() {
@@ -327,7 +336,16 @@ impl GrpcClient {
         &self,
         command_oneof: control_command::Command,
     ) -> Result<T> {
-        let envelope = self.send_command(command_oneof).await?;
+        self.execute_json_with_timeout(command_oneof, Duration::from_secs(30))
+            .await
+    }
+
+    async fn execute_json_with_timeout<T: DeserializeOwned>(
+        &self,
+        command_oneof: control_command::Command,
+        timeout: Duration,
+    ) -> Result<T> {
+        let envelope = self.send_command_with_timeout(command_oneof, timeout).await?;
         serde_json::from_str(&envelope.payload_json).map_err(|e| {
             tracing::error!(error = %e, payload = %envelope.payload_json, "Payload did not match expected contract schema");
             AppError::ExternalService(format!("Intelligence payload did not match contract: {e}"))
@@ -483,6 +501,63 @@ impl GrpcClient {
         self.execute_json(control_command::Command::CancelRun(CancelRunCommand {
             run_id: run_id.to_string(),
         }))
+        .await
+    }
+
+    /// Requests permanent deletion of a workflow run and its associated records.
+    pub async fn delete_run(&self, run_id: &str) -> Result<serde_json::Value> {
+        self.execute_json(control_command::Command::DeleteRun(DeleteRunCommand {
+            run_id: run_id.to_string(),
+        }))
+        .await
+    }
+
+    /// Requests on-demand deep-dive expansion for a single learning unit.
+    pub async fn deepen_learning_unit(
+        &self,
+        workspace_id: &str,
+        lesson_id: &str,
+        llm_config_json: Option<String>,
+    ) -> Result<serde_json::Value> {
+        self.execute_json_with_timeout(
+            control_command::Command::DeepenLearningUnit(
+                DeepenLearningUnitCommand {
+                    workspace_id: workspace_id.to_string(),
+                    lesson_id: lesson_id.to_string(),
+                    llm_config_json,
+                },
+            ),
+            Duration::from_secs(120),
+        )
+        .await
+    }
+
+    /// Sends a RAG-grounded tutor chat message for a workspace or specific lesson.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn workspace_chat(
+        &self,
+        workspace_id: &str,
+        message: &str,
+        history_json: &str,
+        lesson_id: Option<String>,
+        session_title: Option<String>,
+        section_context: Option<String>,
+        llm_config_json: Option<String>,
+    ) -> Result<serde_json::Value> {
+        self.execute_json_with_timeout(
+            control_command::Command::WorkspaceChat(
+                WorkspaceChatCommand {
+                    workspace_id: workspace_id.to_string(),
+                    message: message.to_string(),
+                    history_json: history_json.to_string(),
+                    lesson_id,
+                    session_title,
+                    section_context,
+                    llm_config_json,
+                },
+            ),
+            Duration::from_secs(75),
+        )
         .await
     }
 

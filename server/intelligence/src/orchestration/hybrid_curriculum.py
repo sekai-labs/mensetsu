@@ -12,6 +12,7 @@ from src.agents.runtime_support import (
     failure_category_is_blocking,
 )
 from src.contracts.v1 import WorkflowTask
+from src.orchestration.common.batching import run_warmed_batches
 from src.orchestration.common.evidence import build_evidence_citations
 from src.orchestration.common.retry import run_with_recovery
 from src.orchestration.common.task_events import (
@@ -197,11 +198,21 @@ async def execute_curriculum_node(
             A tuple ``(execution, unit, failure)`` where ``failure`` is
             populated only when generation ultimately fails.
         """
+        cand_status = str(target.get("candidate_status") or "unverified").lower()
+        if cand_status == "verified":
+            depth_tier = "refresher"
+        elif cand_status in {"gap", "missing"}:
+            depth_tier = "deep_dive"
+        else:
+            depth_tier = "standard"
+
         objective = f"Write one prerequisite-aware learning unit for {target['name']}."
         unit_input = {
             **curriculum_input,
             "curriculum_stage": "units",
             "target_skills": [target],
+            "candidate_status": cand_status,
+            "depth_tier": depth_tier,
             "knowledge_graph_skills": skill_names,
         }
         async with semaphore:
@@ -268,7 +279,7 @@ async def execute_curriculum_node(
             )
             return None, None, failure
 
-    unit_results = await asyncio.gather(*(generate_unit(target) for target in targets))
+    unit_results = await run_warmed_batches(targets, generate_unit)
     learning_units: list[Any] = []
     unit_failures: list[dict[str, Any]] = []
     for execution, unit, failure in unit_results:

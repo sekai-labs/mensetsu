@@ -207,22 +207,47 @@ def match_analysis_record(ws_id: str, match: dict[str, Any]) -> dict[str, Any]:
     Returns:
         Field mapping ready for ``persist_record``.
     """
+    wording_items: list[dict[str, str]] = []
+    for raw_item in match.get("wording_improvements", []):
+        item = to_mapping(raw_item)
+        original_text = str(
+            item.get("original_text")
+            or item.get("original_bullet")
+            or item.get("original")
+            or item.get("before")
+            or ""
+        ).strip()
+        suggested_revision = str(
+            item.get("suggested_revision")
+            or item.get("improved_bullet")
+            or item.get("suggested")
+            or item.get("improved")
+            or item.get("revision")
+            or item.get("after")
+            or ""
+        ).strip()
+        rationale = str(
+            item.get("rationale")
+            or item.get("reason")
+            or item.get("explanation")
+            or ""
+        ).strip()
+        if original_text or suggested_revision or rationale:
+            wording_items.append(
+                {
+                    "original_text": original_text,
+                    "suggested_revision": suggested_revision,
+                    "rationale": rationale,
+                }
+            )
+
     return {
         "workspace_id": ws_id,
         "overall_match_ratio": float(match["overall_match_ratio"]),
         "strengths": [to_mapping(item) for item in match.get("strengths", [])],
         "gaps": [to_mapping(item) for item in match.get("gaps", [])],
         "risks": match.get("risks", []),
-        "wording_improvements": [
-            {
-                "original_text": item.get("original_text", item.get("original_bullet", "")),
-                "suggested_revision": item.get(
-                    "suggested_revision", item.get("improved_bullet", "")
-                ),
-                "rationale": item.get("rationale", ""),
-            }
-            for item in match.get("wording_improvements", [])
-        ],
+        "wording_improvements": wording_items,
     }
 
 

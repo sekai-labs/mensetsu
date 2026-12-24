@@ -17,6 +17,7 @@ interface Props {
   isConnected?: boolean
   message?: string
   workspaceId?: string
+  align?: 'left' | 'right'
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -26,6 +27,7 @@ const props = withDefaults(defineProps<Props>(), {
   isConnected: false,
   message: '',
   workspaceId: '',
+  align: 'right',
 })
 
 const isOpen = ref(false)
@@ -145,6 +147,7 @@ const phaseDescription = computed(() => {
     <div
       v-if="isOpen"
       class="status-popover"
+      :class="{ 'align-left': align === 'left' }"
       role="dialog"
       aria-label="Preparation status"
     >
@@ -204,7 +207,9 @@ const phaseDescription = computed(() => {
 <style scoped>
 .research-status {
   position: relative;
-  display: inline-block;
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
   text-align: left;
 }
 
@@ -212,6 +217,8 @@ const phaseDescription = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
+  min-width: 0;
+  max-width: 100%;
   min-height: 2.35rem;
   padding: 0.3rem 0.75rem;
   border-radius: var(--radius-pill);
@@ -267,10 +274,23 @@ const phaseDescription = computed(() => {
 .status-ping.is-failed { background: var(--accent-coral); }
 
 .status-phase {
+  min-width: 0;
   max-width: 9rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (max-width: 40rem) {
+  .status-trigger {
+    padding: 0.25rem 0.55rem;
+    font-size: 0.72rem;
+    gap: 0.32rem;
+  }
+
+  .status-phase {
+    max-width: 5.5rem;
+  }
 }
 
 .status-percent {
@@ -306,6 +326,11 @@ const phaseDescription = computed(() => {
   box-shadow: var(--shadow-float);
   color: var(--ink-primary);
   text-align: left;
+}
+
+.status-popover.align-left {
+  left: 0;
+  right: auto;
 }
 
 .popover-head {

@@ -26,5 +26,9 @@ STAGE "units":
      - `focus_area`: Concrete sub-domain (e.g. Memory Internals, Concurrency Invariants, Kernel Bypass, Disaster Recovery).
      - `content_markdown`: Concrete, low-level technical lessons explaining how it works under the hood (data structures, assembly/byte layout, lock-free queues, edge cases, tracing) instead of generic tutorials.
    - `evidence_ids`: At least 1 evidence ID from `evidence_citations` cited as provenance.
-4. Keep each markdown field dense and concise (aim for 450-1200 characters per `deep_dive_markdown` and 500-1000 characters per session `content_markdown`; 2-3 focused sessions per unit) so the complete `LearningUnitBatchOutput` JSON fits cleanly in a single response without truncation.
+4. Adapt depth using `depth_tier` (derived from the candidate's CV `candidate_status`) so tokens are focused on real gaps:
+   - `depth_tier == "refresher"` (`verified` on CV): 2 focused sessions, 450-800 characters per session `content_markdown`, targeting advanced edge cases and interview traps.
+   - `depth_tier == "standard"` (`partial` / `unverified`): 2-3 sessions, 800-1,200 characters per session `content_markdown`.
+   - `depth_tier == "deep_dive"` (`gap` / `missing` on CV): 3-4 deep sessions, 1,200-1,800 characters per session `content_markdown`, including concrete CLI/config/code traces, production failure modes, and runbook checks.
+   Keep `deep_dive_markdown` dense (at least 450 characters, up to 1,800 for `deep_dive`) so each `LearningUnitBatchOutput` JSON fits cleanly without truncation.
 5. Finish by emitting the structured `LearningUnitBatchOutput`.

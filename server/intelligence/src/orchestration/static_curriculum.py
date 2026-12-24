@@ -1,5 +1,4 @@
 """Curriculum and knowledge-graph node for the static workflow."""
-import asyncio
 import logging
 import time
 from typing import Any
@@ -7,6 +6,7 @@ from typing import Any
 from src.agents.runtime import agent_runtime
 from src.agents.runtime_support import AgentRecoveryContext
 from src.contracts.v1 import WorkflowTask
+from src.orchestration.common.batching import run_warmed_batches
 from src.orchestration.common.evidence import build_evidence_citations
 from src.orchestration.common.task_lifecycle import complete_task
 from src.orchestration.common.task_runner import run_task_attempts
@@ -186,8 +186,9 @@ def build_curriculum_nodes(support: StaticNodeSupport):
                 unit_targets[i : i + CURRICULUM_UNIT_BATCH_SIZE]
                 for i in range(0, len(unit_targets), CURRICULUM_UNIT_BATCH_SIZE)
             ]
-            unit_results = await asyncio.gather(
-                *(generate_unit_batch(b, skill_names, recovery_context) for b in batches)
+            unit_results = await run_warmed_batches(
+                batches,
+                lambda b: generate_unit_batch(b, skill_names, recovery_context),
             )
             learning_units: list[dict[str, Any]] = []
             executions = [graph_rec]

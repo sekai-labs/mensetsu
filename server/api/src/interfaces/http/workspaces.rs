@@ -17,10 +17,11 @@ use uuid::Uuid;
 pub use auth_check::verify_workspace_owner;
 pub use event_handlers::workspace_events;
 pub use learning_handlers::{
-    __path_toggle_learning_unit_completed, get_workspace_knowledge, get_workspace_learning,
-    get_workspace_learning_stats, get_workspace_learning_unit, get_workspace_match,
-    get_workspace_question, get_workspace_question_stats, get_workspace_questions,
-    toggle_learning_unit_completed,
+    __path_toggle_learning_unit_completed, deepen_workspace_learning_unit,
+    get_workspace_knowledge, get_workspace_learning, get_workspace_learning_stats,
+    get_workspace_learning_unit, get_workspace_match, get_workspace_question,
+    get_workspace_question_stats, get_workspace_questions, toggle_learning_unit_completed,
+    workspace_tutor_chat,
 };
 pub use research_handlers::{
     ask_workspace_knowledge_qa, get_workspace_claims, get_workspace_company, get_workspace_source,
@@ -136,6 +137,14 @@ pub fn workspace_routes(state: AppState) -> Router {
         .route(
             "/api/v1/workspaces/{id}/learning/{lesson_id}/toggle",
             axum::routing::put(toggle_learning_unit_completed),
+        )
+        .route(
+            "/api/v1/workspaces/{id}/learning/{lesson_id}/deepen",
+            post(deepen_workspace_learning_unit),
+        )
+        .route(
+            "/api/v1/workspaces/{id}/chat",
+            post(workspace_tutor_chat),
         )
         .route(
             "/api/v1/workspaces/{id}/questions",

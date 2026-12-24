@@ -58,6 +58,7 @@ pub async fn workspace_events(
                 if let Some(w) = item {
                     let current_phase = w["current_phase"].as_str().unwrap_or("preparing_input").to_string();
                     let progress_percent = w["progress_percent"].as_u64().unwrap_or(0) as u8;
+                    let ws_status = w["status"].as_str().unwrap_or("pending").to_string();
 
                     if current_phase != last_phase || progress_percent != last_progress {
                         last_phase = current_phase.clone();
@@ -66,13 +67,19 @@ pub async fn workspace_events(
                         let payload = serde_json::json!({
                             "workspace_id": clean_id,
                             "phase": current_phase,
+                            "status": ws_status,
                             "progress_percent": progress_percent,
                             "message": format!("Progress update: {current_phase} ({progress_percent}%)")
                         });
 
                         yield Ok(Event::default().event("progress").data(payload.to_string()));
 
-                        if current_phase == "ready" || current_phase == "failed" {
+                        if current_phase == "ready"
+                            || current_phase == "completed"
+                            || current_phase == "failed"
+                            || ws_status == "ready"
+                            || ws_status == "failed"
+                        {
                             break;
                         }
                     }

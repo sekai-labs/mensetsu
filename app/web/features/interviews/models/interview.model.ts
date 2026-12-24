@@ -46,9 +46,11 @@ export interface GapEvidence {
 }
 
 export interface WordingImprovement {
-  original_bullet: string
-  improved_bullet: string
+  original_text: string
+  suggested_revision: string
   rationale: string
+  original_bullet?: string
+  improved_bullet?: string
 }
 
 export interface MatchAnalysisResponse {

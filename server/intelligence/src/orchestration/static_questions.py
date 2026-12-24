@@ -1,5 +1,4 @@
 """Question generation and validation nodes for the static workflow."""
-import asyncio
 import logging
 import time
 from typing import Any
@@ -16,6 +15,7 @@ from src.agents.schemas import (
     validate_question_skill_names,
 )
 from src.contracts.v1 import WorkflowTask
+from src.orchestration.common.batching import run_warmed_batches
 from src.orchestration.common.evidence import build_evidence_citations
 from src.orchestration.common.retry import run_with_recovery
 from src.orchestration.common.task_events import emit_task_completed, emit_task_started
@@ -239,11 +239,9 @@ def build_question_nodes(support: StaticNodeSupport):
                 BaseException: A blocking batch error or short-delivery
                 ``ValueError`` when any category under-delivers.
             """
-            results = await asyncio.gather(
-                *(
-                    generate_category_with_recovery(cat, part, count)
-                    for cat, part, count in batch_configs
-                ),
+            results = await run_warmed_batches(
+                batch_configs,
+                lambda item: generate_category_with_recovery(*item),
                 return_exceptions=True,
             )
             errors = [result for result in results if isinstance(result, BaseException)]

@@ -26,8 +26,8 @@ const workspaceLoading = ref(false)
 const workspaceError = ref<string | null>(null)
 let workspaceLoadGeneration = 0
 
-const selectedType = ref<'static' | 'dynamic'>('static')
-const workflowId = ref('interview-preparation-static')
+const selectedType = ref<'hybrid' | 'static' | 'dynamic'>('hybrid')
+const workflowId = ref('interview-preparation-hybrid')
 const selectedWorkspaceId = ref<string>('')
 const isSubmitting = ref(false)
 const validationError = ref<string | null>(null)
@@ -94,9 +94,11 @@ watchDebounced(
  *
  * @param type Selected workflow kind.
  */
-const handleTypeChange = (type: 'static' | 'dynamic') => {
+const handleTypeChange = (type: 'hybrid' | 'static' | 'dynamic') => {
   selectedType.value = type
-  if (type === 'static') {
+  if (type === 'hybrid') {
+    workflowId.value = 'interview-preparation-hybrid'
+  } else if (type === 'static') {
     workflowId.value = 'interview-preparation-static'
   } else {
     workflowId.value = 'interview-preparation-dynamic'
@@ -216,7 +218,20 @@ const handleSubmit = async () => {
           <label class="block text-xs font-medium text-[var(--ink-secondary)]">
             Run type
           </label>
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <button
+              type="button"
+              class="p-3 border rounded-[var(--radius-sm)] text-left transition-colors flex flex-col gap-1"
+              :class="selectedType === 'hybrid' ? 'border-[var(--accent-teal)] bg-[var(--accent-teal-dim)]' : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--border-strong)]'"
+              @click="handleTypeChange('hybrid')"
+            >
+              <div class="flex items-center gap-1">
+                <Sparkles class="w-3.5 h-3.5 text-[var(--accent-teal)]" />
+                <span class="text-xs font-semibold text-[var(--ink-primary)]">Hybrid</span>
+              </div>
+              <span class="text-[11px] text-[var(--ink-muted)] leading-tight">Adaptive research with structured deliverables.</span>
+            </button>
+
             <button
               type="button"
               class="p-3 border rounded-[var(--radius-sm)] text-left transition-colors flex flex-col gap-1"

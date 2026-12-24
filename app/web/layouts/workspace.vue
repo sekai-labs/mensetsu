@@ -45,14 +45,20 @@ const getErrorStatus = (error: unknown): number | undefined => {
 
 const isForbidden = computed(() => getErrorStatus(workspaceError.value) === 403)
 
-const { currentPhase, progressPercent, status: sseStatus, isConnected, message } =
+const { currentPhase, progressPercent, status: sseStatus, isConnected, message, hasReceivedEvent } =
   useInterviewEventsService(workspaceId, () => {
     refreshWorkspace()
   })
 
-const effectiveStatus = computed(() => sseStatus.value || workspace.value?.status || 'pending')
-const effectivePercent = computed(() => progressPercent.value || workspace.value?.progress_percent || 0)
-const effectivePhase = computed(() => currentPhase.value || workspace.value?.current_phase || 'preparing_input')
+const effectiveStatus = computed(() =>
+  hasReceivedEvent.value ? sseStatus.value : (workspace.value?.status || sseStatus.value || 'pending')
+)
+const effectivePercent = computed(() =>
+  hasReceivedEvent.value ? progressPercent.value : (workspace.value?.progress_percent ?? progressPercent.value ?? 0)
+)
+const effectivePhase = computed(() =>
+  hasReceivedEvent.value ? currentPhase.value : (workspace.value?.current_phase || currentPhase.value || 'preparing_input')
+)
 const workspaceData = computed(() => workspace.value)
 </script>
 

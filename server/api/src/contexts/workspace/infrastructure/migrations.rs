@@ -112,6 +112,10 @@ const MIGRATIONS: &[Migration] = &[
             "../../../../../../infra/migrations/021_remove_duplicate_pipeline_log_index.surql"
         ),
     },
+    Migration {
+        version: "022_evidence_chunk_hybrid_rag",
+        sql: include_str!("../../../../../../infra/migrations/022_evidence_chunk_hybrid_rag.surql"),
+    },
 ];
 
 const MIGRATION_HISTORY_TABLE: &str = "schema_migration";

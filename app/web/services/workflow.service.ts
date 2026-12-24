@@ -325,6 +325,20 @@ export const useWorkflowService = () => {
     return parseWorkflowRunResponse(raw)
   }
 
+  /**
+   * Permanently deletes a workflow run and its associated records.
+   *
+   * @param runId Run identifier.
+   */
+  const deleteWorkflowRun = async (runId: string): Promise<void> => {
+    await request<unknown>(
+      `/api/v1/workflows/runs/${encodeURIComponent(runId)}`,
+      {
+        method: 'DELETE',
+      }
+    )
+  }
+
   return {
     listWorkflowRuns,
     createWorkflowRun,
@@ -340,5 +354,6 @@ export const useWorkflowService = () => {
     getAgentExecution,
     getWorkflowArtifacts,
     cancelWorkflowRun,
+    deleteWorkflowRun,
   }
 }

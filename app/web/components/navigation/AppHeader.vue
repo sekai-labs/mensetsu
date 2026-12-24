@@ -117,19 +117,29 @@ const hasWorkspaceContext = computed(() => Boolean(props.workspaceId))
 
 .header-inner {
   height: 100%;
+  max-width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0 0.9rem;
+  gap: 0.5rem;
+  padding: 0 0.75rem;
 }
 
-.header-left,
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .header-right {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.5rem;
+  flex: 0 1 auto;
   min-width: 0;
+  max-width: 100%;
 }
 
 .icon-button {

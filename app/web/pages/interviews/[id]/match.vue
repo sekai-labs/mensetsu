@@ -49,15 +49,25 @@ const filteredGaps = computed(() => {
   )
 })
 
-const filteredWording = computed(() => {
+const wordingImprovements = computed(() => {
   const items = match.value?.wording_improvements || []
+  return items.filter(
+    (w) =>
+      Boolean((w.original_text || w.original_bullet || '').trim()) ||
+      Boolean((w.suggested_revision || w.improved_bullet || '').trim()) ||
+      Boolean((w.rationale || '').trim())
+  )
+})
+
+const filteredWording = computed(() => {
+  const items = wordingImprovements.value
   if (!searchQuery.value.trim()) return items
   const q = searchQuery.value.toLowerCase()
   return items.filter(
     (w) =>
-      w.original_bullet?.toLowerCase().includes(q) ||
-      w.improved_bullet?.toLowerCase().includes(q) ||
-      w.rationale?.toLowerCase().includes(q)
+      (w.original_text || w.original_bullet || '').toLowerCase().includes(q) ||
+      (w.suggested_revision || w.improved_bullet || '').toLowerCase().includes(q) ||
+      (w.rationale || '').toLowerCase().includes(q)
   )
 })
 
@@ -113,7 +123,7 @@ const filteredRisks = computed(() => {
           </button>
           <button type="button" class="filter-tab" :class="{ 'is-active': activeFilter === 'wording' }" :aria-pressed="activeFilter === 'wording'" @click="activeFilter = 'wording'">
             <Sparkles class="filter-icon" aria-hidden="true" />
-            <span>{{ $t('match.filters.wording') }} ({{ match?.wording_improvements?.length || 0 }})</span>
+            <span>{{ $t('match.filters.wording') }} ({{ wordingImprovements.length }})</span>
           </button>
           <button type="button" class="filter-tab" :class="{ 'is-active': activeFilter === 'risks' }" :aria-pressed="activeFilter === 'risks'" @click="activeFilter = 'risks'">
             <AlertTriangle class="filter-icon" aria-hidden="true" />
@@ -208,11 +218,11 @@ const filteredRisks = computed(() => {
                 <div class="wording-pair">
                   <div class="wording-cell is-original">
                     <span class="quote-label">{{ $t('match.originalBullet') }}</span>
-                    <p>{{ w.original_bullet }}</p>
+                    <p>{{ w.original_text || w.original_bullet }}</p>
                   </div>
                   <div class="wording-cell is-suggested">
                     <span class="quote-label">{{ $t('match.suggestedBullet') }}</span>
-                    <p>{{ w.improved_bullet }}</p>
+                    <p>{{ w.suggested_revision || w.improved_bullet }}</p>
                   </div>
                 </div>
                 <p class="row-note"><span>{{ $t('match.rationale') }}:</span> {{ w.rationale }}</p>

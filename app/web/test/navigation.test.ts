@@ -5,8 +5,8 @@ import {
 } from '../components/navigation/types'
 
 describe('Navigation Architecture & Contracts', () => {
-  it('defines all 11 workspace destinations', () => {
-    expect(ALL_WORKSPACE_NAV_ROUTES).toHaveLength(11)
+  it('defines all 12 workspace destinations', () => {
+    expect(ALL_WORKSPACE_NAV_ROUTES).toHaveLength(12)
     const expected = [
       'overview',
       'match',
@@ -15,6 +15,7 @@ describe('Navigation Architecture & Contracts', () => {
       'role',
       'sources',
       'learning',
+      'chat',
       'questions',
       'practice',
       'knowledge',
