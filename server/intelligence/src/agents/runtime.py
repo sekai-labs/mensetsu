@@ -55,9 +55,7 @@ from src.agents.runtime_support import (
     token_budget_exhausted,
 )
 from src.agents.schemas import (
-    AGENT_OUTPUT_SCHEMAS,
     AdvisorReview,
-    AgentTaskOutput,
 )
 from src.contracts.v1 import (
     AgentExecution,
@@ -145,7 +143,7 @@ def _mask_and_compact_messages(
     max_total_chars: int = 45000,
 ) -> list[Any]:
     """Apply observation masking and sliding-window compaction like coding agents."""
-    from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+    from langchain_core.messages import HumanMessage, ToolMessage
 
     tool_indices = [i for i, m in enumerate(messages) if isinstance(m, ToolMessage)]
     keep_tool_set = set(tool_indices[-keep_recent_tools:]) if keep_recent_tools > 0 else set()
@@ -538,7 +536,8 @@ class AutonomousAgentRuntime(ToolsMixin):
             return exec_rec, candidate
 
         from langchain_core.messages import HumanMessage
-        from src.agents.schemas import AGENT_OUTPUT_SCHEMAS, AdvisorReview
+
+        from src.agents.schemas import AdvisorReview
 
         max_in_session_revisions = 2
         for rev_round in range(max_in_session_revisions + 1):
@@ -1568,7 +1567,7 @@ class AutonomousAgentRuntime(ToolsMixin):
 
         schema_cls = _resolve_output_schema(agent_id, input_data)
         tool_strategy = ToolStrategy(schema_cls, handle_errors=True)
-        from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+        from langchain_core.messages import AIMessage, HumanMessage
 
         response_tool_name = schema_cls.__name__
 
