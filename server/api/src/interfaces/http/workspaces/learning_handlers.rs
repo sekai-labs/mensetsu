@@ -78,6 +78,12 @@ struct SkillRow {
     category: String,
     candidate_status: String,
     importance: String,
+    #[serde(default)]
+    description: Option<String>,
+    #[serde(default)]
+    created_at: Option<String>,
+    #[serde(default)]
+    updated_at: Option<String>,
 }
 
 #[derive(serde::Deserialize)]
@@ -289,6 +295,9 @@ pub async fn get_workspace_knowledge(
                 category: skill.category,
                 candidate_status: skill.candidate_status,
                 importance: skill.importance,
+                description: skill.description,
+                created_at: skill.created_at,
+                updated_at: skill.updated_at,
             })
             .collect();
         (nodes, next_cursor, !has_more)
@@ -556,16 +565,258 @@ pub async fn get_workspace_learning_unit(
             "SELECT * FROM type::record('learning_unit', $lid) \
              WHERE workspace_id = type::record('workspace', $wid);",
         )
-        .bind(("lid", clean_lesson_id))
+        .bind(("lid", clean_lesson_id.clone()))
         .bind(("wid", clean_workspace_id))
         .await
         .map_err(|error| AppError::Database(error.to_string()))?;
     let item: Option<serde_json::Value> = res.take(0).unwrap_or_default();
     let mut item = item.ok_or_else(|| AppError::NotFound("Learning unit not found".into()))?;
     normalize_record_fields(&mut item, &["id", "workspace_id"]);
+
+    let mut ses_res = state
+        .db
+        .client
+        .query(
+            "SELECT *, <string>id AS raw_id FROM learning_session \
+             WHERE learning_unit_id = type::record('learning_unit', $lid) \
+             ORDER BY created_at ASC;",
+        )
+        .bind(("lid", clean_lesson_id))
+        .await
+        .map_err(|error| AppError::Database(error.to_string()))?;
+    let session_rows: Vec<serde_json::Value> = ses_res.take(0).unwrap_or_default();
+    if !session_rows.is_empty() {
+        let mapped: Vec<serde_json::Value> = session_rows
+            .into_iter()
+            .map(|row| {
+                let raw_id = row
+                    .get("raw_id")
+                    .and_then(|v| v.as_str())
+                    .map(clean_record_id)
+                    .unwrap_or_default();
+                let est = row
+                    .get("estimated_minutes")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(15);
+                let dur = row
+                    .get("duration_label")
+                    .and_then(|v| v.as_str())
+                    .map(ToString::to_string)
+                    .unwrap_or_else(|| format!("{est}m"));
+                serde_json::json!({
+                    "id": raw_id,
+                    "session_id": row.get("session_key").cloned().unwrap_or(serde_json::json!(raw_id)),
+                    "title": row.get("title").cloned().unwrap_or(serde_json::json!("")),
+                    "timestamp": dur,
+                    "estimated_minutes": est,
+                    "focus_area": row.get("focus_area").cloned().unwrap_or(serde_json::Value::Null),
+                    "summary": row.get("summary").cloned().unwrap_or(serde_json::Value::Null),
+                    "content": row.get("content_markdown").cloned().unwrap_or(serde_json::json!("")),
+                    "content_markdown": row.get("content_markdown").cloned().unwrap_or(serde_json::json!("")),
+                    "completed": row.get("completed").and_then(|v| v.as_bool()).unwrap_or(false),
+                })
+            })
+            .collect();
+        item["chapters"] = serde_json::Value::Array(mapped);
+    }
+
     let unit = serde_json::from_value(item)
         .map_err(|error| AppError::Database(format!("Invalid learning unit response: {error}")))?;
     Ok(Json(unit))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/workspaces/{id}/learning/{lesson_id}/sessions/{session_id}",
+    responses(
+        (status = 200, description = "Single learning session detail", body = serde_json::Value),
+        (status = 404, description = "Learning session not found")
+    )
+)]
+/// Returns a single `learning_session` (or legacy chapter fallback) with prev/next navigation ids.
+pub async fn get_workspace_learning_session(
+    State(state): State<AppState>,
+    auth_user: AuthenticatedUser,
+    Path((id, lesson_id, session_id)): Path<(String, String, String)>,
+) -> std::result::Result<Json<serde_json::Value>, AppError> {
+    let clean_workspace_id = clean_record_id(&id);
+    verify_workspace_owner(&state.db.client, &clean_workspace_id, &auth_user.user_id.0).await?;
+    let clean_lesson_id = clean_record_id(&lesson_id);
+    let clean_session_id = clean_record_id(&session_id);
+
+    let mut lu_res = state
+        .db
+        .client
+        .query(
+            "SELECT * FROM type::record('learning_unit', $lid) \
+             WHERE workspace_id = type::record('workspace', $wid);",
+        )
+        .bind(("lid", clean_lesson_id.clone()))
+        .bind(("wid", clean_workspace_id))
+        .await
+        .map_err(|e| AppError::Database(e.to_string()))?;
+    let lu_opt: Option<serde_json::Value> = lu_res.take(0).unwrap_or_default();
+    let lu = lu_opt.ok_or_else(|| AppError::NotFound("Learning unit not found".into()))?;
+
+    let mut ses_res = state
+        .db
+        .client
+        .query(
+            "SELECT *, <string>id AS raw_id FROM learning_session \
+             WHERE learning_unit_id = type::record('learning_unit', $lid) \
+             ORDER BY created_at ASC;",
+        )
+        .bind(("lid", clean_lesson_id.clone()))
+        .await
+        .map_err(|e| AppError::Database(e.to_string()))?;
+    let session_rows: Vec<serde_json::Value> = ses_res.take(0).unwrap_or_default();
+
+    let mut items: Vec<serde_json::Value> = if !session_rows.is_empty() {
+        session_rows
+            .into_iter()
+            .map(|row| {
+                let raw_id = row
+                    .get("raw_id")
+                    .and_then(|v| v.as_str())
+                    .map(clean_record_id)
+                    .unwrap_or_default();
+                let est = row
+                    .get("estimated_minutes")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(15);
+                let dur = row
+                    .get("duration_label")
+                    .and_then(|v| v.as_str())
+                    .map(ToString::to_string)
+                    .unwrap_or_else(|| format!("{est}m"));
+                serde_json::json!({
+                    "id": raw_id,
+                    "session_id": row.get("session_key").cloned().unwrap_or(serde_json::json!(raw_id)),
+                    "title": row.get("title").cloned().unwrap_or(serde_json::json!("")),
+                    "timestamp": dur,
+                    "estimated_minutes": est,
+                    "focus_area": row.get("focus_area").cloned().unwrap_or(serde_json::Value::Null),
+                    "summary": row.get("summary").cloned().unwrap_or(serde_json::Value::Null),
+                    "content": row.get("content_markdown").cloned().unwrap_or(serde_json::json!("")),
+                    "content_markdown": row.get("content_markdown").cloned().unwrap_or(serde_json::json!("")),
+                    "completed": row.get("completed").and_then(|v| v.as_bool()).unwrap_or(false),
+                })
+            })
+            .collect()
+    } else {
+        lu.get("chapters")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default()
+    };
+
+    for (idx, item) in items.iter_mut().enumerate() {
+        if item.get("id").and_then(|v| v.as_str()).unwrap_or("").is_empty() {
+            let fallback_id = item
+                .get("session_id")
+                .and_then(|v| v.as_str())
+                .map(ToString::to_string)
+                .unwrap_or_else(|| format!("ses_{}", idx + 1));
+            item["id"] = serde_json::json!(fallback_id);
+        }
+    }
+
+    let pos = items
+        .iter()
+        .position(|item| {
+            let id_match = item.get("id").and_then(|v| v.as_str()) == Some(clean_session_id.as_str());
+            let key_match =
+                item.get("session_id").and_then(|v| v.as_str()) == Some(clean_session_id.as_str());
+            id_match || key_match
+        })
+        .ok_or_else(|| AppError::NotFound("Learning session not found".into()))?;
+
+    let prev_session_id = if pos > 0 {
+        items[pos - 1]
+            .get("id")
+            .and_then(|v| v.as_str())
+            .map(ToString::to_string)
+    } else {
+        None
+    };
+    let next_session_id = if pos + 1 < items.len() {
+        items[pos + 1]
+            .get("id")
+            .and_then(|v| v.as_str())
+            .map(ToString::to_string)
+    } else {
+        None
+    };
+
+    Ok(Json(serde_json::json!({
+        "session": items[pos],
+        "lesson_id": clean_lesson_id,
+        "lesson_title": lu.get("title").cloned().unwrap_or(serde_json::json!("")),
+        "skill": lu.get("skill").cloned().unwrap_or(serde_json::Value::Null),
+        "video_resources": lu.get("video_resources").cloned().unwrap_or(serde_json::Value::Null),
+        "video_url": lu.get("video_url").cloned().unwrap_or(serde_json::Value::Null),
+        "video_title": lu.get("video_title").cloned().unwrap_or(serde_json::Value::Null),
+        "position": pos + 1,
+        "total_sessions": items.len(),
+        "prev_session_id": prev_session_id,
+        "next_session_id": next_session_id,
+    })))
+}
+
+#[utoipa::path(
+    put,
+    path = "/api/v1/workspaces/{id}/learning/{lesson_id}/sessions/{session_id}/toggle",
+    responses(
+        (status = 200, description = "Learning session completion toggled", body = serde_json::Value),
+        (status = 404, description = "Learning session not found")
+    )
+)]
+/// Toggles a `learning_session` record's `completed` flag within the workspace.
+pub async fn toggle_learning_session_completed(
+    State(state): State<AppState>,
+    auth_user: AuthenticatedUser,
+    Path((id, lesson_id, session_id)): Path<(String, String, String)>,
+) -> std::result::Result<Json<serde_json::Value>, AppError> {
+    let clean_workspace_id = clean_record_id(&id);
+    verify_workspace_owner(&state.db.client, &clean_workspace_id, &auth_user.user_id.0).await?;
+    let clean_lesson_id = clean_record_id(&lesson_id);
+    let clean_session_id = clean_record_id(&session_id);
+    let db = &state.db.client;
+
+    let mut res = db
+        .query(
+            "SELECT id, completed FROM type::record('learning_session', $sid) \
+             WHERE workspace_id = type::record('workspace', $wid) \
+               AND learning_unit_id = type::record('learning_unit', $lid);",
+        )
+        .bind(("sid", clean_session_id.clone()))
+        .bind(("wid", clean_workspace_id.clone()))
+        .bind(("lid", clean_lesson_id.clone()))
+        .await
+        .map_err(|e| AppError::Database(e.to_string()))?;
+
+    let item: Option<serde_json::Value> = res.take(0).unwrap_or_default();
+    let Some(item) = item else {
+        return Err(AppError::NotFound("Learning session not found".into()));
+    };
+    let next_completed = !item
+        .get("completed")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+
+    db.query(
+        "UPDATE type::record('learning_session', $sid) SET completed = $completed, updated_at = time::now();",
+    )
+    .bind(("sid", clean_session_id.clone()))
+    .bind(("completed", next_completed))
+    .await
+    .map_err(|e| AppError::Database(e.to_string()))?;
+
+    Ok(Json(serde_json::json!({
+        "id": clean_session_id,
+        "learning_unit_id": clean_lesson_id,
+        "completed": next_completed,
+    })))
 }
 
 #[utoipa::path(
@@ -653,6 +904,9 @@ pub struct WorkspaceChatRequestDto {
     pub lesson_id: Option<String>,
     pub session_title: Option<String>,
     pub section_context: Option<String>,
+    pub provider_key: Option<String>,
+    pub model: Option<String>,
+    pub mode: Option<String>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
@@ -721,7 +975,7 @@ pub async fn workspace_tutor_chat(
         .filter(|s| !s.is_empty());
     let res = state
         .grpc_client
-        .workspace_chat(
+        .tutor_workspace_chat(
             &clean_workspace_id,
             trimmed,
             &history_json,
@@ -729,7 +983,49 @@ pub async fn workspace_tutor_chat(
             payload.session_title,
             payload.section_context,
             llm_config_json,
+            payload.provider_key,
+            payload.model,
+            payload.mode,
         )
+        .await?;
+    Ok(Json(res))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/llm/providers",
+    responses((status = 200, body = serde_json::Value))
+)]
+/// Lists configured LLM providers for Tutor/Study Chat using backend credentials.
+pub async fn list_tutor_providers(
+    State(state): State<AppState>,
+    auth_user: AuthenticatedUser,
+) -> std::result::Result<Json<serde_json::Value>, AppError> {
+    let llm_config = super::resolve_llm_config(&state, &auth_user.user_id).await?;
+    let llm_config_json = llm_config.and_then(|v| serde_json::to_string(&v).ok());
+    let res = state
+        .grpc_client
+        .tutor_list_providers(llm_config_json)
+        .await?;
+    Ok(Json(res))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/llm/providers/{provider_key}/models",
+    responses((status = 200, body = serde_json::Value))
+)]
+/// Fetches available models for a configured LLM provider from the backend.
+pub async fn list_tutor_provider_models(
+    State(state): State<AppState>,
+    auth_user: AuthenticatedUser,
+    Path(provider_key): Path<String>,
+) -> std::result::Result<Json<serde_json::Value>, AppError> {
+    let llm_config = super::resolve_llm_config(&state, &auth_user.user_id).await?;
+    let llm_config_json = llm_config.and_then(|v| serde_json::to_string(&v).ok());
+    let res = state
+        .grpc_client
+        .tutor_list_provider_models(&provider_key, llm_config_json)
         .await?;
     Ok(Json(res))
 }

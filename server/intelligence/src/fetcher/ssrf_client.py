@@ -110,7 +110,7 @@ def resolve_public_addresses(url: str) -> tuple[str, ...]:
         )
     except socket.gaierror as error:
         raise SSRFSecurityError(f"Failed to resolve hostname '{hostname}': {error}") from error
-    addresses = tuple(dict.fromkeys(entry[4][0].split("%", 1)[0] for entry in answers))
+    addresses = tuple(dict.fromkeys(str(entry[4][0]).split("%", 1)[0] for entry in answers))
     if not addresses:
         raise SSRFSecurityError(f"Hostname '{hostname}' returned no addresses")
     for address in addresses:
@@ -173,13 +173,15 @@ class _PinnedNetworkBackend:
         """
         if _normalize_hostname(host) != self.hostname:
             raise SSRFSecurityError(f"Unexpected connection host: {host}")
-        last_error = None
+        last_error: Exception | None = None
         for address in self.addresses:
             try:
                 return await self.backend.connect_tcp(address, port, **kwargs)
             except Exception as error:
                 last_error = error
-        raise last_error
+        if last_error is not None:
+            raise last_error
+        raise SSRFSecurityError(f"No reachable IP addresses for {self.hostname}")
 
     async def connect_unix_socket(self, path: str, **kwargs):
         """Refuse Unix socket connections, which bypass the SSRF policy.
@@ -281,7 +283,9 @@ def pinned_async_client(url: str, *, timeout: float) -> httpx.AsyncClient:
     parsed = urlparse(url)
     addresses = resolve_public_addresses(url)
     transport = httpx.AsyncHTTPTransport(trust_env=False)
-    transport._pool._network_backend = _PinnedNetworkBackend(parsed.hostname, addresses)
+    transport._pool._network_backend = _PinnedNetworkBackend(  # type: ignore[assignment]
+        parsed.hostname or "", addresses
+    )
     return httpx.AsyncClient(
         timeout=timeout,
         follow_redirects=False,
@@ -401,6 +405,7 @@ class SafeResearchFetcher:
             ResponseTooLargeError: If the body exceeds the configured limit.
         """
         current_url = url
+        response: httpx.Response | None = None
         for _ in range(3):
             response = await fetch_limited_response(
                 current_url, timeout=self.timeout,
@@ -415,6 +420,7 @@ class SafeResearchFetcher:
                 continue
             response.raise_for_status()
             break
+        assert response is not None
         
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)

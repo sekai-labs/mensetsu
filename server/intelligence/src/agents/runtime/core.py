@@ -8,6 +8,7 @@ from typing import Callable
 
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_openai import ChatOpenAI
+from pydantic import SecretStr
 
 from src.agents.agent_tools import (
     ToolsMixin,
@@ -125,7 +126,7 @@ class AutonomousAgentRuntime(AdvisorGateMixin, FinalReviewMixin, RuntimeLoopMixi
         if base_url and api_key:
             return ChatOpenAI(
                 base_url=base_url,
-                api_key=api_key,
+                api_key=SecretStr(api_key),
                 model=model,
                 temperature=0.2,
                 timeout=request_timeout_s,

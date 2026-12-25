@@ -1089,6 +1089,11 @@
         "total_tokens": {
           "title": "Total Tokens",
           "type": "integer"
+        },
+        "cached_tokens": {
+          "default": 0,
+          "title": "Cached Tokens",
+          "type": "integer"
         }
       },
       "required": [

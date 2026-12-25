@@ -138,9 +138,9 @@ export function useNavigation() {
   const workspaceUtilityItems = computed<NavItem[]>(() => {
     const items: NavItem[] = [
       {
-        id: 'settings',
+        id: 'app-settings',
         to: '/settings',
-        label: labelOrFallback('navigation.items.settings', 'Settings'),
+        label: 'App Settings',
         icon: SlidersHorizontal,
         match: () => isPathActive('/settings') || isPathActive('/profile'),
       },

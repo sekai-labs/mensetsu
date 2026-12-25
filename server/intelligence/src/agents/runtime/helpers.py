@@ -21,6 +21,8 @@ AGENT_REVIEW_STAGES = {
     "job-analysis": "job",
     "evidence-evaluator": "synthesis",
     "curriculum": "curriculum",
+    "lesson-writer": "curriculum",
+    "session-writer": "curriculum",
     "interview-generation": "questions",
 }
 
@@ -36,7 +38,7 @@ def _resolve_output_schema(agent_id: str, input_data: dict[str, Any] | None) -> 
 
     if agent_id == "interview-generation" and input_data and "target_category" in input_data:
         return CategoryQuestionBatchOutput
-    if agent_id == "curriculum" and input_data and "curriculum_stage" in input_data:
+    if agent_id in {"curriculum", "lesson-writer"} and input_data and "curriculum_stage" in input_data:
         stage = input_data["curriculum_stage"]
         if stage in CURRICULUM_STAGE_SCHEMAS:
             return CURRICULUM_STAGE_SCHEMAS[stage]

@@ -48,12 +48,12 @@ async def resolve_final_aggregate(
                 artifact
                 for artifact in all_run_artifacts
                 if artifact.type == "research_report"
-                and artifact.task_id.startswith(curriculum_prefix)
+                and (artifact.task_id or "").startswith(curriculum_prefix)
                 and isinstance(artifact.content, dict)
             ),
             None,
         )
-        if curriculum_artifact is not None:
+        if curriculum_artifact is not None and isinstance(curriculum_artifact.content, dict):
             curr_obj = curriculum_artifact.content
     skill_nodes = curr_obj.get("skills", [])
     skill_edges = curr_obj.get("relations", [])

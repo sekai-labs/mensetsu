@@ -85,12 +85,26 @@ export interface VisualDiagram {
   data: Record<string, unknown>
 }
 
+export interface VideoResource {
+  video_id?: string
+  title: string
+  url: string
+  channel?: string
+  duration?: string
+}
+
 export interface LearningUnitResponse {
   id: string
   workspace_id: string
   skill?: string
   title: string
   summary?: string
+  lesson_notes?: string | null
+  depth_tier?: string | null
+  video_url?: string | null
+  video_title?: string | null
+  video_resources?: VideoResource[] | null
+  deepened_at?: string | null
   order_index?: number
   prerequisites: string[]
   estimated_minutes: number
@@ -136,7 +150,11 @@ export interface InterviewQuestionResponse {
 }
 export type InterviewQuestionPageResponseDto = Schemas['InterviewQuestionPageResponseDto']
 
-export type KnowledgeSkillNode = Schemas['KnowledgeSkillNode']
+export type KnowledgeSkillNode = Schemas['KnowledgeSkillNode'] & {
+  description?: string | null
+  created_at?: string | null
+  updated_at?: string | null
+}
 export type KnowledgeEdge = Schemas['KnowledgeEdge']
 export type KnowledgeGraphPageResponseDto = Schemas['KnowledgeGraphPageResponseDto']
 export type KnowledgeGraphResponse = Pick<

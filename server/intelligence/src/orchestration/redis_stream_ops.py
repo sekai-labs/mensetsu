@@ -2,7 +2,7 @@ import json
 import logging
 import os
 import time
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any
 
 import redis.asyncio as aioredis
 
@@ -21,6 +21,13 @@ REDIS_CLIENT_OPTIONS: dict[str, Any] = {
 
 
 class RedisStreamOpsMixin:
+    if TYPE_CHECKING:
+        redis_url: str
+        stream_key: str
+        group_name: str
+        _client: Any
+
+        def __getattr__(self, name: str) -> Any: ...
     def __init__(
         self,
         redis_url: str = DEFAULT_REDIS_URL,
@@ -40,9 +47,9 @@ class RedisStreamOpsMixin:
         self.redis_url = redis_url
         self.stream_key = stream_key
         self.group_name = group_name
-        self.client: Optional[aioredis.Redis] = None
+        self.client: Any = None
 
-    async def get_client(self) -> aioredis.Redis:
+    async def get_client(self) -> Any:
         """Return the shared Redis client, creating it on first use.
 
         On first creation the consumer group is ensured; an existing group
@@ -129,7 +136,7 @@ return message_id
         msg_id = await client.xadd(
             name=self.stream_key, fields=job_msg, maxlen=10000, approximate=True
         )
-        return msg_id
+        return str(msg_id)
 
     ATOMIC_RESCHEDULE_LUA = """
 local dedupe_key = KEYS[1]

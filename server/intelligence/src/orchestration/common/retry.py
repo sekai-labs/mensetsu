@@ -30,7 +30,7 @@ class AttemptOutcome(Generic[T]):
 
 async def run_with_recovery(
     agent_id: str,
-    operation: Operation,
+    operation: Operation[T],
     *,
     max_attempts: int = 2,
     definition: AgentDefinition | None = None,

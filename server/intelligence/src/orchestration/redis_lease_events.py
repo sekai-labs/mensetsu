@@ -1,6 +1,6 @@
 import logging
 import os
-from typing import Any, AsyncGenerator
+from typing import TYPE_CHECKING, Any, AsyncGenerator
 
 logger = logging.getLogger("mensetsu.orchestration.redis_queue")
 DEFAULT_STREAM_KEY = "mensetsu:jobs:stream"
@@ -17,6 +17,13 @@ REDIS_CLIENT_OPTIONS: dict[str, Any] = {
 
 
 class RedisLeaseAndEventsMixin:
+    if TYPE_CHECKING:
+        stream_key: str
+        group_name: str
+        LUA_REFRESH_LEASE: str
+        LUA_RELEASE_LEASE: str
+
+        def __getattr__(self, name: str) -> Any: ...
     async def acquire_lease(self, run_id: str, lease_token: str, ttl_ms: int = 30000) -> bool:
         """Acquire a run's processing lease if no other holder owns it.
 
@@ -196,5 +203,6 @@ end
         Safe to call when no client has been created.
         """
         if self.client:
-            await self.client.aclose()
+            client_any: Any = self.client
+            await client_any.aclose()
             self.client = None

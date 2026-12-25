@@ -43,7 +43,7 @@ const navGroups = computed<NavGroup[]>(() => {
   }
   groups.push({
     id: 'preferences',
-    title: te('navigation.sections.settings') ? t('navigation.sections.settings') : 'Preferences',
+    title: 'Account & App',
     collapsible: true,
     items: workspaceUtilityItems.value,
   })

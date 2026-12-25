@@ -5,7 +5,7 @@ import logging
 import time
 import uuid
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from langchain.agents import create_agent
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -86,7 +86,7 @@ class RuntimeLoopMixin:
         if review_status is not None:
             for artifact_id in exec_rec.artifact_ids:
                 await self.ledger.set_artifact_review_status(artifact_id, review_status)
-        exec_rec.status = status
+        exec_rec.status = cast(Any, status)
         exec_rec.error = error
         exec_rec.completed_at = datetime.now(timezone.utc)
         await self.ledger.save_agent_execution(exec_rec)
@@ -304,7 +304,7 @@ class RuntimeLoopMixin:
                         invoke_messages = prior_messages
                     else:
                         invoke_messages = [{"role": "user", "content": initial_user_msg}]
-                    result = await agent.ainvoke({"messages": invoke_messages})
+                    result = await agent.ainvoke(cast(Any, {"messages": invoke_messages}))
             finally:
                 current_budget_clock_var.reset(clock_token)
                 budget_finalizing_var.reset(finalize_token)
@@ -339,7 +339,24 @@ class RuntimeLoopMixin:
                 exec_rec.budgets_used.tokens_in = total_in
                 exec_rec.budgets_used.tokens_out = total_out
             if not exec_rec.public_summary or structured_data is None:
-                last_m_str = str(result.get("messages", [])[-1:]) if isinstance(result, dict) else str(result)
+                last_msgs = result.get("messages", []) if isinstance(result, dict) else []
+                last_msg = last_msgs[-1] if last_msgs else None
+                resp_meta = getattr(last_msg, "response_metadata", None) or {}
+                finish_reason = str(
+                    resp_meta.get("finish_reason") or resp_meta.get("stop_reason") or ""
+                ).lower()
+                last_m_str = str(last_msgs[-1:]) if last_msgs else str(result)
+                if finish_reason in {"length", "max_tokens"}:
+                    logger.error(
+                        "Agent %s output truncated (finish_reason=%s, tokens_out=%s) for objective: %s",
+                        agent_id,
+                        finish_reason,
+                        exec_rec.budgets_used.tokens_out,
+                        objective,
+                    )
+                    raise ValueError(
+                        f"Agent {agent_id} output truncated (finish_reason={finish_reason}) for objective: {objective}"
+                    )
                 logger.error(
                     f"Agent {agent_id} failed to produce valid structured output for objective: {objective}. Last message: {last_m_str[:300]}"
                 )
@@ -354,11 +371,11 @@ class RuntimeLoopMixin:
                 "evidence-evaluator": "validation_result",
                 "advisor": "validation_result",
             }
-            art_type = AGENT_ARTIFACT_TYPE_MAP.get(agent_id, "research_report")
-            dict_content = (
+            art_type = cast(Any, AGENT_ARTIFACT_TYPE_MAP.get(agent_id, "research_report"))
+            dict_content: dict[str, Any] = (
                 structured_data.model_dump()
-                if hasattr(structured_data, "model_dump")
-                else structured_data
+                if isinstance(structured_data, BaseModel)
+                else (dict(structured_data) if isinstance(structured_data, dict) else {})
             )
             art = Artifact(
                 id=(

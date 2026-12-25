@@ -4,6 +4,7 @@ import logging
 import time
 from typing import Any
 
+from src.agents.agent_tools.youtube_tools import search_youtube_videos
 from src.agents.registry import registry
 from src.agents.runtime import agent_runtime
 from src.agents.runtime_support import (
@@ -12,8 +13,10 @@ from src.agents.runtime_support import (
     failure_category_is_blocking,
 )
 from src.contracts.v1 import WorkflowTask
+from src.generation.persistence import persist_record
 from src.orchestration.common.batching import run_warmed_batches
 from src.orchestration.common.evidence import build_evidence_citations
+from src.orchestration.common.persistence import learning_session_records, learning_unit_record
 from src.orchestration.common.retry import run_with_recovery
 from src.orchestration.common.task_events import (
     emit_task_blocked,
@@ -29,6 +32,7 @@ from src.orchestration.hybrid_support import (
     hybrid_stage_task_id,
 )
 from src.orchestration.ledger import SurrealLedgerRepository
+from src.orchestration.ledger.base import extract_rows
 
 logger = logging.getLogger("mensetsu.orchestration.hybrid_workflow")
 
@@ -146,7 +150,7 @@ async def execute_curriculum_node(
         emit_retry_mode=True,
         log_label=f"Knowledge graph task {task.id}",
     )
-    if not outcome.succeeded:
+    if not outcome.succeeded or outcome.execution is None or outcome.output is None:
         return {
             "curriculum": {},
             "failed_task_ids": [task.id],
@@ -154,7 +158,11 @@ async def execute_curriculum_node(
         }
     graph_rec = outcome.execution
     graph_data = outcome.output
-    graph_dict = graph_data if isinstance(graph_data, dict) else graph_data.model_dump()
+    graph_dict = (
+        graph_data
+        if isinstance(graph_data, dict)
+        else (graph_data.model_dump() if hasattr(graph_data, "model_dump") else {})
+    )
 
     task.execution_ids.append(graph_rec.id)
     skills = graph_dict.get("skills", [])
@@ -185,19 +193,79 @@ async def execute_curriculum_node(
         },
     )
     semaphore = asyncio.Semaphore(CURRICULUM_UNIT_CONCURRENCY)
+    session_semaphore = asyncio.Semaphore(4)
+
+    # Idempotent checkpoint lookup: reuse units/sessions already persisted in SurrealDB.
+    existing_units_by_skill: dict[str, dict[str, Any]] = {}
+    existing_sessions_by_unit: dict[str, list[dict[str, Any]]] = {}
+    try:
+        lu_res = await ledger.db.execute_query(
+            "SELECT *, <string>id AS raw_id FROM learning_unit "
+            "WHERE workspace_id = type::record('workspace', $ws);",
+            vars={"ws": state.workspace_id},
+        )
+        for row in extract_rows(lu_res):
+            sk = str(row.get("skill") or "").strip().lower()
+            if sk:
+                existing_units_by_skill[sk] = row
+        ls_res = await ledger.db.execute_query(
+            "SELECT *, <string>id AS raw_id FROM learning_session "
+            "WHERE workspace_id = type::record('workspace', $ws) ORDER BY created_at ASC;",
+            vars={"ws": state.workspace_id},
+        )
+        for row in extract_rows(ls_res):
+            lu_ref = str(row.get("learning_unit_id") or "").replace("learning_unit:", "").strip("`")
+            if lu_ref:
+                existing_sessions_by_unit.setdefault(lu_ref, []).append(row)
+    except Exception as exc:
+        logger.warning("Checkpoint lookup failed (continuing fresh): %s", exc)
+
+    indexed_targets = [(idx, target) for idx, target in enumerate(targets)]
 
     async def generate_unit(
-        target: dict[str, Any],
+        indexed_target: tuple[int, dict[str, Any]],
     ) -> tuple[Any | None, dict[str, Any] | None, dict[str, Any] | None]:
-        """Generate and validate exactly one learning unit for a target skill.
+        """Generate (or resume) one learning unit + parallel Guided Sessions."""
+        unit_idx, target = indexed_target
+        target_key = str(target.get("name") or "").strip().lower()
+        existing_row = existing_units_by_skill.get(target_key)
+        if existing_row:
+            raw_lu_id = str(existing_row.get("raw_id") or "").replace("learning_unit:", "").strip("`")
+            existing_ses = existing_sessions_by_unit.get(raw_lu_id, [])
+            if existing_ses or (existing_row.get("chapters") or []):
+                logger.info(
+                    "Reusing persisted learning_unit %s for skill %s (%d sessions)",
+                    raw_lu_id,
+                    target["name"],
+                    len(existing_ses),
+                )
+                reused_sessions = [
+                    {
+                        "session_id": s.get("session_key") or f"ses_{i + 1}",
+                        "title": s.get("title", ""),
+                        "estimated_minutes": s.get("estimated_minutes", 15),
+                        "focus_area": s.get("focus_area", ""),
+                        "content_markdown": s.get("content_markdown", ""),
+                    }
+                    for i, s in enumerate(existing_ses)
+                ]
+                reused_unit = {
+                    "skill": existing_row.get("skill", target["name"]),
+                    "title": existing_row.get("title", target["name"]),
+                    "prerequisites": existing_row.get("prerequisites") or [],
+                    "estimated_minutes": existing_row.get("estimated_minutes", 60),
+                    "summary": existing_row.get("summary", ""),
+                    "lesson_notes": existing_row.get("lesson_notes") or "",
+                    "depth_tier": existing_row.get("depth_tier") or "standard",
+                    "deep_dive_markdown": existing_row.get("content_markdown") or "",
+                    "sessions": reused_sessions,
+                    "video_resources": existing_row.get("video_resources") or [],
+                    "video_url": existing_row.get("video_url"),
+                    "video_title": existing_row.get("video_title"),
+                    "evidence_ids": ["checkpoint_resumed"],
+                }
+                return None, reused_unit, None
 
-        Args:
-            target: Skill dictionary; ``name`` is used as the unit's skill key.
-
-        Returns:
-            A tuple ``(execution, unit, failure)`` where ``failure`` is
-            populated only when generation ultimately fails.
-        """
         cand_status = str(target.get("candidate_status") or "unverified").lower()
         if cand_status == "verified":
             depth_tier = "refresher"
@@ -217,23 +285,42 @@ async def execute_curriculum_node(
         }
         async with semaphore:
 
+            async def write_single_session(outline: dict[str, Any], unit_data: dict[str, Any]) -> dict[str, Any]:
+                ses_id = str(outline.get("session_id") or "ses_1")
+                ses_title = str(outline.get("title") or "Session")
+                ses_input = {
+                    "target_company": state.company_name,
+                    "target_role": state.role_title,
+                    "target_skill": target["name"],
+                    "lesson_title": unit_data.get("title", ""),
+                    "lesson_summary": unit_data.get("summary", ""),
+                    "depth_tier": depth_tier,
+                    "session_outline": outline,
+                }
+                async with session_semaphore:
+                    _ses_exec, ses_raw = await agent_runtime.execute_agent_loop(
+                        agent_id="session-writer",
+                        objective=f"Author Guided Session '{ses_title}' ({ses_id}) for {target['name']}.",
+                        task_id=task.id,
+                        run_id=state.run_id,
+                        input_data=ses_input,
+                        skip_advisor=True,
+                    )
+                    ses_dict = ses_raw if isinstance(ses_raw, dict) else ses_raw.model_dump()
+                    return {
+                        "session_id": ses_dict.get("session_id") or ses_id,
+                        "title": ses_dict.get("title") or ses_title,
+                        "estimated_minutes": int(ses_dict.get("estimated_minutes") or outline.get("estimated_minutes") or 20),
+                        "focus_area": ses_dict.get("focus_area") or outline.get("focus_area") or "",
+                        "content_markdown": ses_dict.get("content_markdown") or "",
+                    }
+
             async def operation(
                 _offset: int, unit_recovery_context: AgentRecoveryContext | None
             ):
-                """Execute a single unit-generation attempt and enforce its contract.
-
-                Args:
-                    _offset: Unused retry offset required by the recovery helper.
-                    unit_recovery_context: Reflection context for this attempt.
-
-                Returns:
-                    The agent execution record and the single validated unit.
-
-                Raises:
-                    ValueError: If the agent returns a count or skill mismatch.
-                """
+                """Execute a single unit-generation attempt and fan out session-writer."""
                 execution, result = await agent_runtime.execute_agent_loop(
-                    agent_id="curriculum",
+                    agent_id="lesson-writer",
                     objective=objective,
                     task_id=task.id,
                     run_id=state.run_id,
@@ -253,13 +340,44 @@ async def execute_curriculum_node(
                         f"Generated learning unit for {unit.get('skill')!r}; "
                         f"expected {target['name']!r}"
                     )
+                unit.setdefault("depth_tier", depth_tier)
+
+                # Tier 3: warm prefix cache on session 1, then fan out remaining sessions
+                outlines = unit.get("session_outlines") or []
+                max_sessions = 2 if depth_tier == "refresher" else (4 if depth_tier == "deep_dive" else 3)
+                if outlines and not unit.get("sessions"):
+                    authored_sessions = await run_warmed_batches(
+                        outlines[:max_sessions],
+                        lambda o: write_single_session(
+                            o if isinstance(o, dict) else o.model_dump(),
+                            unit,
+                        ),
+                    )
+                    unit["sessions"] = [s for s in authored_sessions if isinstance(s, dict)]
+
+                if not unit.get("video_resources"):
+                    videos = await search_youtube_videos(
+                        f"{target['name']} {unit.get('title', '')} engineering deep dive",
+                        limit=3,
+                    )
+                    if videos:
+                        unit["video_resources"] = videos
+                        unit["video_url"] = videos[0]["url"]
+                        unit["video_title"] = videos[0]["title"]
+
+                # Immediate SurrealDB checkpoint so completed units survive partial failures
+                lu_id, lu_fields = learning_unit_record(state.workspace_id, unit_idx, unit)
+                await persist_record(ledger.db, "learning_unit", lu_id, lu_fields)
+                for ses_id, ses_fields in learning_session_records(state.workspace_id, lu_id, unit):
+                    await persist_record(ledger.db, "learning_session", ses_id, ses_fields)
+
                 return execution, unit
 
             outcome = await run_with_recovery(
-                "curriculum",
+                "lesson-writer",
                 operation,
                 max_attempts=2,
-                definition=registry.get("curriculum"),
+                definition=registry.get("lesson-writer"),
             )
             if outcome.succeeded:
                 execution, unit = outcome.value  # type: ignore[misc]
@@ -279,10 +397,13 @@ async def execute_curriculum_node(
             )
             return None, None, failure
 
-    unit_results = await run_warmed_batches(targets, generate_unit)
+    unit_results = await run_warmed_batches(indexed_targets, generate_unit)
     learning_units: list[Any] = []
     unit_failures: list[dict[str, Any]] = []
-    for execution, unit, failure in unit_results:
+    for item in unit_results:
+        if isinstance(item, BaseException):
+            continue
+        execution, unit, failure = item
         if execution is not None:
             task.execution_ids.append(execution.id)
         if unit is not None:

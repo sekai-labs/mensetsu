@@ -155,6 +155,8 @@ def build_planning_nodes(*, ledger, check_lease, set_run_phase):
                 f"reflection: {blocked.get('reason', outcome.error)}"
             ) from outcome.error
         exec_rec, planned = outcome.execution, outcome.output
+        assert exec_rec is not None
+        assert planned is not None
         await complete_task(
             ledger,
             state.run_id,

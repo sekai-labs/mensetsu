@@ -1,19 +1,22 @@
 import asyncio
 import logging
 import os
+from typing import Any as _Any
 
-import grpc
+import grpc as _grpc_mod
 from src.grpc.auth_interceptor import GrpcAuthInterceptor
 from src.grpc.control_servicer import DataControlServicer
 from src.grpc.health_servicer import HealthServicer
 from src.grpc.streaming_servicer import WorkflowEventStreamServicer
 from src.grpc.v1 import control_pb2_grpc, health_pb2_grpc, streaming_pb2_grpc
 
+grpc: _Any = _grpc_mod
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("mensetsu.intelligence.server")
 
 
-def create_grpc_server() -> grpc.aio.Server:
+def create_grpc_server() -> _Any:
     """Build the configured async gRPC server with auth and 64 MB limits.
 
     Validates the internal service token first so the process fails closed

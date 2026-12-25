@@ -138,6 +138,7 @@ services:
       - SURREAL_NS=mensetsu
       - SURREAL_DB=production
       - INTELLIGENCE_GRPC_ENDPOINT=http://intelligence:50051
+      - TUTOR_GRPC_ENDPOINT=http://tutor:50053
       - CORS_ORIGIN=${PUBLIC_WORKSPACE_URL:-http://app.localhost:9090},${PUBLIC_SITE_URL:-http://localhost:9090}
       - API_GRPC_BIND=0.0.0.0:50052
       - S3_BUCKET=${S3_BUCKET:-mensetsu-resumes}
@@ -271,6 +272,42 @@ services:
     depends_on:
       surrealdb:
         condition: service_healthy
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1.0
+
+  tutor:
+    container_name: mensetsu-tutor
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
+    build:
+      context: ./server/tutor
+      dockerfile: Dockerfile
+    expose:
+      - "50053"
+    env_file:
+      - .env
+    environment:
+      - TUTOR_GRPC_PORT=50053
+      - SURREALDB_HTTP_URL=http://surrealdb:8000
+      - SURREALDB_NS=${SURREALDB_NS:-mensetsu}
+      - SURREALDB_DB=${SURREALDB_DB:-production}
+      - SURREALDB_USER=${SURREALDB_USER:-root}
+      - SURREALDB_PASS=${SURREALDB_PASS:-root}
+      - RETRIEVAL_SERVICE_URL=http://retrieval:8001
+    healthcheck:
+      test: ["CMD", "python", "-c", "import grpc; c=grpc.insecure_channel('127.0.0.1:50053'); grpc.channel_ready_future(c).result(timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    depends_on:
+      surrealdb:
+        condition: service_healthy
+      retrieval:
+        condition: service_started
     restart: unless-stopped
     mem_limit: 1g
     cpus: 1.0

@@ -167,8 +167,13 @@ def build_execution_nodes(*, ledger, check_lease, agent_input):
             log_label=f"Dynamic task {task.id} ({task.assigned_agent})",
         )
         if outcome.succeeded:
+            assert outcome.execution is not None
             exec_rec, structured = outcome.execution, outcome.output
-            result = structured if isinstance(structured, dict) else structured.model_dump()
+            result = (
+                structured
+                if isinstance(structured, dict)
+                else (structured.model_dump() if structured is not None else {})
+            )
             await complete_task(
                 ledger,
                 run_id,

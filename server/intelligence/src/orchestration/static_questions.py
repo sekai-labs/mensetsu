@@ -256,7 +256,10 @@ def build_question_nodes(support: StaticNodeSupport):
             all_raw_questions = []
             per_category: dict[str, int] = {cat: 0 for cat in QUESTION_CATEGORIES}
             executions = []
-            for (cat, _part, _count), (rec, q_data) in zip(batch_configs, results):
+            for (cat, _part, _count), item in zip(batch_configs, results):
+                if isinstance(item, BaseException) or item is None:
+                    continue
+                rec, q_data = item
                 executions.append(rec)
                 raw_list = (
                     q_data.get("questions", [])
@@ -301,7 +304,7 @@ def build_question_nodes(support: StaticNodeSupport):
             max_attempts=1,
             log_label=f"Question generation task {task.id}",
         )
-        if not outcome.succeeded:
+        if not outcome.succeeded or outcome.execution is None or outcome.output is None:
             assert outcome.error is not None
             raise outcome.error
 

@@ -179,6 +179,10 @@ class SkillNodeItem(BaseModel):
     category: str = Field(description="e.g. Systems, Backend, Architecture, DevOps, Database.")
     candidate_status: Literal["verified", "in_progress", "gap"] = "in_progress"
     importance: Literal["mandatory", "preferred", "optional"] = "mandatory"
+    description: str = Field(
+        default="",
+        description="Detailed explanation of what this skill covers for the target role.",
+    )
 
 
 class SkillEdgeItem(BaseModel):
@@ -187,6 +191,27 @@ class SkillEdgeItem(BaseModel):
     relation: str = Field(
         default="prerequisite", description="prerequisite | builds_on | complements"
     )
+
+
+class SessionOutlineItem(BaseModel):
+    session_id: str = Field(description="Unique session identifier, e.g. ses_1_internals.")
+    title: str = Field(description="Session title.")
+    estimated_minutes: int = Field(default=20, ge=5)
+    focus_area: str = Field(description="Key engineering focus of this session.")
+
+
+class SessionContentOutput(BaseModel):
+    """Structured output for a single authored Guided Session."""
+
+    session_id: str = Field(description="Matching session_id from outline.")
+    title: str = Field(description="Session title.")
+    estimated_minutes: int = Field(default=20, ge=5)
+    focus_area: str = Field(description="Focus area.")
+    content_markdown: str = Field(
+        min_length=300,
+        description="Concrete engineering walkthrough, CLI/code traces, and failure modes.",
+    )
+    summary: str = Field(description="1-sentence summary of this session.")
 
 
 class LessonSessionItem(BaseModel):
@@ -207,6 +232,14 @@ class LearningUnitItem(BaseModel):
     prerequisites: list[str] = Field(default_factory=list, description="Prerequisite skills.")
     estimated_minutes: int = Field(default=60, ge=10)
     summary: str = Field(description="Executive summary of this deep-dive module.")
+    lesson_notes: str = Field(
+        default="",
+        description="Structured pre-session Lesson Notes: key takeaways, mental model, invariants, and checklist.",
+    )
+    depth_tier: str = Field(
+        default="standard",
+        description="CV-calibrated depth tier: refresher | standard | deep_dive.",
+    )
     deep_dive_markdown: str = Field(
         min_length=400,
         description="Comprehensive in-depth technical explanation (at least 400 characters) covering architecture mechanics, code patterns, trade-offs, and failure modes.",
@@ -214,6 +247,10 @@ class LearningUnitItem(BaseModel):
     sessions: list[LessonSessionItem] = Field(
         default_factory=list,
         description="Granular deep-dive sessions teaching low-level under-the-hood systems, algorithms, invariants, and operational battle scars.",
+    )
+    session_outlines: list[SessionOutlineItem] = Field(
+        default_factory=list,
+        description="Lightweight outlines for parallel session-writer fan-out.",
     )
     evidence_ids: list[str] = Field(
         min_length=1,
@@ -377,6 +414,8 @@ AGENT_OUTPUT_SCHEMAS: dict[str, type[BaseModel]] = {
     "interview-generation": InterviewGenerationOutput,
     "evidence-evaluator": EvidenceEvaluatorOutput,
     "curriculum": CurriculumOutput,
+    "lesson-writer": CurriculumOutput,
+    "session-writer": SessionContentOutput,
     "systems-deep-dive": SystemsDeepDiveOutput,
     "advisor": AdvisorReview,
 }

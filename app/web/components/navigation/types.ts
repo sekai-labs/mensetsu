@@ -57,13 +57,7 @@ export const WORKSPACE_NAV_SECTIONS: NavSection[] = [
       { id: 'questions', name: 'Question Bank', nameKey: 'navigation.items.questions', path: 'questions', icon: HelpCircle },
       { id: 'practice', name: 'Mock Practice', nameKey: 'navigation.items.practice', path: 'practice', icon: Code2 },
       { id: 'knowledge', name: 'Knowledge Graph', nameKey: 'navigation.items.knowledge', path: 'knowledge', icon: Network },
-    ],
-  },
-  {
-    title: 'Settings',
-    titleKey: 'navigation.sections.settings',
-    items: [
-      { id: 'settings', name: 'Settings', nameKey: 'navigation.items.settings', path: 'settings', icon: Settings },
+      { id: 'settings', name: 'Workspace Settings', path: 'settings', icon: Settings },
     ],
   },
 ]

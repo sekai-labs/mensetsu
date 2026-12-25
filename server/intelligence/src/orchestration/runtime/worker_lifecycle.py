@@ -5,7 +5,7 @@ import math
 import os
 import socket
 from datetime import datetime, timezone
-from typing import Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 from langgraph.checkpoint.redis.aio import AsyncRedisSaver
 
@@ -16,6 +16,8 @@ logger = logging.getLogger("mensetsu.worker")
 
 
 class WorkerLifecycleMixin:
+    if TYPE_CHECKING:
+        def __getattr__(self, name: str) -> Any: ...
     def __init__(
         self,
         worker_id: Optional[str] = None,

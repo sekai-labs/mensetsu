@@ -2,7 +2,7 @@
 import logging
 import time
 import uuid
-from typing import Any
+from typing import Any, cast
 
 from pydantic import TypeAdapter
 
@@ -12,6 +12,7 @@ from src.contracts.v1 import (
 from src.orchestration.id_validator import validate_id
 from src.orchestration.ledger.base import (
     LOGGED_EVENT_DOMAINS,
+    LedgerHostStub,
     retry_on_write_conflict,
 )
 from src.orchestration.sanitizer import sanitize_data
@@ -21,9 +22,7 @@ from .event_helpers import _describe_event, _event_severity, publish_committed_e
 logger = logging.getLogger("mensetsu.orchestration.ledger")
 
 
-
-
-class EventWriterMixin:
+class EventWriterMixin(LedgerHostStub):
     async def append_event_transactional(
         self,
         run_id: str,
@@ -83,7 +82,8 @@ class EventWriterMixin:
             return evt
         await publish_committed_event(evt)
         if event_type.split(".")[0] in LOGGED_EVENT_DOMAINS:
-            data = payload.model_dump() if hasattr(payload, "model_dump") else dict(payload)
+            model_dump = getattr(payload, "model_dump", None)
+            data = cast(dict[str, Any], model_dump()) if callable(model_dump) else dict(payload)
             try:
                 await self.append_execution_log(
                     run_id=run_id,
@@ -144,7 +144,8 @@ class EventWriterMixin:
                 the event row.
         """
         clean_run_id = validate_id(run_id, "run_id")
-        raw_payload = payload.model_dump() if hasattr(payload, "model_dump") else dict(payload)
+        model_dump = getattr(payload, "model_dump", None)
+        raw_payload = model_dump() if callable(model_dump) else dict(payload)
         sanitized_payload = sanitize_data(raw_payload)
 
         async def attempt_append() -> ExecutionEvent:

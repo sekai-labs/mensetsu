@@ -12,12 +12,12 @@ from src.contracts.v1 import (
 )
 from src.orchestration.id_validator import validate_id
 
+from .base import LedgerHostStub
+
 logger = logging.getLogger("mensetsu.orchestration.ledger")
 
 
-
-
-class EventQueriesMixin:
+class EventQueriesMixin(LedgerHostStub):
     async def get_events_history(
         self, run_id: str, after_seq: int = 0, limit: int = 50
     ) -> EventsHistoryPageResponse:

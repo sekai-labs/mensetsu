@@ -6,9 +6,22 @@ import { buildRoleFitLedgerRows } from '~/features/interviews/utils/interview.ut
 import type { WorkspaceResponse, MatchAnalysisResponse } from '~/features/interviews/models/interview.model'
 import { useI18n } from 'vue-i18n'
 import AppButton from '~/components/ui/AppButton.vue'
+import AppSearchInput from '~/components/ui/AppSearchInput.vue'
 import AppTable from '~/components/ui/AppTable.vue'
 import StatusBadge from '~/components/ui/StatusBadge.vue'
-import { BookOpen, Clock, CheckCircle2, ArrowRight, ExternalLink, Target, RefreshCw } from 'lucide-vue-next'
+import {
+  BookOpen,
+  Clock,
+  CheckCircle2,
+  ArrowRight,
+  ExternalLink,
+  Target,
+  RefreshCw,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  Building2,
+} from 'lucide-vue-next'
 
 definePageMeta({
   layout: 'workspace',
@@ -46,6 +59,77 @@ const isForbidden = computed(() => {
 })
 const citations = computed(() => sourcePage.value?.items ?? [])
 const evidenceRows = computed(() => match.value ? buildRoleFitLedgerRows(match.value) : [])
+
+const roleFitFilter = ref<'all' | 'supported' | 'gap'>('all')
+const roleFitSearch = ref('')
+const roleFitSortBy = ref<'default' | 'label' | 'state'>('default')
+const roleFitSortDir = ref<'asc' | 'desc'>('asc')
+const roleFitPage = ref(1)
+const roleFitPageSize = 6
+
+const roleFitCounts = computed(() => {
+  const rows = evidenceRows.value
+  const supported = rows.filter((r) => r.state === 'supported').length
+  const gap = rows.filter((r) => r.state === 'gap').length
+  return { all: rows.length, supported, gap }
+})
+
+const filteredRoleFitRows = computed(() => {
+  let rows = evidenceRows.value
+  if (roleFitFilter.value !== 'all') {
+    rows = rows.filter((r) => r.state === roleFitFilter.value)
+  }
+  const q = roleFitSearch.value.trim().toLowerCase()
+  if (q) {
+    rows = rows.filter(
+      (r) =>
+        r.label.toLowerCase().includes(q) ||
+        r.requirement.toLowerCase().includes(q) ||
+        (r.candidateEvidence || '').toLowerCase().includes(q) ||
+        (r.assessment || '').toLowerCase().includes(q),
+    )
+  }
+  if (roleFitSortBy.value !== 'default') {
+    const dir = roleFitSortDir.value === 'asc' ? 1 : -1
+    rows = [...rows].sort((a, b) => {
+      if (roleFitSortBy.value === 'label') {
+        return a.label.localeCompare(b.label) * dir
+      }
+      return a.state.localeCompare(b.state) * dir
+    })
+  }
+  return rows
+})
+
+const roleFitTotalPages = computed(() => Math.max(1, Math.ceil(filteredRoleFitRows.value.length / roleFitPageSize)))
+const paginatedRoleFitRows = computed(() => {
+  const safePage = Math.min(roleFitPage.value, roleFitTotalPages.value)
+  const start = (safePage - 1) * roleFitPageSize
+  return filteredRoleFitRows.value.slice(start, start + roleFitPageSize)
+})
+const roleFitRangeLabel = computed(() => {
+  const total = filteredRoleFitRows.value.length
+  if (!total) return '0 of 0'
+  const safePage = Math.min(roleFitPage.value, roleFitTotalPages.value)
+  const start = (safePage - 1) * roleFitPageSize + 1
+  const end = Math.min(safePage * roleFitPageSize, total)
+  return `${start}–${end} of ${total}`
+})
+
+const toggleRoleFitSort = (column: 'label' | 'state') => {
+  if (roleFitSortBy.value === column) {
+    roleFitSortDir.value = roleFitSortDir.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    roleFitSortBy.value = column
+    roleFitSortDir.value = 'asc'
+  }
+  roleFitPage.value = 1
+}
+
+watch([roleFitFilter, roleFitSearch], () => {
+  roleFitPage.value = 1
+})
+
 const matchPercent = computed(() => match.value ? Math.round(match.value.overall_match_ratio * 100) : null)
 const nextStudyAction = computed(() => {
   const gap = match.value?.gaps?.[0]
@@ -189,7 +273,10 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
 
         <section class="wb-panel" aria-labelledby="evidence-title">
           <div class="wb-section-head">
-            <h2 id="evidence-title">{{ t('overview.evidenceTitle') }}</h2>
+            <div>
+              <h2 id="evidence-title">{{ t('overview.evidenceTitle') }}</h2>
+              <p class="section-subcopy">Filter, sort, and inspect how your resume aligns with role requirements.</p>
+            </div>
             <NuxtLink :to="`/interviews/${encodeURIComponent(workspaceId)}/match`" class="text-link">
               View full comparison →
             </NuxtLink>
@@ -205,38 +292,128 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
           <div v-else-if="!evidenceRows.length" class="state-inline">
             <span>{{ t('overview.analysisNotReady') }}</span>
           </div>
-          <AppTable v-else :aria-label="t('overview.evidenceTitle')" format="3">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">{{ t('overview.requirement') }}</th>
-                  <th scope="col">{{ t('overview.candidateEvidence') }}</th>
-                  <th scope="col">{{ t('overview.assessment') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="row in evidenceRows" :key="row.id" class="ledger-row" :data-state="row.state">
-                  <th scope="row" class="req-cell">
-                    <div class="req-copy">
-                      <strong class="evidence-code">{{ row.label }}</strong>
-                      <span class="requirement-detail">{{ row.requirement }}</span>
-                    </div>
-                  </th>
-                  <td class="evidence-cell">
-                    <span class="mobile-col-label">{{ t('overview.candidateEvidence') }}</span>
-                    <span class="evidence-text">{{ row.candidateEvidence || t('overview.noCandidateEvidence') }}</span>
-                  </td>
-                  <td class="assessment-cell">
-                    <span class="assessment-pill" :data-state="row.state">
-                      <span aria-hidden="true">{{ row.state === 'supported' ? '✓' : '!' }}</span>
-                      <span>{{ row.state === 'supported' ? t('overview.supported') : t('overview.studyGap') }}</span>
-                    </span>
-                    <p v-if="row.assessment" class="assessment-focus">{{ row.assessment }}</p>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </AppTable>
+          <template v-else>
+            <div class="rolefit-toolbar">
+              <div class="rolefit-filters" role="group" aria-label="Filter role fit rows">
+                <button
+                  type="button"
+                  class="rf-filter-btn"
+                  :class="{ 'is-active': roleFitFilter === 'all' }"
+                  @click="roleFitFilter = 'all'"
+                >
+                  All ({{ roleFitCounts.all }})
+                </button>
+                <button
+                  type="button"
+                  class="rf-filter-btn is-supported"
+                  :class="{ 'is-active': roleFitFilter === 'supported' }"
+                  @click="roleFitFilter = 'supported'"
+                >
+                  Supported ({{ roleFitCounts.supported }})
+                </button>
+                <button
+                  type="button"
+                  class="rf-filter-btn is-gap"
+                  :class="{ 'is-active': roleFitFilter === 'gap' }"
+                  @click="roleFitFilter = 'gap'"
+                >
+                  Study Gaps ({{ roleFitCounts.gap }})
+                </button>
+              </div>
+
+              <div class="rolefit-search">
+                <AppSearchInput
+                  v-model="roleFitSearch"
+                  placeholder="Filter requirements or evidence…"
+                />
+              </div>
+            </div>
+
+            <div v-if="!filteredRoleFitRows.length" class="state-inline">
+              <span>No role-fit entries match your current filter.</span>
+              <button type="button" class="text-link" @click="roleFitFilter = 'all'; roleFitSearch = ''">
+                Reset filters
+              </button>
+            </div>
+
+            <AppTable v-else :aria-label="t('overview.evidenceTitle')" format="3">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">
+                      <button type="button" class="sort-header-btn" @click="toggleRoleFitSort('label')">
+                        <span>{{ t('overview.requirement') }}</span>
+                        <ArrowUpDown class="sort-icon" aria-hidden="true" />
+                      </button>
+                    </th>
+                    <th scope="col">{{ t('overview.candidateEvidence') }}</th>
+                    <th scope="col">
+                      <button type="button" class="sort-header-btn" @click="toggleRoleFitSort('state')">
+                        <span>{{ t('overview.assessment') }}</span>
+                        <ArrowUpDown class="sort-icon" aria-hidden="true" />
+                      </button>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="row in paginatedRoleFitRows" :key="row.id" class="ledger-row" :data-state="row.state">
+                    <th scope="row" class="req-cell">
+                      <div class="req-copy">
+                        <strong class="evidence-code">{{ row.label }}</strong>
+                        <span class="requirement-detail">{{ row.requirement }}</span>
+                      </div>
+                    </th>
+                    <td class="evidence-cell">
+                      <span class="mobile-col-label">{{ t('overview.candidateEvidence') }}</span>
+                      <span v-if="row.candidateEvidence" class="evidence-text">{{ row.candidateEvidence }}</span>
+                      <span v-else class="evidence-missing">{{ t('overview.noCandidateEvidence') }}</span>
+                    </td>
+                    <td class="assessment-cell">
+                      <div class="assessment-top">
+                        <span class="assessment-pill" :data-state="row.state">
+                          <span aria-hidden="true">{{ row.state === 'supported' ? '✓' : '!' }}</span>
+                          <span>{{ row.state === 'supported' ? t('overview.supported') : t('overview.studyGap') }}</span>
+                        </span>
+                        <NuxtLink
+                          v-if="row.state === 'gap'"
+                          :to="`/interviews/${encodeURIComponent(workspaceId)}/learning`"
+                          class="gap-study-link"
+                        >
+                          Study →
+                        </NuxtLink>
+                      </div>
+                      <p v-if="row.assessment" class="assessment-focus">{{ row.assessment }}</p>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </AppTable>
+
+            <div v-if="filteredRoleFitRows.length > roleFitPageSize" class="rolefit-pagination">
+              <span class="pagination-info">Showing {{ roleFitRangeLabel }}</span>
+              <div class="pagination-controls">
+                <button
+                  type="button"
+                  class="page-btn"
+                  :disabled="roleFitPage <= 1"
+                  aria-label="Previous page"
+                  @click="roleFitPage = Math.max(1, roleFitPage - 1)"
+                >
+                  <ChevronLeft class="btn-icon" aria-hidden="true" />
+                </button>
+                <span class="page-indicator">Page {{ Math.min(roleFitPage, roleFitTotalPages) }} / {{ roleFitTotalPages }}</span>
+                <button
+                  type="button"
+                  class="page-btn"
+                  :disabled="roleFitPage >= roleFitTotalPages"
+                  aria-label="Next page"
+                  @click="roleFitPage = Math.min(roleFitTotalPages, roleFitPage + 1)"
+                >
+                  <ChevronRight class="btn-icon" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </template>
         </section>
 
         <section v-if="objectiveSaved" class="wb-state wb-state-success" role="status">
@@ -252,6 +429,17 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
           <span class="register-count">{{ sourceCount }}</span>
         </div>
 
+        <div v-if="company?.overview" class="company-brief-card">
+          <div class="company-brief-head">
+            <Building2 class="btn-icon" aria-hidden="true" />
+            <span>Dossier Snapshot</span>
+          </div>
+          <p class="company-brief-text">{{ company.overview }}</p>
+          <NuxtLink :to="`/interviews/${encodeURIComponent(workspaceId)}/company`" class="text-link">
+            Open full company dossier →
+          </NuxtLink>
+        </div>
+
         <div v-if="pendingCompany || pendingSources" class="register-loading" aria-busy="true">
           <div v-for="n in 3" :key="n" class="wb-skeleton loading-row" />
         </div>
@@ -263,7 +451,7 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
           {{ t('overview.noCitations') }}
         </div>
         <ol v-else class="source-register">
-          <li v-for="(source, index) in citations.slice(0, 5)" :key="source.id || source.source_url">
+          <li v-for="(source, index) in citations" :key="source.id || source.source_url">
             <span class="source-index">{{ String(index + 1).padStart(2, '0') }}</span>
             <a :href="source.source_url" target="_blank" rel="noopener noreferrer" class="source-link">
               <strong>
@@ -515,8 +703,204 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
 .overview-inspector {
   position: sticky;
   top: 5.25rem;
+  max-height: calc(100dvh - 6.25rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 0.2rem;
   display: grid;
   gap: 1rem;
+  align-content: start;
+}
+
+.section-subcopy {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.rolefit-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.15rem;
+  border-bottom: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+}
+
+.rolefit-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.rf-filter-btn {
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-panel);
+  color: var(--ink-secondary);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.rf-filter-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--ink-primary);
+}
+
+.rf-filter-btn.is-active {
+  border-color: var(--brand-blue);
+  background: var(--bg-active);
+  color: var(--brand-blue);
+}
+
+.rf-filter-btn.is-supported.is-active {
+  border-color: var(--accent-green-border);
+  background: var(--accent-green-dim);
+  color: var(--accent-green-ink);
+}
+
+.rf-filter-btn.is-gap.is-active {
+  border-color: var(--accent-coral-border);
+  background: var(--accent-coral-dim);
+  color: var(--accent-coral);
+}
+
+.rolefit-search {
+  min-width: min(100%, 15rem);
+  flex: 0 1 18rem;
+}
+
+.sort-header-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.sort-header-btn:hover {
+  color: var(--ink-primary);
+}
+
+.sort-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+  opacity: 0.7;
+}
+
+.evidence-missing {
+  color: var(--ink-muted);
+  font-style: italic;
+  font-size: 0.84rem;
+}
+
+.assessment-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.gap-study-link {
+  color: var(--brand-blue);
+  font-size: 0.76rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.gap-study-link:hover {
+  text-decoration: underline;
+}
+
+.rolefit-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1.15rem;
+  border-top: 1px solid var(--border-hairline);
+  background: var(--bg-panel);
+}
+
+.pagination-info {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pagination-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.page-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
+  cursor: pointer;
+}
+
+.page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.page-indicator {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.company-brief-card {
+  padding: 0.8rem 0.9rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  display: grid;
+  gap: 0.45rem;
+}
+
+.company-brief-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+}
+
+.company-brief-text {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .inspector-section {
@@ -559,10 +943,13 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
 
 .source-register {
   margin: 0;
-  padding: 0;
+  padding: 0 0.25rem 0 0;
   list-style: none;
   display: grid;
   gap: 0.75rem;
+  max-height: 20rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .source-register li {

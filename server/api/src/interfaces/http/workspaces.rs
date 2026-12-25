@@ -18,6 +18,8 @@ pub use auth_check::verify_workspace_owner;
 pub use event_handlers::workspace_events;
 pub use learning_handlers::{
     __path_toggle_learning_unit_completed, deepen_workspace_learning_unit,
+    get_workspace_learning_session, list_tutor_provider_models, list_tutor_providers,
+    toggle_learning_session_completed,
     get_workspace_knowledge, get_workspace_learning, get_workspace_learning_stats,
     get_workspace_learning_unit, get_workspace_match, get_workspace_question,
     get_workspace_question_stats, get_workspace_questions, toggle_learning_unit_completed,
@@ -139,12 +141,28 @@ pub fn workspace_routes(state: AppState) -> Router {
             axum::routing::put(toggle_learning_unit_completed),
         )
         .route(
+            "/api/v1/workspaces/{id}/learning/{lesson_id}/sessions/{session_id}",
+            get(get_workspace_learning_session),
+        )
+        .route(
+            "/api/v1/workspaces/{id}/learning/{lesson_id}/sessions/{session_id}/toggle",
+            axum::routing::put(toggle_learning_session_completed),
+        )
+        .route(
             "/api/v1/workspaces/{id}/learning/{lesson_id}/deepen",
             post(deepen_workspace_learning_unit),
         )
         .route(
             "/api/v1/workspaces/{id}/chat",
             post(workspace_tutor_chat),
+        )
+        .route(
+            "/api/v1/llm/providers",
+            get(list_tutor_providers),
+        )
+        .route(
+            "/api/v1/llm/providers/{provider_key}/models",
+            get(list_tutor_provider_models),
         )
         .route(
             "/api/v1/workspaces/{id}/questions",

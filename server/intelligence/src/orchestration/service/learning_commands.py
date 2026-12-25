@@ -5,14 +5,18 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from datetime import UTC, datetime
 from typing import Any
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
 from src.agents.agent_tools import contain_untrusted_text
+from src.agents.agent_tools.youtube_tools import search_youtube_videos
 from src.agents.model_router import resolve_chat_model_for_role
 from src.agents.schemas import LessonSessionItem
+from src.generation.persistence import persist_record
+from src.orchestration.common.persistence import learning_session_records
 from src.orchestration.id_validator import validate_id
 from src.orchestration.shared import get_ledger
 from src.retrieval import retrieval_client
@@ -25,8 +29,10 @@ _DEEPEN_TASKS: dict[str, asyncio.Task[None]] = {}
 class DeepenedLessonOutput(BaseModel):
     """Structured output for on-demand deep-dive expansion of one learning unit."""
 
-    estimated_minutes: int = Field(default=60, ge=15, le=240)
-    deep_dive_markdown: str = Field(min_length=600)
+    estimated_minutes: int = Field(default=75, ge=15, le=240)
+    summary: str = Field(min_length=80)
+    lesson_notes: str = Field(min_length=200)
+    deep_dive_markdown: str = Field(min_length=900)
     core_concepts: list[str] = Field(min_length=3, max_length=10)
     sessions: list[LessonSessionItem] = Field(min_length=3, max_length=5)
 
@@ -65,10 +71,13 @@ class WorkflowLearningCommandsMixin:
         summary = str(unit.get("summary") or "")
         existing_deep_dive = str(unit.get("deep_dive_markdown") or unit.get("content_markdown") or "")
 
-        rag_hits = await retrieval_client.search_hybrid(
-            workspace_id=clean_ws,
-            query=f"{title} {skill}".strip(),
-            limit=6,
+        rag_hits, videos = await asyncio.gather(
+            retrieval_client.search_hybrid(
+                workspace_id=clean_ws,
+                query=f"{title} {skill}".strip(),
+                limit=6,
+            ),
+            search_youtube_videos(f"{skill} {title} system design deep dive", limit=3),
         )
         evidence_snippets = [
             f"- {h.get('title') or 'Evidence'}: {str(h.get('content') or '')[:450]}"
@@ -76,14 +85,16 @@ class WorkflowLearningCommandsMixin:
         ]
 
         llm_config = json.loads(llm_config_json) if llm_config_json else None
-        model = resolve_chat_model_for_role("curriculum", llm_config, timeout_s=110.0)
+        model = resolve_chat_model_for_role("lesson-writer", llm_config, timeout_s=110.0)
         structured = model.with_structured_output(DeepenedLessonOutput)
 
         system_prompt = (
             "You are a Principal Systems Architect and Interview Coach. "
-            "Expand the requested learning unit into an exhaustive, production-grade study module. "
-            "Produce 3 to 4 distinct sessions (each 1,500-2,500 characters) covering internal mechanics, "
-            "state machines, concrete CLI/config/code traces, production failure modes, and runbook checks."
+            "Substantially expand and upgrade the requested learning unit beyond its existing summary. "
+            "Produce a refreshed executive summary, crisp Lesson Notes (`lesson_notes` with mental model, "
+            "invariants, and production checklist), an exhaustive `deep_dive_markdown`, and 4 to 5 distinct "
+            "Guided Sessions (each 1,500-2,500 characters) covering internal mechanics, state machines, "
+            "concrete CLI/config/code traces, production failure modes, and runbook checks."
         )
         user_prompt = (
             f"Title: {title}\n"
@@ -110,20 +121,42 @@ class WorkflowLearningCommandsMixin:
             }
             for s in expanded.sessions
         ]
+        deepened_at = datetime.now(UTC).isoformat()
+        first_video = videos[0] if videos else {}
 
         await ledger.db.execute_query(
             "UPDATE type::record('learning_unit', $lid) SET "
             "estimated_minutes = $estimated_minutes, "
+            "summary = $summary, "
+            "lesson_notes = $lesson_notes, "
             "deep_dive_markdown = $deep_dive_markdown, "
             "content_markdown = $deep_dive_markdown, "
-            "chapters = $chapters;",
+            "chapters = $chapters, "
+            "video_resources = $video_resources, "
+            "video_url = $video_url, "
+            "video_title = $video_title, "
+            "deepened_at = type::datetime($deepened_at);",
             vars={
                 "lid": clean_lid,
                 "estimated_minutes": expanded.estimated_minutes,
+                "summary": expanded.summary,
+                "lesson_notes": expanded.lesson_notes,
                 "deep_dive_markdown": expanded.deep_dive_markdown,
                 "chapters": chapters_payload,
+                "video_resources": videos or unit.get("video_resources"),
+                "video_url": first_video.get("url") or unit.get("video_url"),
+                "video_title": first_video.get("title") or unit.get("video_title"),
+                "deepened_at": deepened_at,
             },
         )
+        await ledger.db.execute_query(
+            "DELETE learning_session WHERE learning_unit_id = type::record('learning_unit', $lid);",
+            vars={"lid": clean_lid},
+        )
+        for ses_id, ses_fields in learning_session_records(
+            clean_ws, clean_lid, {"sessions": expanded.sessions}
+        ):
+            await persist_record(ledger.db, "learning_session", ses_id, ses_fields)
         logger.info("Background deepen completed for learning_unit %s", clean_lid)
 
     @staticmethod

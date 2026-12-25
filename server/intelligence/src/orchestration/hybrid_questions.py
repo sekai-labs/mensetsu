@@ -365,7 +365,9 @@ def build_hybrid_question_nodes(ledger, set_run_phase):
                 },
             }
 
-        executions, formatted_questions = outcome.execution, outcome.output
+        executions = outcome.execution
+        assert executions is not None
+        formatted_questions = outcome.output or []
         await complete_task(
             ledger,
             state.run_id,

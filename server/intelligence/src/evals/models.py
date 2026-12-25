@@ -232,6 +232,8 @@ def _provenance_problem(artifact: Any) -> str | None:
     if missing:
         return f"evidence {artifact_id} provenance is missing {', '.join(missing)}"
     confidence = data.get("confidence")
+    if confidence is None:
+        return f"evidence {artifact_id} provenance confidence is invalid"
     try:
         numeric_confidence = float(confidence)
     except (TypeError, ValueError):

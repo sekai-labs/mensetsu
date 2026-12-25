@@ -7,8 +7,10 @@ from src.contracts.v1 import (
 )
 from src.orchestration.id_validator import validate_id
 
+from .base import LedgerHostStub
 
-class RunQueriesMixin:
+
+class RunQueriesMixin(LedgerHostStub):
     async def get_workflow_run(self, run_id: str) -> WorkflowRun | None:
         """Fetch a workflow run by id.
 

@@ -192,7 +192,10 @@ def build_curriculum_nodes(support: StaticNodeSupport):
             )
             learning_units: list[dict[str, Any]] = []
             executions = [graph_rec]
-            for rec, units in unit_results:
+            for item in unit_results:
+                if isinstance(item, BaseException):
+                    continue
+                rec, units = item
                 executions.append(rec)
                 learning_units.extend(units)
             return executions, {
@@ -213,10 +216,11 @@ def build_curriculum_nodes(support: StaticNodeSupport):
             emit_retry_mode=True,
             log_label=f"Curriculum generation task {task.id}",
         )
-        if not outcome.succeeded:
+        if not outcome.succeeded or outcome.execution is None or outcome.output is None:
             assert outcome.error is not None
             reason = outcome.failure["reason"] if outcome.failure else str(outcome.error)
-            raise RuntimeError(f"Curriculum {outcome.failure['category']}: {reason}") from outcome.error
+            cat = outcome.failure["category"] if outcome.failure else "unknown"
+            raise RuntimeError(f"Curriculum {cat}: {reason}") from outcome.error
 
         executions, curriculum = outcome.execution, dict(outcome.output)
         batch_count = curriculum.pop("_batch_count", 0)

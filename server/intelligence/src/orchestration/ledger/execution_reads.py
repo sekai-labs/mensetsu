@@ -2,8 +2,10 @@
 from src.contracts.v1 import AgentExecution, AgentExecutionsPageResponse
 from src.orchestration.id_validator import validate_id
 
+from .base import LedgerHostStub
 
-class ExecutionReadMixin:
+
+class ExecutionReadMixin(LedgerHostStub):
     async def get_agent_execution(self, run_id: str, execution_id: str) -> AgentExecution | None:
         """Fetch a single agent execution scoped to its run.
 

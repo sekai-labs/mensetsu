@@ -181,7 +181,7 @@ class FinalReviewMixin:
                 and bool(verdict.recovery_strategy)
             )
             revision_task_ids: set[str] = set()
-            if valid_revision:
+            if valid_revision and verdict.target_stage:
                 try:
                     revision_task_ids = revision_descendants(
                         mode,
@@ -191,7 +191,7 @@ class FinalReviewMixin:
                 except ValueError:
                     valid_revision = False
             reserved_plan_revision = 0
-            if valid_revision:
+            if valid_revision and verdict.target_stage:
                 try:
                     reserved_plan_revision = await self._reserve_final_revision(
                         run_id, verdict.target_stage, revision_task_ids
@@ -285,7 +285,7 @@ class FinalReviewMixin:
             )
         )
         reserved_plan_revision = 0
-        if review.verdict == "revise" and not invalid_revision:
+        if review.verdict == "revise" and not invalid_revision and review.target_stage:
             try:
                 revision_task_ids = revision_descendants(
                     mode,

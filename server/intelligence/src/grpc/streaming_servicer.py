@@ -2,11 +2,14 @@ import asyncio
 import contextlib
 import json
 import logging
+from typing import Any as _Any
 from typing import AsyncIterator
 
-import grpc
+import grpc as _grpc_mod
 from src.grpc.v1 import streaming_pb2, streaming_pb2_grpc
 from src.orchestration.shared import get_ledger, job_queue
+
+grpc: _Any = _grpc_mod
 
 logger = logging.getLogger("mensetsu.grpc.streaming")
 SSE_PING_INTERVAL_S = 15.0
@@ -29,7 +32,7 @@ class WorkflowEventStreamServicer(streaming_pb2_grpc.WorkflowEventStreamServiceS
     async def StreamWorkflowEvents(
         self,
         request_iterator: AsyncIterator[streaming_pb2.EventStreamClientMessage],
-        context: grpc.aio.ServicerContext,
+        context: _Any,
     ) -> AsyncIterator[streaming_pb2.ExecutionEventFrame]:
         """Stream workflow execution events for client subscriptions.
 

@@ -1,9 +1,12 @@
 import logging
+from typing import Any as _Any
 
-import grpc
+import grpc as _grpc_mod
 from src.db.client import SurrealDirectClient
 from src.grpc.v1 import health_pb2, health_pb2_grpc
 from src.orchestration.shared import job_queue
+
+grpc: _Any = _grpc_mod
 
 logger = logging.getLogger("mensetsu.grpc.health")
 
@@ -12,7 +15,7 @@ class HealthServicer(health_pb2_grpc.HealthServicer):
     async def Check(
         self,
         request: health_pb2.HealthCheckRequest,
-        context: grpc.aio.ServicerContext,
+        context: _Any,
     ) -> health_pb2.HealthCheckResponse:
         """Probe SurrealDB and Redis and report overall serving state.
 
@@ -57,7 +60,7 @@ class HealthServicer(health_pb2_grpc.HealthServicer):
     async def Watch(
         self,
         request: health_pb2.HealthCheckRequest,
-        context: grpc.aio.ServicerContext,
+        context: _Any,
     ):
         """Stream a single health status computed by :meth:`Check`.
 

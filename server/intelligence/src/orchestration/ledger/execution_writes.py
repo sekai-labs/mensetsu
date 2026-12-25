@@ -2,8 +2,10 @@
 from src.contracts.v1 import AgentExecution
 from src.orchestration.id_validator import validate_id
 
+from .base import LedgerHostStub
 
-class ExecutionWriteMixin:
+
+class ExecutionWriteMixin(LedgerHostStub):
     async def save_agent_execution(self, execution: AgentExecution) -> None:
         """Upsert an agent execution snapshot and its status transitions.
 

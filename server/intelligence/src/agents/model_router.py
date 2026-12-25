@@ -4,6 +4,7 @@ from typing import Any
 
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_openai import ChatOpenAI
+from pydantic import SecretStr
 
 logger = logging.getLogger("mensetsu.model_router")
 
@@ -18,6 +19,8 @@ ROLE_SLOT_MAP = {
     "systems-deep-dive": "research",
     "evidence-evaluator": "matching",
     "curriculum": "qa",
+    "lesson-writer": "generation",
+    "session-writer": "generation",
     "interview-generation": "qa",
 }
 
@@ -32,6 +35,8 @@ ROLE_SLOT_CANDIDATES: dict[str, tuple[str, ...]] = {
     "systems-deep-dive": ("research",),
     "evidence-evaluator": ("matching", "generation"),
     "curriculum": ("qa", "generation"),
+    "lesson-writer": ("generation", "qa"),
+    "session-writer": ("generation", "qa"),
     "interview-generation": ("qa", "generation"),
 }
 
@@ -121,7 +126,7 @@ def create_model_instance(
 
     return ChatOpenAI(
         model=model,
-        api_key=api_key or "sk-dummy-key",
+        api_key=SecretStr(api_key or "sk-dummy-key"),
         base_url=norm_base,
         temperature=temperature,
         timeout=timeout_s,
@@ -205,8 +210,8 @@ def resolve_chat_model_for_role(
             f_temp = float(f_raw_temp)
         f_key, f_base = resolve_provider_credentials(f_provider, user_providers, system_providers)
         fallback_model = create_model_instance(
-            f_provider, f_model, f_temp, f_key, f_base, timeout_s
+            f_provider, str(f_model or "gpt-4o"), f_temp, f_key, f_base, timeout_s
         )
-        return primary_model.with_fallbacks([fallback_model])
+        return primary_model.with_fallbacks([fallback_model])  # type: ignore[return-value]
 
     return primary_model

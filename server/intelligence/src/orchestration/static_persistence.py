@@ -13,6 +13,7 @@ from src.orchestration.common.persistence import (
     company_research_record,
     interview_question_record,
     job_description_record,
+    learning_session_records,
     learning_unit_record,
     match_analysis_record,
     resume_record,
@@ -224,6 +225,13 @@ def build_persistence_nodes(
                 record_id=unit_id,
                 fields=unit_fields,
             )
+            for ses_id, ses_fields in learning_session_records(ws_id, unit_id, lu):
+                await persist_record(
+                    db_client=db,
+                    table="learning_session",
+                    record_id=ses_id,
+                    fields=ses_fields,
+                )
 
         write_slots = asyncio.Semaphore(8)
 
@@ -337,7 +345,7 @@ def build_persistence_nodes(
                 (
                     a
                     for a in final_artifacts
-                    if a.task_id.startswith(f"task_curriculum_{state.run_id[:8]}")
+                    if (a.task_id or "").startswith(f"task_curriculum_{state.run_id[:8]}")
                     or (a.type == "research_report" and "curriculum" in a.title.lower())
                 ),
                 None,

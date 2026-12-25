@@ -2,11 +2,14 @@
 import asyncio
 import logging
 import time
+from typing import TYPE_CHECKING, Any
 
 logger = logging.getLogger("mensetsu.worker")
 
 
 class HeartbeatMixin:
+    if TYPE_CHECKING:
+        def __getattr__(self, name: str) -> Any: ...
     async def _heartbeat_loop(
         self,
         run_id: str,

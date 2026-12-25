@@ -38,6 +38,14 @@ pub struct LearningUnit {
     pub diagram: Option<VisualDiagram>,
     pub video_url: Option<String>,
     pub video_title: Option<String>,
+    #[serde(default)]
+    pub video_resources: Option<Vec<serde_json::Value>>,
+    #[serde(default)]
+    pub lesson_notes: Option<String>,
+    #[serde(default)]
+    pub deepened_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub depth_tier: Option<String>,
     pub chapters: Option<Vec<LessonChapter>>,
     #[serde(default)]
     pub completed: bool,

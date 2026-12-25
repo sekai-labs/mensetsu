@@ -1,0 +1,8 @@
+id: session-writer
+name: Dedicated Session Writer
+description: Authors one focused, hands-on Guided Session with concrete internals, CLI/code walkthroughs, and failure modes.
+allowed_tools: []
+tool_calls_budget: 4
+model_calls_budget: 6
+wall_time_seconds: 180
+llm_request_timeout_s: 120

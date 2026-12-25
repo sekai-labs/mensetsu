@@ -13,7 +13,8 @@ Each ``*_record`` helper returns ``(record_id, fields)``.  All helpers are pure
 """
 from __future__ import annotations
 
-from typing import Any
+from datetime import UTC, datetime, timedelta
+from typing import Any, cast
 from urllib.parse import urlparse
 
 
@@ -23,7 +24,7 @@ def to_mapping(value: Any) -> dict[str, Any]:
         return value
     model_dump = getattr(value, "model_dump", None)
     if callable(model_dump):
-        return model_dump()
+        return cast(dict[str, Any], model_dump())
     raise TypeError(f"Expected a mapping or pydantic model, got {type(value).__name__}")
 
 
@@ -131,8 +132,6 @@ def source_record(ws_id: str, artifact: Any) -> tuple[str, dict[str, Any]]:
         "access_status": "ok",
     }
     return record_id, fields
-
-
 def company_research_record(
     ws_id: str, company_name: str, company: dict[str, Any]
 ) -> dict[str, Any]:
@@ -191,8 +190,6 @@ def claim_record(
         "source_url": source_url,
     }
     return record_id, fields
-
-
 def match_analysis_record(ws_id: str, match: dict[str, Any]) -> dict[str, Any]:
     """Build the persisted match-analysis fields for a workspace.
 
@@ -264,6 +261,7 @@ def skill_record(ws_id: str, skill: Any) -> tuple[str, dict[str, Any]]:
     """
     skill = to_mapping(skill)
     record_id = f"skill_{skill['slug']}_{ws_id[:8]}"
+    now_iso = datetime.now(UTC).isoformat()
     fields = {
         "workspace_id": ws_id,
         "name": skill["name"],
@@ -271,10 +269,11 @@ def skill_record(ws_id: str, skill: Any) -> tuple[str, dict[str, Any]]:
         "category": skill["category"],
         "candidate_status": skill["candidate_status"],
         "importance": skill["importance"],
+        "description": str(skill.get("description") or "").strip() or None,
+        "created_at": skill.get("created_at") or now_iso,
+        "updated_at": now_iso,
     }
     return record_id, fields
-
-
 def skill_relation_record(ws_id: str, relation: Any) -> tuple[str, dict[str, Any]]:
     """Build a skill-to-skill relation record scoped by workspace.
 
@@ -330,6 +329,8 @@ def learning_unit_record(ws_id: str, index: int, unit: Any) -> tuple[str, dict[s
         else None
     )
     record_id = f"lu_{ws_id}_{index + 1}"
+    video_resources = unit.get("video_resources") or []
+    first_video = video_resources[0] if video_resources and isinstance(video_resources[0], dict) else {}
     fields = {
         "workspace_id": ws_id,
         "skill": unit["skill"],
@@ -337,10 +338,50 @@ def learning_unit_record(ws_id: str, index: int, unit: Any) -> tuple[str, dict[s
         "prerequisites": unit.get("prerequisites", []),
         "estimated_minutes": int(unit.get("estimated_minutes", 60)),
         "summary": unit["summary"],
+        "lesson_notes": str(unit.get("lesson_notes") or "").strip() or None,
+        "depth_tier": str(unit.get("depth_tier") or "").strip() or None,
+        "video_url": unit.get("video_url") or first_video.get("url"),
+        "video_title": unit.get("video_title") or first_video.get("title"),
+        "video_resources": video_resources or None,
         "content_markdown": unit["deep_dive_markdown"],
         "chapters": chapters,
     }
     return record_id, fields
+
+
+def learning_session_records(
+    ws_id: str, unit_id: str, unit: Any
+) -> list[tuple[str, dict[str, Any]]]:
+    """Build normalized ``learning_session`` records for one learning unit."""
+    unit = to_mapping(unit)
+    sessions = unit.get("sessions") or []
+    clean_unit = str(unit_id).replace("learning_unit:", "").replace("`", "").strip()
+    base_dt = datetime.now(UTC)
+    out: list[tuple[str, dict[str, Any]]] = []
+    for idx, raw_ses in enumerate(sessions):
+        ses = to_mapping(raw_ses)
+        session_key = str(ses.get("session_id") or ses.get("id") or f"ses_{idx + 1}").strip()
+        rec_id = f"ls_{clean_unit}_{idx + 1}"
+        est_min = int(ses.get("estimated_minutes", 15))
+        ts_iso = (base_dt + timedelta(milliseconds=idx)).isoformat()
+        fields = {
+            "workspace_id": ws_id,
+            "learning_unit_id": clean_unit,
+            "session_key": session_key,
+            "title": str(ses.get("title") or f"Session {idx + 1}"),
+            "focus_area": str(ses.get("focus_area") or "").strip() or None,
+            "summary": str(ses.get("focus_area") or ses.get("summary") or "").strip() or None,
+            "content_markdown": str(
+                ses.get("content_markdown") or ses.get("content") or ""
+            ),
+            "estimated_minutes": est_min,
+            "duration_label": f"{est_min}m",
+            "completed": bool(ses.get("completed", False)),
+            "created_at": ts_iso,
+            "updated_at": ts_iso,
+        }
+        out.append((rec_id, fields))
+    return out
 
 
 def interview_question_record(

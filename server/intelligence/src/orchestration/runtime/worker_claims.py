@@ -2,6 +2,7 @@
 import asyncio
 import logging
 import uuid
+from typing import TYPE_CHECKING, Any
 
 from src.orchestration.redis_queue import CLAIM_BLOCK_MS
 from src.orchestration.runtime.worker_retry import (
@@ -14,6 +15,8 @@ logger = logging.getLogger("mensetsu.worker")
 
 
 class ClaimLeaseMixin:
+    if TYPE_CHECKING:
+        def __getattr__(self, name: str) -> Any: ...
     async def _acquire_job_lease(self, run_id: str) -> tuple[str, int] | None:
         """Try to take the atomic per-run lease before executing a job.
 

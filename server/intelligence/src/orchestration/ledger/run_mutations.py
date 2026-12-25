@@ -30,8 +30,10 @@ from src.orchestration.ledger.events import (
     publish_committed_event,
 )
 
+from .base import LedgerHostStub
 
-class RunMutationsMixin:
+
+class RunMutationsMixin(LedgerHostStub):
     async def create_idempotent_workflow_run(
         self,
         run: WorkflowRun,

@@ -110,6 +110,20 @@ const filteredUnits = computed(() => {
   })
 })
 
+const studyPage = ref(1)
+const studyPageSize = 6
+const studyTotalPages = computed(() => Math.max(1, Math.ceil(filteredUnits.value.length / studyPageSize)))
+const paginatedUnits = computed(() => {
+  const safe = Math.min(studyPage.value, studyTotalPages.value)
+  const start = (safe - 1) * studyPageSize
+  return filteredUnits.value.slice(start, start + studyPageSize)
+})
+
+const sessionPath = (unit: LearningUnitResponse, ses: { id?: string; session_id?: string }, sessionIndex: number) => {
+  const sid = ses.id || ses.session_id || `ses_${sessionIndex + 1}`
+  return `${lessonPath(unit)}/${encodeURIComponent(sid)}`
+}
+
 const lessonPath = (unit: LearningUnitResponse) => {
   const lessonId = unit.id.replace(/^learning_unit:/, '').replace(/`/g, '')
   return `/interviews/${encodeURIComponent(workspaceId.value)}/learning/${encodeURIComponent(lessonId)}`
@@ -227,7 +241,7 @@ const handleToggle = async (unit: LearningUnitResponse) => {
       <div class="focus-actions">
         <NuxtLink :to="lessonPath(recommendedUnit)" class="wb-btn wb-btn-primary">
           <BookOpen class="action-icon" aria-hidden="true" />
-          <span>Continue studying</span>
+          <span>Begin Lesson</span>
           <ArrowRight class="action-icon" aria-hidden="true" />
         </NuxtLink>
         <NuxtLink :to="practicePath(recommendedUnit)" class="wb-btn wb-btn-outline">
@@ -297,7 +311,7 @@ const handleToggle = async (unit: LearningUnitResponse) => {
 
       <ol v-else class="lesson-list">
         <li
-          v-for="(unit, idx) in filteredUnits"
+          v-for="(unit, idx) in paginatedUnits"
           :key="unit.id"
           class="lesson-row"
           :data-status="getVisualStatus(unit).key"
@@ -319,8 +333,14 @@ const handleToggle = async (unit: LearningUnitResponse) => {
               <span v-if="unit.skill" class="meta-chip skill-chip">
                 {{ unit.skill }}
               </span>
+              <span v-if="unit.depth_tier" class="meta-chip">
+                {{ unit.depth_tier.replace(/_/g, ' ') }}
+              </span>
               <span class="meta-chip">
                 {{ unit.chapters?.length || 0 }} {{ (unit.chapters?.length || 0) === 1 ? 'session' : 'sessions' }}
+              </span>
+              <span v-if="unit.video_resources?.length || unit.video_url" class="meta-chip">
+                {{ unit.video_resources?.length || 1 }} video{{ (unit.video_resources?.length || 1) > 1 ? 's' : '' }}
               </span>
               <span class="meta-chip">
                 {{ unit.estimated_minutes }} min
@@ -345,6 +365,19 @@ const handleToggle = async (unit: LearningUnitResponse) => {
                 <span>{{ p.label }}</span>
               </li>
             </ul>
+
+            <div v-if="unit.chapters?.length" class="unit-sessions-strip">
+              <span class="strip-label">Guided Sessions:</span>
+              <NuxtLink
+                v-for="(ses, sIdx) in unit.chapters"
+                :key="ses.id || sIdx"
+                :to="sessionPath(unit, ses, sIdx)"
+                class="session-chip-link"
+              >
+                <span class="ses-idx">S{{ String(sIdx + 1).padStart(2, '0') }}</span>
+                <span>{{ ses.title }}</span>
+              </NuxtLink>
+            </div>
           </div>
 
           <div class="lesson-actions">
@@ -375,11 +408,41 @@ const handleToggle = async (unit: LearningUnitResponse) => {
           </div>
         </li>
       </ol>
+
+      <div v-if="filteredUnits.length > studyPageSize" class="study-pagination">
+        <span class="pagination-meta">Page {{ Math.min(studyPage, studyTotalPages) }} of {{ studyTotalPages }} ({{ filteredUnits.length }} modules)</span>
+        <div class="pagination-btns">
+          <button
+            type="button"
+            class="wb-btn wb-btn-outline"
+            :disabled="studyPage <= 1"
+            @click="studyPage = Math.max(1, studyPage - 1)"
+          >
+            Previous
+          </button>
+          <button
+            type="button"
+            class="wb-btn wb-btn-outline"
+            :disabled="studyPage >= studyTotalPages"
+            @click="studyPage = Math.min(studyTotalPages, studyPage + 1)"
+          >
+            Next
+          </button>
+        </div>
+      </div>
     </section>
   </div>
 </template>
 
 <style scoped>
+.unit-sessions-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.35rem; }
+.strip-label { font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; }
+.session-chip-link { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.22rem 0.55rem; border-radius: var(--radius-pill); border: 1px solid var(--border-hairline); background: var(--bg-elevated); color: var(--ink-primary); font-size: 0.74rem; text-decoration: none; }
+.session-chip-link:hover { border-color: var(--brand-blue); color: var(--brand-blue); }
+.ses-idx { font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; color: var(--brand-blue); }
+.study-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 1rem; }
+.pagination-meta { font-size: 0.8rem; color: var(--ink-muted); }
+.pagination-btns { display: flex; gap: 0.5rem; }
 .wb-telemetry-value small { color: var(--ink-muted); font-size: 0.8rem; font-weight: 500; }
 .meter-wrap { width: 100%; display: grid; gap: 0.45rem; }
 .meter-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }

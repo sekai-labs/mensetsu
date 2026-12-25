@@ -1,0 +1,177 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "infra: up (SurrealDB + Redis)",
+      "type": "shell",
+      "command": "make infra-up",
+      "problemMatcher": []
+    },
+    {
+      "label": "infra: down",
+      "type": "shell",
+      "command": "make infra-down",
+      "problemMatcher": []
+    },
+    {
+      "label": "stack: up (Docker Compose)",
+      "type": "shell",
+      "command": "make up",
+      "problemMatcher": []
+    },
+    {
+      "label": "stack: down (Docker Compose)",
+      "type": "shell",
+      "command": "make down",
+      "problemMatcher": []
+    },
+    {
+      "label": "dev: API (Rust)",
+      "type": "shell",
+      "command": "make dev-api",
+      "isBackground": true,
+      "problemMatcher": "$rustc",
+      "presentation": {
+        "group": "dev-servers",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "dev: Intelligence HTTP (Python)",
+      "type": "shell",
+      "command": "make dev-ai",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "group": "dev-servers",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "dev: Intelligence Worker (Python)",
+      "type": "shell",
+      "command": "make dev-worker",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "group": "dev-servers",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "dev: Web (Nuxt)",
+      "type": "shell",
+      "command": "make dev-web",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "group": "dev-servers",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "dev: Landing (Astro)",
+      "type": "shell",
+      "command": "make dev-landing",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "group": "dev-servers",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "dev: Desktop (Dioxus)",
+      "type": "shell",
+      "command": "cd app/desktop && cargo run",
+      "isBackground": true,
+      "problemMatcher": "$rustc",
+      "presentation": {
+        "group": "dev-servers",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "dev: Full Local Stack",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "infra: up (SurrealDB + Redis)",
+        "dev: Local Services"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "dev: Local Services",
+      "dependsOrder": "parallel",
+      "dependsOn": [
+        "dev: API (Rust)",
+        "dev: Intelligence HTTP (Python)",
+        "dev: Intelligence Worker (Python)",
+        "dev: Web (Nuxt)"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "test: All",
+      "type": "shell",
+      "command": "make test",
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "test: API (Rust)",
+      "type": "shell",
+      "command": "make test-api",
+      "group": "test",
+      "problemMatcher": "$rustc"
+    },
+    {
+      "label": "test: Intelligence (pytest)",
+      "type": "shell",
+      "command": "make test-ai",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "test: Web (Vitest)",
+      "type": "shell",
+      "command": "make test-web",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "test: Landing (Vitest)",
+      "type": "shell",
+      "command": "make test-landing",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "test: Extension",
+      "type": "shell",
+      "command": "make test-extension",
+      "group": "test",
+      "problemMatcher": "$tsc"
+    },
+    {
+      "label": "check: All",
+      "type": "shell",
+      "command": "make check",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "contracts: Regenerate",
+      "type": "shell",
+      "command": "make contracts",
+      "group": "build",
+      "problemMatcher": []
+    }
+  ]
+}

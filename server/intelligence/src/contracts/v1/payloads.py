@@ -168,6 +168,7 @@ class AgentModelUsagePayload(BaseModel):
     input_tokens: int
     output_tokens: int
     total_tokens: int
+    cached_tokens: int = 0
 
 class AgentCompletedPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")

@@ -3,6 +3,7 @@ import asyncio
 import contextlib
 import logging
 from datetime import datetime, timezone
+from typing import TYPE_CHECKING, Any
 
 from src.contracts.v1 import WorkflowProgress
 from src.orchestration.dynamic_workflow import DynamicWorkflowState, build_dynamic_workflow
@@ -15,6 +16,8 @@ logger = logging.getLogger("mensetsu.worker")
 
 
 class WorkerRunMixin:
+    if TYPE_CHECKING:
+        def __getattr__(self, name: str) -> Any: ...
     async def execute_job(self, job_data: dict) -> None:
         """Run one queued workflow job under a lease with heartbeat and cancel watch.
 

@@ -8,7 +8,8 @@ from typing import Any, Literal
 from urllib.parse import urlparse
 
 import httpx
-from bs4 import BeautifulSoup, NavigableString, Tag
+from bs4 import BeautifulSoup, Tag
+from bs4.element import NavigableString
 
 from src.fetcher.ssrf_client import (
     SafeResearchFetcher,
@@ -231,6 +232,7 @@ class SafeReaderFetcher:
 
             try:
                 current_url = url
+                resp: httpx.Response | None = None
                 for _ in range(5):
                     resp = await fetch_limited_response(
                         current_url,

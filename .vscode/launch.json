@@ -1,0 +1,90 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Rust: Debug API (mensetsu-api)",
+      "type": "lldb",
+      "request": "launch",
+      "cargo": {
+        "args": [
+          "build",
+          "--bin=mensetsu-api",
+          "--manifest-path=${workspaceFolder}/server/api/Cargo.toml"
+        ],
+        "filter": {
+          "name": "mensetsu-api",
+          "kind": "bin"
+        }
+      },
+      "args": [],
+      "cwd": "${workspaceFolder}/server/api",
+      "envFile": "${workspaceFolder}/.env"
+    },
+    {
+      "name": "Rust: Debug Desktop (mensetsu-desktop)",
+      "type": "lldb",
+      "request": "launch",
+      "cargo": {
+        "args": [
+          "build",
+          "--bin=mensetsu-desktop",
+          "--manifest-path=${workspaceFolder}/app/desktop/Cargo.toml"
+        ],
+        "filter": {
+          "name": "mensetsu-desktop",
+          "kind": "bin"
+        }
+      },
+      "args": [],
+      "cwd": "${workspaceFolder}/app/desktop"
+    },
+    {
+      "name": "Python: Debug Intelligence HTTP (src.main)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "src.main",
+      "cwd": "${workspaceFolder}/server/intelligence",
+      "python": "${workspaceFolder}/server/intelligence/.venv/bin/python",
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}/server/intelligence"
+      },
+      "envFile": "${workspaceFolder}/.env",
+      "justMyCode": true
+    },
+    {
+      "name": "Python: Debug Intelligence Worker (src.worker)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "src.worker",
+      "cwd": "${workspaceFolder}/server/intelligence",
+      "python": "${workspaceFolder}/server/intelligence/.venv/bin/python",
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}/server/intelligence"
+      },
+      "envFile": "${workspaceFolder}/.env",
+      "justMyCode": true
+    },
+    {
+      "name": "Python: Debug Pytest (Current File)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": [
+        "${file}"
+      ],
+      "cwd": "${workspaceFolder}/server/intelligence",
+      "python": "${workspaceFolder}/server/intelligence/.venv/bin/python",
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}/server/intelligence"
+      },
+      "justMyCode": true
+    },
+    {
+      "name": "Web: Debug Nuxt (Chrome)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:3000",
+      "webRoot": "${workspaceFolder}/app/web"
+    }
+  ]
+}

@@ -1,11 +1,14 @@
 import json
 import logging
+from typing import Any as _Any
 from typing import AsyncIterator
 
-import grpc
+import grpc as _grpc_mod
 from src.grpc.v1 import control_pb2, control_pb2_grpc
 from src.orchestration.ledger import IdempotencyConflict
 from src.orchestration.service import WorkflowService
+
+grpc: _Any = _grpc_mod
 
 logger = logging.getLogger("mensetsu.grpc.control")
 
@@ -14,7 +17,7 @@ class DataControlServicer(control_pb2_grpc.DataControlServiceServicer):
     async def StreamControl(
         self,
         request_iterator: AsyncIterator[control_pb2.ControlCommand],
-        context: grpc.aio.ServicerContext,
+        context: _Any,
     ) -> AsyncIterator[control_pb2.ControlDataEnvelope]:
         """Serve the bidirectional control stream, one response per command.
 

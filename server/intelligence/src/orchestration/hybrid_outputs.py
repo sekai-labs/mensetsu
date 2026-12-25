@@ -1,7 +1,7 @@
 """Final review and finalization nodes for the hybrid workflow."""
 import logging
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, cast
 
 from src.agents.runtime import agent_runtime
 from src.contracts.v1 import WorkflowProgress
@@ -169,7 +169,7 @@ def build_hybrid_output_nodes(ledger: SurrealLedgerRepository, set_run_phase):
                 percentage=failure_percentage,
                 phase_index=len(completed_tasks),
                 phase_count=total_tasks_count,
-                **task_counts,
+                **cast(dict[str, Any], task_counts),
             )
             transitioned = await ledger.transition_workflow_run_status(
                 state.run_id,

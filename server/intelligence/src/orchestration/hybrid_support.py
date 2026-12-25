@@ -16,6 +16,7 @@ from src.orchestration.common.persistence import (
     company_research_record,
     interview_question_record,
     job_description_record,
+    learning_session_records,
     learning_unit_record,
     match_analysis_record,
     resume_record,
@@ -294,6 +295,8 @@ async def _persist_hybrid_outputs(
             continue
         source_id, source_fields = source_record(ws_id, evidence)
         await persist_record(ledger.db, "source", source_id, source_fields)
+        if evidence.evidence is None:
+            continue
         source_by_id[evidence.id] = (
             source_id,
             evidence.evidence.source_url,
@@ -336,6 +339,8 @@ async def _persist_hybrid_outputs(
     for index, unit in enumerate(curriculum.get("learning_units", [])):
         unit_id, unit_fields = learning_unit_record(ws_id, index, unit)
         await persist_record(ledger.db, "learning_unit", unit_id, unit_fields)
+        for ses_id, ses_fields in learning_session_records(ws_id, unit_id, unit):
+            await persist_record(ledger.db, "learning_session", ses_id, ses_fields)
 
     for index, question in enumerate(questions):
         question_id, question_fields = interview_question_record(ws_id, index, question)

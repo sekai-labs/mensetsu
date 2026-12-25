@@ -3,13 +3,17 @@ import logging
 
 from src.contracts.v1 import WorkflowTask
 from src.orchestration.id_validator import validate_id
-from src.orchestration.ledger.base import TERMINAL_TASK_STATUSES, extract_rows
+from src.orchestration.ledger.base import (
+    TERMINAL_TASK_STATUSES,
+    LedgerHostStub,
+    extract_rows,
+)
 from src.orchestration.sanitizer import sanitize_data
 
 logger = logging.getLogger("mensetsu.orchestration.ledger")
 
 
-class TaskMixin:
+class TaskMixin(LedgerHostStub):
     async def save_task(self, task: WorkflowTask) -> None:
         """Create or update a workflow task, respecting terminal states.
 

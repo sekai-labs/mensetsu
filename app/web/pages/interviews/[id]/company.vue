@@ -165,6 +165,63 @@ const openCitation = (source: SourceCitationResponseDto) => {
   selectedSource.value = source
   isDrawerOpen.value = true
 }
+
+type CitationSegment =
+  | { type: 'text'; value: string }
+  | { type: 'citation'; label: string; source: SourceCitationResponseDto | null }
+
+const findSourceForArtifactId = (artId: string): { source: SourceCitationResponseDto; index: number } | null => {
+  const idx = sources.value.findIndex((s) => s.id === artId || s.id.includes(artId))
+  if (idx >= 0) {
+    return { source: sources.value[idx], index: idx }
+  }
+  return null
+}
+
+const parseCitationSegments = (raw: string): CitationSegment[] => {
+  if (!raw) return []
+  const pattern = /[\[\(]?(art_[a-f0-9]{6,})[\]\)]?/gi
+  const segments: CitationSegment[] = []
+  let lastIndex = 0
+  let match: RegExpExecArray | null
+  while ((match = pattern.exec(raw)) !== null) {
+    if (match.index > lastIndex) {
+      segments.push({ type: 'text', value: raw.slice(lastIndex, match.index) })
+    }
+    const artId = match[1]
+    const found = findSourceForArtifactId(artId)
+    const label = found
+      ? `[${String(found.index + 1).padStart(2, '0')} · ${found.source.domain || found.source.title}]`
+      : '[Verified Source]'
+    segments.push({ type: 'citation', label, source: found?.source ?? null })
+    lastIndex = match.index + match[0].length
+  }
+  if (lastIndex < raw.length) {
+    segments.push({ type: 'text', value: raw.slice(lastIndex) })
+  }
+  return segments
+}
+
+const resolveArtifactMarkdown = (raw: string): string => {
+  if (!raw) return ''
+  return raw.replace(/[\[\(]?(art_[a-f0-9]{6,})[\]\)]?/gi, (_full, artId: string) => {
+    const found = findSourceForArtifactId(artId)
+    if (found) {
+      const idx = String(found.index + 1).padStart(2, '0')
+      const name = found.source.domain || found.source.title
+      return `[${idx} · ${name}](${found.source.source_url})`
+    }
+    return '`Verified Source`'
+  })
+}
+
+const handleInlineCitationClick = (seg: Extract<CitationSegment, { type: 'citation' }>) => {
+  if (seg.source) {
+    openCitation(seg.source)
+  } else {
+    activeChapterId.value = 'citations'
+  }
+}
 </script>
 
 <template>
@@ -262,7 +319,7 @@ const openCitation = (source: SourceCitationResponseDto) => {
           </header>
 
           <div v-if="activeCustomChapter.content_markdown">
-            <MarkdownRenderer :content="activeCustomChapter.content_markdown" />
+            <MarkdownRenderer :content="resolveArtifactMarkdown(activeCustomChapter.content_markdown)" />
           </div>
           <p v-else class="empty-note">No content recorded for this chapter.</p>
         </section>
@@ -275,13 +332,27 @@ const openCitation = (source: SourceCitationResponseDto) => {
 
           <div class="overview-block">
             <h3>Company overview</h3>
-            <p v-if="companyData?.overview">{{ companyData.overview }}</p>
+            <p v-if="companyData?.overview">
+              <template v-for="(seg, sIdx) in parseCitationSegments(companyData.overview)" :key="sIdx">
+                <template v-if="seg.type === 'text'">{{ seg.value }}</template>
+                <button v-else type="button" class="inline-citation-pill" @click="handleInlineCitationClick(seg)">
+                  {{ seg.label }}
+                </button>
+              </template>
+            </p>
             <p v-else class="empty-note">No company overview yet.</p>
           </div>
 
           <div class="chapter-section">
             <h3>Business model and monetization</h3>
-            <p v-if="companyData?.business_model">{{ companyData.business_model }}</p>
+            <p v-if="companyData?.business_model">
+              <template v-for="(seg, sIdx) in parseCitationSegments(companyData.business_model)" :key="sIdx">
+                <template v-if="seg.type === 'text'">{{ seg.value }}</template>
+                <button v-else type="button" class="inline-citation-pill" @click="handleInlineCitationClick(seg)">
+                  {{ seg.label }}
+                </button>
+              </template>
+            </p>
             <p v-else class="empty-note">No business model yet.</p>
           </div>
 
@@ -290,7 +361,14 @@ const openCitation = (source: SourceCitationResponseDto) => {
             <ol class="note-register">
               <li v-for="(op, idx) in companyData.operational_realities" :key="idx">
                 <span class="note-index" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
-                <p>{{ op }}</p>
+                <p>
+                  <template v-for="(seg, sIdx) in parseCitationSegments(op)" :key="sIdx">
+                    <template v-if="seg.type === 'text'">{{ seg.value }}</template>
+                    <button v-else type="button" class="inline-citation-pill" @click="handleInlineCitationClick(seg)">
+                      {{ seg.label }}
+                    </button>
+                  </template>
+                </p>
               </li>
             </ol>
           </div>
@@ -305,7 +383,14 @@ const openCitation = (source: SourceCitationResponseDto) => {
           <ol v-if="companyData?.architecture_notes?.length" class="note-register">
             <li v-for="(note, idx) in companyData.architecture_notes" :key="idx">
               <span class="note-index" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
-              <p>{{ note }}</p>
+              <p>
+                <template v-for="(seg, sIdx) in parseCitationSegments(note)" :key="sIdx">
+                  <template v-if="seg.type === 'text'">{{ seg.value }}</template>
+                  <button v-else type="button" class="inline-citation-pill" @click="handleInlineCitationClick(seg)">
+                    {{ seg.label }}
+                  </button>
+                </template>
+              </p>
             </li>
           </ol>
           <p v-else class="empty-note">No architecture notes have been recorded.</p>
@@ -349,7 +434,14 @@ const openCitation = (source: SourceCitationResponseDto) => {
           <ol v-if="companyData?.engineering_culture?.length" class="note-register">
             <li v-for="(cult, idx) in companyData.engineering_culture" :key="idx">
               <span class="note-index" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
-              <p>{{ cult }}</p>
+              <p>
+                <template v-for="(seg, sIdx) in parseCitationSegments(cult)" :key="sIdx">
+                  <template v-if="seg.type === 'text'">{{ seg.value }}</template>
+                  <button v-else type="button" class="inline-citation-pill" @click="handleInlineCitationClick(seg)">
+                    {{ seg.label }}
+                  </button>
+                </template>
+              </p>
             </li>
           </ol>
           <p v-else class="empty-note">No engineering culture notes have been recorded.</p>
@@ -364,7 +456,14 @@ const openCitation = (source: SourceCitationResponseDto) => {
           <ol v-if="companyData?.interview_process_notes?.length" class="note-register">
             <li v-for="(note, idx) in companyData.interview_process_notes" :key="idx">
               <span class="note-index" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
-              <p>{{ note }}</p>
+              <p>
+                <template v-for="(seg, sIdx) in parseCitationSegments(note)" :key="sIdx">
+                  <template v-if="seg.type === 'text'">{{ seg.value }}</template>
+                  <button v-else type="button" class="inline-citation-pill" @click="handleInlineCitationClick(seg)">
+                    {{ seg.label }}
+                  </button>
+                </template>
+              </p>
             </li>
           </ol>
           <p v-else class="empty-note">No interview process notes have been recorded.</p>
@@ -482,7 +581,30 @@ const openCitation = (source: SourceCitationResponseDto) => {
 .chapter-index {
   position: sticky;
   top: 4rem;
-  overflow: hidden;
+  max-height: calc(100dvh - 5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.inline-citation-pill {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 0.2rem;
+  padding: 0.08rem 0.45rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--accent-teal);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  vertical-align: baseline;
+}
+
+.inline-citation-pill:hover {
+  border-color: var(--accent-teal);
+  background: var(--bg-active);
 }
 
 .index-meta {

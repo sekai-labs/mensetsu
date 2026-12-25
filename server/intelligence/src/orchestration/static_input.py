@@ -93,9 +93,11 @@ def build_input_nodes(support: StaticNodeSupport):
 
                 import httpx
 
-                import grpc
+                import grpc as _grpc_mod
                 from src.grpc.v1 import resume_storage_pb2, resume_storage_pb2_grpc
                 from src.orchestration.auth import get_internal_token
+
+                grpc: Any = _grpc_mod
 
                 grpc_endpoint = (
                     os.environ.get("API_GRPC_ENDPOINT")

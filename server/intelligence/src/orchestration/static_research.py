@@ -104,7 +104,7 @@ def build_research_nodes(support: StaticNodeSupport):
             max_attempts=2,
             log_label=f"Company research task {task.id}",
         )
-        if outcome.succeeded:
+        if outcome.succeeded and outcome.execution is not None:
             exec_rec, struct_data = outcome.execution, outcome.output
             dur = (time.perf_counter() - start_t) * 1000
             await complete_task(
@@ -115,7 +115,7 @@ def build_research_nodes(support: StaticNodeSupport):
                     "company": struct_data
                     if isinstance(struct_data, dict)
                     else (
-                        struct_data.model_dump()
+                        struct_data.model_dump()  # type: ignore[union-attr]
                         if hasattr(struct_data, "model_dump")
                         else exec_rec.public_summary
                     )
@@ -201,7 +201,7 @@ def build_research_nodes(support: StaticNodeSupport):
             max_attempts=2,
             log_label=f"Job analysis task {task.id}",
         )
-        if outcome.succeeded:
+        if outcome.succeeded and outcome.execution is not None:
             exec_rec, struct_job = outcome.execution, outcome.output
             dur = (time.perf_counter() - start_t) * 1000
             await complete_task(
@@ -212,7 +212,7 @@ def build_research_nodes(support: StaticNodeSupport):
                     "job": struct_job
                     if isinstance(struct_job, dict)
                     else (
-                        struct_job.model_dump()
+                        struct_job.model_dump()  # type: ignore[union-attr]
                         if hasattr(struct_job, "model_dump")
                         else exec_rec.public_summary
                     )
@@ -290,7 +290,7 @@ def build_research_nodes(support: StaticNodeSupport):
             max_attempts=2,
             log_label=f"Technical research task {task.id}",
         )
-        if outcome.succeeded:
+        if outcome.succeeded and outcome.execution is not None:
             exec_rec, struct_tech = outcome.execution, outcome.output
             dur = (time.perf_counter() - start_t) * 1000
             await complete_task(
@@ -301,7 +301,7 @@ def build_research_nodes(support: StaticNodeSupport):
                     "tech": struct_tech
                     if isinstance(struct_tech, dict)
                     else (
-                        struct_tech.model_dump()
+                        struct_tech.model_dump()  # type: ignore[union-attr]
                         if hasattr(struct_tech, "model_dump")
                         else exec_rec.public_summary
                     )

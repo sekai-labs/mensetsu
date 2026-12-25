@@ -1,5 +1,6 @@
 """LangGraph assembly for the deterministic static workflow."""
 import asyncio
+from collections.abc import Hashable
 from typing import Any
 
 from langgraph.graph import END, START, StateGraph
@@ -168,7 +169,7 @@ def build_static_workflow(
         validate_condition,
         {"generate_questions": "generate_questions", "final_review": "final_review"},
     )
-    final_review_paths = {
+    final_review_paths: dict[Hashable, str] = {
         "revision_requested": "revision_requested",
         "persist_outputs": "persist_outputs",
         "synthesize": "synthesize",

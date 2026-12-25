@@ -148,6 +148,14 @@ RECOVERY_STRATEGIES = {
         "Rebuild the graph or lesson in smaller steps, preserve canonical skill names and evidence "
         "links, and keep the same structured curriculum contract."
     ),
+    "lesson-writer": (
+        "Rewrite the single lesson module with concrete internals, Lesson Notes, and 3-4 session "
+        "outlines preserving the exact target skill name and evidence links."
+    ),
+    "session-writer": (
+        "Write one concise Guided Session with concrete CLI/code trace and failure modes matching "
+        "the assigned session_id and title."
+    ),
     "interview-generation": (
         "Use a different question angle, select skills only from the supplied canonical list, and "
         "preserve the requested category, count, and structured rubric."

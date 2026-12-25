@@ -19,3 +19,8 @@ dev = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+
+[tool.pyright]
+include = ["src"]
+exclude = ["**/__pycache__"]
+executionEnvironments = [{ root = "." }]

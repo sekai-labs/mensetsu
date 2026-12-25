@@ -381,6 +381,8 @@ class AgentSearchEngine:
             instance reports throttling, upstream engine failure, or any HTTP
             error status (signalling the caller to fall back).
         """
+        if not self.searxng_url:
+            return None
         url = f"{self.searxng_url.rstrip('/')}/search"
         params = {"q": query, "format": "json"}
         async with httpx.AsyncClient(timeout=self.timeout) as client:

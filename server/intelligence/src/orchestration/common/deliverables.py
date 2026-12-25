@@ -29,7 +29,7 @@ def select_stage_deliverable(
         and (
             artifact.task_id == base_task_id
             or artifact.task_id == f"{base_task_id}{suffix}"
-            or artifact.task_id.startswith(f"{base_task_id}_final_r")
+            or (artifact.task_id or "").startswith(f"{base_task_id}_final_r")
         )
     ]
     if not candidates:
