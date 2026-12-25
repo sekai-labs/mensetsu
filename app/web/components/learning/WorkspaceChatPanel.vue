@@ -232,7 +232,7 @@ const saveHistory = () => {
   }
 }
 
-onMounted(loadHistory)
+loadHistory()
 watch(storageKey, loadHistory)
 
 const scrollToBottom = async () => {

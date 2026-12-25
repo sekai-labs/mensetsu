@@ -388,6 +388,7 @@ class AdvisorGateMixin:
                     existing_exec_rec=exec_rec,
                     prior_messages=[revision_msg],
                     messages_out=session_messages,
+                    tools_override=tools_override,
                 )
                 continue
 

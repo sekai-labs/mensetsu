@@ -2,7 +2,7 @@ use axum::{
     extract::{Path, Query, State},
     Json,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use super::auth_check::verify_workspace_owner;
 use super::AppState;
@@ -504,6 +504,58 @@ pub async fn get_workspace_learning(
     for unit in &mut units {
         normalize_record_fields(unit, &["id", "workspace_id"]);
     }
+    if !units.is_empty() {
+        let unit_ids: Vec<String> = units
+            .iter()
+            .filter_map(|u| u.get("id").and_then(serde_json::Value::as_str))
+            .map(clean_record_id)
+            .filter(|id| !id.is_empty())
+            .collect();
+        if !unit_ids.is_empty() {
+            let mut ses_res = state
+                .db
+                .client
+                .query(
+                    "SELECT *, <string>id AS raw_id, <string>learning_unit_id AS raw_unit_id \
+                     FROM learning_session \
+                     WHERE workspace_id = type::record('workspace', $wid) \
+                       AND array::any($unit_ids, |$uid| learning_unit_id = type::record('learning_unit', $uid)) \
+                     ORDER BY created_at ASC, id ASC;",
+                )
+                .bind(("wid", clean_id.clone()))
+                .bind(("unit_ids", unit_ids))
+                .await
+                .map_err(|error| AppError::Database(error.to_string()))?;
+            let session_rows: Vec<serde_json::Value> = ses_res.take(0).unwrap_or_default();
+            let mut by_unit: HashMap<String, Vec<serde_json::Value>> = HashMap::new();
+            for row in session_rows {
+                let unit_id = row
+                    .get("raw_unit_id")
+                    .and_then(serde_json::Value::as_str)
+                    .map(clean_record_id)
+                    .unwrap_or_default();
+                if !unit_id.is_empty() {
+                    by_unit
+                        .entry(unit_id)
+                        .or_default()
+                        .push(map_learning_session_row(row));
+                }
+            }
+            for unit in &mut units {
+                if let Some(uid) = unit
+                    .get("id")
+                    .and_then(serde_json::Value::as_str)
+                    .map(clean_record_id)
+                {
+                    if let Some(sessions) = by_unit.remove(&uid) {
+                        if !sessions.is_empty() {
+                            unit["chapters"] = serde_json::Value::Array(sessions);
+                        }
+                    }
+                }
+            }
+        }
+    }
     let items = parse_rows::<LearningUnit>("learning_unit", units)?;
     let next_cursor = if has_more {
         items
@@ -529,6 +581,36 @@ pub async fn get_workspace_learning(
         next_cursor,
         total_count,
     }))
+}
+
+/// Maps a `learning_session` SurrealDB row into the chapter/session API shape.
+fn map_learning_session_row(row: serde_json::Value) -> serde_json::Value {
+    let raw_id = row
+        .get("raw_id")
+        .and_then(|v| v.as_str())
+        .map(clean_record_id)
+        .unwrap_or_default();
+    let est = row
+        .get("estimated_minutes")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(15);
+    let dur = row
+        .get("duration_label")
+        .and_then(|v| v.as_str())
+        .map(ToString::to_string)
+        .unwrap_or_else(|| format!("{est}m"));
+    serde_json::json!({
+        "id": raw_id,
+        "session_id": row.get("session_key").cloned().unwrap_or(serde_json::json!(raw_id)),
+        "title": row.get("title").cloned().unwrap_or(serde_json::json!("")),
+        "timestamp": dur,
+        "estimated_minutes": est,
+        "focus_area": row.get("focus_area").cloned().unwrap_or(serde_json::Value::Null),
+        "summary": row.get("summary").cloned().unwrap_or(serde_json::Value::Null),
+        "content": row.get("content_markdown").cloned().unwrap_or(serde_json::json!("")),
+        "content_markdown": row.get("content_markdown").cloned().unwrap_or(serde_json::json!("")),
+        "completed": row.get("completed").and_then(|v| v.as_bool()).unwrap_or(false),
+    })
 }
 
 #[utoipa::path(
@@ -579,7 +661,7 @@ pub async fn get_workspace_learning_unit(
         .query(
             "SELECT *, <string>id AS raw_id FROM learning_session \
              WHERE learning_unit_id = type::record('learning_unit', $lid) \
-             ORDER BY created_at ASC;",
+             ORDER BY created_at ASC, id ASC;",
         )
         .bind(("lid", clean_lesson_id))
         .await
@@ -588,34 +670,7 @@ pub async fn get_workspace_learning_unit(
     if !session_rows.is_empty() {
         let mapped: Vec<serde_json::Value> = session_rows
             .into_iter()
-            .map(|row| {
-                let raw_id = row
-                    .get("raw_id")
-                    .and_then(|v| v.as_str())
-                    .map(clean_record_id)
-                    .unwrap_or_default();
-                let est = row
-                    .get("estimated_minutes")
-                    .and_then(|v| v.as_u64())
-                    .unwrap_or(15);
-                let dur = row
-                    .get("duration_label")
-                    .and_then(|v| v.as_str())
-                    .map(ToString::to_string)
-                    .unwrap_or_else(|| format!("{est}m"));
-                serde_json::json!({
-                    "id": raw_id,
-                    "session_id": row.get("session_key").cloned().unwrap_or(serde_json::json!(raw_id)),
-                    "title": row.get("title").cloned().unwrap_or(serde_json::json!("")),
-                    "timestamp": dur,
-                    "estimated_minutes": est,
-                    "focus_area": row.get("focus_area").cloned().unwrap_or(serde_json::Value::Null),
-                    "summary": row.get("summary").cloned().unwrap_or(serde_json::Value::Null),
-                    "content": row.get("content_markdown").cloned().unwrap_or(serde_json::json!("")),
-                    "content_markdown": row.get("content_markdown").cloned().unwrap_or(serde_json::json!("")),
-                    "completed": row.get("completed").and_then(|v| v.as_bool()).unwrap_or(false),
-                })
-            })
+            .map(map_learning_session_row)
             .collect();
         item["chapters"] = serde_json::Value::Array(mapped);
     }
@@ -664,7 +719,7 @@ pub async fn get_workspace_learning_session(
         .query(
             "SELECT *, <string>id AS raw_id FROM learning_session \
              WHERE learning_unit_id = type::record('learning_unit', $lid) \
-             ORDER BY created_at ASC;",
+             ORDER BY created_at ASC, id ASC;",
         )
         .bind(("lid", clean_lesson_id.clone()))
         .await
@@ -674,34 +729,7 @@ pub async fn get_workspace_learning_session(
     let mut items: Vec<serde_json::Value> = if !session_rows.is_empty() {
         session_rows
             .into_iter()
-            .map(|row| {
-                let raw_id = row
-                    .get("raw_id")
-                    .and_then(|v| v.as_str())
-                    .map(clean_record_id)
-                    .unwrap_or_default();
-                let est = row
-                    .get("estimated_minutes")
-                    .and_then(|v| v.as_u64())
-                    .unwrap_or(15);
-                let dur = row
-                    .get("duration_label")
-                    .and_then(|v| v.as_str())
-                    .map(ToString::to_string)
-                    .unwrap_or_else(|| format!("{est}m"));
-                serde_json::json!({
-                    "id": raw_id,
-                    "session_id": row.get("session_key").cloned().unwrap_or(serde_json::json!(raw_id)),
-                    "title": row.get("title").cloned().unwrap_or(serde_json::json!("")),
-                    "timestamp": dur,
-                    "estimated_minutes": est,
-                    "focus_area": row.get("focus_area").cloned().unwrap_or(serde_json::Value::Null),
-                    "summary": row.get("summary").cloned().unwrap_or(serde_json::Value::Null),
-                    "content": row.get("content_markdown").cloned().unwrap_or(serde_json::json!("")),
-                    "content_markdown": row.get("content_markdown").cloned().unwrap_or(serde_json::json!("")),
-                    "completed": row.get("completed").and_then(|v| v.as_bool()).unwrap_or(false),
-                })
-            })
+            .map(map_learning_session_row)
             .collect()
     } else {
         lu.get("chapters")
@@ -785,9 +813,11 @@ pub async fn toggle_learning_session_completed(
 
     let mut res = db
         .query(
-            "SELECT id, completed FROM type::record('learning_session', $sid) \
+            "SELECT id, <string>id AS raw_id, completed FROM learning_session \
              WHERE workspace_id = type::record('workspace', $wid) \
-               AND learning_unit_id = type::record('learning_unit', $lid);",
+               AND learning_unit_id = type::record('learning_unit', $lid) \
+               AND (id = type::record('learning_session', $sid) OR session_key = $sid) \
+             LIMIT 1;",
         )
         .bind(("sid", clean_session_id.clone()))
         .bind(("wid", clean_workspace_id.clone()))
@@ -799,6 +829,12 @@ pub async fn toggle_learning_session_completed(
     let Some(item) = item else {
         return Err(AppError::NotFound("Learning session not found".into()));
     };
+    let target_session_id = item
+        .get("raw_id")
+        .and_then(|v| v.as_str())
+        .map(clean_record_id)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(clean_session_id);
     let next_completed = !item
         .get("completed")
         .and_then(|v| v.as_bool())
@@ -807,13 +843,13 @@ pub async fn toggle_learning_session_completed(
     db.query(
         "UPDATE type::record('learning_session', $sid) SET completed = $completed, updated_at = time::now();",
     )
-    .bind(("sid", clean_session_id.clone()))
+    .bind(("sid", target_session_id.clone()))
     .bind(("completed", next_completed))
     .await
     .map_err(|e| AppError::Database(e.to_string()))?;
 
     Ok(Json(serde_json::json!({
-        "id": clean_session_id,
+        "id": target_session_id,
         "learning_unit_id": clean_lesson_id,
         "completed": next_completed,
     })))
@@ -909,17 +945,35 @@ pub struct WorkspaceChatRequestDto {
     pub mode: Option<String>,
 }
 
-#[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct WorkspaceChatCitationDto {
     pub id: String,
     pub title: String,
     pub snippet: String,
 }
 
-#[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+pub struct WorkspaceChatVideoDto {
+    pub video_id: String,
+    pub title: String,
+    pub url: String,
+    pub channel: String,
+    pub duration: String,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct WorkspaceChatResponseDto {
     pub reply: String,
+    #[serde(default)]
     pub citations: Vec<WorkspaceChatCitationDto>,
+    #[serde(default)]
+    pub videos: Vec<WorkspaceChatVideoDto>,
+    #[serde(default)]
+    pub tool_events: Vec<String>,
+    #[serde(default)]
+    pub provider_used: String,
+    #[serde(default)]
+    pub model_used: String,
 }
 
 #[utoipa::path(
@@ -1339,4 +1393,78 @@ pub async fn get_workspace_question_stats(
             .or_default() += count;
     }
     Ok(Json(stats))
+}
+
+#[cfg(test)]
+mod learning_handler_tests {
+    use super::{map_learning_session_row, WorkspaceChatResponseDto};
+    use crate::contexts::learning::domain::LearningUnit;
+
+    #[test]
+    fn learning_unit_preserves_hydrated_learning_session_fields() {
+        let mapped_session = map_learning_session_row(serde_json::json!({
+            "raw_id": "learning_session:ls_1",
+            "session_key": "ses_1",
+            "title": "Deep Dive Session",
+            "duration_label": "20m",
+            "estimated_minutes": 20,
+            "focus_area": "Concurrency",
+            "summary": "Session summary",
+            "content_markdown": "# Deep Dive\nDetails",
+            "completed": true
+        }));
+
+        let unit: LearningUnit = serde_json::from_value(serde_json::json!({
+            "id": "lu_1",
+            "workspace_id": "ws_1",
+            "skill": "Rust",
+            "title": "Async Rust",
+            "prerequisites": [],
+            "estimated_minutes": 45,
+            "summary": "Unit summary",
+            "content_markdown": "# Async",
+            "diagram": null,
+            "video_url": null,
+            "video_title": null,
+            "chapters": [mapped_session],
+            "completed": false,
+            "created_at": "2026-12-25T00:00:00Z"
+        }))
+        .expect("LearningUnit should deserialize with hydrated session fields");
+
+        let chapters = unit.chapters.expect("chapters should be present");
+        assert_eq!(chapters.len(), 1);
+        let ch = &chapters[0];
+        assert_eq!(ch.id.as_deref(), Some("ls_1"));
+        assert_eq!(ch.session_id.as_deref(), Some("ses_1"));
+        assert_eq!(ch.estimated_minutes, Some(20));
+        assert_eq!(ch.content_markdown.as_deref(), Some("# Deep Dive\nDetails"));
+        assert_eq!(ch.completed, Some(true));
+    }
+
+    #[test]
+    fn workspace_chat_response_dto_deserializes_tutor_fields_and_defaults() {
+        let full: WorkspaceChatResponseDto = serde_json::from_value(serde_json::json!({
+            "reply": "Here is an explanation.",
+            "citations": [{"id": "c1", "title": "Doc", "snippet": "Text"}],
+            "videos": [{"video_id": "v1", "title": "Vid", "url": "https://example.com", "channel": "Ch", "duration": "5:00"}],
+            "tool_events": ["search_docs"],
+            "provider_used": "openai",
+            "model_used": "gpt-4o"
+        }))
+        .expect("full WorkspaceChatResponseDto should deserialize");
+        assert_eq!(full.videos.len(), 1);
+        assert_eq!(full.tool_events, vec!["search_docs"]);
+        assert_eq!(full.provider_used, "openai");
+        assert_eq!(full.model_used, "gpt-4o");
+
+        let minimal: WorkspaceChatResponseDto = serde_json::from_value(serde_json::json!({
+            "reply": "Minimal"
+        }))
+        .expect("minimal WorkspaceChatResponseDto should deserialize with defaults");
+        assert!(minimal.citations.is_empty());
+        assert!(minimal.videos.is_empty());
+        assert!(minimal.tool_events.is_empty());
+        assert_eq!(minimal.provider_used, "");
+    }
 }

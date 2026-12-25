@@ -337,7 +337,9 @@ async def _persist_hybrid_outputs(
         relation_id, relation_fields = skill_relation_record(ws_id, relation)
         await persist_record(ledger.db, "skill_relation", relation_id, relation_fields)
     for index, unit in enumerate(curriculum.get("learning_units", [])):
-        unit_id, unit_fields = learning_unit_record(ws_id, index, unit)
+        raw_idx = unit.get("_unit_idx") if isinstance(unit, dict) else None
+        effective_idx = raw_idx if isinstance(raw_idx, int) else index
+        unit_id, unit_fields = learning_unit_record(ws_id, effective_idx, unit)
         await persist_record(ledger.db, "learning_unit", unit_id, unit_fields)
         for ses_id, ses_fields in learning_session_records(ws_id, unit_id, unit):
             await persist_record(ledger.db, "learning_session", ses_id, ses_fields)

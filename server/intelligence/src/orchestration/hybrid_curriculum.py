@@ -239,16 +239,29 @@ async def execute_curriculum_node(
                     target["name"],
                     len(existing_ses),
                 )
-                reused_sessions = [
-                    {
-                        "session_id": s.get("session_key") or f"ses_{i + 1}",
-                        "title": s.get("title", ""),
-                        "estimated_minutes": s.get("estimated_minutes", 15),
-                        "focus_area": s.get("focus_area", ""),
-                        "content_markdown": s.get("content_markdown", ""),
-                    }
-                    for i, s in enumerate(existing_ses)
-                ]
+                if existing_ses:
+                    reused_sessions = [
+                        {
+                            "session_id": s.get("session_key") or f"ses_{i + 1}",
+                            "title": s.get("title", ""),
+                            "estimated_minutes": s.get("estimated_minutes", 15),
+                            "focus_area": s.get("focus_area", ""),
+                            "content_markdown": s.get("content_markdown", ""),
+                        }
+                        for i, s in enumerate(existing_ses)
+                    ]
+                else:
+                    reused_sessions = [
+                        {
+                            "session_id": ch.get("session_id") or ch.get("id") or f"ses_{i + 1}",
+                            "title": ch.get("title", ""),
+                            "estimated_minutes": ch.get("estimated_minutes", 15),
+                            "focus_area": ch.get("focus_area") or ch.get("summary") or "",
+                            "content_markdown": ch.get("content_markdown") or ch.get("content") or "",
+                        }
+                        for i, ch in enumerate(existing_row.get("chapters") or [])
+                        if isinstance(ch, dict)
+                    ]
                 reused_unit = {
                     "skill": existing_row.get("skill", target["name"]),
                     "title": existing_row.get("title", target["name"]),
@@ -352,8 +365,20 @@ async def execute_curriculum_node(
                             o if isinstance(o, dict) else o.model_dump(),
                             unit,
                         ),
+                        return_exceptions=True,
                     )
-                    unit["sessions"] = [s for s in authored_sessions if isinstance(s, dict)]
+                    valid_sessions: list[dict[str, Any]] = []
+                    for ses_item in authored_sessions:
+                        if isinstance(ses_item, BaseException):
+                            logger.warning(
+                                "Session writer failed for %s: %s",
+                                target["name"],
+                                ses_item,
+                            )
+                            continue
+                        if isinstance(ses_item, dict):
+                            valid_sessions.append(ses_item)
+                    unit["sessions"] = valid_sessions
 
                 if not unit.get("video_resources"):
                     videos = await search_youtube_videos(
@@ -366,6 +391,7 @@ async def execute_curriculum_node(
                         unit["video_title"] = videos[0]["title"]
 
                 # Immediate SurrealDB checkpoint so completed units survive partial failures
+                unit["_unit_idx"] = unit_idx
                 lu_id, lu_fields = learning_unit_record(state.workspace_id, unit_idx, unit)
                 await persist_record(ledger.db, "learning_unit", lu_id, lu_fields)
                 for ses_id, ses_fields in learning_session_records(state.workspace_id, lu_id, unit):

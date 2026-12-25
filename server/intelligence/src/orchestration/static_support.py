@@ -23,7 +23,7 @@ from src.orchestration.ledger import SurrealLedgerRepository
 logger = logging.getLogger("mensetsu.orchestration.static_workflow")
 
 CURRICULUM_MIN_UNITS = 6
-CURRICULUM_UNIT_BATCH_SIZE = 2
+CURRICULUM_UNIT_BATCH_SIZE = 1
 QUESTION_CATEGORIES = (
     "system_design",
     "target_stack",

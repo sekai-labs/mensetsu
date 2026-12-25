@@ -16,13 +16,21 @@ pub struct VisualDiagram {
 pub struct LessonChapter {
     #[serde(default)]
     pub id: Option<String>,
+    #[serde(default)]
+    pub session_id: Option<String>,
     pub timestamp: String,
     pub title: String,
     pub summary: Option<String>,
     #[serde(default)]
     pub focus_area: Option<String>,
     #[serde(default)]
+    pub estimated_minutes: Option<u32>,
+    #[serde(default)]
     pub content: Option<String>,
+    #[serde(default)]
+    pub content_markdown: Option<String>,
+    #[serde(default)]
+    pub completed: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]

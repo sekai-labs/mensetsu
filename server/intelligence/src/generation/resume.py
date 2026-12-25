@@ -10,6 +10,7 @@ from src.agents.runtime import (
     agent_runtime,
     build_llm_retry_middleware,
     build_provider_slot_middleware,
+    build_tool_choice_fallback_middleware,
 )
 from src.db.client import SurrealDirectClient
 from src.extractor.models import PromptInjectionDefense
@@ -141,6 +142,7 @@ async def extract_resume(final_text: str, workspace_id: str) -> DynamicResumeExt
         response_format=ToolStrategy(grounded_resume_schema(final_text), handle_errors=True),
         middleware=[
             build_llm_retry_middleware(f"Resume extraction ({workspace_id})"),
+            build_tool_choice_fallback_middleware(chat_model),
             build_provider_slot_middleware(provider_key(chat_model)),
         ],
         checkpointer=False,

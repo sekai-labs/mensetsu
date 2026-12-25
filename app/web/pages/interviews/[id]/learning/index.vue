@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
 import { calculateLearningProgress } from '~/features/interviews/utils/interview.util'
@@ -27,8 +27,9 @@ const workspaceId = computed(() => String(route.params.id))
 const { getWorkspaceLearning, toggleLearningUnitCompleted } = useInterviewService()
 
 const { data: learningUnits, pending, error, refresh } = await useAsyncData(
-  `learning-plan-${workspaceId.value}`,
-  () => getWorkspaceLearning(workspaceId.value)
+  () => `learning-plan-${workspaceId.value}`,
+  () => getWorkspaceLearning(workspaceId.value),
+  { watch: [workspaceId] }
 )
 
 const statusFilter = ref<'all' | 'open' | 'completed'>('all')
@@ -113,10 +114,14 @@ const filteredUnits = computed(() => {
 const studyPage = ref(1)
 const studyPageSize = 6
 const studyTotalPages = computed(() => Math.max(1, Math.ceil(filteredUnits.value.length / studyPageSize)))
+const safeStudyPage = computed(() => Math.min(studyPage.value, studyTotalPages.value))
 const paginatedUnits = computed(() => {
-  const safe = Math.min(studyPage.value, studyTotalPages.value)
-  const start = (safe - 1) * studyPageSize
+  const start = (safeStudyPage.value - 1) * studyPageSize
   return filteredUnits.value.slice(start, start + studyPageSize)
+})
+
+watch([statusFilter, searchQuery], () => {
+  studyPage.value = 1
 })
 
 const sessionPath = (unit: LearningUnitResponse, ses: { id?: string; session_id?: string }, sessionIndex: number) => {
@@ -318,7 +323,7 @@ const handleToggle = async (unit: LearningUnitResponse) => {
         >
           <div class="lesson-body">
             <div class="lesson-heading">
-              <span class="lesson-num" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
+              <span class="lesson-num" aria-hidden="true">{{ String((safeStudyPage - 1) * studyPageSize + idx + 1).padStart(2, '0') }}</span>
               <h3>{{ unit.title }}</h3>
               <span class="status-pill" :data-status="getVisualStatus(unit).key">
                 {{ getVisualStatus(unit).label }}

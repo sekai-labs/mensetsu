@@ -31,6 +31,7 @@ from src.agents.runtime_support import (
     ExecutionBudgetClock,
     build_llm_retry_middleware,
     build_provider_slot_middleware,
+    build_tool_choice_fallback_middleware,
     current_lost_lease_var,
     token_budget_exhausted,
 )
@@ -491,6 +492,7 @@ def build_loop_middleware(
         require_output_tool_middleware,
         message_hygiene_middleware,
         llm_retry_middleware,
+        build_tool_choice_fallback_middleware(chat_model),
         build_provider_slot_middleware(provider_key(chat_model)),
     ]
     return middleware, tools, tool_strategy

@@ -38,14 +38,18 @@ const {
   deepenLearningUnit,
 } = useInterviewService()
 
+const cleanLessonId = (id: string) => id.replace(/^learning_unit:/, '').replace(/`/g, '')
+
 const { data: currentLesson, pending, error, refresh } = await useAsyncData(
-  `learning-unit-${workspaceId.value}-${lessonId.value}`,
-  () => getWorkspaceLearningUnit(workspaceId.value, lessonId.value)
+  () => `learning-unit-${workspaceId.value}-${lessonId.value}`,
+  () => getWorkspaceLearningUnit(workspaceId.value, lessonId.value),
+  { watch: [workspaceId, lessonId] }
 )
 
-const { data: allUnits } = await useAsyncData(
-  `learning-plan-nav-${workspaceId.value}`,
-  () => getWorkspaceLearning(workspaceId.value)
+const { data: allUnits, refresh: refreshAllUnits } = await useAsyncData(
+  () => `learning-plan-nav-${workspaceId.value}`,
+  () => getWorkspaceLearning(workspaceId.value),
+  { watch: [workspaceId] }
 )
 
 const isToggling = ref(false)
@@ -181,8 +185,9 @@ const videoList = computed<VideoResource[]>(() => {
 })
 
 const adjacentLessons = computed(() => {
-  const list = allUnits.value?.items || []
-  const idx = list.findIndex((u) => u.id === lessonId.value)
+  const list = allUnits.value || []
+  const targetId = cleanLessonId(lessonId.value)
+  const idx = list.findIndex((u) => cleanLessonId(u.id) === targetId)
   return {
     prev: idx > 0 ? list[idx - 1] : null,
     next: idx >= 0 && idx < list.length - 1 ? list[idx + 1] : null,
@@ -194,7 +199,7 @@ const handleToggleComplete = async () => {
   isToggling.value = true
   toggleError.value = false
   try {
-    await toggleLearningUnitCompleted(workspaceId.value, currentLesson.value.id, !isCompleted.value)
+    await toggleLearningUnitCompleted(workspaceId.value, currentLesson.value.id)
     await refresh()
   } catch {
     toggleError.value = true
@@ -216,18 +221,29 @@ const handleDeepenLesson = async () => {
     await deepenLearningUnit(workspaceId.value, currentLesson.value.id)
     deepenNotice.value = 'Deep-dive expansion queued in background. Notes, sessions, and videos will update automatically when ready.'
     let ticks = 0
+    let pollInFlight = false
     stopDeepenPoll()
     deepenPollTimer = setInterval(async () => {
+      if (pollInFlight) return
+      pollInFlight = true
       ticks += 1
-      await refresh()
-      const nextStamp = currentLesson.value?.deepened_at || ''
-      const nextLen = (currentLesson.value?.deep_dive_markdown || currentLesson.value?.content_markdown || '').length
-      const nextSessions = (currentLesson.value?.chapters || []).length
-      if ((nextStamp && nextStamp !== prevStamp) || nextLen > prevLen + 200 || nextSessions > prevSessions) {
-        stopDeepenPoll()
-        isDeepening.value = false
-        deepenNotice.value = 'Lesson expanded with fresh Lesson Notes, Guided Sessions, and YouTube references.'
-      } else if (ticks >= 30) {
+      try {
+        await Promise.all([refresh(), refreshAllUnits()])
+        const nextStamp = currentLesson.value?.deepened_at || ''
+        const nextLen = (currentLesson.value?.deep_dive_markdown || currentLesson.value?.content_markdown || '').length
+        const nextSessions = (currentLesson.value?.chapters || []).length
+        if ((nextStamp && nextStamp !== prevStamp) || nextLen > prevLen + 200 || nextSessions > prevSessions) {
+          stopDeepenPoll()
+          isDeepening.value = false
+          deepenNotice.value = 'Lesson expanded and study plan synced.'
+          return
+        }
+      } catch {
+        // Keep polling until max ticks on transient refresh errors
+      } finally {
+        pollInFlight = false
+      }
+      if (ticks >= 60) {
         stopDeepenPoll()
         isDeepening.value = false
       }
@@ -254,14 +270,14 @@ const openTutorWithPrompt = (prompt: string) => {
       <div class="adjacent-links">
         <NuxtLink
           v-if="adjacentLessons.prev"
-          :to="`/interviews/${encodeURIComponent(workspaceId)}/learning/${encodeURIComponent(adjacentLessons.prev.id)}`"
+          :to="`/interviews/${encodeURIComponent(workspaceId)}/learning/${encodeURIComponent(cleanLessonId(adjacentLessons.prev.id))}`"
           class="adj-link"
         >
           ← {{ adjacentLessons.prev.title }}
         </NuxtLink>
         <NuxtLink
           v-if="adjacentLessons.next"
-          :to="`/interviews/${encodeURIComponent(workspaceId)}/learning/${encodeURIComponent(adjacentLessons.next.id)}`"
+          :to="`/interviews/${encodeURIComponent(workspaceId)}/learning/${encodeURIComponent(cleanLessonId(adjacentLessons.next.id))}`"
           class="adj-link"
         >
           {{ adjacentLessons.next.title }} →

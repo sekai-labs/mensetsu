@@ -62,6 +62,71 @@ def llm_retry_delay(err: BaseException, default_delay: float) -> float:
     return default_delay
 
 
+_NO_FORCED_TOOL_CHOICE_MODELS: set[str] = set()
+
+
+class _AutoToolChoiceModelProxy:
+    """Wrap a chat model so ``bind_tools`` downgrades forced ``tool_choice`` to ``'auto'``."""
+
+    def __init__(self, inner: object) -> None:
+        self._inner = inner
+
+    def bind_tools(self, tools: object, **kwargs: object) -> object:
+        """Forward ``bind_tools`` while replacing forced ``tool_choice`` with ``'auto'``."""
+        tc = kwargs.get("tool_choice")
+        if tc not in (None, "auto", "none"):
+            kwargs["tool_choice"] = "auto"
+        return getattr(self._inner, "bind_tools")(tools, **kwargs)
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self._inner, name)
+
+
+def build_tool_choice_fallback_middleware(chat_model: object):
+    """Downgrade forced ``tool_choice`` to ``'auto'`` when a thinking model rejects it.
+
+    Placed at the innermost layer (just before the provider slot middleware) so
+    calls from ``ToolStrategy``, ``budget_finalizer_middleware``, and
+    ``require_output_tool_middleware`` are all protected uniformly. Because
+    LangChain's ``create_agent`` hardcodes ``tool_choice='any'`` for
+    ``ToolStrategy`` inside ``_get_bound_model``, fallback wraps ``request.model``
+    in ``_AutoToolChoiceModelProxy`` to rewrite ``tool_choice`` at ``bind_tools`` time.
+    """
+    model_name_hint = str(
+        getattr(chat_model, "model_name", None) or getattr(chat_model, "model", None) or ""
+    ).lower()
+    base_url_hint = str(getattr(chat_model, "openai_api_base", None) or "").lower()
+    cache_key = f"{base_url_hint}|{model_name_hint}"
+    supported = {
+        "value": (
+            "thinking" not in model_name_hint
+            and "reasoner" not in model_name_hint
+            and cache_key not in _NO_FORCED_TOOL_CHOICE_MODELS
+        )
+    }
+
+    def _with_auto_model(req):
+        model = req.model
+        if not isinstance(model, _AutoToolChoiceModelProxy):
+            model = _AutoToolChoiceModelProxy(model)
+        return req.override(model=model, tool_choice="auto")
+
+    @wrap_model_call
+    async def tool_choice_fallback_middleware(request, handler):
+        req = _with_auto_model(request) if not supported["value"] else request
+        try:
+            return await handler(req)
+        except Exception as exc:
+            if "tool_choice" in str(exc).lower():
+                supported["value"] = False
+                if model_name_hint:
+                    _NO_FORCED_TOOL_CHOICE_MODELS.add(cache_key)
+                return await handler(_with_auto_model(request))
+            raise
+
+    return tool_choice_fallback_middleware
+
+
 def build_llm_retry_middleware(label: str):
     """Create a model-call middleware that retries transient LLM failures.
 

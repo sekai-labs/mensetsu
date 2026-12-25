@@ -336,8 +336,12 @@ class RuntimeLoopMixin:
                     if isinstance(usage, dict):
                         total_in += usage.get("input_tokens", 0)
                         total_out += usage.get("output_tokens", 0)
-                exec_rec.budgets_used.tokens_in = total_in
-                exec_rec.budgets_used.tokens_out = total_out
+                if existing_exec_rec is not None:
+                    exec_rec.budgets_used.tokens_in += total_in
+                    exec_rec.budgets_used.tokens_out += total_out
+                else:
+                    exec_rec.budgets_used.tokens_in = total_in
+                    exec_rec.budgets_used.tokens_out = total_out
             if not exec_rec.public_summary or structured_data is None:
                 last_msgs = result.get("messages", []) if isinstance(result, dict) else []
                 last_msg = last_msgs[-1] if last_msgs else None

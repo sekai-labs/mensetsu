@@ -137,6 +137,7 @@ def build_curriculum_nodes(support: StaticNodeSupport):
                     **curriculum_input,
                     "curriculum_stage": "units",
                     "target_skills": skill_batch,
+                    "required_units": len(skill_batch),
                     "knowledge_graph_skills": all_skill_names,
                 },
                 recovery_context=recovery_context,
@@ -146,7 +147,13 @@ def build_curriculum_nodes(support: StaticNodeSupport):
                 if isinstance(data, dict)
                 else (data.model_dump() if hasattr(data, "model_dump") else {})
             )
-            return rec, batch_dict.get("learning_units", [])
+            units = batch_dict.get("learning_units", [])
+            if len(units) != len(skill_batch):
+                raise ValueError(
+                    f"Expected {len(skill_batch)} learning unit(s) for {', '.join(target_names)}, "
+                    f"got {len(units)}"
+                )
+            return rec, units
 
         async def execute_curriculum(
             attempt: int, recovery_context: AgentRecoveryContext | None
@@ -189,15 +196,21 @@ def build_curriculum_nodes(support: StaticNodeSupport):
             unit_results = await run_warmed_batches(
                 batches,
                 lambda b: generate_unit_batch(b, skill_names, recovery_context),
+                return_exceptions=True,
             )
             learning_units: list[dict[str, Any]] = []
             executions = [graph_rec]
+            batch_errors: list[BaseException] = []
             for item in unit_results:
                 if isinstance(item, BaseException):
+                    batch_errors.append(item)
+                    logger.warning("Curriculum unit batch failed: %s", item)
                     continue
                 rec, units = item
                 executions.append(rec)
                 learning_units.extend(units)
+            if len(learning_units) < CURRICULUM_MIN_UNITS and batch_errors:
+                raise batch_errors[0]
             return executions, {
                 "skills": skills,
                 "relations": graph_dict.get("relations", []),

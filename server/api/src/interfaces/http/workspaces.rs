@@ -978,7 +978,7 @@ pub async fn update_workspace_objective(
         .map_err(|e| AppError::Database(format!("Failed to update objective: {e}")))?;
 
     let mut run_res = db
-        .query("SELECT id FROM workflow_run WHERE workspace_id = type::record('workspace', $ws_id) ORDER BY created_at DESC LIMIT 1;")
+        .query("SELECT id, created_at FROM workflow_run WHERE workspace_id = type::record('workspace', $ws_id) ORDER BY created_at DESC LIMIT 1;")
         .bind(("ws_id", clean_id.clone()))
         .await
         .map_err(|e| AppError::Database(e.to_string()))?;

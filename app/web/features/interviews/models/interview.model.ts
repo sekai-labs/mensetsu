@@ -185,5 +185,6 @@ export interface ProgressEventPayload {
 
 export interface ToggleLessonResponse {
   lesson_id: string
-  is_completed: boolean
+  completed?: boolean
+  is_completed?: boolean
 }

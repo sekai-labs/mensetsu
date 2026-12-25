@@ -39,6 +39,7 @@ const { data: sessionPayload, pending, error, refresh } = await useAsyncData(
 const activeSession = computed(() => sessionPayload.value?.session || null)
 const isDone = ref(false)
 const isToggling = ref(false)
+const toggleError = ref(false)
 
 watch(
   activeSession,
@@ -65,26 +66,34 @@ watch(
 const handleToggleDone = async () => {
   if (!activeSession.value || isToggling.value) return
   isToggling.value = true
-  const next = !isDone.value
+  toggleError.value = false
+  const prev = isDone.value
+  const next = !prev
   isDone.value = next
+  const storageKey = `mensetsu:study:${workspaceId.value}:${lessonId.value}:session:${sessionId.value}:done`
   if (typeof window !== 'undefined') {
-    window.localStorage.setItem(
-      `mensetsu:study:${workspaceId.value}:${lessonId.value}:session:${sessionId.value}:done`,
-      String(next)
+    window.localStorage.setItem(storageKey, String(next))
+  }
+  const targetSessionId = activeSession.value.id || activeSession.value.session_id || sessionId.value
+  try {
+    const res = await toggleLearningSessionCompleted(
+      workspaceId.value,
+      lessonId.value,
+      targetSessionId
     )
-  }
-  if (activeSession.value.id?.startsWith('ls_')) {
-    try {
-      const res = await toggleLearningSessionCompleted(
-        workspaceId.value,
-        lessonId.value,
-        activeSession.value.id
-      )
-      isDone.value = res.completed
-    } catch {
+    isDone.value = res.completed
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(storageKey, String(res.completed))
     }
+  } catch {
+    isDone.value = prev
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(storageKey, String(prev))
+    }
+    toggleError.value = true
+  } finally {
+    isToggling.value = false
   }
-  isToggling.value = false
 }
 
 const videoList = computed<VideoResource[]>(() => {
@@ -269,6 +278,7 @@ const askTutorAboutSession = () => {
             </NuxtLink>
           </nav>
         </footer>
+        <p v-if="toggleError" class="status-notice is-error" role="alert">Could not update session status.</p>
       </article>
 
       <section v-if="sessionPayload.skill" class="wb-panel practice-card" aria-label="Skill practice">

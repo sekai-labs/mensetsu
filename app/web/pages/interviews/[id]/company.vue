@@ -20,8 +20,9 @@ const {
   error: companyError,
   refresh: refreshCompany,
 } = await useAsyncData(
-  `company-dossier-${workspaceId.value}`,
-  () => getWorkspaceCompany(workspaceId.value)
+  () => `company-dossier-${workspaceId.value}`,
+  () => getWorkspaceCompany(workspaceId.value),
+  { watch: [workspaceId] }
 )
 const {
   data: sourcePage,
@@ -29,13 +30,23 @@ const {
   error: sourcesError,
   refresh: refreshSources,
 } = await useAsyncData(
-  `company-sources-${workspaceId.value}`,
-  () => getWorkspaceSources(workspaceId.value, { limit: 25 })
+  () => `company-sources-${workspaceId.value}`,
+  () => getWorkspaceSources(workspaceId.value, { limit: 25 }),
+  { watch: [workspaceId] }
 )
 const sources = ref<SourceCitationResponseDto[]>(sourcePage.value?.items ?? [])
 const nextSourceCursor = ref<string | null>(sourcePage.value?.next_cursor ?? null)
 const isLoadingMoreSources = ref(false)
 const sourceLoadError = ref<string>('')
+
+watch(
+  sourcePage,
+  (page) => {
+    sources.value = page?.items ?? []
+    nextSourceCursor.value = page?.next_cursor ?? null
+  },
+  { immediate: true }
+)
 
 /**
  * Refetches the first page of workspace sources and resyncs the local list and

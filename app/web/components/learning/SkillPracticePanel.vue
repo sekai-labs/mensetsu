@@ -33,6 +33,15 @@ const matchingQuestions = computed<InterviewQuestionResponse[]>(() => {
 const toggleReveal = (id: string) => {
   revealed.value[id] = !revealed.value[id]
 }
+
+const formatAnswerOutline = (outline?: string | string[]): string => {
+  if (!outline) return ''
+  return Array.isArray(outline) ? outline.map((item) => `- ${item}`).join('\n') : outline
+}
+
+const getPitfalls = (q: InterviewQuestionResponse): string[] => {
+  return q.common_pitfalls?.length ? q.common_pitfalls : (q.common_weaknesses || [])
+}
 </script>
 
 <template>
@@ -61,14 +70,14 @@ const toggleReveal = (id: string) => {
         </button>
 
         <div v-if="revealed[q.id]" class="q-answer">
-          <div v-if="q.answer_outline || q.ideal_answer_outline">
+          <div v-if="formatAnswerOutline(q.answer_outline)">
             <h5>Answer outline</h5>
-            <MarkdownRenderer :content="q.answer_outline || q.ideal_answer_outline || ''" dense />
+            <MarkdownRenderer :content="formatAnswerOutline(q.answer_outline)" dense />
           </div>
-          <div v-if="q.pitfalls?.length" class="q-pitfalls">
+          <div v-if="getPitfalls(q).length" class="q-pitfalls">
             <h5>Common pitfalls</h5>
             <ul>
-              <li v-for="(p, pIdx) in q.pitfalls" :key="pIdx">{{ p }}</li>
+              <li v-for="(p, pIdx) in getPitfalls(q)" :key="pIdx">{{ p }}</li>
             </ul>
           </div>
         </div>

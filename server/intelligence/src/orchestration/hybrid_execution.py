@@ -130,6 +130,7 @@ def build_hybrid_execution_nodes(ledger, set_run_phase):
                     run_id=run_id,
                     task_input=task_input,
                     recovery_context=recovery_context,
+                    workspace_id=inputs["workspace_id"],
                 )
             return await agent_runtime.execute_agent_loop(
                 agent_id=agent_id,
@@ -204,6 +205,7 @@ def build_hybrid_execution_nodes(ledger, set_run_phase):
             run_id=state.run_id,
             task_id=task.id,
             parsed_resume=state.parsed_resume,
+            workspace_id=state.workspace_id,
         )
         def _compact_section(data: Any) -> Any:
             if not isinstance(data, dict):

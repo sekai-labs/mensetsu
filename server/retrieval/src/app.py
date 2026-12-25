@@ -200,6 +200,7 @@ async def index_chunks(req: IndexChunksRequest) -> dict[str, Any]:
                 "artifact_id": req.artifact_id or "",
                 "title": req.title or "",
                 "content": chunk,
+                "metadata": req.metadata or {},
             },
         )
         indexed += 1

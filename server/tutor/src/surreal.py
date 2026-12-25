@@ -107,17 +107,23 @@ async def load_workspace_snapshot(workspace_id: str, lesson_id: str | None = Non
     match_analysis = match_rows[0] if match_rows else {}
 
     company_rows = await execute_sql(
-        "SELECT company_name, overview, business_model, tech_stack, architecture_notes, "
-        "engineering_culture, operational_realities FROM company_research "
+        "SELECT company_name, dossier FROM company_research "
         "WHERE workspace_id = type::record('workspace', $ws) OR workspace_id = $ws LIMIT 1;",
         {"ws": clean_ws},
     )
-    company_research = company_rows[0] if company_rows else {}
+    company_research: dict[str, Any] = {}
+    if company_rows:
+        raw_company = company_rows[0]
+        dossier = raw_company.get("dossier")
+        if isinstance(dossier, dict):
+            company_research.update(dossier)
+        if raw_company.get("company_name"):
+            company_research["company_name"] = raw_company["company_name"]
 
     units_rows = await execute_sql(
-        "SELECT id, title, skill, summary, lesson_notes, completed, estimated_minutes, order_index "
+        "SELECT id, title, skill, summary, lesson_notes, completed, estimated_minutes, created_at "
         "FROM learning_unit WHERE workspace_id = type::record('workspace', $ws) "
-        "OR workspace_id = $ws ORDER BY order_index ASC;",
+        "OR workspace_id = $ws ORDER BY created_at ASC, id ASC;",
         {"ws": clean_ws},
     )
 

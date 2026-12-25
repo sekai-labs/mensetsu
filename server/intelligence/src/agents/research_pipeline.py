@@ -41,6 +41,7 @@ async def _save_evidence_artifact(
     title: str,
     snippet: str,
     confidence: float = 0.85,
+    workspace_id: str | None = None,
 ) -> dict[str, Any]:
     """Persist one verified evidence artifact and return its compact citation dict."""
     art = Artifact(
@@ -75,8 +76,16 @@ async def _save_evidence_artifact(
         execution_id=task_id,
         payload={"source_id": art.id, "url": source_url, "title": art.title, "chunk_count": 1},
     )
+    rag_workspace_id = workspace_id
+    if not rag_workspace_id and hasattr(ledger, "get_workflow_run"):
+        try:
+            wf_run = await ledger.get_workflow_run(run_id)
+            if wf_run is not None and getattr(wf_run, "workspace_id", None):
+                rag_workspace_id = str(wf_run.workspace_id)
+        except Exception:
+            pass
     await retrieval_client.index_chunks(
-        workspace_id=run_id,
+        workspace_id=rag_workspace_id or run_id,
         run_id=run_id,
         artifact_id=art.id,
         title=art.title,
@@ -212,6 +221,7 @@ async def _gather_job_evidence(
     company_name: str,
     job_description: str,
     jd_url: str | None,
+    workspace_id: str | None = None,
 ) -> list[dict[str, Any]]:
     """Persist JD text chunks (and optional jd_url) as evidence artifacts."""
     citations: list[dict[str, Any]] = []
@@ -230,6 +240,7 @@ async def _gather_job_evidence(
                     title=f"{role_title} at {company_name} — JD Section {idx}",
                     snippet=chunk,
                     confidence=0.95,
+                    workspace_id=workspace_id,
                 )
             )
     return citations
@@ -247,6 +258,7 @@ async def _gather_web_evidence(
     company_urls: list[str],
     job_description: str,
     max_pages: int = 5,
+    workspace_id: str | None = None,
 ) -> list[dict[str, Any]]:
     """Run parallel search + SSRF-safe page fetch and save verified relevant evidence artifacts."""
     jd_urls = _URL_IN_TEXT_RE.findall(job_description or "")
@@ -324,6 +336,7 @@ async def _gather_web_evidence(
                 title=title,
                 snippet=markdown[:1200],
                 confidence=0.85,
+                workspace_id=workspace_id,
             )
         )
         # Split long authoritative pages into a second snippet so provenance floor (>=4) is easily met.
@@ -337,6 +350,7 @@ async def _gather_web_evidence(
                     title=f"{title} (Part 2)",
                     snippet=markdown[1200:2400],
                     confidence=0.85,
+                    workspace_id=workspace_id,
                 )
             )
 
@@ -349,6 +363,7 @@ async def _gather_web_evidence(
             company_name=company_name,
             job_description=job_description,
             jd_url=None,
+            workspace_id=workspace_id,
         )
         citations.extend(jd_cites[: max(0, 4 - len(citations))])
 
@@ -361,6 +376,7 @@ async def ensure_cv_evidence_artifact(
     run_id: str,
     task_id: str,
     parsed_resume: dict[str, Any],
+    workspace_id: str | None = None,
 ) -> dict[str, Any] | None:
     """Persist a compact candidate-CV evidence artifact so synthesis can cite it."""
     import json
@@ -376,6 +392,7 @@ async def ensure_cv_evidence_artifact(
         title="Candidate CV — Parsed Resume",
         snippet=snippet,
         confidence=0.95,
+        workspace_id=workspace_id,
     )
 
 
@@ -389,8 +406,10 @@ async def run_two_step_research_task(
     run_id: str,
     task_input: dict[str, Any],
     recovery_context: AgentRecoveryContext | None = None,
+    workspace_id: str | None = None,
 ) -> tuple[AgentExecution, dict[str, Any]]:
     """Gather evidence deterministically, then synthesize in one tool-free LLM pass."""
+    ws_id = workspace_id or task_input.get("workspace_id")
     if recovery_context is None:
         if agent_id == "job-analysis":
             citations = await _gather_job_evidence(
@@ -401,6 +420,7 @@ async def run_two_step_research_task(
                 company_name=task_input.get("company_name", ""),
                 job_description=task_input.get("job_description", ""),
                 jd_url=task_input.get("jd_url"),
+                workspace_id=ws_id,
             )
         else:
             citations = await _gather_web_evidence(
@@ -413,6 +433,7 @@ async def run_two_step_research_task(
                 objective=objective,
                 company_urls=task_input.get("company_urls", []),
                 job_description=task_input.get("job_description", ""),
+                workspace_id=ws_id,
             )
     else:
         existing = await ledger.list_artifacts_for_run(run_id)

@@ -14,6 +14,7 @@ export type PipelinePhase =
   | 'building_interview_question_book'
   | 'final_validation'
   | 'ready'
+  | 'completed'
   | 'failed'
 
 export type SeniorityLevel = 'junior' | 'mid' | 'senior' | 'staff' | 'principal' | 'lead'

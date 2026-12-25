@@ -17,8 +17,9 @@ const workspaceId = computed(() => String(route.params.id))
 const { getWorkspaceKnowledge } = useInterviewService()
 
 const { data: graphData, pending, error, refresh } = await useAsyncData(
-  `skills-map-${workspaceId.value}`,
-  () => getWorkspaceKnowledge(workspaceId.value)
+  () => `skills-map-${workspaceId.value}`,
+  () => getWorkspaceKnowledge(workspaceId.value),
+  { watch: [workspaceId] }
 )
 
 const activeCategory = ref<string>('all')
