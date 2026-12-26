@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import AppSearchInput from '~/components/ui/AppSearchInput.vue'
 import AppButton from '~/components/ui/AppButton.vue'
-import AppTable from '~/components/ui/AppTable.vue'
+import AppDataTable from '~/components/ui/AppDataTable.vue'
+import AppFilterBar from '~/components/ui/AppFilterBar.vue'
 import {
   Workflow,
   Plus,
-  Filter,
   ArrowRight,
   Sparkles,
   AlertCircle,
@@ -242,41 +241,40 @@ const handleDeleteRun = async (run: { id: string; workflow_name?: string | null 
       </div>
     </header>
 
-    <section class="filter-register" aria-label="Workflow run filters">
-      <div class="filter-controls">
-        <div class="filter-field">
-          <Filter class="filter-icon" aria-hidden="true" />
-          <label class="filter-label" for="workflow-status-filter">{{ $t('workflows.table.status') }}</label>
-          <select id="workflow-status-filter" v-model="filterStatus" class="register-select">
-            <option value="all">{{ $t('workflows.allStatuses') }}</option>
-            <option value="running">Running</option>
-            <option value="completed">Completed</option>
-            <option value="failed">Failed</option>
-            <option value="cancelled">Cancelled</option>
-            <option value="pending">Pending</option>
-          </select>
-        </div>
-
-        <div class="filter-field">
-          <label class="filter-label" for="workflow-type-filter">{{ $t('workflows.table.type') }}</label>
-          <select id="workflow-type-filter" v-model="filterType" class="register-select">
-            <option value="all">{{ $t('workflows.allTypes') }}</option>
-            <option value="hybrid">Hybrid</option>
-            <option value="static">{{ $t('workflows.staticPipelines') }}</option>
-            <option value="dynamic">{{ $t('workflows.dynamicAutonomous') }}</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="filter-search">
-        <label class="sr-only" for="workflow-search">{{ $t('workflows.searchPlaceholder') }}</label>
-        <AppSearchInput
-          id="workflow-search"
-          v-model="searchQuery"
-          :placeholder="$t('workflows.searchPlaceholder')"
-        />
-      </div>
-    </section>
+    <AppFilterBar
+      :model-value="{ status: filterStatus, type: filterType }"
+      v-model:search="searchQuery"
+      :search-placeholder="$t('workflows.searchPlaceholder')"
+      :result-count="filteredRuns.length"
+      result-label="runs"
+      :filters="[
+        {
+          key: 'status',
+          label: $t('workflows.table.status'),
+          type: 'select',
+          options: [
+            { label: $t('workflows.allStatuses'), value: 'all' },
+            { label: 'Running', value: 'running' },
+            { label: 'Completed', value: 'completed' },
+            { label: 'Failed', value: 'failed' },
+            { label: 'Cancelled', value: 'cancelled' },
+            { label: 'Pending', value: 'pending' },
+          ],
+        },
+        {
+          key: 'type',
+          label: $t('workflows.table.type'),
+          type: 'select',
+          options: [
+            { label: $t('workflows.allTypes'), value: 'all' },
+            { label: 'Hybrid', value: 'hybrid' },
+            { label: $t('workflows.staticPipelines'), value: 'static' },
+            { label: $t('workflows.dynamicAutonomous'), value: 'dynamic' },
+          ],
+        },
+      ]"
+      @update:model-value="(val) => { filterStatus = (val.status as any) || 'all'; filterType = (val.type as any) || 'all' }"
+    />
 
     <section v-if="actionError" class="state-message state-error" role="alert">
       <div>
@@ -320,118 +318,119 @@ const handleDeleteRun = async (run: { id: string; workflow_name?: string | null 
         <span class="register-count">{{ $t('workflows.showingRuns', { count: filteredRuns.length }) }}</span>
       </div>
 
-      <AppTable aria-label="Workflow runs">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col" class="cell-index">#</th>
-              <th scope="col">{{ $t('workflows.table.workflowId') }}</th>
-              <th scope="col">{{ $t('workflows.table.type') }}</th>
-              <th scope="col">{{ $t('workflows.table.status') }}</th>
-              <th scope="col">{{ $t('workflows.table.progressPhase') }}</th>
-              <th scope="col">{{ $t('workflows.table.tasks') }}</th>
-              <th scope="col">{{ $t('workflows.table.started') }}</th>
-              <th scope="col">{{ $t('workflows.table.duration') }}</th>
-              <th scope="col" class="cell-action">{{ $t('workflows.table.action') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="(run, index) in filteredRuns"
-              :key="run.id"
-              class="run-row"
-              @click="router.push(`/workflows/runs/${encodeURIComponent(run.id)}`)"
+      <AppDataTable
+        :columns="[
+          { key: 'index', label: '#', width: '3rem' },
+          { key: 'workflow_name', label: $t('workflows.table.workflowId'), sortable: true },
+          { key: 'type', label: $t('workflows.table.type'), sortable: true },
+          { key: 'status', label: $t('workflows.table.status'), sortable: true },
+          { key: 'progress', label: $t('workflows.table.progressPhase') },
+          { key: 'tasks', label: $t('workflows.table.tasks') },
+          { key: 'started_at', label: $t('workflows.table.started'), sortable: true },
+          { key: 'duration_ms', label: $t('workflows.table.duration'), sortable: true },
+          { key: 'actions', label: $t('workflows.table.action'), align: 'right' },
+        ]"
+        :rows="filteredRuns"
+        row-key="id"
+        aria-label="Workflow runs"
+        client-sort
+        embedded
+        row-clickable
+        @row-click="(run) => router.push(`/workflows/runs/${encodeURIComponent(run.id)}`)"
+      >
+        <template #cell-index="{ index }">
+          <span class="cell-index" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
+        </template>
+
+        <template #cell-workflow_name="{ row }">
+          <div class="run-name">{{ row.workflow_name }}</div>
+          <div class="run-id">{{ row.id }}</div>
+        </template>
+
+        <template #cell-type="{ row }">
+          <span class="type-stamp" :data-type="row.type">
+            <Sparkles v-if="row.type === 'dynamic' || row.type === 'hybrid'" class="type-icon" aria-hidden="true" />
+            <span>{{ row.type }}</span>
+          </span>
+        </template>
+
+        <template #cell-status="{ row }">
+          <span class="status-stamp" :data-status="row.status">
+            <component
+              :is="getStatusConfig(row.status).icon"
+              class="status-icon"
+              :class="getStatusConfig(row.status).iconClass"
+              aria-hidden="true"
+            />
+            <span>{{ row.status }}</span>
+          </span>
+        </template>
+
+        <template #cell-progress="{ row }">
+          <div class="progress-cell">
+            <span
+              v-if="row.progress?.percentage !== null && row.progress?.percentage !== undefined"
+              class="progress-value"
+            >{{ row.progress.percentage }}%</span>
+            <span v-else class="estimate-stamp">{{ $t('workflows.detail.estimate') }}</span>
+            <span class="phase-note">({{ row.current_phase || 'init' }})</span>
+          </div>
+        </template>
+
+        <template #cell-tasks="{ row }">
+          <span class="tasks-cell">
+            <span>{{ row.progress?.completed || 0 }}</span>
+            <span class="task-divider" aria-hidden="true">/</span>
+            <span>{{ row.progress?.total_tasks || 0 }}</span>
+            <span v-if="row.progress?.failed && row.progress.failed > 0" class="task-failed">
+              ({{ row.progress.failed }} failed)
+            </span>
+          </span>
+        </template>
+
+        <template #cell-started_at="{ row }">
+          <span class="time-cell">{{ row.started_at ? row.started_at.slice(0, 19).replace('T', ' ') : '-' }}</span>
+        </template>
+
+        <template #cell-duration_ms="{ row }">
+          <span class="time-cell">{{ formatDuration(row.duration_ms) }}</span>
+        </template>
+
+        <template #cell-actions="{ row }">
+          <div class="inline-flex items-center gap-1">
+            <button
+              v-if="row.status === 'failed' || row.status === 'cancelled'"
+              type="button"
+              class="row-action"
+              :disabled="busyRunId === row.id"
+              title="Retry workflow run"
+              :aria-label="`Retry workflow run: ${row.workflow_name}`"
+              @click.stop="handleRetryRun(row)"
             >
-              <td class="cell-index" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</td>
-
-              <td>
-                <div class="run-name">{{ run.workflow_name }}</div>
-                <div class="run-id">{{ run.id }}</div>
-              </td>
-
-              <td>
-                <span class="type-stamp" :data-type="run.type">
-                  <Sparkles v-if="run.type === 'dynamic' || run.type === 'hybrid'" class="type-icon" aria-hidden="true" />
-                  <span>{{ run.type }}</span>
-                </span>
-              </td>
-
-              <td>
-                <span class="status-stamp" :data-status="run.status">
-                  <component
-                    :is="getStatusConfig(run.status).icon"
-                    class="status-icon"
-                    :class="getStatusConfig(run.status).iconClass"
-                    aria-hidden="true"
-                  />
-                  <span>{{ run.status }}</span>
-                </span>
-              </td>
-
-              <td>
-                <div class="progress-cell">
-                  <span
-                    v-if="run.progress?.percentage !== null && run.progress?.percentage !== undefined"
-                    class="progress-value"
-                  >{{ run.progress.percentage }}%</span>
-                  <span v-else class="estimate-stamp">{{ $t('workflows.detail.estimate') }}</span>
-                  <span class="phase-note">({{ run.current_phase || 'init' }})</span>
-                </div>
-              </td>
-
-              <td class="tasks-cell">
-                <span>{{ run.progress?.completed || 0 }}</span>
-                <span class="task-divider" aria-hidden="true">/</span>
-                <span>{{ run.progress?.total_tasks || 0 }}</span>
-                <span v-if="run.progress?.failed && run.progress.failed > 0" class="task-failed">
-                  ({{ run.progress.failed }} failed)
-                </span>
-              </td>
-
-              <td class="time-cell">
-                {{ run.started_at ? run.started_at.slice(0, 19).replace('T', ' ') : '-' }}
-              </td>
-
-              <td class="time-cell">{{ formatDuration(run.duration_ms) }}</td>
-
-              <td class="cell-action">
-                <div class="inline-flex items-center gap-1">
-                  <button
-                    v-if="run.status === 'failed' || run.status === 'cancelled'"
-                    type="button"
-                    class="row-action"
-                    :disabled="busyRunId === run.id"
-                    title="Retry workflow run"
-                    :aria-label="`Retry workflow run: ${run.workflow_name}`"
-                    @click.stop="handleRetryRun(run)"
-                  >
-                    <RotateCcw class="action-icon" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    class="row-action"
-                    :disabled="busyRunId === run.id"
-                    title="Delete workflow run"
-                    :aria-label="`Delete workflow run: ${run.workflow_name}`"
-                    @click.stop="handleDeleteRun(run)"
-                  >
-                    <Trash2 class="action-icon" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    class="row-action"
-                    :title="$t('workflows.table.action')"
-                    :aria-label="`${$t('workflows.table.action')}: ${run.workflow_name}`"
-                    @click.stop="router.push(`/workflows/runs/${encodeURIComponent(run.id)}`)"
-                  >
-                    <ArrowRight class="action-icon" aria-hidden="true" />
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </AppTable>
+              <RotateCcw class="action-icon" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="row-action"
+              :disabled="busyRunId === row.id"
+              title="Delete workflow run"
+              :aria-label="`Delete workflow run: ${row.workflow_name}`"
+              @click.stop="handleDeleteRun(row)"
+            >
+              <Trash2 class="action-icon" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="row-action"
+              :title="$t('workflows.table.action')"
+              :aria-label="`${$t('workflows.table.action')}: ${row.workflow_name}`"
+              @click.stop="router.push(`/workflows/runs/${encodeURIComponent(row.id)}`)"
+            >
+              <ArrowRight class="action-icon" aria-hidden="true" />
+            </button>
+          </div>
+        </template>
+      </AppDataTable>
 
       <div class="register-footer">
         <span>{{ $t('workflows.showingRuns', { count: filteredRuns.length }) }}</span>

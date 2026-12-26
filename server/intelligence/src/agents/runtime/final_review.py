@@ -235,15 +235,26 @@ class FinalReviewMixin:
                 "source_url": artifact.evidence.source_url,
                 "title": artifact.evidence.title,
                 "retrieved_at": artifact.evidence.retrieved_at.isoformat(),
-                "snippet": artifact.evidence.snippet[:300],
+                "snippet": artifact.evidence.snippet[:900],
                 "confidence": artifact.evidence.confidence,
             }
             for artifact in evidence_artifacts
             if artifact.evidence is not None
         ][:50]
+        can_revise = final_revision < 1
+        effective_allowed_targets = allowed_targets if can_revise else []
+        review_objective = (
+            "Review the final workflow aggregate against its required outputs and provenance."
+            if can_revise
+            else (
+                "Final post-revision review (0 revisions remaining): evaluate deterministic "
+                "validation and overall provenance. You MUST return verdict 'approve' or 'block' "
+                "(do NOT return 'revise')."
+            )
+        )
         advisor_execution, review_data = await self.execute_agent_loop(
             agent_id="advisor",
-            objective="Review the final workflow aggregate against its required outputs and provenance.",
+            objective=review_objective,
             task_id=task_id,
             run_id=run_id,
             execution_id=execution_id,
@@ -252,7 +263,8 @@ class FinalReviewMixin:
                 "agent_role": "workflow-finalizer",
                 "workflow_mode": mode,
                 "target_stage": "final_aggregate",
-                "allowed_target_stages": allowed_targets,
+                "allowed_target_stages": effective_allowed_targets,
+                "revisions_remaining": 1 if can_revise else 0,
                 "expected_output_schema": "Validated final workflow aggregate",
                 "citation_ids": evidence_ids[:100],
                 "source_metadata": source_metadata,
@@ -260,7 +272,7 @@ class FinalReviewMixin:
                 "deterministic_validation_failures": failures,
                 "candidate": json.dumps(
                     sanitize_data(candidate), ensure_ascii=False, default=str
-                )[:16000],
+                )[:24000],
             },
         )
         review = AdvisorReview.model_validate(review_data)
@@ -274,13 +286,24 @@ class FinalReviewMixin:
             raise RuntimeError("Run cancellation or lease loss before final advisor approval.")
         if advisor_execution.status != "completed":
             raise RuntimeError("Final advisor execution did not complete.")
+        if review.verdict == "revise" and not can_revise and not failures:
+            logger.warning(
+                "Final advisor returned verdict='revise' (%s) with 0 revisions remaining and 0 "
+                "deterministic failures; accepting aggregate to avoid revision loop.",
+                review.reason,
+            )
+            review = AdvisorReview(
+                verdict="approve",
+                issue="none",
+                reason=f"Accepted after final revision budget exhausted: {review.reason}",
+            )
         revision_task_ids: set[str] = set()
         invalid_revision = (
             review.verdict == "revise"
             and (
-                final_revision >= 1
+                not can_revise
                 or review.target_stage is None
-                or review.target_stage not in allowed_targets
+                or review.target_stage not in effective_allowed_targets
                 or not review.recovery_strategy
             )
         )

@@ -130,6 +130,12 @@ const MIGRATIONS: &[Migration] = &[
         version: "025_learning_session_table",
         sql: include_str!("../../../../../../infra/migrations/025_learning_session_table.surql"),
     },
+    Migration {
+        version: "026_evidence_chunk_flexible_metadata",
+        sql: include_str!(
+            "../../../../../../infra/migrations/026_evidence_chunk_flexible_metadata.surql"
+        ),
+    },
 ];
 
 const MIGRATION_HISTORY_TABLE: &str = "schema_migration";

@@ -6,8 +6,9 @@ import { buildRoleFitLedgerRows } from '~/features/interviews/utils/interview.ut
 import type { WorkspaceResponse, MatchAnalysisResponse } from '~/features/interviews/models/interview.model'
 import { useI18n } from 'vue-i18n'
 import AppButton from '~/components/ui/AppButton.vue'
-import AppSearchInput from '~/components/ui/AppSearchInput.vue'
-import AppTable from '~/components/ui/AppTable.vue'
+import AppChart, { type ChartSeries } from '~/components/ui/AppChart.vue'
+import AppDataTable, { type DataTableColumn } from '~/components/ui/AppDataTable.vue'
+import AppFilterBar, { type FilterFieldConfig } from '~/components/ui/AppFilterBar.vue'
 import StatusBadge from '~/components/ui/StatusBadge.vue'
 import {
   BookOpen,
@@ -17,9 +18,6 @@ import {
   ExternalLink,
   Target,
   RefreshCw,
-  ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
   Building2,
 } from 'lucide-vue-next'
 
@@ -192,6 +190,59 @@ const retryMatch = async () => {
   await refreshMatch()
 }
 const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.value.length)
+
+const roleFitColumns = computed<DataTableColumn[]>(() => [
+  { key: 'label', label: t('overview.requirement'), sortable: true, width: '30%' },
+  { key: 'candidateEvidence', label: t('overview.candidateEvidence'), width: '42%' },
+  { key: 'state', label: t('overview.assessment'), sortable: true, width: '28%' },
+])
+
+const roleFitFilterFields = computed<FilterFieldConfig[]>(() => [
+  {
+    key: 'state',
+    label: 'Status',
+    type: 'chips',
+    options: [
+      { label: 'All', value: 'all', count: roleFitCounts.value.all },
+      { label: 'Supported', value: 'supported', count: roleFitCounts.value.supported },
+      { label: 'Study Gaps', value: 'gap', count: roleFitCounts.value.gap },
+    ],
+  },
+])
+
+const roleFitFilterModel = computed<Record<string, string>>({
+  get: () => ({ state: roleFitFilter.value }),
+  set: (val) => {
+    const next = val.state
+    roleFitFilter.value = next === 'supported' || next === 'gap' ? next : 'all'
+  },
+})
+
+const roleFitChartSeries = computed<ChartSeries[]>(() => [
+  {
+    id: 'role-fit-breakdown',
+    label: 'Requirements',
+    color: 'var(--brand-blue)',
+    data: [
+      {
+        label: t('overview.supported'),
+        value: roleFitCounts.value.supported,
+        color: 'var(--accent-green)',
+        meta: roleFitCounts.value.all
+          ? `${Math.round((roleFitCounts.value.supported / roleFitCounts.value.all) * 100)}%`
+          : '0%',
+      },
+      {
+        label: t('overview.studyGap'),
+        value: roleFitCounts.value.gap,
+        color: 'var(--accent-amber)',
+        meta: roleFitCounts.value.all
+          ? `${Math.round((roleFitCounts.value.gap / roleFitCounts.value.all) * 100)}%`
+          : '0%',
+      },
+    ],
+  },
+])
 </script>
 
 <template>
@@ -293,126 +344,67 @@ const sourceCount = computed(() => sourcePage.value?.total_count ?? citations.va
             <span>{{ t('overview.analysisNotReady') }}</span>
           </div>
           <template v-else>
-            <div class="rolefit-toolbar">
-              <div class="rolefit-filters" role="group" aria-label="Filter role fit rows">
-                <button
-                  type="button"
-                  class="rf-filter-btn"
-                  :class="{ 'is-active': roleFitFilter === 'all' }"
-                  @click="roleFitFilter = 'all'"
-                >
-                  All ({{ roleFitCounts.all }})
-                </button>
-                <button
-                  type="button"
-                  class="rf-filter-btn is-supported"
-                  :class="{ 'is-active': roleFitFilter === 'supported' }"
-                  @click="roleFitFilter = 'supported'"
-                >
-                  Supported ({{ roleFitCounts.supported }})
-                </button>
-                <button
-                  type="button"
-                  class="rf-filter-btn is-gap"
-                  :class="{ 'is-active': roleFitFilter === 'gap' }"
-                  @click="roleFitFilter = 'gap'"
-                >
-                  Study Gaps ({{ roleFitCounts.gap }})
-                </button>
-              </div>
+            <AppChart
+              title="Role fit distribution"
+              type="horizontal-bar"
+              :allow-type-toggle="false"
+              :show-legend="false"
+              embedded
+              :hbar-max="roleFitCounts.all || 1"
+              :series="roleFitChartSeries"
+            />
 
-              <div class="rolefit-search">
-                <AppSearchInput
-                  v-model="roleFitSearch"
-                  placeholder="Filter requirements or evidence…"
-                />
-              </div>
-            </div>
+            <AppFilterBar
+              v-model="roleFitFilterModel"
+              v-model:search="roleFitSearch"
+              :filters="roleFitFilterFields"
+              search-placeholder="Filter requirements or evidence…"
+              :result-count="filteredRoleFitRows.length"
+              result-label="requirements"
+              embedded
+            />
 
-            <div v-if="!filteredRoleFitRows.length" class="state-inline">
-              <span>No role-fit entries match your current filter.</span>
-              <button type="button" class="text-link" @click="roleFitFilter = 'all'; roleFitSearch = ''">
-                Reset filters
-              </button>
-            </div>
+            <AppDataTable
+              :columns="roleFitColumns"
+              :rows="filteredRoleFitRows"
+              row-key="id"
+              :aria-label="t('overview.evidenceTitle')"
+              client-sort
+              embedded
+              v-model:page="roleFitPage"
+              :page-size="roleFitPageSize"
+              empty-title="No matching requirements"
+              empty-text="No role-fit entries match your current filter."
+            >
+              <template #cell-label="{ row }">
+                <div class="req-copy">
+                  <strong class="evidence-code">{{ row.label }}</strong>
+                  <span class="requirement-detail">{{ row.requirement }}</span>
+                </div>
+              </template>
 
-            <AppTable v-else :aria-label="t('overview.evidenceTitle')" format="3">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">
-                      <button type="button" class="sort-header-btn" @click="toggleRoleFitSort('label')">
-                        <span>{{ t('overview.requirement') }}</span>
-                        <ArrowUpDown class="sort-icon" aria-hidden="true" />
-                      </button>
-                    </th>
-                    <th scope="col">{{ t('overview.candidateEvidence') }}</th>
-                    <th scope="col">
-                      <button type="button" class="sort-header-btn" @click="toggleRoleFitSort('state')">
-                        <span>{{ t('overview.assessment') }}</span>
-                        <ArrowUpDown class="sort-icon" aria-hidden="true" />
-                      </button>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="row in paginatedRoleFitRows" :key="row.id" class="ledger-row" :data-state="row.state">
-                    <th scope="row" class="req-cell">
-                      <div class="req-copy">
-                        <strong class="evidence-code">{{ row.label }}</strong>
-                        <span class="requirement-detail">{{ row.requirement }}</span>
-                      </div>
-                    </th>
-                    <td class="evidence-cell">
-                      <span class="mobile-col-label">{{ t('overview.candidateEvidence') }}</span>
-                      <span v-if="row.candidateEvidence" class="evidence-text">{{ row.candidateEvidence }}</span>
-                      <span v-else class="evidence-missing">{{ t('overview.noCandidateEvidence') }}</span>
-                    </td>
-                    <td class="assessment-cell">
-                      <div class="assessment-top">
-                        <span class="assessment-pill" :data-state="row.state">
-                          <span aria-hidden="true">{{ row.state === 'supported' ? '✓' : '!' }}</span>
-                          <span>{{ row.state === 'supported' ? t('overview.supported') : t('overview.studyGap') }}</span>
-                        </span>
-                        <NuxtLink
-                          v-if="row.state === 'gap'"
-                          :to="`/interviews/${encodeURIComponent(workspaceId)}/learning`"
-                          class="gap-study-link"
-                        >
-                          Study →
-                        </NuxtLink>
-                      </div>
-                      <p v-if="row.assessment" class="assessment-focus">{{ row.assessment }}</p>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </AppTable>
+              <template #cell-candidateEvidence="{ row }">
+                <span v-if="row.candidateEvidence" class="evidence-text">{{ row.candidateEvidence }}</span>
+                <span v-else class="evidence-missing">{{ t('overview.noCandidateEvidence') }}</span>
+              </template>
 
-            <div v-if="filteredRoleFitRows.length > roleFitPageSize" class="rolefit-pagination">
-              <span class="pagination-info">Showing {{ roleFitRangeLabel }}</span>
-              <div class="pagination-controls">
-                <button
-                  type="button"
-                  class="page-btn"
-                  :disabled="roleFitPage <= 1"
-                  aria-label="Previous page"
-                  @click="roleFitPage = Math.max(1, roleFitPage - 1)"
-                >
-                  <ChevronLeft class="btn-icon" aria-hidden="true" />
-                </button>
-                <span class="page-indicator">Page {{ Math.min(roleFitPage, roleFitTotalPages) }} / {{ roleFitTotalPages }}</span>
-                <button
-                  type="button"
-                  class="page-btn"
-                  :disabled="roleFitPage >= roleFitTotalPages"
-                  aria-label="Next page"
-                  @click="roleFitPage = Math.min(roleFitTotalPages, roleFitPage + 1)"
-                >
-                  <ChevronRight class="btn-icon" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
+              <template #cell-state="{ row }">
+                <div class="assessment-top">
+                  <span class="assessment-pill" :data-state="row.state">
+                    <span aria-hidden="true">{{ row.state === 'supported' ? '✓' : '!' }}</span>
+                    <span>{{ row.state === 'supported' ? t('overview.supported') : t('overview.studyGap') }}</span>
+                  </span>
+                  <NuxtLink
+                    v-if="row.state === 'gap'"
+                    :to="`/interviews/${encodeURIComponent(workspaceId)}/learning`"
+                    class="gap-study-link"
+                  >
+                    Study →
+                  </NuxtLink>
+                </div>
+                <p v-if="row.assessment" class="assessment-focus">{{ row.assessment }}</p>
+              </template>
+            </AppDataTable>
           </template>
         </section>
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -97,23 +98,35 @@ def rrf_fuse(
 
 
 async def surreal_sql(sql: str, vars_payload: dict[str, Any] | None = None) -> list[Any]:
-    """Execute SurrealQL over HTTP with basic auth and namespace/database headers."""
+    """Execute SurrealQL over HTTP with basic auth and SurrealDB v2/v3 NS/DB headers."""
+    bindings: list[str] = []
+    if vars_payload:
+        for key, val in vars_payload.items():
+            if not key.isidentifier():
+                raise ValueError(f"Invalid SurrealQL variable name: {key!r}")
+            bindings.append(f"LET ${key} = {json.dumps(val)};")
+    full_sql = "\n".join([*bindings, sql]) if bindings else sql
+
     async with httpx.AsyncClient(timeout=10.0) as client:
         resp = await client.post(
             f"{SURREAL_ENDPOINT}/sql",
-            content=sql,
+            content=full_sql,
             headers={
                 "Accept": "application/json",
-                "NS": SURREAL_NS,
-                "DB": SURREAL_DB,
+                "Surreal-NS": SURREAL_NS,
+                "Surreal-DB": SURREAL_DB,
                 "Content-Type": "text/plain",
             },
             auth=(SURREAL_USER, SURREAL_PASS),
-            params=vars_payload or {},
         )
         resp.raise_for_status()
         data = resp.json()
-        return data if isinstance(data, list) else []
+        if not isinstance(data, list):
+            raise TypeError(f"Unexpected SurrealDB response: {type(data).__name__}")
+        for idx, stmt in enumerate(data):
+            if isinstance(stmt, dict) and stmt.get("status") == "ERR":
+                raise RuntimeError(f"SurrealDB statement {idx} failed: {stmt.get('result')}")
+        return data[len(bindings) :]
 
 
 class EmbedRequest(BaseModel):

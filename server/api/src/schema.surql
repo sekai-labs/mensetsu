@@ -700,7 +700,7 @@ DEFINE FIELD OVERWRITE artifact_id ON TABLE evidence_chunk TYPE option<string>;
 DEFINE FIELD OVERWRITE title ON TABLE evidence_chunk TYPE option<string>;
 DEFINE FIELD OVERWRITE content ON TABLE evidence_chunk TYPE string;
 DEFINE FIELD OVERWRITE embedding ON TABLE evidence_chunk TYPE array<float>;
-DEFINE FIELD OVERWRITE metadata ON TABLE evidence_chunk TYPE option<object>;
+DEFINE FIELD OVERWRITE metadata ON TABLE evidence_chunk TYPE option<object> FLEXIBLE;
 DEFINE FIELD OVERWRITE created_at ON TABLE evidence_chunk TYPE datetime DEFAULT time::now();
 
 DEFINE INDEX IF NOT EXISTS idx_evidence_chunk_workspace ON TABLE evidence_chunk COLUMNS workspace_id;

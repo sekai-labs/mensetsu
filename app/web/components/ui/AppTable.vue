@@ -2,12 +2,14 @@
 interface Props {
   ariaLabel?: string
   compact?: boolean
+  flush?: boolean
   format?: 'auto' | '1' | '3'
 }
 
 withDefaults(defineProps<Props>(), {
   ariaLabel: 'Data table',
   compact: false,
+  flush: false,
   format: 'auto',
 })
 </script>
@@ -16,7 +18,7 @@ withDefaults(defineProps<Props>(), {
   <div
     class="app-table-wrap"
     :class="[
-      { 'is-compact': compact },
+      { 'is-compact': compact, 'is-flush': flush },
       format === '1' ? 'is-format-1' : format === '3' ? 'is-format-3' : '',
     ]"
     role="region"
@@ -32,8 +34,26 @@ withDefaults(defineProps<Props>(), {
   width: 100%;
   overflow-x: auto;
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--bg-panel);
+}
+
+.app-table-wrap.is-flush {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.app-table-wrap.is-flush :deep(thead th:first-child),
+.app-table-wrap.is-flush :deep(tbody td:first-child),
+.app-table-wrap.is-flush :deep(tbody th:first-child) {
+  padding-left: 1.25rem;
+}
+
+.app-table-wrap.is-flush :deep(thead th:last-child),
+.app-table-wrap.is-flush :deep(tbody td:last-child),
+.app-table-wrap.is-flush :deep(tbody th:last-child) {
+  padding-right: 1.25rem;
 }
 
 .app-table-wrap:focus-visible {

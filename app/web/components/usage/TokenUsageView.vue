@@ -16,7 +16,7 @@ import type { DailyTokenUsageItem, TokenUsageFilterQuery } from '~/models/metric
 import TokenUsageDailyChart from '~/components/usage/TokenUsageDailyChart.vue'
 import { formatDisplayDateTime } from '~/utils/date'
 import AppSearchInput from '~/components/ui/AppSearchInput.vue'
-import AppTable from '~/components/ui/AppTable.vue'
+import AppDataTable, { type DataTableColumn } from '~/components/ui/AppDataTable.vue'
 
 const { user } = useAuthService()
 const { getDailyTokenUsage, getTokenUsagePage } = useUsageService()
@@ -27,6 +27,16 @@ const { getDailyTokenUsage, getTokenUsagePage } = useUsageService()
  * @returns `true` only when the current user has the `admin` role.
  */
 const isAdmin = computed(() => user.value?.role === 'admin')
+
+const usageColumns = computed<DataTableColumn[]>(() => [
+  { key: 'timestamp', label: 'Time', sortable: true },
+  ...(isAdmin.value ? [{ key: 'user_id', label: 'User ID', sortable: true }] : []),
+  { key: 'model_name', label: 'Model', sortable: true },
+  { key: 'agent_id', label: 'Agent', sortable: true },
+  { key: 'input_tokens', label: 'Input', numeric: true, sortable: true },
+  { key: 'output_tokens', label: 'Output', numeric: true, sortable: true },
+  { key: 'total_tokens', label: 'Total', numeric: true, sortable: true },
+])
 
 const analyticsItems = ref<DailyTokenUsageItem[]>([])
 const analyticsTotals = ref<TokenUsageTotals | null>(null)
@@ -500,66 +510,54 @@ onMounted(() => {
         </button>
       </div>
 
-      <AppTable
+      <AppDataTable
         v-else
+        :columns="usageColumns"
+        :rows="items"
+        row-key="id"
         aria-label="Token usage records table"
         compact
+        embedded
+        client-sort
       >
-        <table class="min-w-[760px]">
-          <thead>
-            <tr>
-              <th scope="col">{{ $t('usage.table.time') }}</th>
-              <th v-if="isAdmin" scope="col">{{ $t('usage.table.userId') }}</th>
-              <th scope="col">{{ $t('usage.table.model') }}</th>
-              <th scope="col">{{ $t('usage.table.agent') }}</th>
-              <th scope="col" class="is-numeric">{{ $t('usage.table.input') }}</th>
-              <th scope="col" class="is-numeric">{{ $t('usage.table.output') }}</th>
-              <th scope="col" class="is-numeric">{{ $t('usage.table.total') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="item in items"
-              :key="item.id"
-            >
-              <td class="whitespace-nowrap font-mono text-xs tabular-nums text-[var(--ink-muted)]">
-                {{ formatDisplayDateTime(item.timestamp) }}
-              </td>
+        <template #cell-timestamp="{ row }">
+          <span class="whitespace-nowrap font-mono text-xs tabular-nums text-[var(--ink-muted)]">
+            {{ formatDisplayDateTime(row.timestamp) }}
+          </span>
+        </template>
 
-              <td
-                v-if="isAdmin"
-                class="max-w-44 truncate font-mono text-xs text-[var(--ink-muted)]"
-                :title="item.user_id || 'Unknown'"
-              >
-                {{ item.user_id || '—' }}
-              </td>
+        <template #cell-user_id="{ row }">
+          <span
+            class="max-w-44 truncate font-mono text-xs text-[var(--ink-muted)]"
+            :title="row.user_id || 'Unknown'"
+          >
+            {{ row.user_id || '—' }}
+          </span>
+        </template>
 
-              <td>
-                <div class="font-medium text-[var(--ink-primary)]">{{ item.model_name }}</div>
-                <div class="text-[10px] text-[var(--ink-muted)] font-mono">{{ item.model_provider }}</div>
-              </td>
+        <template #cell-model_name="{ row }">
+          <div class="font-medium text-[var(--ink-primary)]">{{ row.model_name }}</div>
+          <div class="text-[10px] text-[var(--ink-muted)] font-mono">{{ row.model_provider }}</div>
+        </template>
 
-              <td class="font-mono text-xs text-[var(--ink-secondary)]">
-                <span class="rounded-[var(--radius-xs)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] px-1.5 py-0.5">
-                  {{ item.agent_id }}
-                </span>
-              </td>
+        <template #cell-agent_id="{ row }">
+          <span class="rounded-[var(--radius-xs)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] px-1.5 py-0.5 font-mono text-xs text-[var(--ink-secondary)]">
+            {{ row.agent_id }}
+          </span>
+        </template>
 
-              <td class="is-numeric font-mono text-xs text-[var(--ink-muted)]">
-                {{ formatNumber(item.input_tokens) }}
-              </td>
+        <template #cell-input_tokens="{ row }">
+          <span class="font-mono text-xs text-[var(--ink-muted)]">{{ formatNumber(row.input_tokens) }}</span>
+        </template>
 
-              <td class="is-numeric font-mono text-xs text-[var(--ink-muted)]">
-                {{ formatNumber(item.output_tokens) }}
-              </td>
+        <template #cell-output_tokens="{ row }">
+          <span class="font-mono text-xs text-[var(--ink-muted)]">{{ formatNumber(row.output_tokens) }}</span>
+        </template>
 
-              <td class="is-numeric font-mono text-xs font-semibold text-[var(--ink-primary)]">
-                {{ formatNumber(item.total_tokens) }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </AppTable>
+        <template #cell-total_tokens="{ row }">
+          <span class="font-mono text-xs font-semibold text-[var(--ink-primary)]">{{ formatNumber(row.total_tokens) }}</span>
+        </template>
+      </AppDataTable>
 
       <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] bg-[var(--bg-chrome)] px-4 py-3 text-xs text-[var(--ink-muted)] sm:px-5">
         <div>
