@@ -5,8 +5,8 @@ import { useInterviewService } from '~/features/interviews/services/interview.se
 import { useInterviewEventsService } from '~/features/interviews/services/interview-events.service'
 import { useWorkflowService } from '~/services/workflow.service'
 import { useWorkspaceTheme } from '~/composables/useWorkspaceTheme'
-import TopStudioHeader from '~/components/navigation/TopStudioHeader.vue'
-import WorkspaceStageBar from '~/components/navigation/WorkspaceStageBar.vue'
+import AppHeader from '~/components/navigation/AppHeader.vue'
+import AppSidebar from '~/components/navigation/AppSidebar.vue'
 import MobileNavigationDrawer from '~/components/navigation/MobileNavigationDrawer.vue'
 import type { WorkspaceResponse } from '~/features/interviews/models/interview.model'
 
@@ -66,23 +66,31 @@ const workspaceData = computed(() => workspace.value)
   <div class="wb-app-shell">
     <a class="skip-link" href="#main-content">{{ $t('common.skipToContent') }}</a>
 
-    <div class="shell-column">
-      <TopStudioHeader
-        mode="workspace"
-        :is-mobile-menu-open="isMobileMenuOpen"
-        @toggle-mobile-menu="isMobileMenuOpen = !isMobileMenuOpen"
-      />
-
-      <WorkspaceStageBar
-        v-if="!isForbidden && workspaceId"
-        :workspace-id="workspaceId"
+    <div class="shell-rail">
+      <AppSidebar
+        :workspace-id="isForbidden ? '' : workspaceId"
         :workspace="workspaceData"
         :status="effectiveStatus"
         :current-phase="effectivePhase"
         :progress-percent="effectivePercent"
         :is-connected="isConnected"
         :message="message"
-        :active-run-id="activeRunId"
+        :active-run-id="isForbidden ? null : activeRunId"
+      />
+    </div>
+
+    <div class="shell-column">
+      <AppHeader
+        :workspace-id="isForbidden ? '' : workspaceId"
+        :workspace="workspaceData"
+        :status="effectiveStatus"
+        :current-phase="effectivePhase"
+        :progress-percent="effectivePercent"
+        :is-connected="isConnected"
+        :message="message"
+        :is-mobile-menu-open="isMobileMenuOpen"
+        :active-run-id="isForbidden ? null : activeRunId"
+        @toggle-mobile-menu="isMobileMenuOpen = !isMobileMenuOpen"
       />
 
       <MobileNavigationDrawer

@@ -2,7 +2,9 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { X, GitBranch, Calendar, Layers, ArrowRight } from 'lucide-vue-next'
-import AppSearchInput from '~/components/ui/AppSearchInput.vue'
+import AppChart, { type ChartSeries } from '~/components/ui/AppChart.vue'
+import AppDataTable, { type DataTableColumn } from '~/components/ui/AppDataTable.vue'
+import AppFilterBar, { type FilterFieldConfig } from '~/components/ui/AppFilterBar.vue'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
 import type { KnowledgeSkillNode } from '~/features/interviews/models/interview.model'
 import { getSkillNodeLabel, getSkillNodeStatusCategory } from '~/features/interviews/utils/interview.util'
@@ -72,6 +74,69 @@ const filteredNodes = computed(() => {
     const matchesStatus = statusFilter.value === 'all' || statusCat === statusFilter.value
     return matchesSearch && matchesCat && matchesStatus
   })
+})
+
+const { t } = useI18n()
+
+const skillColumns: DataTableColumn[] = [
+  { key: 'name', label: 'Skill', sortable: true },
+  { key: 'category', label: 'Category', sortable: true },
+  { key: 'importance', label: 'Importance', sortable: true },
+  { key: 'status', label: 'Readiness', sortable: true },
+  { key: 'actions', label: '', align: 'right' },
+]
+
+const skillChartSeries = computed<ChartSeries[]>(() => [
+  {
+    id: 'skill-readiness',
+    label: 'Skills',
+    data: [
+      { label: t('skills.matched'), value: stats.value.matched, color: 'var(--accent-green)' },
+      { label: t('skills.inProgress'), value: stats.value.inProgress, color: 'var(--accent-amber)' },
+      { label: t('skills.gap'), value: stats.value.gap, color: 'var(--accent-coral)' },
+    ],
+  },
+])
+
+const skillFilterFields = computed<FilterFieldConfig[]>(() => {
+  const fields: FilterFieldConfig[] = [
+    {
+      key: 'status',
+      label: 'Readiness',
+      type: 'chips',
+      options: [
+        { label: t('match.filters.all'), value: 'all', count: stats.value.total },
+        { label: t('skills.matched'), value: 'matched', count: stats.value.matched },
+        { label: t('skills.inProgress'), value: 'in_progress', count: stats.value.inProgress },
+        { label: t('skills.gap'), value: 'gap', count: stats.value.gap },
+      ],
+    },
+  ]
+  if (categories.value.length > 1) {
+    fields.push({
+      key: 'category',
+      label: 'Category',
+      type: 'select',
+      options: categories.value.map((cat) => ({
+        label: cat === 'all' ? t('skills.allCategories') : cat.replace(/_/g, ' '),
+        value: cat,
+      })),
+    })
+  }
+  return fields
+})
+
+const skillFilterModel = computed<Record<string, string>>({
+  get: () => ({
+    status: statusFilter.value,
+    category: activeCategory.value,
+  }),
+  set: (val) => {
+    const st = val.status
+    statusFilter.value =
+      st === 'matched' || st === 'in_progress' || st === 'gap' ? st : 'all'
+    activeCategory.value = val.category || 'all'
+  },
 })
 
 const selectedSkill = ref<KnowledgeSkillNode | null>(null)
@@ -181,15 +246,6 @@ const getSkillDescription = (node: KnowledgeSkillNode): string => {
         <h1>{{ $t('skills.title') }}</h1>
         <p class="wb-page-lede">Skills from your resume and the role, with evidence and study gaps.</p>
       </div>
-
-      <div class="search-field">
-        <label class="sr-only" for="skill-search">{{ $t('skills.searchPlaceholder') }}</label>
-        <AppSearchInput
-          id="skill-search"
-          v-model="searchQuery"
-          :placeholder="$t('skills.searchPlaceholder')"
-        />
-      </div>
     </header>
 
     <section v-if="error" class="wb-state wb-state-error" role="alert">
@@ -205,112 +261,71 @@ const getSkillDescription = (node: KnowledgeSkillNode): string => {
       </div>
     </section>
 
-    <template v-else>
-      <section class="wb-telemetry-strip tally-strip" aria-label="Skill readiness summary">
-        <button
-          type="button"
-          class="tally-cell"
-          :class="{ 'is-active': statusFilter === 'all' }"
-          :aria-pressed="statusFilter === 'all'"
-          @click="statusFilter = 'all'"
-        >
-          <span class="wb-telemetry-label">{{ $t('match.filters.all') }}</span>
-          <strong>{{ stats.total }}</strong>
-        </button>
-        <button
-          type="button"
-          class="tally-cell"
-          data-state="matched"
-          :class="{ 'is-active': statusFilter === 'matched' }"
-          :aria-pressed="statusFilter === 'matched'"
-          @click="statusFilter = 'matched'"
-        >
-          <span class="tally-mark" aria-hidden="true" />
-          <span class="wb-telemetry-label">{{ $t('skills.matched') }}</span>
-          <strong>{{ stats.matched }}</strong>
-        </button>
-        <button
-          type="button"
-          class="tally-cell"
-          data-state="in_progress"
-          :class="{ 'is-active': statusFilter === 'in_progress' }"
-          :aria-pressed="statusFilter === 'in_progress'"
-          @click="statusFilter = 'in_progress'"
-        >
-          <span class="tally-mark" aria-hidden="true" />
-          <span class="wb-telemetry-label">{{ $t('skills.inProgress') }}</span>
-          <strong>{{ stats.inProgress }}</strong>
-        </button>
-        <button
-          type="button"
-          class="tally-cell"
-          data-state="gap"
-          :class="{ 'is-active': statusFilter === 'gap' }"
-          :aria-pressed="statusFilter === 'gap'"
-          @click="statusFilter = 'gap'"
-        >
-          <span class="tally-mark" aria-hidden="true" />
-          <span class="wb-telemetry-label">{{ $t('skills.gap') }}</span>
-          <strong>{{ stats.gap }}</strong>
-        </button>
-      </section>
+    <section v-else class="wb-panel" aria-label="Skills readiness and matrix">
+      <AppChart
+        title="Skill readiness"
+        type="horizontal-bar"
+        :allow-type-toggle="false"
+        :show-legend="false"
+        embedded
+        :hbar-max="stats.total || 1"
+        :series="skillChartSeries"
+      />
 
-      <section class="category-row" aria-label="Skill categories">
-        <span class="row-caption">Categories</span>
-        <div class="category-tabs" role="group" aria-label="Filter by skill category">
-          <button
-            v-for="cat in categories"
-            :key="cat"
-            type="button"
-            class="category-tab"
-            :class="{ 'is-active': activeCategory === cat }"
-            :aria-pressed="activeCategory === cat"
-            @click="activeCategory = cat"
-          >
-            {{ cat === 'all' ? $t('skills.allCategories') : cat.replace(/_/g, ' ') }}
-          </button>
-        </div>
-        <span class="result-count">{{ filteredNodes.length }} of {{ stats.total }}</span>
-      </section>
+      <AppFilterBar
+        v-model="skillFilterModel"
+        v-model:search="searchQuery"
+        :filters="skillFilterFields"
+        :search-placeholder="$t('skills.searchPlaceholder')"
+        :result-count="filteredNodes.length"
+        result-label="skills"
+        embedded
+      />
 
-      <section v-if="!filteredNodes.length" class="wb-state">
-        <h2>No skills in this view</h2>
-        <p>No skills match the selected category and readiness filter.</p>
-      </section>
+      <AppDataTable
+        :columns="skillColumns"
+        :rows="filteredNodes"
+        row-key="id"
+        aria-label="Skills"
+        client-sort
+        embedded
+        row-clickable
+        empty-title="No skills in this view"
+        empty-text="No skills match the selected category and readiness filter."
+        @row-click="openSkillDetail"
+      >
+        <template #cell-name="{ row }">
+          <div class="skill-main">
+            <strong :title="getSkillNodeLabel(row)">{{ getSkillNodeLabel(row) }}</strong>
+            <span
+              v-if="getSkillConnections(row).prerequisites.length + getSkillConnections(row).dependentsAndRelated.length > 0"
+              class="skill-meta"
+            >
+              {{ getSkillConnections(row).prerequisites.length + getSkillConnections(row).dependentsAndRelated.length }} links
+            </span>
+          </div>
+        </template>
 
-      <section v-else class="wb-panel" aria-label="Skills">
-        <div class="skill-register">
-          <button
-            v-for="(node, index) in filteredNodes"
-            :key="node.id || node.slug || node.name"
-            type="button"
-            class="skill-row"
-            :class="{ 'is-selected': selectedSkill?.slug === node.slug }"
-            :data-state="getSkillNodeStatusCategory(node)"
-            @click="openSkillDetail(node)"
-          >
-            <span class="row-gutter" aria-hidden="true" />
-            <span class="row-index" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
-            <div class="skill-main">
-              <h2 :title="getSkillNodeLabel(node)">{{ getSkillNodeLabel(node) }}</h2>
-              <span class="skill-meta">
-                {{ (node.category || 'general').replace(/_/g, ' ') }} · {{ node.importance || 'standard' }}
-                <template v-if="getSkillConnections(node).prerequisites.length + getSkillConnections(node).dependentsAndRelated.length > 0">
-                  · {{ getSkillConnections(node).prerequisites.length + getSkillConnections(node).dependentsAndRelated.length }} links
-                </template>
-              </span>
-            </div>
-            <div class="skill-row-right">
-              <span class="status-stamp">
-                <span class="status-dot" aria-hidden="true" />
-                {{ getSkillNodeStatusCategory(node) === 'matched' ? $t('skills.matched') : (getSkillNodeStatusCategory(node) === 'in_progress' ? $t('skills.inProgress') : $t('skills.gap')) }}
-              </span>
-              <ArrowRight class="row-chevron" aria-hidden="true" />
-            </div>
-          </button>
-        </div>
-      </section>
-    </template>
+        <template #cell-category="{ row }">
+          <span class="skill-meta">{{ (row.category || 'general').replace(/_/g, ' ') }}</span>
+        </template>
+
+        <template #cell-importance="{ row }">
+          <span class="skill-meta">{{ row.importance || 'standard' }}</span>
+        </template>
+
+        <template #cell-status="{ row }">
+          <span class="status-stamp" :data-state="getSkillNodeStatusCategory(row)">
+            <span class="status-dot" aria-hidden="true" />
+            {{ getSkillNodeStatusCategory(row) === 'matched' ? $t('skills.matched') : (getSkillNodeStatusCategory(row) === 'in_progress' ? $t('skills.inProgress') : $t('skills.gap')) }}
+          </span>
+        </template>
+
+        <template #cell-actions>
+          <ArrowRight class="row-chevron" aria-hidden="true" />
+        </template>
+      </AppDataTable>
+    </section>
 
     <Teleport to="body">
       <Transition name="skill-backdrop">

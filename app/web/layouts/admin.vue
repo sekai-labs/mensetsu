@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { Shield } from 'lucide-vue-next'
 import { useAuthService } from '~/features/auth/services/auth.service'
 import { useNavigation } from '~/composables/useNavigation'
 import { useWorkspaceTheme } from '~/composables/useWorkspaceTheme'
-import TopStudioHeader from '~/components/navigation/TopStudioHeader.vue'
+import SidebarShell from '~/components/navigation/SidebarShell.vue'
+import AppHeader from '~/components/navigation/AppHeader.vue'
 import MobileNavigationDrawer from '~/components/navigation/MobileNavigationDrawer.vue'
 
 useWorkspaceTheme()
@@ -28,28 +30,36 @@ if (user.value && user.value.role !== 'admin') {
   <div class="admin-shell">
     <a class="skip-link" href="#main-content">{{ skipLabel }}</a>
 
-    <div class="admin-column">
-      <TopStudioHeader
-        mode="admin"
-        brand-to="/admin"
+    <div class="shell-rail">
+      <SidebarShell
+        :groups="adminGroups"
         back-to="/dashboard"
         :back-label="backLabel"
+        :aria-label="adminTitle"
+      >
+        <template #header>
+          <NuxtLink to="/admin" class="admin-brand">
+            <span class="admin-badge-icon" aria-hidden="true">
+              <Shield class="badge-svg" />
+            </span>
+            <div class="admin-brand-text">
+              <span class="admin-word">Mensetsu</span>
+              <span class="admin-sub">{{ adminTitle }}</span>
+            </div>
+          </NuxtLink>
+        </template>
+      </SidebarShell>
+    </div>
+
+    <div class="admin-column">
+      <AppHeader
+        :title="adminTitle"
+        brand-to="/admin"
+        back-to="/dashboard"
+        :back-label="tr('dashboard.shortcuts.workspaces', 'Workspace')"
         :is-mobile-menu-open="isMobileMenuOpen"
         @toggle-mobile-menu="isMobileMenuOpen = !isMobileMenuOpen"
       />
-
-      <nav class="subnav-bar" :aria-label="adminTitle">
-        <NuxtLink
-          v-for="item in adminGroups.flatMap((g) => g.items)"
-          :key="item.id"
-          :to="item.to"
-          class="subnav-pill"
-          :class="{ 'is-active': item.match ? item.match() : false }"
-        >
-          <component :is="item.icon" class="subnav-icon" aria-hidden="true" />
-          <span>{{ item.label }}</span>
-        </NuxtLink>
-      </nav>
 
       <MobileNavigationDrawer
         :is-open="isMobileMenuOpen"
@@ -151,42 +161,6 @@ if (user.value && user.value.role !== 'admin') {
   min-width: 0;
   display: flex;
   flex-direction: column;
-}
-
-.subnav-bar {
-  max-width: 78rem;
-  width: 100%;
-  margin: 0.75rem auto 0;
-  padding: 0 clamp(1rem, 3vw, 2rem);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-
-.subnav-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.4rem 0.85rem;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border-hairline);
-  background: var(--bg-panel);
-  color: var(--ink-secondary);
-  font-size: 0.8rem;
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.subnav-pill.is-active {
-  background: var(--bg-active);
-  border-color: var(--accent-teal-border);
-  color: var(--brand-blue);
-  font-weight: 600;
-}
-
-.subnav-icon {
-  width: 0.85rem;
-  height: 0.85rem;
 }
 
 .admin-main {
