@@ -89,7 +89,8 @@ Job Description excerpt: {job_description[:1000]}
             HumanMessage(content=user_content),
         ]
 
-        decision = await structured_model.ainvoke(messages)
+        raw_decision = await structured_model.ainvoke(messages)
+        decision = WorkflowRoutingDecision.model_validate(raw_decision)
         dur = (time.perf_counter() - start_t) * 1000
         logger.info(
             f"Workflow Router decided {decision.selected_workflow} in {dur:.1f}ms (confidence={decision.confidence})"

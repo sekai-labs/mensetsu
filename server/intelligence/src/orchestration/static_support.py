@@ -23,7 +23,7 @@ from src.orchestration.ledger import SurrealLedgerRepository
 logger = logging.getLogger("mensetsu.orchestration.static_workflow")
 
 CURRICULUM_MIN_UNITS = 6
-CURRICULUM_UNIT_BATCH_SIZE = 2
+CURRICULUM_UNIT_BATCH_SIZE = 1
 QUESTION_CATEGORIES = (
     "system_design",
     "target_stack",
@@ -140,7 +140,8 @@ def build_support(ledger: SurrealLedgerRepository, db: Any) -> StaticNodeSupport
         ]
         if not deliverables:
             return None
-        return max(deliverables, key=lambda a: a.created_at).content
+        latest_content = max(deliverables, key=lambda a: a.created_at).content
+        return latest_content if isinstance(latest_content, dict) else None
 
     async def restored_job_description_text(run_id: str, normalize_task: WorkflowTask) -> str:
         """Recover normalized JD text from a completed normalize task.
@@ -182,13 +183,16 @@ def build_support(ledger: SurrealLedgerRepository, db: Any) -> StaticNodeSupport
         from src.fetcher.ssrf_client import reject_placeholder_domain, validate_url_for_ssrf
         from src.orchestration.sanitizer import sanitize_text
 
-        reject_placeholder_domain(state.jd_url)
-        validate_url_for_ssrf(state.jd_url)
-        doc = await SafeReaderFetcher(timeout_seconds=15.0).fetch_document(state.jd_url)
+        jd_url = state.jd_url or ""
+        if not jd_url:
+            raise ValueError("Job description URL is missing; paste the job description text instead.")
+        reject_placeholder_domain(jd_url)
+        validate_url_for_ssrf(jd_url)
+        doc = await SafeReaderFetcher(timeout_seconds=15.0).fetch_document(jd_url)
         text = doc.markdown.strip()
         if doc.access_status != "success" or not text:
             raise ValueError(
-                f"Job description URL {state.jd_url} could not be read ({doc.access_status}); paste the job description text instead."
+                f"Job description URL {jd_url} could not be read ({doc.access_status}); paste the job description text instead."
             )
         evidence = Artifact(
             id=f"art_jd_{state.run_id[:8]}",
@@ -197,9 +201,9 @@ def build_support(ledger: SurrealLedgerRepository, db: Any) -> StaticNodeSupport
             agent_execution_id=f"normalize_{state.run_id[:8]}",
             type="evidence",
             title=doc.title or "Job description",
-            source_links=[SourceLink(title=doc.title or "Job description", url=state.jd_url)],
+            source_links=[SourceLink(title=doc.title or "Job description", url=jd_url)],
             evidence=EvidenceProvenance(
-                source_url=state.jd_url,
+                source_url=jd_url,
                 title=doc.title or "Job description",
                 retrieved_at=datetime.fromisoformat(doc.retrieved_at),
                 snippet=sanitize_text(text[:1500]),

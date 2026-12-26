@@ -4,12 +4,16 @@ from datetime import datetime, timezone
 
 from src.contracts.v1 import ToolInvocation
 from src.orchestration.id_validator import validate_id
-from src.orchestration.ledger.base import TERMINAL_RUN_STATUSES, extract_rows
+from src.orchestration.ledger.base import (
+    TERMINAL_RUN_STATUSES,
+    LedgerHostStub,
+    extract_rows,
+)
 
 logger = logging.getLogger("mensetsu.orchestration.ledger")
 
 
-class TerminalSweepMixin:
+class TerminalSweepMixin(LedgerHostStub):
     async def sweep_run_to_terminal(self, run_id: str, reason: str) -> dict[str, int]:
         """Close child records left non-terminal when a run reaches an end state.
 

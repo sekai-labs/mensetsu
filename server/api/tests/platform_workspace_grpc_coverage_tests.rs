@@ -459,6 +459,30 @@ impl DataControlService for ConfigurableMockControl {
                             String::new(),
                         )
                     }
+                    control_command::Command::DeleteRun(req) => {
+                        behavior.received.lock().push(format!("delete_run:{}", req.run_id));
+                        (
+                            200,
+                            json!({ "deleted": true, "run_id": req.run_id }).to_string(),
+                            String::new(),
+                        )
+                    }
+                    control_command::Command::DeepenLearningUnit(req) => {
+                        behavior.received.lock().push(format!("deepen_learning_unit:{}", req.lesson_id));
+                        (
+                            200,
+                            json!({ "id": req.lesson_id, "workspace_id": req.workspace_id, "title": "Deepened" }).to_string(),
+                            String::new(),
+                        )
+                    }
+                    control_command::Command::WorkspaceChat(req) => {
+                        behavior.received.lock().push(format!("workspace_chat:{}", req.workspace_id));
+                        (
+                            200,
+                            json!({ "reply": "Mock tutor reply", "citations": [] }).to_string(),
+                            String::new(),
+                        )
+                    }
                     control_command::Command::ResumePlan(req) => {
                         behavior.received.lock().push(format!("resume_plan:{}", req.run_id));
                         (

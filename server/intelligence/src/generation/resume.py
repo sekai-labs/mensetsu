@@ -3,13 +3,14 @@ import asyncio
 from langchain.agents import create_agent
 from langchain.agents.structured_output import ToolStrategy
 from langgraph.errors import GraphRecursionError
-from pydantic import BaseModel, Field, create_model, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from src.agents.runtime import (
     LLM_REQUEST_TIMEOUT_S,
     agent_runtime,
     build_llm_retry_middleware,
     build_provider_slot_middleware,
+    build_tool_choice_fallback_middleware,
 )
 from src.db.client import SurrealDirectClient
 from src.extractor.models import PromptInjectionDefense
@@ -84,38 +85,25 @@ def grounded_resume_schema(resume_text: str) -> type[DynamicResumeExtraction]:
     """
     flat_resume = normalize_whitespace(resume_text)
 
-    def quotes_are_verbatim(self: DynamicResumeExtraction) -> DynamicResumeExtraction:
-        """Validate that every evidence quote occurs in the resume text.
+    class _ValidatedResumeExtraction(DynamicResumeExtraction):
+        @model_validator(mode="after")
+        def quotes_are_verbatim(self) -> "_ValidatedResumeExtraction":
+            """Validate that every evidence quote occurs in the resume text."""
+            missing = [
+                f"{skill.name}: {ev.quote!r}"
+                for skill in self.skills
+                for ev in skill.evidence
+                if not normalize_whitespace(ev.quote)
+                or normalize_whitespace(ev.quote) not in flat_resume
+            ]
+            if missing:
+                raise ValueError(
+                    "Every evidence quote must be copied verbatim from the resume text. "
+                    f"These quotes do not appear in the resume: {'; '.join(missing[:10])}"
+                )
+            return self
 
-        Args:
-            self: Extracted model instance being validated.
-
-        Returns:
-            The same instance, unchanged, when all quotes are grounded.
-
-        Raises:
-            ValueError: If any quote is empty or does not appear verbatim in
-                the normalized resume text.
-        """
-        missing = [
-            f"{skill.name}: {ev.quote!r}"
-            for skill in self.skills
-            for ev in skill.evidence
-            if not normalize_whitespace(ev.quote)
-            or normalize_whitespace(ev.quote) not in flat_resume
-        ]
-        if missing:
-            raise ValueError(
-                "Every evidence quote must be copied verbatim from the resume text. "
-                f"These quotes do not appear in the resume: {'; '.join(missing[:10])}"
-            )
-        return self
-
-    return create_model(
-        DynamicResumeExtraction.__name__,
-        __base__=DynamicResumeExtraction,
-        __validators__={"quotes_are_verbatim": model_validator(mode="after")(quotes_are_verbatim)},
-    )
+    return _ValidatedResumeExtraction
 
 
 async def extract_resume(final_text: str, workspace_id: str) -> DynamicResumeExtraction:
@@ -154,6 +142,7 @@ async def extract_resume(final_text: str, workspace_id: str) -> DynamicResumeExt
         response_format=ToolStrategy(grounded_resume_schema(final_text), handle_errors=True),
         middleware=[
             build_llm_retry_middleware(f"Resume extraction ({workspace_id})"),
+            build_tool_choice_fallback_middleware(chat_model),
             build_provider_slot_middleware(provider_key(chat_model)),
         ],
         checkpointer=False,

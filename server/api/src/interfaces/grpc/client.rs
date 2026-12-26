@@ -11,6 +11,9 @@ pub mod proto {
     pub mod resume {
         tonic::include_proto!("mensetsu.resume.v1");
     }
+    pub mod tutor {
+        tonic::include_proto!("mensetsu.tutor.v1");
+    }
 }
 
 use std::sync::Arc;
@@ -229,6 +232,15 @@ impl GrpcClient {
         &self,
         command_oneof: control_command::Command,
     ) -> Result<ControlDataEnvelope> {
+        self.send_command_with_timeout(command_oneof, Duration::from_secs(30))
+            .await
+    }
+
+    async fn send_command_with_timeout(
+        &self,
+        command_oneof: control_command::Command,
+        timeout: Duration,
+    ) -> Result<ControlDataEnvelope> {
         let correlation_id = Uuid::new_v4().to_string();
         let (tx, mut rx) = mpsc::channel::<ControlDataEnvelope>(32);
         self.pending_requests.insert(correlation_id.clone(), tx);
@@ -261,7 +273,7 @@ impl GrpcClient {
         let mut last_status = 200;
         let mut last_binary = Vec::new();
 
-        let result = tokio::time::timeout(Duration::from_secs(30), async {
+        let result = tokio::time::timeout(timeout, async {
             while let Some(envelope) = rx.recv().await {
                 last_status = envelope.status_code;
                 if !envelope.payload_json.is_empty() {
@@ -327,7 +339,16 @@ impl GrpcClient {
         &self,
         command_oneof: control_command::Command,
     ) -> Result<T> {
-        let envelope = self.send_command(command_oneof).await?;
+        self.execute_json_with_timeout(command_oneof, Duration::from_secs(30))
+            .await
+    }
+
+    async fn execute_json_with_timeout<T: DeserializeOwned>(
+        &self,
+        command_oneof: control_command::Command,
+        timeout: Duration,
+    ) -> Result<T> {
+        let envelope = self.send_command_with_timeout(command_oneof, timeout).await?;
         serde_json::from_str(&envelope.payload_json).map_err(|e| {
             tracing::error!(error = %e, payload = %envelope.payload_json, "Payload did not match expected contract schema");
             AppError::ExternalService(format!("Intelligence payload did not match contract: {e}"))
@@ -483,6 +504,219 @@ impl GrpcClient {
         self.execute_json(control_command::Command::CancelRun(CancelRunCommand {
             run_id: run_id.to_string(),
         }))
+        .await
+    }
+
+    /// Requests permanent deletion of a workflow run and its associated records.
+    pub async fn delete_run(&self, run_id: &str) -> Result<serde_json::Value> {
+        self.execute_json(control_command::Command::DeleteRun(DeleteRunCommand {
+            run_id: run_id.to_string(),
+        }))
+        .await
+    }
+
+    /// Requests on-demand deep-dive expansion for a single learning unit.
+    pub async fn deepen_learning_unit(
+        &self,
+        workspace_id: &str,
+        lesson_id: &str,
+        llm_config_json: Option<String>,
+    ) -> Result<serde_json::Value> {
+        self.execute_json_with_timeout(
+            control_command::Command::DeepenLearningUnit(
+                DeepenLearningUnitCommand {
+                    workspace_id: workspace_id.to_string(),
+                    lesson_id: lesson_id.to_string(),
+                    llm_config_json,
+                },
+            ),
+            Duration::from_secs(120),
+        )
+        .await
+    }
+
+    /// Lists configured LLM providers for Tutor/Study Chat via the standalone Tutor gRPC service.
+    pub async fn tutor_list_providers(
+        &self,
+        llm_config_json: Option<String>,
+    ) -> Result<serde_json::Value> {
+        let endpoint = std::env::var("TUTOR_GRPC_ENDPOINT")
+            .unwrap_or_else(|_| "http://127.0.0.1:50053".to_string());
+        let channel = Endpoint::from_shared(endpoint)
+            .map_err(|e| AppError::Internal(format!("Invalid tutor endpoint: {e}")))?
+            .connect_timeout(Duration::from_secs(5))
+            .timeout(Duration::from_secs(15))
+            .connect()
+            .await
+            .map_err(|e| AppError::Internal(format!("Failed to connect to tutor service: {e}")))?;
+        let mut client = proto::tutor::tutor_service_client::TutorServiceClient::new(channel);
+        let resp = client
+            .list_providers(proto::tutor::ListProvidersRequest {
+                llm_config_json: llm_config_json.unwrap_or_default(),
+            })
+            .await
+            .map_err(|e| AppError::Internal(format!("Tutor ListProviders failed: {e}")))?
+            .into_inner();
+        let providers: Vec<serde_json::Value> = resp
+            .providers
+            .into_iter()
+            .map(|p| {
+                serde_json::json!({
+                    "provider_key": p.provider_key,
+                    "name": p.name,
+                    "has_key": p.has_key,
+                    "base_url": p.base_url,
+                    "default_models": p.default_models,
+                    "default_model": p.default_model,
+                })
+            })
+            .collect();
+        Ok(serde_json::json!({ "providers": providers }))
+    }
+
+    /// Lists live models for one provider via the standalone Tutor gRPC service.
+    pub async fn tutor_list_provider_models(
+        &self,
+        provider_key: &str,
+        llm_config_json: Option<String>,
+    ) -> Result<serde_json::Value> {
+        let endpoint = std::env::var("TUTOR_GRPC_ENDPOINT")
+            .unwrap_or_else(|_| "http://127.0.0.1:50053".to_string());
+        let channel = Endpoint::from_shared(endpoint)
+            .map_err(|e| AppError::Internal(format!("Invalid tutor endpoint: {e}")))?
+            .connect_timeout(Duration::from_secs(5))
+            .timeout(Duration::from_secs(15))
+            .connect()
+            .await
+            .map_err(|e| AppError::Internal(format!("Failed to connect to tutor service: {e}")))?;
+        let mut client = proto::tutor::tutor_service_client::TutorServiceClient::new(channel);
+        let resp = client
+            .list_provider_models(proto::tutor::ListProviderModelsRequest {
+                provider_key: provider_key.to_string(),
+                llm_config_json: llm_config_json.unwrap_or_default(),
+            })
+            .await
+            .map_err(|e| AppError::Internal(format!("Tutor ListProviderModels failed: {e}")))?
+            .into_inner();
+        let models: Vec<serde_json::Value> = resp
+            .models
+            .into_iter()
+            .map(|m| {
+                serde_json::json!({
+                    "id": m.id,
+                    "name": m.name,
+                    "owned_by": m.owned_by,
+                })
+            })
+            .collect();
+        Ok(serde_json::json!({
+            "provider_key": resp.provider_key,
+            "models": models,
+            "source": resp.source,
+        }))
+    }
+
+    /// Sends a workspace tutor/study-agent chat turn over gRPC to `server/tutor`.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn tutor_workspace_chat(
+        &self,
+        workspace_id: &str,
+        message: &str,
+        history_json: &str,
+        lesson_id: Option<String>,
+        session_title: Option<String>,
+        section_context: Option<String>,
+        llm_config_json: Option<String>,
+        provider_key: Option<String>,
+        model: Option<String>,
+        mode: Option<String>,
+    ) -> Result<serde_json::Value> {
+        let endpoint = std::env::var("TUTOR_GRPC_ENDPOINT")
+            .unwrap_or_else(|_| "http://127.0.0.1:50053".to_string());
+        let channel = Endpoint::from_shared(endpoint)
+            .map_err(|e| AppError::Internal(format!("Invalid tutor endpoint: {e}")))?
+            .connect_timeout(Duration::from_secs(5))
+            .timeout(Duration::from_secs(90))
+            .connect()
+            .await
+            .map_err(|e| AppError::Internal(format!("Failed to connect to tutor service: {e}")))?;
+        let mut client = proto::tutor::tutor_service_client::TutorServiceClient::new(channel);
+        let resp = client
+            .workspace_chat(proto::tutor::TutorWorkspaceChatRequest {
+                workspace_id: workspace_id.to_string(),
+                message: message.to_string(),
+                history_json: history_json.to_string(),
+                lesson_id: lesson_id.unwrap_or_default(),
+                session_title: session_title.unwrap_or_default(),
+                section_context: section_context.unwrap_or_default(),
+                llm_config_json: llm_config_json.unwrap_or_default(),
+                provider_key: provider_key.unwrap_or_default(),
+                model: model.unwrap_or_default(),
+                mode: mode.unwrap_or_else(|| "lesson_tutor".to_string()),
+            })
+            .await
+            .map_err(|e| AppError::Internal(format!("Tutor WorkspaceChat failed: {e}")))?
+            .into_inner();
+        let citations: Vec<serde_json::Value> = resp
+            .citations
+            .into_iter()
+            .map(|c| {
+                serde_json::json!({
+                    "id": c.id,
+                    "title": c.title,
+                    "snippet": c.snippet,
+                })
+            })
+            .collect();
+        let videos: Vec<serde_json::Value> = resp
+            .videos
+            .into_iter()
+            .map(|v| {
+                serde_json::json!({
+                    "video_id": v.video_id,
+                    "title": v.title,
+                    "url": v.url,
+                    "channel": v.channel,
+                    "duration": v.duration,
+                })
+            })
+            .collect();
+        Ok(serde_json::json!({
+            "reply": resp.reply,
+            "citations": citations,
+            "videos": videos,
+            "tool_events": resp.tool_events,
+            "provider_used": resp.provider_used,
+            "model_used": resp.model_used,
+        }))
+    }
+
+    /// Sends a RAG-grounded tutor chat message for a workspace or specific lesson.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn workspace_chat(
+        &self,
+        workspace_id: &str,
+        message: &str,
+        history_json: &str,
+        lesson_id: Option<String>,
+        session_title: Option<String>,
+        section_context: Option<String>,
+        llm_config_json: Option<String>,
+    ) -> Result<serde_json::Value> {
+        self.execute_json_with_timeout(
+            control_command::Command::WorkspaceChat(
+                WorkspaceChatCommand {
+                    workspace_id: workspace_id.to_string(),
+                    message: message.to_string(),
+                    history_json: history_json.to_string(),
+                    lesson_id,
+                    session_title,
+                    section_context,
+                    llm_config_json,
+                },
+            ),
+            Duration::from_secs(75),
+        )
         .await
     }
 

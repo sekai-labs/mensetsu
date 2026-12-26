@@ -112,6 +112,30 @@ const MIGRATIONS: &[Migration] = &[
             "../../../../../../infra/migrations/021_remove_duplicate_pipeline_log_index.surql"
         ),
     },
+    Migration {
+        version: "022_evidence_chunk_hybrid_rag",
+        sql: include_str!("../../../../../../infra/migrations/022_evidence_chunk_hybrid_rag.surql"),
+    },
+    Migration {
+        version: "023_skill_timestamps",
+        sql: include_str!("../../../../../../infra/migrations/023_skill_timestamps.surql"),
+    },
+    Migration {
+        version: "024_learning_unit_videos_notes",
+        sql: include_str!(
+            "../../../../../../infra/migrations/024_learning_unit_videos_notes.surql"
+        ),
+    },
+    Migration {
+        version: "025_learning_session_table",
+        sql: include_str!("../../../../../../infra/migrations/025_learning_session_table.surql"),
+    },
+    Migration {
+        version: "026_evidence_chunk_flexible_metadata",
+        sql: include_str!(
+            "../../../../../../infra/migrations/026_evidence_chunk_flexible_metadata.surql"
+        ),
+    },
 ];
 
 const MIGRATION_HISTORY_TABLE: &str = "schema_migration";

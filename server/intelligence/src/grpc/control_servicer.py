@@ -1,11 +1,14 @@
 import json
 import logging
+from typing import Any as _Any
 from typing import AsyncIterator
 
-import grpc
+import grpc as _grpc_mod
 from src.grpc.v1 import control_pb2, control_pb2_grpc
 from src.orchestration.ledger import IdempotencyConflict
 from src.orchestration.service import WorkflowService
+
+grpc: _Any = _grpc_mod
 
 logger = logging.getLogger("mensetsu.grpc.control")
 
@@ -14,7 +17,7 @@ class DataControlServicer(control_pb2_grpc.DataControlServiceServicer):
     async def StreamControl(
         self,
         request_iterator: AsyncIterator[control_pb2.ControlCommand],
-        context: grpc.aio.ServicerContext,
+        context: _Any,
     ) -> AsyncIterator[control_pb2.ControlDataEnvelope]:
         """Serve the bidirectional control stream, one response per command.
 
@@ -141,6 +144,62 @@ class DataControlServicer(control_pb2_grpc.DataControlServiceServicer):
                         status_code=200,
                         is_end_of_stream=True,
                         payload_json=run.model_dump_json(),
+                    )
+                elif cmd_type == "delete_run":
+                    deleted_res = await WorkflowService.delete_run(cmd.delete_run.run_id)
+                    yield control_pb2.ControlDataEnvelope(
+                        correlation_id=corr_id,
+                        status_code=200,
+                        is_end_of_stream=True,
+                        payload_json=json.dumps(deleted_res),
+                    )
+                elif cmd_type == "deepen_learning_unit":
+                    unit = await WorkflowService.deepen_learning_unit(
+                        workspace_id=cmd.deepen_learning_unit.workspace_id,
+                        lesson_id=cmd.deepen_learning_unit.lesson_id,
+                        llm_config_json=(
+                            cmd.deepen_learning_unit.llm_config_json
+                            if cmd.deepen_learning_unit.HasField("llm_config_json")
+                            else None
+                        ),
+                    )
+                    yield control_pb2.ControlDataEnvelope(
+                        correlation_id=corr_id,
+                        status_code=200,
+                        is_end_of_stream=True,
+                        payload_json=json.dumps(unit, default=str),
+                    )
+                elif cmd_type == "workspace_chat":
+                    chat_res = await WorkflowService.workspace_chat(
+                        workspace_id=cmd.workspace_chat.workspace_id,
+                        message=cmd.workspace_chat.message,
+                        history_json=cmd.workspace_chat.history_json,
+                        lesson_id=(
+                            cmd.workspace_chat.lesson_id
+                            if cmd.workspace_chat.HasField("lesson_id")
+                            else None
+                        ),
+                        session_title=(
+                            cmd.workspace_chat.session_title
+                            if cmd.workspace_chat.HasField("session_title")
+                            else None
+                        ),
+                        section_context=(
+                            cmd.workspace_chat.section_context
+                            if cmd.workspace_chat.HasField("section_context")
+                            else None
+                        ),
+                        llm_config_json=(
+                            cmd.workspace_chat.llm_config_json
+                            if cmd.workspace_chat.HasField("llm_config_json")
+                            else None
+                        ),
+                    )
+                    yield control_pb2.ControlDataEnvelope(
+                        correlation_id=corr_id,
+                        status_code=200,
+                        is_end_of_stream=True,
+                        payload_json=json.dumps(chat_res, default=str),
                     )
                 elif cmd_type == "get_task":
                     task = await WorkflowService.get_task(cmd.get_task.run_id, cmd.get_task.task_id)

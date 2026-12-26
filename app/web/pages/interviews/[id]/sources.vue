@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
 import type { SourceCitationResponseDto } from '~/features/interviews/models/interview.model'
 import EvidenceDrawer from '~/components/ui/EvidenceDrawer.vue'
+import AppFilterBar from '~/components/ui/AppFilterBar.vue'
 import { formatDisplayDate } from '~/utils/date'
 import { ArrowRight, RefreshCw } from 'lucide-vue-next'
 import AppSearchInput from '~/components/ui/AppSearchInput.vue'
@@ -64,6 +65,19 @@ const retrySources = async () => {
 
 const selectedSource = ref<SourceCitationResponseDto | null>(null)
 const isDrawerOpen = ref<boolean>(false)
+const sourceSearch = ref('')
+const sourceFilterModel = ref<Record<string, string>>({})
+
+const filteredSources = computed(() => {
+  const q = sourceSearch.value.trim().toLowerCase()
+  if (!q) return sources.value
+  return sources.value.filter(
+    (s) =>
+      s.title.toLowerCase().includes(q) ||
+      (s.snippet || '').toLowerCase().includes(q) ||
+      (s.source_url || '').toLowerCase().includes(q)
+  )
+})
 
 const qaQuery = ref('')
 const isAsking = ref(false)
@@ -196,9 +210,18 @@ const hostLabel = (url?: string) => {
         <span class="register-count">{{ $t('sources.indexedCount', { count: totalSourceCount }) }}</span>
       </div>
 
+      <AppFilterBar
+        v-model="sourceFilterModel"
+        v-model:search="sourceSearch"
+        search-placeholder="Filter cited sources by title, snippet, or domain…"
+        :result-count="filteredSources.length"
+        result-label="sources"
+        embedded
+      />
+
       <div class="source-scroll" role="region" aria-label="Sources" tabindex="0">
         <ol class="source-register">
-          <li v-for="(src, idx) in sources" :key="src.id" class="source-row">
+          <li v-for="(src, idx) in filteredSources" :key="src.id" class="source-row">
             <span class="source-index" aria-hidden="true">[{{ String(idx + 1).padStart(2, '0') }}]</span>
 
             <div class="source-body">
@@ -268,22 +291,22 @@ const hostLabel = (url?: string) => {
 .qa-input { padding-left: 2rem; }
 
 .qa-answer {
-  padding: 0.85rem 0.95rem;
+  padding: 0.9rem 1rem;
   border: 1px solid var(--border-hairline);
-  border-radius: 3px;
+  border-radius: var(--radius-md);
   background: var(--bg-canvas);
 }
 
 .qa-meta { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.45rem; }
-.qa-question { color: var(--ink-muted); font: 500 0.68rem/1.3 "JetBrains Mono", ui-monospace, monospace; overflow-wrap: anywhere; }
+.qa-question { color: var(--ink-muted); font: 500 0.72rem/1.3 var(--font-mono); overflow-wrap: anywhere; }
 
 .evidence-mark {
   border: 1px solid var(--accent-coral-border);
   background: var(--accent-coral-dim);
   color: var(--accent-coral);
-  border-radius: 2px;
-  padding: 0.16rem 0.42rem;
-  font: 600 0.62rem/1.2 "JetBrains Mono", ui-monospace, monospace;
+  border-radius: var(--radius-pill);
+  padding: 0.2rem 0.6rem;
+  font: 600 0.68rem/1.2 var(--font-mono);
   white-space: nowrap;
 }
 

@@ -3,7 +3,7 @@ import { useRoute } from 'vue-router'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
 import { filterQuestions } from '~/features/interviews/utils/interview.util'
 import MarkdownRenderer from '~/components/ui/MarkdownRenderer.vue'
-import AppSearchInput from '~/components/ui/AppSearchInput.vue'
+import AppFilterBar, { type FilterFieldConfig } from '~/components/ui/AppFilterBar.vue'
 
 definePageMeta({
   layout: 'workspace',
@@ -25,6 +25,46 @@ const difficultyFilter = ref('all')
 const expandedQuestionId = ref<string | null>(null)
 const currentPage = ref(1)
 const pageSize = ref(10)
+
+const questionFilterFields = computed<FilterFieldConfig[]>(() => {
+  const fields: FilterFieldConfig[] = [
+    {
+      key: 'difficulty',
+      label: 'Difficulty',
+      type: 'chips',
+      options: ['all', 'easy', 'medium', 'hard'].map((d) => ({
+        label: d === 'all' ? 'All' : d.charAt(0).toUpperCase() + d.slice(1),
+        value: d,
+      })),
+    },
+  ]
+  if (availableCategories.value.length > 1) {
+    fields.push({
+      key: 'category',
+      label: 'Category',
+      type: 'select',
+      options: [
+        { label: `All categories (${questions.value?.length || 0})`, value: 'all' },
+        ...availableCategories.value.map((cat) => ({
+          label: `${cat.replace(/_/g, ' ')} (${(questions.value || []).filter((q) => q.category === cat).length})`,
+          value: cat,
+        })),
+      ],
+    })
+  }
+  return fields
+})
+
+const questionFilterModel = computed<Record<string, string>>({
+  get: () => ({
+    difficulty: difficultyFilter.value,
+    category: categoryFilter.value,
+  }),
+  set: (val) => {
+    difficultyFilter.value = val.difficulty || 'all'
+    categoryFilter.value = val.category || 'all'
+  },
+})
 
 /** Total pages for the filtered list, always at least 1 even when empty. */
 const totalPages = computed(() => Math.max(1, Math.ceil(filteredList.value.length / pageSize.value)))
@@ -107,56 +147,14 @@ watch([searchQuery, categoryFilter, difficultyFilter], () => {
       </div>
     </header>
 
-    <section class="filter-bar" aria-label="Question filters">
-      <div class="search-field">
-        <label class="sr-only" for="question-search">{{ $t('questions.searchPlaceholder') }}</label>
-        <AppSearchInput
-          id="question-search"
-          v-model="searchQuery"
-          :placeholder="$t('questions.searchPlaceholder')"
-        />
-      </div>
-
-      <div class="difficulty-filter" role="group" aria-label="Filter by difficulty">
-        <button
-          v-for="diff in ['all', 'easy', 'medium', 'hard']"
-          :key="diff"
-          type="button"
-          class="filter-tab"
-          :class="{ 'is-active': difficultyFilter === diff }"
-          :aria-pressed="difficultyFilter === diff"
-          @click="difficultyFilter = diff"
-        >
-          {{ diff }}
-        </button>
-      </div>
-    </section>
-
-    <section v-if="availableCategories.length > 1" class="category-row" aria-label="Categories">
-      <span class="row-caption">Category</span>
-      <div class="category-tabs" role="group" aria-label="Filter by category">
-        <button
-          type="button"
-          class="category-tab"
-          :class="{ 'is-active': categoryFilter === 'all' }"
-          :aria-pressed="categoryFilter === 'all'"
-          @click="categoryFilter = 'all'"
-        >
-          All categories ({{ questions?.length || 0 }})
-        </button>
-        <button
-          v-for="cat in availableCategories"
-          :key="cat"
-          type="button"
-          class="category-tab"
-          :class="{ 'is-active': categoryFilter === cat }"
-          :aria-pressed="categoryFilter === cat"
-          @click="categoryFilter = cat"
-        >
-          {{ cat.replace(/_/g, ' ') }} ({{ (questions || []).filter(q => q.category === cat).length }})
-        </button>
-      </div>
-    </section>
+    <AppFilterBar
+      v-model="questionFilterModel"
+      v-model:search="searchQuery"
+      :filters="questionFilterFields"
+      :search-placeholder="$t('questions.searchPlaceholder')"
+      :result-count="filteredList.length"
+      result-label="questions"
+    />
 
     <section v-if="questionsError" class="wb-state wb-state-error" role="alert">
       <h2>Could not load questions</h2>

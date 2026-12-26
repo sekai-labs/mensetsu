@@ -46,6 +46,26 @@ message CancelRunCommand {
   string run_id = 1;
 }
 
+message DeleteRunCommand {
+  string run_id = 1;
+}
+
+message DeepenLearningUnitCommand {
+  string workspace_id = 1;
+  string lesson_id = 2;
+  optional string llm_config_json = 3;
+}
+
+message WorkspaceChatCommand {
+  string workspace_id = 1;
+  string message = 2;
+  string history_json = 3;
+  optional string lesson_id = 4;
+  optional string session_title = 5;
+  optional string section_context = 6;
+  optional string llm_config_json = 7;
+}
+
 message GetTaskCommand {
   string run_id = 1;
   string task_id = 2;
@@ -136,6 +156,9 @@ message ControlCommand {
     GetDelegationGraphCommand get_delegation_graph = 17;
     GetEventsHistoryCommand get_events_history = 18;
     PingControlCommand ping = 19;
+    DeleteRunCommand delete_run = 20;
+    DeepenLearningUnitCommand deepen_learning_unit = 21;
+    WorkspaceChatCommand workspace_chat = 22;
   }
 }
 

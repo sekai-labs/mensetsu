@@ -1,0 +1,19 @@
+{
+  "recommendations": [
+    "rust-lang.rust-analyzer",
+    "vadimcn.vscode-lldb",
+    "tamasfe.even-better-toml",
+    "ms-python.python",
+    "ms-python.vscode-pylance",
+    "charliermarsh.ruff",
+    "Vue.volar",
+    "astro-build.astro-vscode",
+    "bradlc.vscode-tailwindcss",
+    "oven.bun-vscode",
+    "ms-playwright.playwright",
+    "ms-azuretools.vscode-docker",
+    "zxh404.vscode-proto3",
+    "redhat.vscode-yaml",
+    "surrealdb.surrealql"
+  ]
+}

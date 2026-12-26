@@ -5,8 +5,19 @@ import { Users, RefreshCw } from 'lucide-vue-next'
 import { useApiClient } from '~/services/api.client'
 import { useAuthService } from '~/features/auth/services/auth.service'
 import AppButton from '~/components/ui/AppButton.vue'
-import AppTable from '~/components/ui/AppTable.vue'
-import AppSearchInput from '~/components/ui/AppSearchInput.vue'
+import AppDataTable, { type DataTableColumn } from '~/components/ui/AppDataTable.vue'
+import AppFilterBar from '~/components/ui/AppFilterBar.vue'
+
+const userColumns: DataTableColumn[] = [
+  { key: 'user', label: 'User', sortable: true },
+  { key: 'role', label: 'Role', sortable: true },
+  { key: 'status', label: 'Status', sortable: true },
+  { key: 'totp_enabled', label: '2FA' },
+  { key: 'created_at', label: 'Joined', sortable: true },
+  { key: 'actions', label: 'Actions', align: 'right' },
+]
+
+const userFilters = ref<Record<string, string>>({})
 
 definePageMeta({
   layout: 'admin',
@@ -96,12 +107,13 @@ const handleUpdateUser = async (
       </div>
     </header>
 
-    <div class="toolbar">
-      <div class="search-wrap">
-        <AppSearchInput v-model="searchQuery" placeholder="Search by name or email…" />
-      </div>
-      <span class="count-label">{{ users.length }} users</span>
-    </div>
+    <AppFilterBar
+      v-model="userFilters"
+      v-model:search="searchQuery"
+      search-placeholder="Search by name or email…"
+      :result-count="users.length"
+      result-label="users"
+    />
 
     <p
       v-if="feedback"
@@ -112,84 +124,74 @@ const handleUpdateUser = async (
       {{ feedback }}
     </p>
 
-    <p v-if="error" class="feedback" data-state="error" role="alert">
-      Could not load platform users.
-    </p>
+    <AppDataTable
+      :columns="userColumns"
+      :rows="users"
+      row-key="id"
+      aria-label="Platform users"
+      :loading="pending"
+      :error="error ? 'Could not load platform users.' : null"
+      empty-title="No matching users found."
+      client-sort
+      @retry="refresh()"
+    >
+      <template #cell-user="{ row }">
+        <div class="user-cell">
+          <strong>{{ row.name || 'Unnamed' }}</strong>
+          <span class="user-email">{{ row.email }}</span>
+        </div>
+      </template>
 
-    <div v-else-if="!pending && users.length === 0" class="empty-box">
-      <Users class="empty-icon" aria-hidden="true" />
-      <p>No matching users found.</p>
-    </div>
+      <template #cell-role="{ row }">
+        <select
+          :value="row.role"
+          class="role-select"
+          :aria-label="`Role for ${row.email}`"
+          :disabled="updatingUserId === row.id || isSelf(row)"
+          @change="handleUpdateUser(row, { role: ($event.target as HTMLSelectElement).value as 'admin' | 'member' })"
+        >
+          <option value="member">member</option>
+          <option value="admin">admin</option>
+        </select>
+      </template>
 
-    <AppTable v-else aria-label="Platform users">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">User</th>
-            <th scope="col">Role</th>
-            <th scope="col">Status</th>
-            <th scope="col">2FA</th>
-            <th scope="col">Joined</th>
-            <th scope="col">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="u in users" :key="u.id">
-            <td>
-              <div class="user-cell">
-                <strong>{{ u.name || 'Unnamed' }}</strong>
-                <span class="user-email">{{ u.email }}</span>
-              </div>
-            </td>
-            <td>
-              <select
-                :value="u.role"
-                class="role-select"
-                :aria-label="`Role for ${u.email}`"
-                :disabled="updatingUserId === u.id || isSelf(u)"
-                @change="handleUpdateUser(u, { role: ($event.target as HTMLSelectElement).value as 'admin' | 'member' })"
-              >
-                <option value="member">member</option>
-                <option value="admin">admin</option>
-              </select>
-            </td>
-            <td>
-              <span class="status-badge" :data-status="u.status">
-                {{ u.status }}
-              </span>
-            </td>
-            <td>
-              <span class="tfa-badge" :data-on="u.totp_enabled ? 'yes' : 'no'">
-                {{ u.totp_enabled ? 'Enabled' : 'Off' }}
-              </span>
-            </td>
-            <td class="is-mono">
-              {{ u.created_at ? u.created_at.slice(0, 10) : '-' }}
-            </td>
-            <td>
-              <AppButton
-                v-if="u.status === 'active'"
-                variant="danger"
-                size="xs"
-                :disabled="updatingUserId === u.id || isSelf(u)"
-                @click="handleUpdateUser(u, { status: 'disabled' })"
-              >
-                Disable
-              </AppButton>
-              <AppButton
-                v-else
-                variant="outline"
-                size="xs"
-                :disabled="updatingUserId === u.id"
-                @click="handleUpdateUser(u, { status: 'active' })"
-              >
-                Reactivate
-              </AppButton>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </AppTable>
+      <template #cell-status="{ row }">
+        <span class="status-badge" :data-status="row.status">
+          {{ row.status }}
+        </span>
+      </template>
+
+      <template #cell-totp_enabled="{ row }">
+        <span class="tfa-badge" :data-on="row.totp_enabled ? 'yes' : 'no'">
+          {{ row.totp_enabled ? 'Enabled' : 'Off' }}
+        </span>
+      </template>
+
+      <template #cell-created_at="{ row }">
+        <span class="is-mono">{{ row.created_at ? row.created_at.slice(0, 10) : '-' }}</span>
+      </template>
+
+      <template #cell-actions="{ row }">
+        <AppButton
+          v-if="row.status === 'active'"
+          variant="danger"
+          size="xs"
+          :disabled="updatingUserId === row.id || isSelf(row)"
+          @click="handleUpdateUser(row, { status: 'disabled' })"
+        >
+          Disable
+        </AppButton>
+        <AppButton
+          v-else
+          variant="outline"
+          size="xs"
+          :disabled="updatingUserId === row.id"
+          @click="handleUpdateUser(row, { status: 'active' })"
+        >
+          Reactivate
+        </AppButton>
+      </template>
+    </AppDataTable>
   </div>
 </template>
 

@@ -1,5 +1,4 @@
 """Curriculum and knowledge-graph node for the static workflow."""
-import asyncio
 import logging
 import time
 from typing import Any
@@ -7,6 +6,7 @@ from typing import Any
 from src.agents.runtime import agent_runtime
 from src.agents.runtime_support import AgentRecoveryContext
 from src.contracts.v1 import WorkflowTask
+from src.orchestration.common.batching import run_warmed_batches
 from src.orchestration.common.evidence import build_evidence_citations
 from src.orchestration.common.task_lifecycle import complete_task
 from src.orchestration.common.task_runner import run_task_attempts
@@ -137,6 +137,7 @@ def build_curriculum_nodes(support: StaticNodeSupport):
                     **curriculum_input,
                     "curriculum_stage": "units",
                     "target_skills": skill_batch,
+                    "required_units": len(skill_batch),
                     "knowledge_graph_skills": all_skill_names,
                 },
                 recovery_context=recovery_context,
@@ -146,7 +147,13 @@ def build_curriculum_nodes(support: StaticNodeSupport):
                 if isinstance(data, dict)
                 else (data.model_dump() if hasattr(data, "model_dump") else {})
             )
-            return rec, batch_dict.get("learning_units", [])
+            units = batch_dict.get("learning_units", [])
+            if len(units) != len(skill_batch):
+                raise ValueError(
+                    f"Expected {len(skill_batch)} learning unit(s) for {', '.join(target_names)}, "
+                    f"got {len(units)}"
+                )
+            return rec, units
 
         async def execute_curriculum(
             attempt: int, recovery_context: AgentRecoveryContext | None
@@ -186,14 +193,24 @@ def build_curriculum_nodes(support: StaticNodeSupport):
                 unit_targets[i : i + CURRICULUM_UNIT_BATCH_SIZE]
                 for i in range(0, len(unit_targets), CURRICULUM_UNIT_BATCH_SIZE)
             ]
-            unit_results = await asyncio.gather(
-                *(generate_unit_batch(b, skill_names, recovery_context) for b in batches)
+            unit_results = await run_warmed_batches(
+                batches,
+                lambda b: generate_unit_batch(b, skill_names, recovery_context),
+                return_exceptions=True,
             )
             learning_units: list[dict[str, Any]] = []
             executions = [graph_rec]
-            for rec, units in unit_results:
+            batch_errors: list[BaseException] = []
+            for item in unit_results:
+                if isinstance(item, BaseException):
+                    batch_errors.append(item)
+                    logger.warning("Curriculum unit batch failed: %s", item)
+                    continue
+                rec, units = item
                 executions.append(rec)
                 learning_units.extend(units)
+            if len(learning_units) < CURRICULUM_MIN_UNITS and batch_errors:
+                raise batch_errors[0]
             return executions, {
                 "skills": skills,
                 "relations": graph_dict.get("relations", []),
@@ -212,10 +229,11 @@ def build_curriculum_nodes(support: StaticNodeSupport):
             emit_retry_mode=True,
             log_label=f"Curriculum generation task {task.id}",
         )
-        if not outcome.succeeded:
+        if not outcome.succeeded or outcome.execution is None or outcome.output is None:
             assert outcome.error is not None
             reason = outcome.failure["reason"] if outcome.failure else str(outcome.error)
-            raise RuntimeError(f"Curriculum {outcome.failure['category']}: {reason}") from outcome.error
+            cat = outcome.failure["category"] if outcome.failure else "unknown"
+            raise RuntimeError(f"Curriculum {cat}: {reason}") from outcome.error
 
         executions, curriculum = outcome.execution, dict(outcome.output)
         batch_count = curriculum.pop("_batch_count", 0)

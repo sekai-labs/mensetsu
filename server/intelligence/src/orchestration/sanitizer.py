@@ -10,6 +10,7 @@ SENSITIVE_KEY_PATTERN = re.compile(
 )
 TOKEN_COUNT_KEYS = frozenset(
     {
+        "cached_tokens",
         "completion_tokens",
         "input_tokens",
         "output_tokens",

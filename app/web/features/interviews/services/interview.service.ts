@@ -663,6 +663,117 @@ export const useInterviewService = () => {
     })
   }
 
+  const deepenLearningUnit = async (
+    workspaceId: string,
+    lessonId: string
+  ): Promise<{ status: string; workspace_id: string; lesson_id: string }> => {
+    const cleanId = cleanWorkspaceId(workspaceId)
+    const cleanLessonId = lessonId.replace(/^learning_unit:/, '').replace(/`/g, '')
+    return await request<{ status: string; workspace_id: string; lesson_id: string }>(
+      `/api/v1/workspaces/${encodeURIComponent(cleanId)}/learning/${encodeURIComponent(cleanLessonId)}/deepen`,
+      { method: 'POST' }
+    )
+  }
+
+  const getWorkspaceLearningSession = async (
+    workspaceId: string,
+    lessonId: string,
+    sessionId: string
+  ): Promise<{
+    session: {
+      id: string
+      session_id?: string
+      title: string
+      timestamp?: string
+      estimated_minutes?: number
+      focus_area?: string | null
+      summary?: string | null
+      content?: string
+      content_markdown?: string
+      completed?: boolean
+    }
+    lesson_id: string
+    lesson_title: string
+    skill?: string | null
+    video_resources?: Array<{ video_id?: string; title: string; url: string; channel?: string; duration?: string }> | null
+    video_url?: string | null
+    video_title?: string | null
+    position: number
+    total_sessions: number
+    prev_session_id?: string | null
+    next_session_id?: string | null
+  }> => {
+    const cleanId = cleanWorkspaceId(workspaceId)
+    return await request(
+      `/api/v1/workspaces/${encodeURIComponent(cleanId)}/learning/${encodeURIComponent(lessonId)}/sessions/${encodeURIComponent(sessionId)}`
+    )
+  }
+
+  const toggleLearningSessionCompleted = async (
+    workspaceId: string,
+    lessonId: string,
+    sessionId: string
+  ): Promise<{ id: string; learning_unit_id: string; completed: boolean }> => {
+    const cleanId = cleanWorkspaceId(workspaceId)
+    return await request(
+      `/api/v1/workspaces/${encodeURIComponent(cleanId)}/learning/${encodeURIComponent(lessonId)}/sessions/${encodeURIComponent(sessionId)}/toggle`,
+      { method: 'PUT' }
+    )
+  }
+
+  const getLlmProviders = async (): Promise<{
+    providers: Array<{
+      provider_key: string
+      name: string
+      has_key: boolean
+      base_url: string
+      default_models: string[]
+      default_model?: string
+    }>
+  }> => {
+    return await request('/api/v1/llm/providers')
+  }
+
+  const getLlmProviderModels = async (
+    providerKey: string
+  ): Promise<{
+    provider_key: string
+    models: Array<{ id: string; name: string; owned_by: string }>
+    source: string
+  }> => {
+    return await request(`/api/v1/llm/providers/${encodeURIComponent(providerKey)}/models`)
+  }
+
+  const sendWorkspaceChat = async (
+    workspaceId: string,
+    payload: {
+      message: string
+      history: Array<{ role: 'user' | 'assistant'; content: string }>
+      lesson_id?: string
+      session_title?: string
+      section_context?: string
+      provider_key?: string
+      model?: string
+      mode?: 'lesson_tutor' | 'study_agent'
+    }
+  ): Promise<{
+    reply: string
+    citations: Array<{ id: string; title: string; snippet: string }>
+    videos?: Array<{ video_id: string; title: string; url: string; channel: string; duration: string }>
+    tool_events?: string[]
+    provider_used?: string
+    model_used?: string
+  }> => {
+    const cleanId = cleanWorkspaceId(workspaceId)
+    return await request(
+      `/api/v1/workspaces/${encodeURIComponent(cleanId)}/chat`,
+      {
+        method: 'POST',
+        body: payload,
+      }
+    )
+  }
+
   return {
     cleanWorkspaceId,
     createWorkspace,
@@ -682,6 +793,12 @@ export const useInterviewService = () => {
     getWorkspaceLearning,
     getWorkspaceLearningUnit,
     toggleLearningUnitCompleted,
+    deepenLearningUnit,
+    getWorkspaceLearningSession,
+    toggleLearningSessionCompleted,
+    getLlmProviders,
+    getLlmProviderModels,
+    sendWorkspaceChat,
     getWorkspaceQuestions,
     getWorkspaceQuestion,
     askWorkspaceKnowledgeQa,

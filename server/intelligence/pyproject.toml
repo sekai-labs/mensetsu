@@ -43,3 +43,8 @@ ignore = ["E501"]
 asyncio_mode = "auto"
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.pyright]
+include = ["src"]
+exclude = ["src/grpc/v1", "**/__pycache__"]
+executionEnvironments = [{ root = "." }]

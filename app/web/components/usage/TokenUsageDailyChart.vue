@@ -53,7 +53,7 @@ const chartSeries = computed<ChartSeries[]>(() => [
   {
     id: 'total',
     label: 'Total tokens',
-    color: '#1f77b4',
+    color: 'var(--brand-blue)',
     description: 'Combined prompt + completion tokens billed per day.',
     data: filledDays.value.map((d) => ({
       label: d.date.slice(5),
@@ -63,7 +63,7 @@ const chartSeries = computed<ChartSeries[]>(() => [
   {
     id: 'input',
     label: 'Input tokens',
-    color: '#2ca02c',
+    color: 'var(--accent-green)',
     description: 'Context, resumes, and system prompts sent to models.',
     data: filledDays.value.map((d) => ({
       label: d.date.slice(5),
@@ -73,7 +73,7 @@ const chartSeries = computed<ChartSeries[]>(() => [
   {
     id: 'output',
     label: 'Output tokens',
-    color: '#ff7f0e',
+    color: 'var(--ink-subtle)',
     description: 'Generated analysis, lessons, and interview answers.',
     data: filledDays.value.map((d) => ({
       label: d.date.slice(5),

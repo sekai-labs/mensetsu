@@ -1,0 +1,8 @@
+id: lesson-writer
+name: Dedicated Lesson Writer
+description: Writes exhaustive, production-grade study lessons, structured Lesson Notes, visual diagrams, and multi-step Guided Sessions for a single planned skill module.
+allowed_tools: []
+tool_calls_budget: 6
+model_calls_budget: 10
+wall_time_seconds: 300
+llm_request_timeout_s: 180

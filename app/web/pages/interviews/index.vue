@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { watchDebounced } from '@vueuse/core'
 import { ArrowRight, Plus } from 'lucide-vue-next'
-import AppSearchInput from '~/components/ui/AppSearchInput.vue'
 import AppButton from '~/components/ui/AppButton.vue'
+import AppDataTable, { type DataTableColumn } from '~/components/ui/AppDataTable.vue'
+import AppFilterBar, { type FilterFieldConfig } from '~/components/ui/AppFilterBar.vue'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
 import type { WorkspaceStatus } from '~/features/interviews/models/interview.model'
 import StatusBadge from '~/components/ui/StatusBadge.vue'
@@ -87,6 +88,36 @@ const handleNextPage = () => {
  * Returns to the previous page by popping the saved cursor.
  * No-op when already on the first page; the loader then refetches page one.
  */
+const { t } = useI18n()
+const router = useRouter()
+
+const workspaceColumns: DataTableColumn[] = [
+  { key: 'company_name', label: 'Company & Role', sortable: true },
+  { key: 'status', label: 'Status', sortable: true },
+  { key: 'created_at', label: 'Created', sortable: true },
+  { key: 'actions', label: '', align: 'right' },
+]
+
+const filterFields = computed<FilterFieldConfig[]>(() => [
+  {
+    key: 'status',
+    label: t('workspaces.filterLabel'),
+    type: 'chips',
+    options: statusOptions.map((st) => ({
+      label: st === 'all' ? t('workspaces.allStatuses') : t(`common.status.${st}`),
+      value: st,
+    })),
+  },
+])
+
+const filterModel = computed<Record<string, string>>({
+  get: () => ({ status: statusFilter.value }),
+  set: (val) => {
+    const next = val.status as WorkspaceStatus | 'all' | undefined
+    statusFilter.value = next && statusOptions.includes(next) ? next : 'all'
+  },
+})
+
 const handlePreviousPage = () => {
   if (!cursorHistory.value.length) return
   currentCursor.value = cursorHistory.value.pop()
@@ -107,100 +138,78 @@ const handlePreviousPage = () => {
       </AppButton>
     </header>
 
-    <section class="filter-bar" aria-label="Workspace filters">
-      <div class="search-field">
-        <label class="field-label" for="workspace-search">{{ $t('workspaces.searchLabel') }}</label>
-        <AppSearchInput
-          id="workspace-search"
-          v-model="searchQuery"
-          :placeholder="$t('workspaces.searchPlaceholder')"
-        />
-      </div>
+    <section class="wb-panel" aria-label="Workspaces list">
+      <AppFilterBar
+        v-model="filterModel"
+        v-model:search="searchQuery"
+        :filters="filterFields"
+        :search-placeholder="$t('workspaces.searchPlaceholder')"
+        :result-count="workspacePage?.total_count ?? filteredWorkspaces.length"
+        result-label="workspaces"
+        embedded
+        @reset="clearFilters"
+      />
 
-      <div class="status-filter" role="group" :aria-label="$t('workspaces.filterLabel')">
-        <button
-          v-for="st in statusOptions"
-          :key="st"
-          type="button"
-          class="filter-tab"
-          :class="{ 'is-active': statusFilter === st }"
-          :aria-pressed="statusFilter === st"
-          @click="statusFilter = st"
-        >
-          <span v-if="st !== 'all'" class="filter-dot" :data-status="st" aria-hidden="true" />
-          <span>{{ st === 'all' ? $t('workspaces.allStatuses') : $t(`common.status.${st}`) }}</span>
-        </button>
-      </div>
-    </section>
-
-    <section v-if="pending" class="loading-register" role="status" aria-busy="true">
-      <span class="sr-only">{{ $t('common.loading') }}</span>
-      <div v-for="n in 5" :key="n" class="loading-row">
-        <span class="loading-line loading-index"></span>
-        <span class="loading-line loading-main"></span>
-        <span class="loading-line loading-side"></span>
-      </div>
-    </section>
-
-    <section v-else-if="error" class="state-message state-error" role="alert">
-      <h2>{{ $t('workspaces.loadError') }}</h2>
-      <button type="button" class="text-button" @click="refresh()">{{ $t('common.retry') }}</button>
-    </section>
-
-    <section v-else-if="!filteredWorkspaces.length" class="state-message state-empty">
-      <p>{{ $t('workspaces.empty') }}</p>
-      <button v-if="isFiltered" type="button" class="text-button" @click="clearFilters">
-        {{ $t('common.clear') }}
-      </button>
-    </section>
-
-    <template v-else>
-      <ol class="workspace-register" :aria-label="$t('workspaces.title')">
-        <li v-for="(ws, idx) in filteredWorkspaces" :key="ws.id" class="register-row">
-          <span class="row-index" aria-hidden="true">{{ String(rowOffset + idx + 1).padStart(2, '0') }}</span>
-
+      <AppDataTable
+        :columns="workspaceColumns"
+        :rows="filteredWorkspaces"
+        row-key="id"
+        :aria-label="$t('workspaces.title')"
+        :loading="pending"
+        :error="error ? $t('workspaces.loadError') : null"
+        :empty-text="$t('workspaces.empty')"
+        client-sort
+        embedded
+        row-clickable
+        @retry="refresh()"
+        @row-click="(ws) => router.push(`/interviews/${encodeURIComponent(ws.id)}/overview`)"
+      >
+        <template #cell-company_name="{ row }">
           <div class="row-main">
-            <div class="row-title">
-              <NuxtLink
-                :to="`/interviews/${encodeURIComponent(ws.id)}/overview`"
-                class="row-company"
-              >
-                {{ ws.company_name }}
-              </NuxtLink>
-              <StatusBadge :status="ws.status" size="xs" />
-            </div>
-
+            <NuxtLink
+              :to="`/interviews/${encodeURIComponent(row.id)}/overview`"
+              class="row-company"
+              @click.stop
+            >
+              {{ row.company_name }}
+            </NuxtLink>
             <p class="row-meta">
-              <span class="row-role">{{ ws.role_title }}</span>
-              <template v-if="ws.seniority">
+              <span class="row-role">{{ row.role_title }}</span>
+              <template v-if="row.seniority">
                 <span class="meta-sep" aria-hidden="true">·</span>
-                <span class="row-level">{{ ws.seniority }}</span>
+                <span class="row-level">{{ row.seniority }}</span>
               </template>
-              <span class="meta-sep" aria-hidden="true">·</span>
-              <time :datetime="ws.created_at">{{ formatDisplayDate(ws.created_at) }}</time>
             </p>
           </div>
+        </template>
 
-          <div v-if="ws.status === 'processing'" class="row-progress" aria-hidden="true">
-            <span class="progress-label">Pipeline</span>
-            <span class="progress-value">{{ ws.progress_percent }}%</span>
-            <span class="progress-track">
-              <span class="progress-fill" :style="{ width: `${Math.min(100, Math.max(0, ws.progress_percent))}%` }"></span>
+        <template #cell-status="{ row }">
+          <div class="status-cell">
+            <StatusBadge :status="row.status" size="xs" />
+            <span v-if="row.status === 'processing'" class="progress-value">
+              {{ row.progress_percent }}%
             </span>
           </div>
+        </template>
 
+        <template #cell-created_at="{ row }">
+          <time class="row-date" :datetime="row.created_at">{{ formatDisplayDate(row.created_at) }}</time>
+        </template>
+
+        <template #cell-actions="{ row }">
           <NuxtLink
-            :to="`/interviews/${encodeURIComponent(ws.id)}/overview`"
+            :to="`/interviews/${encodeURIComponent(row.id)}/overview`"
             class="row-action"
-            :aria-label="`${$t('workspaces.openWorkspace')} ${ws.company_name} — ${ws.role_title}`"
+            :aria-label="`${$t('workspaces.openWorkspace')} ${row.company_name} — ${row.role_title}`"
+            @click.stop
           >
             <span>{{ $t('workspaces.openWorkspace') }}</span>
             <ArrowRight class="action-icon" aria-hidden="true" />
           </NuxtLink>
-        </li>
-      </ol>
+        </template>
+      </AppDataTable>
 
-      <footer class="register-footer">
+      <footer v-if="!pending && !error && filteredWorkspaces.length" class="register-footer">
         <span class="register-count">
           {{ $t('workspaces.totalCount', { count: workspacePage?.total_count ?? filteredWorkspaces.length }) }}
         </span>
@@ -225,7 +234,7 @@ const handlePreviousPage = () => {
           </button>
         </div>
       </footer>
-    </template>
+    </section>
   </div>
 </template>
 

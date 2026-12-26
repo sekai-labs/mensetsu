@@ -41,6 +41,10 @@ async def persist_record(
             clean_src = str(v).replace("source:", "").replace("`", "").strip()
             field_assignments.append("source_id = type::record('source', $clean_src)")
             vars_payload["clean_src"] = clean_src
+        elif k == "learning_unit_id":
+            clean_lu = str(v).replace("learning_unit:", "").replace("`", "").strip()
+            field_assignments.append("learning_unit_id = type::record('learning_unit', $clean_lu)")
+            vars_payload["clean_lu"] = clean_lu
         elif k in [
             "timestamp",
             "created_at",

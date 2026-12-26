@@ -153,11 +153,12 @@ def build_hybrid_revision_nodes(ledger):
                 )
                 for task in ready
             ]
+        target = state.revision_target or "synthesis"
         return {
             "synthesis": "synthesize",
             "curriculum": "curriculum",
             "questions": "interview",
-        }[state.revision_target]
+        }[target]
 
     return {
         "prepare_final_revision_node": prepare_final_revision_node,

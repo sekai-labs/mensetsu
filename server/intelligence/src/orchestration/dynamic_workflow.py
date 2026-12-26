@@ -1,6 +1,6 @@
 """LangGraph assembly and public surface for the dynamic workflow."""
 import logging
-from typing import Any
+from typing import Any, cast
 
 from langgraph.graph import END, START, StateGraph
 
@@ -127,10 +127,10 @@ def build_dynamic_workflow(checkpointer: Any, ledger: SurrealLedgerRepository | 
     )
 
     builder = StateGraph(DynamicWorkflowState)
-    builder.add_node("normalize", normalize_node)
+    builder.add_node("normalize", cast(Any, normalize_node))
     builder.add_node("plan", planner_node)
-    builder.add_node("join", join_node)
-    builder.add_node("execute_dynamic_task", execute_task_node)
+    builder.add_node("join", cast(Any, join_node))
+    builder.add_node("execute_dynamic_task", cast(Any, execute_task_node))
     builder.add_node("revise", revise_node)
     builder.add_node("prepare_final_revision", prepare_final_revision_node)
     builder.add_node("outputs", outputs_node)

@@ -2,8 +2,8 @@
 import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
-import { CheckCircle2, AlertCircle, Sparkles, AlertTriangle, ArrowRight } from 'lucide-vue-next'
-import AppSearchInput from '~/components/ui/AppSearchInput.vue'
+import AppFilterBar, { type FilterFieldConfig } from '~/components/ui/AppFilterBar.vue'
+import { ArrowRight } from 'lucide-vue-next'
 
 definePageMeta({
   layout: 'workspace',
@@ -20,6 +20,34 @@ const { data: match, pending: pendingMatch, error: errorMatch, refresh: refreshM
 
 const activeFilter = ref<'all' | 'strengths' | 'gaps' | 'wording' | 'risks'>('all')
 const searchQuery = ref<string>('')
+
+const { t } = useI18n()
+
+const matchFilterFields = computed<FilterFieldConfig[]>(() => [
+  {
+    key: 'section',
+    label: 'View',
+    type: 'chips',
+    options: [
+      { label: t('match.filters.all'), value: 'all' },
+      { label: t('match.filters.strengths'), value: 'strengths', count: match.value?.strengths?.length || 0 },
+      { label: t('match.filters.gaps'), value: 'gaps', count: match.value?.gaps?.length || 0 },
+      { label: t('match.filters.wording'), value: 'wording', count: wordingImprovements.value.length },
+      { label: t('match.filters.risks'), value: 'risks', count: match.value?.risks?.length || 0 },
+    ],
+  },
+])
+
+const matchFilterModel = computed<Record<string, string>>({
+  get: () => ({ section: activeFilter.value }),
+  set: (val) => {
+    const next = val.section
+    activeFilter.value =
+      next === 'strengths' || next === 'gaps' || next === 'wording' || next === 'risks'
+        ? next
+        : 'all'
+  },
+})
 
 const matchRatio = computed(() => {
   return match.value?.overall_match_ratio ? Math.round(match.value.overall_match_ratio * 100) : 0
@@ -49,15 +77,25 @@ const filteredGaps = computed(() => {
   )
 })
 
-const filteredWording = computed(() => {
+const wordingImprovements = computed(() => {
   const items = match.value?.wording_improvements || []
+  return items.filter(
+    (w) =>
+      Boolean((w.original_text || w.original_bullet || '').trim()) ||
+      Boolean((w.suggested_revision || w.improved_bullet || '').trim()) ||
+      Boolean((w.rationale || '').trim())
+  )
+})
+
+const filteredWording = computed(() => {
+  const items = wordingImprovements.value
   if (!searchQuery.value.trim()) return items
   const q = searchQuery.value.toLowerCase()
   return items.filter(
     (w) =>
-      w.original_bullet?.toLowerCase().includes(q) ||
-      w.improved_bullet?.toLowerCase().includes(q) ||
-      w.rationale?.toLowerCase().includes(q)
+      (w.original_text || w.original_bullet || '').toLowerCase().includes(q) ||
+      (w.suggested_revision || w.improved_bullet || '').toLowerCase().includes(q) ||
+      (w.rationale || '').toLowerCase().includes(q)
   )
 })
 
@@ -98,38 +136,12 @@ const filteredRisks = computed(() => {
     </section>
 
     <template v-else>
-      <section class="filter-bar" aria-label="Role-fit filters">
-        <div class="filter-tabs" role="group" aria-label="Filter results">
-          <button type="button" class="filter-tab" :class="{ 'is-active': activeFilter === 'all' }" :aria-pressed="activeFilter === 'all'" @click="activeFilter = 'all'">
-            {{ $t('match.filters.all') }}
-          </button>
-          <button type="button" class="filter-tab" :class="{ 'is-active': activeFilter === 'strengths' }" :aria-pressed="activeFilter === 'strengths'" @click="activeFilter = 'strengths'">
-            <CheckCircle2 class="filter-icon" aria-hidden="true" />
-            <span>{{ $t('match.filters.strengths') }} ({{ match?.strengths?.length || 0 }})</span>
-          </button>
-          <button type="button" class="filter-tab" :class="{ 'is-active': activeFilter === 'gaps' }" :aria-pressed="activeFilter === 'gaps'" @click="activeFilter = 'gaps'">
-            <AlertCircle class="filter-icon" aria-hidden="true" />
-            <span>{{ $t('match.filters.gaps') }} ({{ match?.gaps?.length || 0 }})</span>
-          </button>
-          <button type="button" class="filter-tab" :class="{ 'is-active': activeFilter === 'wording' }" :aria-pressed="activeFilter === 'wording'" @click="activeFilter = 'wording'">
-            <Sparkles class="filter-icon" aria-hidden="true" />
-            <span>{{ $t('match.filters.wording') }} ({{ match?.wording_improvements?.length || 0 }})</span>
-          </button>
-          <button type="button" class="filter-tab" :class="{ 'is-active': activeFilter === 'risks' }" :aria-pressed="activeFilter === 'risks'" @click="activeFilter = 'risks'">
-            <AlertTriangle class="filter-icon" aria-hidden="true" />
-            <span>{{ $t('match.filters.risks') }} ({{ match?.risks?.length || 0 }})</span>
-          </button>
-        </div>
-
-        <div class="search-field">
-          <label class="sr-only" for="match-search">{{ $t('match.searchPlaceholder') }}</label>
-          <AppSearchInput
-            id="match-search"
-            v-model="searchQuery"
-            :placeholder="$t('match.searchPlaceholder')"
-          />
-        </div>
-      </section>
+      <AppFilterBar
+        v-model="matchFilterModel"
+        v-model:search="searchQuery"
+        :filters="matchFilterFields"
+        :search-placeholder="$t('match.searchPlaceholder')"
+      />
 
       <div class="ledger-stack" role="region" aria-label="Role-fit results">
         <section v-show="activeFilter === 'all' || activeFilter === 'strengths'" class="wb-panel" aria-labelledby="strengths-title">
@@ -208,11 +220,11 @@ const filteredRisks = computed(() => {
                 <div class="wording-pair">
                   <div class="wording-cell is-original">
                     <span class="quote-label">{{ $t('match.originalBullet') }}</span>
-                    <p>{{ w.original_bullet }}</p>
+                    <p>{{ w.original_text || w.original_bullet }}</p>
                   </div>
                   <div class="wording-cell is-suggested">
                     <span class="quote-label">{{ $t('match.suggestedBullet') }}</span>
-                    <p>{{ w.improved_bullet }}</p>
+                    <p>{{ w.suggested_revision || w.improved_bullet }}</p>
                   </div>
                 </div>
                 <p class="row-note"><span>{{ $t('match.rationale') }}:</span> {{ w.rationale }}</p>

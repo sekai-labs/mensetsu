@@ -3,8 +3,10 @@ from src.contracts.v1 import ToolInvocation, ToolInvocationsPageResponse
 from src.orchestration.id_validator import validate_id
 from src.orchestration.sanitizer import sanitize_data
 
+from .base import LedgerHostStub
 
-class ToolInvocationMixin:
+
+class ToolInvocationMixin(LedgerHostStub):
     async def save_tool_invocation(
         self, invocation: ToolInvocation, run_id: str | None = None
     ) -> None:

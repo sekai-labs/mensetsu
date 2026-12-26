@@ -25,6 +25,7 @@ export const useInterviewEventsService = (
   const status = ref<WorkspaceStatus>('pending')
   const isConnected = ref<boolean>(false)
   const message = ref<string>('')
+  const hasReceivedEvent = ref<boolean>(false)
 
   let eventSource: EventSource | null = null
   let isTerminalReached = false
@@ -40,16 +41,25 @@ export const useInterviewEventsService = (
    */
   const handleProgressData = (dataStr: string) => {
     try {
-      const data = JSON.parse(dataStr) as ProgressEventPayload
+      const data = JSON.parse(dataStr) as ProgressEventPayload & { status?: WorkspaceStatus }
+      hasReceivedEvent.value = true
+      const isTerminalReady =
+        data.phase === 'ready' ||
+        data.phase === 'completed' ||
+        data.status === 'ready'
+      const isTerminalFailed =
+        data.phase === 'failed' ||
+        data.status === 'failed'
+
       if (data.phase) {
         currentPhase.value = data.phase
-        if (data.phase === 'ready') {
-          status.value = 'ready'
-        } else if (data.phase === 'failed') {
-          status.value = 'failed'
-        } else {
-          status.value = 'processing'
-        }
+      }
+      if (isTerminalReady) {
+        status.value = 'ready'
+      } else if (isTerminalFailed) {
+        status.value = 'failed'
+      } else if (data.phase) {
+        status.value = 'processing'
       }
       if (typeof data.progress_percent === 'number') {
         progressPercent.value = data.progress_percent
@@ -62,7 +72,7 @@ export const useInterviewEventsService = (
         onPhaseChange(data)
       }
 
-      if (data.phase === 'ready' || data.phase === 'failed') {
+      if (isTerminalReady || isTerminalFailed) {
         isTerminalReached = true
         disconnect()
       }
@@ -123,6 +133,7 @@ export const useInterviewEventsService = (
     watch(() => toValue(workspaceId), () => {
       disconnect()
       isTerminalReached = false
+      hasReceivedEvent.value = false
       currentPhase.value = 'preparing_input'
       progressPercent.value = 0
       status.value = 'pending'
@@ -144,6 +155,7 @@ export const useInterviewEventsService = (
     status,
     isConnected,
     message,
+    hasReceivedEvent,
     connect,
     disconnect,
   }

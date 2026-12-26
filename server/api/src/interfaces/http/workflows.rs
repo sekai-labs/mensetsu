@@ -160,7 +160,10 @@ pub fn workflow_routes(state: AppState) -> Router {
             "/api/v1/workflows/runs",
             get(list_workflow_runs).post(trigger_workflow_run),
         )
-        .route("/api/v1/workflows/runs/{run_id}", get(get_workflow_run))
+        .route(
+            "/api/v1/workflows/runs/{run_id}",
+            get(get_workflow_run).delete(delete_workflow_run),
+        )
         .route(
             "/api/v1/workflows/runs/{run_id}/graph",
             get(get_workflow_run_graph),
@@ -1113,4 +1116,26 @@ pub async fn cancel_workflow_run(
     let run: WorkflowRun = state.grpc_client.cancel_run(&owned.run_id.0).await?;
     ensure_same_run(&owned, &run.id)?;
     Ok(Json(run))
+}
+
+/// Permanently deletes a workflow run owned by the caller.
+#[utoipa::path(
+    delete,
+    path = "/api/v1/workflows/runs/{run_id}",
+    tag = "workflows",
+    params(("run_id" = String, Path)),
+    responses(
+        (status = 200, description = "Run deleted"),
+        (status = 404, description = "Unknown run or not owned by caller; nothing is forwarded upstream"),
+        (status = 502, description = "Intelligence response did not match contract")
+    )
+)]
+pub async fn delete_workflow_run(
+    State(state): State<AppState>,
+    auth_user: AuthenticatedUser,
+    Path(run_id): Path<String>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let owned = authorize(&state, &auth_user, &run_id).await?;
+    let res = state.grpc_client.delete_run(&owned.run_id.0).await?;
+    Ok(Json(res))
 }

@@ -3,7 +3,16 @@ import { ref } from 'vue'
 import { Plus } from 'lucide-vue-next'
 import { useApiClient } from '~/services/api.client'
 import AppButton from '~/components/ui/AppButton.vue'
-import AppTable from '~/components/ui/AppTable.vue'
+import AppDataTable, { type DataTableColumn } from '~/components/ui/AppDataTable.vue'
+
+const providerColumns: DataTableColumn[] = [
+  { key: 'name', label: 'Provider', sortable: true },
+  { key: 'provider_key', label: 'Key ID', sortable: true },
+  { key: 'base_url', label: 'Base URL' },
+  { key: 'has_key', label: 'API key' },
+  { key: 'is_enabled', label: 'Status', sortable: true },
+  { key: 'action', label: 'Action', align: 'right' },
+]
 
 definePageMeta({
   layout: 'admin',
@@ -87,46 +96,43 @@ const toggleProvider = async (p: AdminProvider) => {
       </AppButton>
     </header>
 
-    <AppTable aria-label="Configured LLM providers">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Provider</th>
-            <th scope="col">Key ID</th>
-            <th scope="col">Base URL</th>
-            <th scope="col">API key</th>
-            <th scope="col">Status</th>
-            <th scope="col">Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="p in (adminProviders || [])" :key="p.provider_key">
-            <td class="font-semibold">{{ p.name }}</td>
-            <td class="is-mono">{{ p.provider_key }}</td>
-            <td class="is-mono">{{ p.base_url || 'Default endpoint' }}</td>
-            <td>
-              <span class="badge" :data-tone="p.has_key ? 'ok' : 'muted'">
-                {{ p.has_key ? 'Configured' : 'Missing' }}
-              </span>
-            </td>
-            <td>
-              <span class="badge" :data-tone="p.is_enabled ? 'ok' : 'muted'">
-                {{ p.is_enabled ? 'Enabled' : 'Disabled' }}
-              </span>
-            </td>
-            <td>
-              <AppButton
-                :variant="p.is_enabled ? 'outline' : 'primary'"
-                size="xs"
-                @click="toggleProvider(p)"
-              >
-                {{ p.is_enabled ? 'Disable' : 'Enable' }}
-              </AppButton>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </AppTable>
+    <AppDataTable
+      :columns="providerColumns"
+      :rows="adminProviders || []"
+      row-key="provider_key"
+      aria-label="Configured LLM providers"
+      empty-title="No LLM providers configured"
+      client-sort
+    >
+      <template #cell-name="{ row }">
+        <span class="font-semibold">{{ row.name }}</span>
+      </template>
+      <template #cell-provider_key="{ row }">
+        <span class="is-mono">{{ row.provider_key }}</span>
+      </template>
+      <template #cell-base_url="{ row }">
+        <span class="is-mono">{{ row.base_url || 'Default endpoint' }}</span>
+      </template>
+      <template #cell-has_key="{ row }">
+        <span class="badge" :data-tone="row.has_key ? 'ok' : 'muted'">
+          {{ row.has_key ? 'Configured' : 'Missing' }}
+        </span>
+      </template>
+      <template #cell-is_enabled="{ row }">
+        <span class="badge" :data-tone="row.is_enabled ? 'ok' : 'muted'">
+          {{ row.is_enabled ? 'Enabled' : 'Disabled' }}
+        </span>
+      </template>
+      <template #cell-action="{ row }">
+        <AppButton
+          :variant="row.is_enabled ? 'outline' : 'primary'"
+          size="xs"
+          @click="toggleProvider(row)"
+        >
+          {{ row.is_enabled ? 'Disable' : 'Enable' }}
+        </AppButton>
+      </template>
+    </AppDataTable>
 
     <div v-if="showNewProviderModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="add-provider-title">
       <div class="modal-card">

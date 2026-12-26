@@ -1,0 +1,104 @@
+{
+  "editor.formatOnSave": true,
+  "editor.tabSize": 2,
+  "editor.insertSpaces": true,
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true,
+  "files.associations": {
+    "*.surql": "surrealql",
+    "*.astro": "astro",
+    "*.proto": "proto3"
+  },
+  "files.exclude": {
+    "**/.git": true,
+    "**/.DS_Store": true,
+    "**/__pycache__": true,
+    "**/.pytest_cache": true,
+    "**/.ruff_cache": true,
+    "**/.nuxt": true,
+    "**/.output": true,
+    "**/.astro": true
+  },
+  "files.watcherExclude": {
+    "**/target/**": true,
+    "**/node_modules/**": true,
+    "**/.venv/**": true,
+    "**/.nuxt/**": true,
+    "**/.output/**": true,
+    "**/.astro/**": true,
+    "**/dist/**": true,
+    "**/.gradle/**": true,
+    "**/build/**": true,
+    "**/.git/objects/**": true,
+    "**/.git/subtree-cache/**": true
+  },
+  "search.exclude": {
+    "**/target": true,
+    "**/node_modules": true,
+    "**/.venv": true,
+    "**/.nuxt": true,
+    "**/.output": true,
+    "**/.astro": true,
+    "**/dist": true,
+    "**/.gradle": true,
+    "**/build": true,
+    "**/bun.lock": true,
+    "**/Cargo.lock": true,
+    "**/uv.lock": true,
+    "**/pnpm-lock.yaml": true
+  },
+
+  "rust-analyzer.linkedProjects": [
+    "server/api/Cargo.toml",
+    "app/desktop/Cargo.toml",
+    "contracts/native/rust/Cargo.toml"
+  ],
+  "rust-analyzer.cargo.buildScripts.enable": true,
+  "rust-analyzer.check.command": "check",
+  "[rust]": {
+    "editor.tabSize": 4,
+    "editor.defaultFormatter": "rust-lang.rust-analyzer"
+  },
+
+  "python.defaultInterpreterPath": "${workspaceFolder}/server/intelligence/.venv/bin/python",
+  "python.analysis.extraPaths": [
+    "${workspaceFolder}/server/intelligence"
+  ],
+  "python.analysis.typeCheckingMode": "basic",
+  "python.testing.pytestEnabled": true,
+  "python.testing.unittestEnabled": false,
+  "python.testing.pytestArgs": [
+    "tests"
+  ],
+  "python.testing.cwd": "${workspaceFolder}/server/intelligence",
+  "ruff.path": [
+    "${workspaceFolder}/server/intelligence/.venv/bin/ruff"
+  ],
+  "[python]": {
+    "editor.tabSize": 4,
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.codeActionsOnSave": {
+      "source.fixAll.ruff": "explicit",
+      "source.organizeImports.ruff": "explicit"
+    }
+  },
+
+  "typescript.tsdk": "app/web/node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true,
+  "[vue]": {
+    "editor.defaultFormatter": "Vue.volar"
+  },
+  "[astro]": {
+    "editor.defaultFormatter": "astro-build.astro-vscode"
+  },
+  "tailwindCSS.includeLanguages": {
+    "vue": "html",
+    "astro": "html"
+  },
+  "tailwindCSS.experimental.configFile": {
+    "app/web/tailwind.config.ts": "app/web/**",
+    "app/landing/src/styles/global.css": "app/landing/**"
+  },
+
+  "playwright.reuseBrowser": true
+}

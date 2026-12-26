@@ -5,6 +5,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed={proto_dir}/streaming.proto");
     println!("cargo:rerun-if-changed={proto_dir}/health.proto");
     println!("cargo:rerun-if-changed={proto_dir}/resume_storage.proto");
+    println!("cargo:rerun-if-changed={proto_dir}/tutor.proto");
 
     tonic_build::configure()
         .build_server(true)
@@ -15,6 +16,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 format!("{proto_dir}/control.proto"),
                 format!("{proto_dir}/streaming.proto"),
                 format!("{proto_dir}/resume_storage.proto"),
+                format!("{proto_dir}/tutor.proto"),
             ],
             &[proto_dir],
         )?;

@@ -8,6 +8,7 @@ import {
   Network,
   BookOpen,
   HelpCircle,
+  MessageSquare,
   Code2,
   Quote,
   Settings,
@@ -30,7 +31,7 @@ export interface NavSection {
 
 export const WORKSPACE_NAV_SECTIONS: NavSection[] = [
   {
-    title: 'Overview & Match',
+    title: 'Diagnose',
     titleKey: 'navigation.sections.overviewAndMatch',
     items: [
       { id: 'overview', name: 'Overview', nameKey: 'navigation.items.overview', path: 'overview', icon: LayoutDashboard },
@@ -39,7 +40,7 @@ export const WORKSPACE_NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    title: 'Company & Role',
+    title: 'Research',
     titleKey: 'navigation.sections.companyAndRole',
     items: [
       { id: 'company', name: 'Company Dossier', nameKey: 'navigation.items.company', path: 'company', icon: Building2 },
@@ -48,20 +49,15 @@ export const WORKSPACE_NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    title: 'Preparation & Questions',
+    title: 'Prepare',
     titleKey: 'navigation.sections.preparationAndQuestions',
     items: [
       { id: 'learning', name: 'Study Plan', nameKey: 'navigation.items.learning', path: 'learning', icon: BookOpen },
+      { id: 'chat', name: 'Study Chat', path: 'chat', icon: MessageSquare },
       { id: 'questions', name: 'Question Bank', nameKey: 'navigation.items.questions', path: 'questions', icon: HelpCircle },
       { id: 'practice', name: 'Mock Practice', nameKey: 'navigation.items.practice', path: 'practice', icon: Code2 },
       { id: 'knowledge', name: 'Knowledge Graph', nameKey: 'navigation.items.knowledge', path: 'knowledge', icon: Network },
-    ],
-  },
-  {
-    title: 'Settings',
-    titleKey: 'navigation.sections.settings',
-    items: [
-      { id: 'settings', name: 'Settings', nameKey: 'navigation.items.settings', path: 'settings', icon: Settings },
+      { id: 'settings', name: 'Workspace Settings', path: 'settings', icon: Settings },
     ],
   },
 ]

@@ -130,6 +130,7 @@ def build_hybrid_execution_nodes(ledger, set_run_phase):
                     run_id=run_id,
                     task_input=task_input,
                     recovery_context=recovery_context,
+                    workspace_id=inputs["workspace_id"],
                 )
             return await agent_runtime.execute_agent_loop(
                 agent_id=agent_id,
@@ -151,7 +152,7 @@ def build_hybrid_execution_nodes(ledger, set_run_phase):
             log_label=f"Dynamic task {task.id} ({agent_id})",
         )
         cat = PLANNABLE_AGENTS.get(agent_id, agent_id)
-        if outcome.succeeded:
+        if outcome.succeeded and outcome.execution is not None and outcome.output is not None:
             exec_rec, res_data = outcome.execution, outcome.output
             res_dict = (
                 res_data
@@ -204,13 +205,30 @@ def build_hybrid_execution_nodes(ledger, set_run_phase):
             run_id=state.run_id,
             task_id=task.id,
             parsed_resume=state.parsed_resume,
+            workspace_id=state.workspace_id,
         )
+        def _compact_section(data: Any) -> Any:
+            if not isinstance(data, dict):
+                return data
+            trimmed = {k: v for k, v in data.items() if k != "chapters"}
+            if isinstance(trimmed.get("overview"), str):
+                trimmed["overview"] = trimmed["overview"][:1200]
+            if isinstance(trimmed.get("summary"), str):
+                trimmed["summary"] = trimmed["summary"][:900]
+            return trimmed
+
         synthesis_input = {
             "candidate_cv": state.parsed_resume,
             "cv_evidence_citation": cv_citation,
-            "job_requirements": state.research_results.get("job", {"requirements": []}),
-            "company_intelligence": state.research_results.get("company", {}),
-            "technical_stack": state.research_results.get("tech", {}),
+            "job_requirements": _compact_section(
+                state.research_results.get("job", {"requirements": []})
+            ),
+            "company_intelligence": _compact_section(
+                state.research_results.get("company", {})
+            ),
+            "technical_stack": _compact_section(
+                state.research_results.get("tech", {})
+            ),
             "missing_research": [
                 {"area": k, "reason": v} for k, v in state.missing_research.items()
             ],
@@ -265,9 +283,13 @@ def build_hybrid_execution_nodes(ledger, set_run_phase):
             emit_retry_mode=True,
             log_label=f"Synthesis task {task.id}",
         )
-        if outcome.succeeded:
+        if outcome.succeeded and outcome.execution is not None and outcome.output is not None:
             exec_rec, eval_data = outcome.execution, outcome.output
-            dict_eval = eval_data if isinstance(eval_data, dict) else eval_data.model_dump()
+            dict_eval = (
+                eval_data
+                if isinstance(eval_data, dict)
+                else (eval_data.model_dump() if hasattr(eval_data, "model_dump") else {})
+            )
             dur = (time.perf_counter() - start_t) * 1000
             await complete_task(
                 ledger, state.run_id, task, exec_rec, dur, exec_rec.public_summary

@@ -1,0 +1,71 @@
+{
+  "folders": [
+    {
+      "name": "mensetsu (root)",
+      "path": "."
+    },
+    {
+      "name": "server/api (Rust)",
+      "path": "server/api"
+    },
+    {
+      "name": "server/intelligence (Python)",
+      "path": "server/intelligence"
+    },
+    {
+      "name": "server/tutor (gRPC Tutor)",
+      "path": "server/tutor"
+    },
+    {
+      "name": "server/retrieval (Hybrid RAG)",
+      "path": "server/retrieval"
+    },
+    {
+      "name": "app/web (Nuxt)",
+      "path": "app/web"
+    },
+    {
+      "name": "app/landing (Astro)",
+      "path": "app/landing"
+    },
+    {
+      "name": "app/extension",
+      "path": "app/extension"
+    },
+    {
+      "name": "app/desktop (Dioxus)",
+      "path": "app/desktop"
+    },
+    {
+      "name": "app/mobile/android",
+      "path": "app/mobile/android"
+    },
+    {
+      "name": "app/mobile/ios",
+      "path": "app/mobile/ios"
+    },
+    {
+      "name": "contracts",
+      "path": "contracts"
+    },
+    {
+      "name": "infra",
+      "path": "infra"
+    }
+  ],
+  "settings": {
+    "rust-analyzer.linkedProjects": [
+      "server/api/Cargo.toml",
+      "app/desktop/Cargo.toml",
+      "contracts/native/rust/Cargo.toml"
+    ],
+    "python.defaultInterpreterPath": "${workspaceFolder:mensetsu (root)}/server/intelligence/.venv/bin/python",
+    "python.analysis.extraPaths": [
+      "${workspaceFolder:mensetsu (root)}/server/intelligence"
+    ],
+    "ruff.path": [
+      "${workspaceFolder:mensetsu (root)}/server/intelligence/.venv/bin/ruff"
+    ],
+    "typescript.tsdk": "app/web/node_modules/typescript/lib"
+  }
+}

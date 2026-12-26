@@ -1,8 +1,10 @@
 import hmac
 import os
-from typing import Callable
+from typing import Any, Callable
 
-import grpc
+import grpc as _grpc_mod
+
+grpc: Any = _grpc_mod
 
 
 def get_internal_token() -> str:
@@ -64,9 +66,9 @@ class GrpcAuthInterceptor(grpc.aio.ServerInterceptor):
 
     async def intercept_service(
         self,
-        continuation: Callable[[grpc.HandlerCallDetails], grpc.RpcMethodHandler],
-        handler_call_details: grpc.HandlerCallDetails,
-    ) -> grpc.RpcMethodHandler:
+        continuation: Callable[[Any], Any],
+        handler_call_details: Any,
+    ) -> Any:
         """Reject unauthenticated calls, preserving each RPC's streaming shape.
 
         Exempt methods pass straight through. Otherwise the handler is built

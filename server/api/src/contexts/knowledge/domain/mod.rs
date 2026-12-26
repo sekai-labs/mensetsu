@@ -9,6 +9,12 @@ pub struct KnowledgeSkillNode {
     pub category: String,
     pub candidate_status: String,
     pub importance: String,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub created_at: Option<String>,
+    #[serde(default)]
+    pub updated_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]

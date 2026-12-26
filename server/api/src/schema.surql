@@ -329,6 +329,8 @@ DEFINE FIELD OVERWRITE category ON TABLE skill TYPE string;
 DEFINE FIELD OVERWRITE candidate_status ON TABLE skill TYPE option<string>;
 DEFINE FIELD OVERWRITE importance ON TABLE skill TYPE option<string>;
 DEFINE FIELD OVERWRITE description ON TABLE skill TYPE option<string>;
+DEFINE FIELD OVERWRITE created_at ON TABLE skill TYPE option<datetime> DEFAULT time::now();
+DEFINE FIELD OVERWRITE updated_at ON TABLE skill TYPE option<datetime> DEFAULT time::now();
 DEFINE INDEX IF NOT EXISTS idx_skill_ws ON TABLE skill COLUMNS workspace_id;
 
 DEFINE TABLE OVERWRITE skill_relation SCHEMAFULL;
@@ -373,6 +375,11 @@ DEFINE FIELD OVERWRITE content_markdown ON TABLE learning_unit TYPE string;
 DEFINE FIELD OVERWRITE diagram ON TABLE learning_unit TYPE option<object>;
 DEFINE FIELD OVERWRITE video_url ON TABLE learning_unit TYPE option<string>;
 DEFINE FIELD OVERWRITE video_title ON TABLE learning_unit TYPE option<string>;
+DEFINE FIELD OVERWRITE video_resources ON TABLE learning_unit TYPE option<array<object>>;
+DEFINE FIELD OVERWRITE video_resources.* ON TABLE learning_unit TYPE any;
+DEFINE FIELD OVERWRITE lesson_notes ON TABLE learning_unit TYPE option<string>;
+DEFINE FIELD OVERWRITE deepened_at ON TABLE learning_unit TYPE option<datetime>;
+DEFINE FIELD OVERWRITE depth_tier ON TABLE learning_unit TYPE option<string>;
 DEFINE FIELD OVERWRITE chapters ON TABLE learning_unit TYPE option<array<object>>;
 DEFINE FIELD OVERWRITE chapters.* ON TABLE learning_unit TYPE any;
 DEFINE FIELD OVERWRITE diagram.* ON TABLE learning_unit TYPE any;
@@ -381,6 +388,24 @@ DEFINE FIELD OVERWRITE created_at ON TABLE learning_unit TYPE datetime DEFAULT t
 DEFINE INDEX IF NOT EXISTS idx_learning_workspace ON TABLE learning_unit COLUMNS workspace_id;
 DEFINE INDEX IF NOT EXISTS idx_learning_workspace_created ON TABLE learning_unit COLUMNS workspace_id, created_at;
 DEFINE INDEX IF NOT EXISTS idx_learning_workspace_completed_created ON TABLE learning_unit COLUMNS workspace_id, completed, created_at;
+
+DEFINE TABLE OVERWRITE learning_session SCHEMAFULL;
+DEFINE FIELD OVERWRITE workspace_id ON TABLE learning_session TYPE record<workspace>;
+DEFINE FIELD OVERWRITE learning_unit_id ON TABLE learning_session TYPE record<learning_unit>;
+DEFINE FIELD OVERWRITE session_key ON TABLE learning_session TYPE string;
+DEFINE FIELD OVERWRITE title ON TABLE learning_session TYPE string;
+DEFINE FIELD OVERWRITE focus_area ON TABLE learning_session TYPE option<string>;
+DEFINE FIELD OVERWRITE summary ON TABLE learning_session TYPE option<string>;
+DEFINE FIELD OVERWRITE content_markdown ON TABLE learning_session TYPE string;
+DEFINE FIELD OVERWRITE estimated_minutes ON TABLE learning_session TYPE int DEFAULT 15;
+DEFINE FIELD OVERWRITE duration_label ON TABLE learning_session TYPE option<string>;
+DEFINE FIELD OVERWRITE completed ON TABLE learning_session TYPE bool DEFAULT false;
+DEFINE FIELD OVERWRITE created_at ON TABLE learning_session TYPE datetime DEFAULT time::now();
+DEFINE FIELD OVERWRITE updated_at ON TABLE learning_session TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_ls_unit_created ON TABLE learning_session COLUMNS learning_unit_id, created_at;
+DEFINE INDEX IF NOT EXISTS idx_ls_ws ON TABLE learning_session COLUMNS workspace_id;
+DEFINE INDEX IF NOT EXISTS idx_ls_unit_key ON TABLE learning_session COLUMNS learning_unit_id, session_key UNIQUE;
+DEFINE INDEX IF NOT EXISTS idx_ls_ws_completed ON TABLE learning_session COLUMNS workspace_id, completed;
 
 DEFINE TABLE OVERWRITE interview_question SCHEMAFULL;
 DEFINE FIELD OVERWRITE workspace_id ON TABLE interview_question TYPE record<workspace>;
@@ -663,3 +688,21 @@ DEFINE FIELD OVERWRITE used ON TABLE auth_handoff TYPE bool DEFAULT false;
 DEFINE FIELD OVERWRITE created_at ON TABLE auth_handoff TYPE datetime DEFAULT time::now();
 DEFINE INDEX IF NOT EXISTS idx_auth_handoff_code ON TABLE auth_handoff COLUMNS code UNIQUE;
 DEFINE INDEX IF NOT EXISTS idx_auth_handoff_expires ON TABLE auth_handoff COLUMNS expires_at;
+
+-- Hybrid RAG evidence chunks: BM25 full-text + HNSW local ONNX vector index.
+DEFINE ANALYZER IF NOT EXISTS evidence_bm25_analyzer TOKENIZERS blank, class, camel, punct FILTERS lowercase, ascii;
+
+DEFINE TABLE IF NOT EXISTS evidence_chunk SCHEMAFULL;
+DEFINE FIELD OVERWRITE workspace_id ON TABLE evidence_chunk TYPE string;
+DEFINE FIELD OVERWRITE run_id ON TABLE evidence_chunk TYPE option<string>;
+DEFINE FIELD OVERWRITE source_id ON TABLE evidence_chunk TYPE option<string>;
+DEFINE FIELD OVERWRITE artifact_id ON TABLE evidence_chunk TYPE option<string>;
+DEFINE FIELD OVERWRITE title ON TABLE evidence_chunk TYPE option<string>;
+DEFINE FIELD OVERWRITE content ON TABLE evidence_chunk TYPE string;
+DEFINE FIELD OVERWRITE embedding ON TABLE evidence_chunk TYPE array<float>;
+DEFINE FIELD OVERWRITE metadata ON TABLE evidence_chunk TYPE option<object> FLEXIBLE;
+DEFINE FIELD OVERWRITE created_at ON TABLE evidence_chunk TYPE datetime DEFAULT time::now();
+
+DEFINE INDEX IF NOT EXISTS idx_evidence_chunk_workspace ON TABLE evidence_chunk COLUMNS workspace_id;
+DEFINE INDEX IF NOT EXISTS idx_evidence_chunk_bm25 ON TABLE evidence_chunk FIELDS content FULLTEXT ANALYZER evidence_bm25_analyzer BM25;
+DEFINE INDEX IF NOT EXISTS idx_evidence_chunk_hnsw ON TABLE evidence_chunk FIELDS embedding HNSW DIMENSION 384 DIST COSINE;

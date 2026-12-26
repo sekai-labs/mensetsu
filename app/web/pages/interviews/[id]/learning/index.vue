@@ -1,11 +1,22 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
 import { calculateLearningProgress } from '~/features/interviews/utils/interview.util'
 import type { LearningUnitResponse } from '~/features/interviews/models/interview.model'
-import MarkdownRenderer from '~/components/ui/MarkdownRenderer.vue'
-import { ArrowRight, CheckCircle2, Circle, RefreshCw } from 'lucide-vue-next'
+import AppSearchInput from '~/components/ui/AppSearchInput.vue'
+import {
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  ChevronDown,
+  Circle,
+  Clock,
+  Layers,
+  MessageSquare,
+  RefreshCw,
+  Target,
+} from 'lucide-vue-next'
 
 definePageMeta({
   layout: 'workspace',
@@ -16,50 +27,27 @@ const workspaceId = computed(() => String(route.params.id))
 const { getWorkspaceLearning, toggleLearningUnitCompleted } = useInterviewService()
 
 const { data: learningUnits, pending, error, refresh } = await useAsyncData(
-  `learning-plan-${workspaceId.value}`,
-  () => getWorkspaceLearning(workspaceId.value)
+  () => `learning-plan-${workspaceId.value}`,
+  () => getWorkspaceLearning(workspaceId.value),
+  { watch: [workspaceId] }
 )
-const currentPage = ref(1)
-const pageSize = ref(6)
+
+const statusFilter = ref<'all' | 'open' | 'completed'>('all')
+const searchQuery = ref('')
+const expandedPrereqs = ref<Record<string, boolean>>({})
 const togglingId = ref<string | null>(null)
 const toggleError = ref(false)
 
-const progress = computed(() => calculateLearningProgress(learningUnits.value || []))
+const units = computed(() => learningUnits.value || [])
+const progress = computed(() => calculateLearningProgress(units.value))
 
-const remainingMinutes = computed(() => {
-  return (learningUnits.value || [])
+const remainingMinutes = computed(() =>
+  units.value
     .filter((unit) => !(unit.completed || unit.is_completed))
     .reduce((total, unit) => total + (unit.estimated_minutes || 0), 0)
-})
+)
 
-const totalPages = computed(() => {
-  const total = (learningUnits.value || []).length
-  return Math.max(1, Math.ceil(total / pageSize.value))
-})
-
-const paginatedUnits = computed(() => {
-  const start = (currentPage.value - 1) * pageSize.value
-  return (learningUnits.value || []).slice(start, start + pageSize.value)
-})
-
-const recommendedUnitId = computed(() => {
-  const firstOpen = (learningUnits.value || []).find((unit) => !(unit.completed || unit.is_completed))
-  return firstOpen?.id ?? null
-})
-
-const visiblePages = computed(() => {
-  const total = totalPages.value
-  const current = currentPage.value
-  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1)
-  const pages: (number | string)[] = [1]
-  if (current > 3) pages.push('...')
-  const start = Math.max(2, current - 1)
-  const end = Math.min(total - 1, current + 1)
-  for (let i = start; i <= end; i++) pages.push(i)
-  if (current < total - 2) pages.push('...')
-  pages.push(total)
-  return pages
-})
+const isComplete = (unit: LearningUnitResponse) => Boolean(unit.completed || unit.is_completed)
 
 const normalizeReference = (value: string) =>
   value
@@ -69,23 +57,76 @@ const normalizeReference = (value: string) =>
     .replace(/`/g, '')
     .replace(/\s+/g, ' ')
 
-const unitTitleByReference = computed(() => {
-  const map = new Map<string, string>()
-  ;(learningUnits.value || []).forEach((unit) => {
-    map.set(normalizeReference(unit.title), unit.title)
-    map.set(normalizeReference(unit.id), unit.title)
-  })
+const unitByReference = computed(() => {
+  const map = new Map<string, LearningUnitResponse>()
+  for (const unit of units.value) {
+    map.set(normalizeReference(unit.title), unit)
+    map.set(normalizeReference(unit.id), unit)
+    if (unit.skill) map.set(normalizeReference(unit.skill), unit)
+  }
   return map
 })
 
-const isComplete = (unit: LearningUnitResponse) => Boolean(unit.completed || unit.is_completed)
+const resolvedPrerequisites = (unit: LearningUnitResponse) => {
+  return (unit.prerequisites ?? []).map((raw) => {
+    const matched = unitByReference.value.get(normalizeReference(raw))
+    return {
+      label: matched?.title || raw,
+      done: matched ? isComplete(matched) : false,
+    }
+  })
+}
 
-const prerequisiteLabel = (unit: LearningUnitResponse) => {
-  const prerequisites = unit.prerequisites ?? []
-  if (!prerequisites.length) return ''
-  return prerequisites
-    .map((prerequisite) => unitTitleByReference.value.get(normalizeReference(prerequisite)) || prerequisite)
-    .join(' · ')
+const hasPendingPrerequisites = (unit: LearningUnitResponse) => {
+  const prereqs = resolvedPrerequisites(unit)
+  return prereqs.some((p) => !p.done)
+}
+
+const recommendedUnit = computed(() => {
+  const readyOpen = units.value.find((u) => !isComplete(u) && !hasPendingPrerequisites(u))
+  return readyOpen ?? units.value.find((u) => !isComplete(u)) ?? null
+})
+
+type VisualStatus = 'completed' | 'up_next' | 'prereqs_pending' | 'open'
+
+const getVisualStatus = (unit: LearningUnitResponse): { key: VisualStatus; label: string } => {
+  if (isComplete(unit)) return { key: 'completed', label: 'Completed' }
+  if (unit.id === recommendedUnit.value?.id) return { key: 'up_next', label: 'Up next' }
+  if (hasPendingPrerequisites(unit)) return { key: 'prereqs_pending', label: 'Prerequisites pending' }
+  return { key: 'open', label: 'Ready to learn' }
+}
+
+const filteredUnits = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  return units.value.filter((unit) => {
+    const done = isComplete(unit)
+    if (statusFilter.value === 'open' && done) return false
+    if (statusFilter.value === 'completed' && !done) return false
+    if (!q) return true
+    return (
+      unit.title.toLowerCase().includes(q) ||
+      (unit.skill || '').toLowerCase().includes(q) ||
+      (unit.summary || '').toLowerCase().includes(q)
+    )
+  })
+})
+
+const studyPage = ref(1)
+const studyPageSize = 6
+const studyTotalPages = computed(() => Math.max(1, Math.ceil(filteredUnits.value.length / studyPageSize)))
+const safeStudyPage = computed(() => Math.min(studyPage.value, studyTotalPages.value))
+const paginatedUnits = computed(() => {
+  const start = (safeStudyPage.value - 1) * studyPageSize
+  return filteredUnits.value.slice(start, start + studyPageSize)
+})
+
+watch([statusFilter, searchQuery], () => {
+  studyPage.value = 1
+})
+
+const sessionPath = (unit: LearningUnitResponse, ses: { id?: string; session_id?: string }, sessionIndex: number) => {
+  const sid = ses.id || ses.session_id || `ses_${sessionIndex + 1}`
+  return `${lessonPath(unit)}/${encodeURIComponent(sid)}`
 }
 
 const lessonPath = (unit: LearningUnitResponse) => {
@@ -93,9 +134,15 @@ const lessonPath = (unit: LearningUnitResponse) => {
   return `/interviews/${encodeURIComponent(workspaceId.value)}/learning/${encodeURIComponent(lessonId)}`
 }
 
-const goToPage = (page: number | string) => {
-  if (typeof page !== 'number') return
-  currentPage.value = Math.min(Math.max(page, 1), totalPages.value)
+const practicePath = (unit: LearningUnitResponse) => {
+  const base = `/interviews/${encodeURIComponent(workspaceId.value)}/questions`
+  return unit.skill ? `${base}?skill=${encodeURIComponent(unit.skill)}` : base
+}
+
+const chatPath = computed(() => `/interviews/${encodeURIComponent(workspaceId.value)}/chat`)
+
+const togglePrereqExpand = (id: string) => {
+  expandedPrereqs.value[id] = !expandedPrereqs.value[id]
 }
 
 const handleToggle = async (unit: LearningUnitResponse) => {
@@ -127,48 +174,79 @@ const handleToggle = async (unit: LearningUnitResponse) => {
         <p class="wb-page-lede">
           <template v-if="error">Study plan unavailable</template>
           <template v-else>
-            {{ progress.completedCount }} of {{ progress.totalCount }} modules complete · {{ progress.totalMinutes }} min total
+            {{ progress.completedCount }} of {{ progress.totalCount }} modules complete · {{ remainingMinutes }} min remaining
           </template>
         </p>
       </div>
+
+      <NuxtLink :to="chatPath" class="wb-btn wb-btn-outline">
+        <MessageSquare class="action-icon" aria-hidden="true" />
+        <span>Study Chat</span>
+      </NuxtLink>
     </header>
 
-    <section v-if="!error && !(pending && !learningUnits)" class="wb-telemetry-strip" aria-label="Learning progress">
-      <div class="wb-telemetry-cell">
+    <section v-if="!error && !(pending && !learningUnits)" class="learning-hero" aria-label="Learning progress">
+      <dl class="learning-metrics">
         <div>
-          <span class="wb-telemetry-label">Completed</span>
-          <strong class="wb-telemetry-value">{{ progress.completedCount }} <small>/ {{ progress.totalCount }}</small></strong>
+          <dt>Completed</dt>
+          <dd>{{ progress.completedCount }} / {{ progress.totalCount }}</dd>
+        </div>
+        <div>
+          <dt>Remaining</dt>
+          <dd>{{ remainingMinutes }} min</dd>
+        </div>
+        <div>
+          <dt>Total time</dt>
+          <dd>{{ progress.totalMinutes }} min</dd>
+        </div>
+      </dl>
+
+      <div class="meter-wrap">
+        <div class="meter-head">
+          <span class="wb-telemetry-label">Plan progress</span>
+          <strong class="meter-pct">{{ progress.percentage }}%</strong>
+        </div>
+        <div
+          class="progress-meter"
+          role="progressbar"
+          :aria-valuenow="progress.percentage"
+          aria-valuemin="0"
+          aria-valuemax="100"
+        >
+          <span class="progress-fill" :style="{ transform: `scaleX(${progress.percentage / 100})` }" />
         </div>
       </div>
-      <div class="wb-telemetry-cell">
-        <div>
-          <span class="wb-telemetry-label">Remaining</span>
-          <strong class="wb-telemetry-value">{{ remainingMinutes }} <small>min</small></strong>
+    </section>
+
+    <section v-if="recommendedUnit && !error" class="wb-panel focus-card" aria-label="Continue studying">
+      <div class="focus-copy">
+        <span class="status-pill" data-status="up_next">Up next</span>
+        <h2 class="focus-title">{{ recommendedUnit.title }}</h2>
+        <p v-if="recommendedUnit.summary" class="focus-summary">{{ recommendedUnit.summary }}</p>
+        <div class="focus-meta">
+          <span v-if="recommendedUnit.skill" class="meta-chip">
+            <Target class="chip-icon" aria-hidden="true" />
+            {{ recommendedUnit.skill }}
+          </span>
+          <span class="meta-chip">
+            <Layers class="chip-icon" aria-hidden="true" />
+            {{ recommendedUnit.chapters?.length || 0 }} sessions
+          </span>
+          <span class="meta-chip">
+            <Clock class="chip-icon" aria-hidden="true" />
+            {{ recommendedUnit.estimated_minutes }} min
+          </span>
         </div>
       </div>
-      <div class="wb-telemetry-cell">
-        <div>
-          <span class="wb-telemetry-label">Total time</span>
-          <strong class="wb-telemetry-value">{{ progress.totalMinutes }} <small>min</small></strong>
-        </div>
-      </div>
-      <div class="wb-telemetry-cell progress-meter-cell">
-        <div class="meter-wrap">
-          <div class="meter-head">
-            <span class="wb-telemetry-label">Plan progress</span>
-            <strong class="meter-pct">{{ progress.percentage }}%</strong>
-          </div>
-          <div
-            class="progress-meter"
-            role="progressbar"
-            :aria-valuenow="progress.percentage"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            :aria-label="`${progress.percentage}% of the study plan complete`"
-          >
-            <span class="progress-fill" :style="{ transform: `scaleX(${progress.percentage / 100})` }" />
-          </div>
-        </div>
+      <div class="focus-actions">
+        <NuxtLink :to="lessonPath(recommendedUnit)" class="wb-btn wb-btn-primary">
+          <BookOpen class="action-icon" aria-hidden="true" />
+          <span>Begin Lesson</span>
+          <ArrowRight class="action-icon" aria-hidden="true" />
+        </NuxtLink>
+        <NuxtLink :to="practicePath(recommendedUnit)" class="wb-btn wb-btn-outline">
+          <span>Practice skill</span>
+        </NuxtLink>
       </div>
     </section>
 
@@ -177,9 +255,39 @@ const handleToggle = async (unit: LearningUnitResponse) => {
     </div>
 
     <section class="wb-panel" aria-labelledby="lesson-register-title">
-      <div class="wb-section-head">
-        <h2 id="lesson-register-title">Modules in study order</h2>
-        <span class="register-count">{{ learningUnits?.length || 0 }} modules</span>
+      <div class="wb-section-head syllabus-head">
+        <div class="head-left">
+          <h2 id="lesson-register-title">Study syllabus</h2>
+          <div class="filter-tabs" role="tablist" aria-label="Filter modules">
+            <button
+              type="button"
+              class="filter-pill"
+              :class="{ 'is-active': statusFilter === 'all' }"
+              @click="statusFilter = 'all'"
+            >
+              All ({{ units.length }})
+            </button>
+            <button
+              type="button"
+              class="filter-pill"
+              :class="{ 'is-active': statusFilter === 'open' }"
+              @click="statusFilter = 'open'"
+            >
+              Open ({{ units.length - progress.completedCount }})
+            </button>
+            <button
+              type="button"
+              class="filter-pill"
+              :class="{ 'is-active': statusFilter === 'completed' }"
+              @click="statusFilter = 'completed'"
+            >
+              Completed ({{ progress.completedCount }})
+            </button>
+          </div>
+        </div>
+        <div class="head-search">
+          <AppSearchInput v-model="searchQuery" placeholder="Search module or skill…" />
+        </div>
       </div>
 
       <div v-if="error" class="wb-state wb-state-error m-4" role="alert">
@@ -197,264 +305,317 @@ const handleToggle = async (unit: LearningUnitResponse) => {
         </div>
       </div>
 
-      <div v-else-if="!learningUnits?.length" class="state-inline">
-        {{ $t('learning.empty') }}
+      <div v-else-if="!filteredUnits.length" class="state-inline">
+        {{ units.length ? 'No modules match this filter.' : $t('learning.empty') }}
       </div>
 
-      <template v-else>
-        <ol class="lesson-list">
-          <li
-            v-for="unit in paginatedUnits"
-            :key="unit.id"
-            class="lesson-row"
-            :data-complete="isComplete(unit)"
-            :data-recommended="unit.id === recommendedUnitId"
-          >
-            <div class="lesson-body">
-              <div class="lesson-heading">
-                <h3>{{ unit.title }}</h3>
-                <span class="status-flag" :data-complete="isComplete(unit)">
-                  {{ isComplete(unit) ? 'Complete' : (unit.id === recommendedUnitId ? 'Up next' : 'Open') }}
-                </span>
-              </div>
-              <p v-if="unit.skill" class="lesson-skill">{{ unit.skill }}</p>
-              <div v-if="unit.summary" class="lesson-summary">
-                <MarkdownRenderer :content="unit.summary" dense />
-              </div>
-              <div class="lesson-meta">
-                <span v-if="prerequisiteLabel(unit)" class="meta-chip">
-                  After: {{ prerequisiteLabel(unit) }}
-                </span>
-                <span v-if="unit.chapters && unit.chapters.length > 0" class="meta-chip">
-                  {{ unit.chapters.length }} {{ unit.chapters.length === 1 ? 'lesson' : 'lessons' }}
-                </span>
-                <span class="meta-chip">
-                  {{ unit.estimated_minutes }} min
-                </span>
-              </div>
+      <ol v-else class="lesson-list">
+        <li
+          v-for="(unit, idx) in paginatedUnits"
+          :key="unit.id"
+          class="lesson-row"
+          :data-status="getVisualStatus(unit).key"
+        >
+          <div class="lesson-body">
+            <div class="lesson-heading">
+              <span class="lesson-num" aria-hidden="true">{{ String((safeStudyPage - 1) * studyPageSize + idx + 1).padStart(2, '0') }}</span>
+              <h3>{{ unit.title }}</h3>
+              <span class="status-pill" :data-status="getVisualStatus(unit).key">
+                {{ getVisualStatus(unit).label }}
+              </span>
             </div>
 
-            <div class="lesson-actions">
+            <p v-if="unit.summary" class="lesson-summary-clamp">
+              {{ unit.summary }}
+            </p>
+
+            <div class="lesson-meta">
+              <span v-if="unit.skill" class="meta-chip skill-chip">
+                {{ unit.skill }}
+              </span>
+              <span v-if="unit.depth_tier" class="meta-chip">
+                {{ unit.depth_tier.replace(/_/g, ' ') }}
+              </span>
+              <span class="meta-chip">
+                {{ unit.chapters?.length || 0 }} {{ (unit.chapters?.length || 0) === 1 ? 'session' : 'sessions' }}
+              </span>
+              <span v-if="unit.video_resources?.length || unit.video_url" class="meta-chip">
+                {{ unit.video_resources?.length || 1 }} video{{ (unit.video_resources?.length || 1) > 1 ? 's' : '' }}
+              </span>
+              <span class="meta-chip">
+                {{ unit.estimated_minutes }} min
+              </span>
+
+              <button
+                v-if="resolvedPrerequisites(unit).length"
+                type="button"
+                class="meta-chip prereq-toggle"
+                :aria-expanded="Boolean(expandedPrereqs[unit.id])"
+                @click="togglePrereqExpand(unit.id)"
+              >
+                <span>Requires {{ resolvedPrerequisites(unit).length }} prerequisite{{ resolvedPrerequisites(unit).length > 1 ? 's' : '' }}</span>
+                <ChevronDown class="chip-icon" :class="{ 'is-open': expandedPrereqs[unit.id] }" aria-hidden="true" />
+              </button>
+            </div>
+
+            <ul v-if="expandedPrereqs[unit.id] && resolvedPrerequisites(unit).length" class="prereq-list">
+              <li v-for="(p, pIdx) in resolvedPrerequisites(unit)" :key="pIdx" :data-done="p.done">
+                <CheckCircle2 v-if="p.done" class="chip-icon is-done" aria-hidden="true" />
+                <Circle v-else class="chip-icon" aria-hidden="true" />
+                <span>{{ p.label }}</span>
+              </li>
+            </ul>
+
+            <div v-if="unit.chapters?.length" class="unit-sessions-strip">
+              <span class="strip-label">Guided Sessions:</span>
               <NuxtLink
-                :to="lessonPath(unit)"
-                class="wb-btn open-link"
-                :class="unit.id === recommendedUnitId ? 'wb-btn-primary' : 'wb-btn-outline'"
+                v-for="(ses, sIdx) in unit.chapters"
+                :key="ses.id || sIdx"
+                :to="sessionPath(unit, ses, sIdx)"
+                class="session-chip-link"
               >
-                <span>{{ isComplete(unit) ? 'Review module' : 'Start module' }}</span>
-                <ArrowRight class="action-icon" aria-hidden="true" />
+                <span class="ses-idx">S{{ String(sIdx + 1).padStart(2, '0') }}</span>
+                <span>{{ ses.title }}</span>
               </NuxtLink>
-
-              <button
-                type="button"
-                class="wb-btn wb-btn-ghost complete-button"
-                :disabled="togglingId !== null"
-                :aria-pressed="isComplete(unit)"
-                :aria-busy="togglingId === unit.id"
-                @click="handleToggle(unit)"
-              >
-                <CheckCircle2 v-if="isComplete(unit)" class="complete-icon is-done" aria-hidden="true" />
-                <Circle v-else class="complete-icon" aria-hidden="true" />
-                <span>
-                  {{ togglingId === unit.id
-                    ? 'Updating…'
-                    : isComplete(unit)
-                      ? $t('learning.markIncomplete')
-                      : $t('learning.markCompleted') }}
-                </span>
-              </button>
             </div>
-          </li>
-        </ol>
+          </div>
 
-        <nav v-if="totalPages > 1" class="register-footer" aria-label="Study plan pages">
-          <span class="footer-summary">
-            Page {{ currentPage }} of {{ totalPages }} · {{ learningUnits?.length || 0 }} modules
-          </span>
+          <div class="lesson-actions">
+            <NuxtLink
+              :to="lessonPath(unit)"
+              class="wb-btn open-link"
+              :class="getVisualStatus(unit).key === 'up_next' ? 'wb-btn-primary' : 'wb-btn-outline'"
+            >
+              <span>{{ isComplete(unit) ? 'Review' : 'Start learning' }}</span>
+              <ArrowRight class="action-icon" aria-hidden="true" />
+            </NuxtLink>
 
-          <div class="pager">
+            <NuxtLink :to="practicePath(unit)" class="wb-btn wb-btn-ghost">
+              <span>Practice skill</span>
+            </NuxtLink>
+
             <button
               type="button"
-              :disabled="currentPage <= 1"
-              aria-label="Previous page"
-              @click="goToPage(currentPage - 1)"
+              class="wb-btn wb-btn-ghost complete-button"
+              :disabled="togglingId !== null"
+              :aria-pressed="isComplete(unit)"
+              @click="handleToggle(unit)"
             >
-              ← Previous
-            </button>
-            <template v-for="(page, pageIndex) in visiblePages" :key="`${page}-${pageIndex}`">
-              <span v-if="page === '...'" class="ellipsis" aria-hidden="true">…</span>
-              <button
-                v-else
-                type="button"
-                :aria-current="currentPage === page ? 'page' : undefined"
-                :aria-label="`Page ${page}`"
-                @click="goToPage(page)"
-              >
-                {{ page }}
-              </button>
-            </template>
-            <button
-              type="button"
-              :disabled="currentPage >= totalPages"
-              aria-label="Next page"
-              @click="goToPage(currentPage + 1)"
-            >
-              Next →
+              <CheckCircle2 v-if="isComplete(unit)" class="complete-icon is-done" aria-hidden="true" />
+              <Circle v-else class="complete-icon" aria-hidden="true" />
+              <span>{{ togglingId === unit.id ? 'Updating…' : isComplete(unit) ? 'Done' : 'Mark done' }}</span>
             </button>
           </div>
-        </nav>
-      </template>
+        </li>
+      </ol>
+
+      <div v-if="filteredUnits.length > studyPageSize" class="study-pagination">
+        <span class="pagination-meta">Page {{ Math.min(studyPage, studyTotalPages) }} of {{ studyTotalPages }} ({{ filteredUnits.length }} modules)</span>
+        <div class="pagination-btns">
+          <button
+            type="button"
+            class="wb-btn wb-btn-outline"
+            :disabled="studyPage <= 1"
+            @click="studyPage = Math.max(1, studyPage - 1)"
+          >
+            Previous
+          </button>
+          <button
+            type="button"
+            class="wb-btn wb-btn-outline"
+            :disabled="studyPage >= studyTotalPages"
+            @click="studyPage = Math.min(studyTotalPages, studyPage + 1)"
+          >
+            Next
+          </button>
+        </div>
+      </div>
     </section>
   </div>
 </template>
 
 <style scoped>
-.wb-telemetry-value small {
-  color: var(--ink-muted);
-  font-size: 0.8rem;
-  font-weight: 500;
+.learning-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(14rem, 20rem);
+  gap: 1.25rem;
+  align-items: center;
+  padding: 1.25rem 1.4rem;
+  border-radius: 1.25rem;
+  background: var(--bg-hero);
 }
-
+.learning-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  margin: 0;
+}
+.learning-metrics dt {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+.learning-metrics dd {
+  margin: 0.15rem 0 0;
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-primary);
+}
+@media (max-width: 720px) {
+  .learning-hero { grid-template-columns: minmax(0, 1fr); }
+}
+.unit-sessions-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.35rem; }
+.strip-label { font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; }
+.session-chip-link { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.22rem 0.55rem; border-radius: var(--radius-pill); border: 1px solid var(--border-hairline); background: var(--bg-elevated); color: var(--ink-primary); font-size: 0.74rem; text-decoration: none; }
+.session-chip-link:hover { border-color: var(--brand-blue); color: var(--brand-blue); }
+.ses-idx { font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; color: var(--brand-blue); }
+.study-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 1rem; }
+.pagination-meta { font-size: 0.8rem; color: var(--ink-muted); }
+.pagination-btns { display: flex; gap: 0.5rem; }
+.wb-telemetry-value small { color: var(--ink-muted); font-size: 0.8rem; font-weight: 500; }
 .meter-wrap { width: 100%; display: grid; gap: 0.45rem; }
 .meter-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
 .meter-pct { font-size: 0.9rem; font-weight: 750; color: var(--accent-green); font-variant-numeric: tabular-nums; }
 .progress-meter { position: relative; height: 0.5rem; border-radius: 9999px; overflow: hidden; background: var(--bg-elevated); }
 .progress-fill { display: block; width: 100%; height: 100%; border-radius: 9999px; background: var(--accent-green); transform-origin: left center; transition: transform 260ms var(--ease-smooth); }
 
-.register-count {
-  padding: 0.18rem 0.6rem;
-  border-radius: var(--radius-pill);
-  background: var(--bg-elevated);
-  color: var(--ink-muted);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.state-inline { padding: 1.25rem; color: var(--ink-muted); font-size: 0.875rem; }
-
-.lesson-list { margin: 0; padding: 0; list-style: none; }
-
-.lesson-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(11.5rem, auto);
-  gap: 1.25rem;
-  align-items: center;
-  padding: 1.25rem;
-  border-bottom: 1px solid var(--border-hairline);
-  transition: background-color 150ms ease;
-}
-
-.lesson-row:last-child { border-bottom: 0; }
-.lesson-row:hover { background: var(--bg-elevated); }
-
-.lesson-body { min-width: 0; display: grid; gap: 0.4rem; }
-.lesson-heading { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
-.lesson-heading h3 { margin: 0; color: var(--ink-primary); font-size: 1.02rem; font-weight: 700; letter-spacing: -0.015em; line-height: 1.35; }
-
-.status-flag {
-  padding: 0.2rem 0.6rem;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border-hairline);
-  background: var(--bg-elevated);
-  color: var(--ink-muted);
-  font-size: 0.7rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.lesson-row[data-recommended="true"] .status-flag {
-  border-color: var(--accent-teal-border);
-  background: var(--accent-teal-dim);
-  color: var(--brand-secondary-ink);
-}
-
-.status-flag[data-complete="true"] {
-  border-color: var(--accent-green-border);
-  background: var(--accent-green-dim);
-  color: var(--accent-green-ink);
-}
-
-.lesson-skill {
-  margin: 0;
-  color: var(--brand-blue);
-  font-size: 0.78rem;
-  font-weight: 600;
-}
-
-.lesson-summary { margin-top: 0.15rem; }
-
-.lesson-meta {
+.focus-card {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45rem;
-  margin-top: 0.35rem;
-}
-
-.meta-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.2rem 0.6rem;
-  border-radius: var(--radius-pill);
-  background: var(--bg-elevated);
-  color: var(--ink-secondary);
-  font-size: 0.75rem;
-  font-weight: 500;
-}
-
-.lesson-actions {
-  display: grid;
-  gap: 0.45rem;
-  justify-items: stretch;
-  min-width: 11.5rem;
-}
-
-.open-link { justify-content: space-between; font-size: 0.84rem; }
-.complete-button { justify-content: center; font-size: 0.78rem; }
-.complete-icon { width: 0.95rem; height: 0.95rem; flex: none; color: var(--ink-muted); }
-.complete-icon.is-done { color: var(--accent-green); }
-.action-icon { width: 0.9rem; height: 0.9rem; flex: none; }
-
-.register-footer {
-  display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  padding: 1rem 1.25rem;
-  border-top: 1px solid var(--border-hairline);
+  gap: 1rem;
+  padding: 1.15rem 1.25rem;
+  border-left: 4px solid var(--brand-blue);
+  background: color-mix(in srgb, var(--accent-teal-dim) 45%, var(--bg-panel));
 }
+.focus-copy { flex: 1 1 22rem; min-width: 0; display: grid; gap: 0.45rem; }
+.focus-title { margin: 0; font-size: 1.05rem; font-weight: 750; color: var(--ink-primary); }
+.focus-summary { margin: 0; font-size: 0.85rem; color: var(--ink-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.focus-meta { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.15rem; }
+.focus-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
-.footer-summary { color: var(--ink-muted); font-size: 0.8rem; }
-.pager { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
-
-.pager button {
-  min-width: 2.25rem;
-  height: 2.25rem;
-  padding: 0 0.7rem;
+.syllabus-head { flex-wrap: wrap; gap: 0.75rem; }
+.head-left { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.head-search { width: min(100%, 17rem); }
+.filter-tabs { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; }
+.filter-pill {
+  padding: 0.25rem 0.65rem;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-hairline);
-  background: var(--bg-panel);
+  background: var(--bg-canvas);
   color: var(--ink-secondary);
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   font-weight: 600;
   cursor: pointer;
 }
-
-.pager button:hover:not(:disabled) { border-color: var(--border-strong); color: var(--ink-primary); }
-.pager button[aria-current="page"] { border-color: transparent; background: var(--btn-primary-bg); color: var(--btn-primary-fg); }
-.pager button:disabled { opacity: 0.45; cursor: not-allowed; }
-.ellipsis { padding: 0 0.25rem; color: var(--ink-muted); }
-
-.register-loading { padding: 0.5rem 1.25rem; }
-.loading-row { padding: 1rem 0; border-bottom: 1px solid var(--border-hairline); }
-.loading-line { display: block; height: 1rem; width: min(100%, 28rem); }
-
-@media (max-width: 820px) {
-  .lesson-row { grid-template-columns: minmax(0, 1fr); }
-  .lesson-actions { grid-template-columns: 1fr 1fr; min-width: 0; }
+.filter-pill.is-active {
+  border-color: var(--brand-blue);
+  background: var(--accent-teal-dim);
+  color: var(--brand-blue);
 }
 
-@media (max-width: 560px) {
-  .lesson-actions { grid-template-columns: 1fr; }
-  .pager button { min-width: 44px; min-height: 44px; }
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 0.14rem 0.55rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.71rem;
+  font-weight: 700;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  color: var(--ink-secondary);
 }
+.status-pill[data-status="completed"] {
+  border-color: color-mix(in srgb, var(--accent-green) 45%, transparent);
+  background: color-mix(in srgb, var(--accent-green) 14%, transparent);
+  color: var(--accent-green);
+}
+.status-pill[data-status="up_next"] {
+  border-color: var(--accent-teal-border);
+  background: var(--accent-teal-dim);
+  color: var(--brand-blue);
+}
+.status-pill[data-status="prereqs_pending"] {
+  border-color: var(--accent-amber-border);
+  background: var(--accent-amber-dim);
+  color: var(--accent-amber);
+}
+
+.lesson-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.lesson-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border-hairline);
+  border-left: 3px solid var(--border-strong);
+}
+.lesson-row:last-child { border-bottom: 0; }
+.lesson-row[data-status="completed"] { border-left-color: var(--accent-green); }
+.lesson-row[data-status="up_next"] { border-left-color: var(--brand-blue); background: color-mix(in srgb, var(--accent-teal-dim) 25%, transparent); }
+.lesson-row[data-status="prereqs_pending"] { border-left-color: var(--accent-amber); }
+
+.lesson-body { flex: 1 1 24rem; min-width: 0; display: grid; gap: 0.45rem; }
+.lesson-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.lesson-num { font-family: var(--font-mono); font-size: 0.74rem; color: var(--ink-muted); font-weight: 700; }
+.lesson-heading h3 { margin: 0; font-size: 0.96rem; font-weight: 700; color: var(--ink-primary); }
+.lesson-summary-clamp {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lesson-meta { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.16rem 0.52rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  color: var(--ink-secondary);
+  font-size: 0.74rem;
+  font-weight: 550;
+}
+.skill-chip { color: var(--brand-blue); border-color: var(--accent-teal-border); background: var(--accent-teal-dim); font-weight: 650; }
+.prereq-toggle { cursor: pointer; }
+.prereq-toggle:hover { border-color: var(--border-strong); }
+.chip-icon { width: 0.8rem; height: 0.8rem; flex: none; transition: transform 150ms ease; }
+.chip-icon.is-open { transform: rotate(180deg); }
+.chip-icon.is-done { color: var(--accent-green); }
+
+.prereq-list {
+  list-style: none;
+  margin: 0.2rem 0 0;
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+}
+.prereq-list li { display: flex; align-items: center; gap: 0.4rem; }
+.prereq-list li[data-done="true"] { color: var(--accent-green); }
+
+.lesson-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; flex: none; }
+.action-icon, .complete-icon { width: 0.9rem; height: 0.9rem; flex: none; }
+.complete-icon.is-done { color: var(--accent-green); }
+
+.register-loading { padding: 1.25rem; display: grid; gap: 0.75rem; }
+.loading-row { display: flex; }
+.loading-line { height: 2.2rem; width: 100%; border-radius: var(--radius-sm); }
+.state-inline { padding: 2rem; text-align: center; color: var(--ink-muted); font-size: 0.9rem; }
 </style>

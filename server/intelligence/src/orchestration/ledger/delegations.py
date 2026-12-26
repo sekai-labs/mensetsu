@@ -3,8 +3,10 @@ from src.contracts.v1 import Delegation, DelegationsPageResponse
 from src.orchestration.id_validator import validate_id
 from src.orchestration.sanitizer import sanitize_data
 
+from .base import LedgerHostStub
 
-class DelegationMixin:
+
+class DelegationMixin(LedgerHostStub):
     async def save_delegation(self, delegation: Delegation) -> None:
         """Persist a delegation as a graph edge, creating or updating it.
 

@@ -185,6 +185,7 @@ describe('useWorkflowRunStore Telemetry and Stream Seeding', () => {
       getToolOutput: vi.fn(),
       getAgentExecution: vi.fn(),
       cancelWorkflowRun: vi.fn(),
+      deleteWorkflowRun: vi.fn(),
     })
 
     const { store } = useWorkflowRunStore('run_test_400')

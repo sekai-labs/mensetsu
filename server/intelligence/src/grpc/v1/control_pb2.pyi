@@ -82,6 +82,40 @@ class CancelRunCommand(_message.Message):
     run_id: str
     def __init__(self, run_id: _Optional[str] = ...) -> None: ...
 
+class DeleteRunCommand(_message.Message):
+    __slots__ = ("run_id",)
+    RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    run_id: str
+    def __init__(self, run_id: _Optional[str] = ...) -> None: ...
+
+class DeepenLearningUnitCommand(_message.Message):
+    __slots__ = ("workspace_id", "lesson_id", "llm_config_json")
+    WORKSPACE_ID_FIELD_NUMBER: _ClassVar[int]
+    LESSON_ID_FIELD_NUMBER: _ClassVar[int]
+    LLM_CONFIG_JSON_FIELD_NUMBER: _ClassVar[int]
+    workspace_id: str
+    lesson_id: str
+    llm_config_json: str
+    def __init__(self, workspace_id: _Optional[str] = ..., lesson_id: _Optional[str] = ..., llm_config_json: _Optional[str] = ...) -> None: ...
+
+class WorkspaceChatCommand(_message.Message):
+    __slots__ = ("workspace_id", "message", "history_json", "lesson_id", "session_title", "section_context", "llm_config_json")
+    WORKSPACE_ID_FIELD_NUMBER: _ClassVar[int]
+    MESSAGE_FIELD_NUMBER: _ClassVar[int]
+    HISTORY_JSON_FIELD_NUMBER: _ClassVar[int]
+    LESSON_ID_FIELD_NUMBER: _ClassVar[int]
+    SESSION_TITLE_FIELD_NUMBER: _ClassVar[int]
+    SECTION_CONTEXT_FIELD_NUMBER: _ClassVar[int]
+    LLM_CONFIG_JSON_FIELD_NUMBER: _ClassVar[int]
+    workspace_id: str
+    message: str
+    history_json: str
+    lesson_id: str
+    session_title: str
+    section_context: str
+    llm_config_json: str
+    def __init__(self, workspace_id: _Optional[str] = ..., message: _Optional[str] = ..., history_json: _Optional[str] = ..., lesson_id: _Optional[str] = ..., session_title: _Optional[str] = ..., section_context: _Optional[str] = ..., llm_config_json: _Optional[str] = ...) -> None: ...
+
 class GetTaskCommand(_message.Message):
     __slots__ = ("run_id", "task_id")
     RUN_ID_FIELD_NUMBER: _ClassVar[int]
@@ -197,7 +231,7 @@ class PingControlCommand(_message.Message):
     def __init__(self, timestamp: _Optional[int] = ...) -> None: ...
 
 class ControlCommand(_message.Message):
-    __slots__ = ("correlation_id", "create_run", "resume_plan", "list_workflows", "list_runs", "get_run", "cancel_run", "get_task", "list_agents", "get_agent", "list_agent_tools", "get_tool_output", "list_delegations", "list_artifacts", "get_logs", "get_task_graph", "get_delegation_graph", "get_events_history", "ping")
+    __slots__ = ("correlation_id", "create_run", "resume_plan", "list_workflows", "list_runs", "get_run", "cancel_run", "get_task", "list_agents", "get_agent", "list_agent_tools", "get_tool_output", "list_delegations", "list_artifacts", "get_logs", "get_task_graph", "get_delegation_graph", "get_events_history", "ping", "delete_run", "deepen_learning_unit", "workspace_chat")
     CORRELATION_ID_FIELD_NUMBER: _ClassVar[int]
     CREATE_RUN_FIELD_NUMBER: _ClassVar[int]
     RESUME_PLAN_FIELD_NUMBER: _ClassVar[int]
@@ -217,6 +251,9 @@ class ControlCommand(_message.Message):
     GET_DELEGATION_GRAPH_FIELD_NUMBER: _ClassVar[int]
     GET_EVENTS_HISTORY_FIELD_NUMBER: _ClassVar[int]
     PING_FIELD_NUMBER: _ClassVar[int]
+    DELETE_RUN_FIELD_NUMBER: _ClassVar[int]
+    DEEPEN_LEARNING_UNIT_FIELD_NUMBER: _ClassVar[int]
+    WORKSPACE_CHAT_FIELD_NUMBER: _ClassVar[int]
     correlation_id: str
     create_run: CreateRunCommand
     resume_plan: ResumePlanCommand
@@ -236,7 +273,10 @@ class ControlCommand(_message.Message):
     get_delegation_graph: GetDelegationGraphCommand
     get_events_history: GetEventsHistoryCommand
     ping: PingControlCommand
-    def __init__(self, correlation_id: _Optional[str] = ..., create_run: _Optional[_Union[CreateRunCommand, _Mapping]] = ..., resume_plan: _Optional[_Union[ResumePlanCommand, _Mapping]] = ..., list_workflows: _Optional[_Union[ListWorkflowsCommand, _Mapping]] = ..., list_runs: _Optional[_Union[ListRunsCommand, _Mapping]] = ..., get_run: _Optional[_Union[GetRunCommand, _Mapping]] = ..., cancel_run: _Optional[_Union[CancelRunCommand, _Mapping]] = ..., get_task: _Optional[_Union[GetTaskCommand, _Mapping]] = ..., list_agents: _Optional[_Union[ListAgentsCommand, _Mapping]] = ..., get_agent: _Optional[_Union[GetAgentCommand, _Mapping]] = ..., list_agent_tools: _Optional[_Union[ListAgentToolsCommand, _Mapping]] = ..., get_tool_output: _Optional[_Union[GetToolOutputCommand, _Mapping]] = ..., list_delegations: _Optional[_Union[ListDelegationsCommand, _Mapping]] = ..., list_artifacts: _Optional[_Union[ListArtifactsCommand, _Mapping]] = ..., get_logs: _Optional[_Union[GetLogsCommand, _Mapping]] = ..., get_task_graph: _Optional[_Union[GetTaskGraphCommand, _Mapping]] = ..., get_delegation_graph: _Optional[_Union[GetDelegationGraphCommand, _Mapping]] = ..., get_events_history: _Optional[_Union[GetEventsHistoryCommand, _Mapping]] = ..., ping: _Optional[_Union[PingControlCommand, _Mapping]] = ...) -> None: ...
+    delete_run: DeleteRunCommand
+    deepen_learning_unit: DeepenLearningUnitCommand
+    workspace_chat: WorkspaceChatCommand
+    def __init__(self, correlation_id: _Optional[str] = ..., create_run: _Optional[_Union[CreateRunCommand, _Mapping]] = ..., resume_plan: _Optional[_Union[ResumePlanCommand, _Mapping]] = ..., list_workflows: _Optional[_Union[ListWorkflowsCommand, _Mapping]] = ..., list_runs: _Optional[_Union[ListRunsCommand, _Mapping]] = ..., get_run: _Optional[_Union[GetRunCommand, _Mapping]] = ..., cancel_run: _Optional[_Union[CancelRunCommand, _Mapping]] = ..., get_task: _Optional[_Union[GetTaskCommand, _Mapping]] = ..., list_agents: _Optional[_Union[ListAgentsCommand, _Mapping]] = ..., get_agent: _Optional[_Union[GetAgentCommand, _Mapping]] = ..., list_agent_tools: _Optional[_Union[ListAgentToolsCommand, _Mapping]] = ..., get_tool_output: _Optional[_Union[GetToolOutputCommand, _Mapping]] = ..., list_delegations: _Optional[_Union[ListDelegationsCommand, _Mapping]] = ..., list_artifacts: _Optional[_Union[ListArtifactsCommand, _Mapping]] = ..., get_logs: _Optional[_Union[GetLogsCommand, _Mapping]] = ..., get_task_graph: _Optional[_Union[GetTaskGraphCommand, _Mapping]] = ..., get_delegation_graph: _Optional[_Union[GetDelegationGraphCommand, _Mapping]] = ..., get_events_history: _Optional[_Union[GetEventsHistoryCommand, _Mapping]] = ..., ping: _Optional[_Union[PingControlCommand, _Mapping]] = ..., delete_run: _Optional[_Union[DeleteRunCommand, _Mapping]] = ..., deepen_learning_unit: _Optional[_Union[DeepenLearningUnitCommand, _Mapping]] = ..., workspace_chat: _Optional[_Union[WorkspaceChatCommand, _Mapping]] = ...) -> None: ...
 
 class ControlDataEnvelope(_message.Message):
     __slots__ = ("correlation_id", "status_code", "error_message", "is_end_of_stream", "payload_json", "binary_chunk")

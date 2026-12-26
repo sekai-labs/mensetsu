@@ -4,7 +4,6 @@ import { Plus, ArrowLeft } from 'lucide-vue-next'
 import type { WorkspaceResponse } from '~/features/interviews/models/interview.model'
 import type { WorkspaceStatus, PipelinePhase } from '~/models/common.model'
 import { useNavigation, type NavGroup } from '~/composables/useNavigation'
-import StatusBadge from '~/components/ui/StatusBadge.vue'
 import SidebarShell from './SidebarShell.vue'
 import WorkspaceSwitcher from './WorkspaceSwitcher.vue'
 import ResearchActivityIndicator from './ResearchActivityIndicator.vue'
@@ -43,7 +42,7 @@ const navGroups = computed<NavGroup[]>(() => {
   }
   groups.push({
     id: 'preferences',
-    title: te('navigation.sections.settings') ? t('navigation.sections.settings') : 'Preferences',
+    title: 'Account & App',
     collapsible: true,
     items: workspaceUtilityItems.value,
   })
@@ -83,38 +82,26 @@ const navGroups = computed<NavGroup[]>(() => {
           :current-workspace="workspace"
         />
 
-        <section v-if="workspace" class="sidebar-ws-card" aria-label="Target role">
-          <div class="sidebar-ws-top">
-            <span class="sidebar-ws-kicker">{{ $t('navigation.targetRole') }}</span>
-            <StatusBadge :status="status" size="xs" :show-dot="true" />
-          </div>
-          <strong class="sidebar-ws-company" :title="workspace.company_name">
-            {{ workspace.company_name }}
-          </strong>
-          <span class="sidebar-ws-role" :title="workspace.role_title">
-            {{ workspace.role_title }}
-          </span>
+        <div v-if="workspace && (activeRunId || status !== 'ready')" class="sidebar-ws-status">
+          <NuxtLink
+            v-if="activeRunId"
+            :to="`/workflows/runs/${encodeURIComponent(activeRunId)}`"
+            class="sidebar-run-link"
+          >
+            <span class="run-dot" aria-hidden="true" />
+            <span>{{ $t('navigation.activeRun') }}</span>
+          </NuxtLink>
 
-          <div v-if="activeRunId || status !== 'ready'" class="sidebar-ws-status">
-            <NuxtLink
-              v-if="activeRunId"
-              :to="`/workflows/runs/${encodeURIComponent(activeRunId)}`"
-              class="sidebar-run-link"
-            >
-              <span class="run-dot" aria-hidden="true" />
-              <span>{{ $t('navigation.activeRun') }}</span>
-            </NuxtLink>
-
-            <ResearchActivityIndicator
-              :workspace-id="workspaceId"
-              :status="status"
-              :current-phase="currentPhase"
-              :progress-percent="progressPercent"
-              :is-connected="isConnected"
-              :message="message"
-            />
-          </div>
-        </section>
+          <ResearchActivityIndicator
+            :workspace-id="workspaceId"
+            :status="status"
+            :current-phase="currentPhase"
+            :progress-percent="progressPercent"
+            :is-connected="isConnected"
+            :message="message"
+            align="left"
+          />
+        </div>
       </div>
     </template>
   </SidebarShell>
@@ -157,19 +144,18 @@ const navGroups = computed<NavGroup[]>(() => {
   justify-content: center;
   width: 1.75rem;
   height: 1.75rem;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  background: var(--bg-canvas);
-  color: var(--ink-secondary);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--brand-blue);
+  color: var(--btn-primary-fg);
   text-decoration: none;
   flex: none;
-  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+  transition: background-color 140ms ease, transform 140ms ease;
 }
 
 .sidebar-new-btn:hover {
-  border-color: var(--border-strong);
-  background: var(--bg-elevated);
-  color: var(--ink-primary);
+  background: var(--btn-primary-hover);
+  transform: translateY(-1px);
 }
 
 .sidebar-new-icon {
@@ -210,57 +196,11 @@ const navGroups = computed<NavGroup[]>(() => {
   justify-content: space-between;
 }
 
-.sidebar-ws-card {
-  padding: 0.65rem 0.75rem;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
-  background: var(--bg-canvas);
-  display: grid;
-  gap: 0.16rem;
-}
-
-.sidebar-ws-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.4rem;
-  margin-bottom: 0.12rem;
-}
-
-.sidebar-ws-kicker {
-  font-size: 0.64rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-}
-
-.sidebar-ws-company {
-  font-size: 0.84rem;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  color: var(--ink-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sidebar-ws-role {
-  font-size: 0.75rem;
-  color: var(--ink-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .sidebar-ws-status {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
-  margin-top: 0.4rem;
-  padding-top: 0.4rem;
-  border-top: 1px solid var(--border-hairline);
 }
 
 .sidebar-run-link {

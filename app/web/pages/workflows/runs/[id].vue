@@ -16,6 +16,8 @@ import {
   AlertCircle,
   Loader2,
   RefreshCw,
+  RotateCcw,
+  Trash2,
 } from 'lucide-vue-next'
 import { useWorkflowRunStore } from '~/composables/useWorkflowStore'
 import { useWorkflowService } from '~/services/workflow.service'
@@ -391,6 +393,20 @@ onUnmounted(() => {
  * @returns The run, or `undefined` before it loads.
  */
 const run = computed(() => store.value?.run.value)
+
+const showDelegations = computed(
+  () => run.value?.type === 'dynamic' || (store.value?.delegations.value?.length ?? 0) > 0
+)
+
+watch(
+  showDelegations,
+  (visible) => {
+    if (!visible && store.value?.graphMode.value === 'delegations') {
+      store.value.graphMode.value = 'tasks'
+    }
+  },
+  { immediate: true }
+)
 /**
  * Whether the run's SSE stream is currently connected.
  *
@@ -466,6 +482,48 @@ const formatDuration = (ms?: number | null) => {
   const min = Math.floor(sec / 60)
   return `${min}m ${sec % 60}s`
 }
+
+const isMutatingRun = ref(false)
+const runActionError = ref<string | null>(null)
+
+const handleRetryRun = async () => {
+  if (!run.value || isMutatingRun.value) return
+  runActionError.value = null
+  isMutatingRun.value = true
+  try {
+    const newRun = await workflowService.createWorkflowRun({
+      workflow_id: run.value.workflow_id,
+      workspace_id: run.value.workspace_id,
+    })
+    await router.push(`/workflows/runs/${encodeURIComponent(newRun.id)}`)
+  } catch (err: unknown) {
+    const apiErr = err as { data?: { error?: { message?: string } }; message?: string }
+    runActionError.value = apiErr?.data?.error?.message || apiErr?.message || 'Could not retry workflow run.'
+  } finally {
+    isMutatingRun.value = false
+  }
+}
+
+const handleDeleteRun = async () => {
+  if (!run.value || isMutatingRun.value) return
+  if (typeof window !== 'undefined') {
+    const label = run.value.workflow_name || run.value.id
+    if (!window.confirm(`Delete workflow run "${label}"? This cannot be undone.`)) {
+      return
+    }
+  }
+  runActionError.value = null
+  isMutatingRun.value = true
+  try {
+    await workflowService.deleteWorkflowRun(run.value.id)
+    await router.push('/workflows')
+  } catch (err: unknown) {
+    const apiErr = err as { data?: { error?: { message?: string } }; message?: string }
+    runActionError.value = apiErr?.data?.error?.message || apiErr?.message || 'Could not delete workflow run.'
+  } finally {
+    isMutatingRun.value = false
+  }
+}
 </script>
 
 <template>
@@ -523,9 +581,40 @@ const formatDuration = (ms?: number | null) => {
             <Clock class="icon" aria-hidden="true" />
             <span class="telemetry-note">{{ formatDuration(run?.duration_ms) }}</span>
           </div>
+
+          <button
+            v-if="run && (run.status === 'failed' || run.status === 'cancelled')"
+            type="button"
+            class="inline-action"
+            :disabled="isMutatingRun"
+            @click="handleRetryRun"
+          >
+            <RotateCcw class="icon" aria-hidden="true" />
+            <span>Retry</span>
+          </button>
+
+          <button
+            v-if="run"
+            type="button"
+            class="inline-action"
+            :disabled="isMutatingRun"
+            @click="handleDeleteRun"
+          >
+            <Trash2 class="icon" aria-hidden="true" />
+            <span>Delete</span>
+          </button>
         </ClientOnly>
       </div>
     </header>
+
+    <div v-if="runActionError" class="section-alert" role="alert">
+      <div class="alert-copy">
+        <p class="section-error-text">{{ runActionError }}</p>
+      </div>
+      <button type="button" class="inline-action" @click="runActionError = null">
+        <span>Dismiss</span>
+      </button>
+    </div>
 
     <div class="run-body">
       <div class="run-workspace">
@@ -541,6 +630,7 @@ const formatDuration = (ms?: number | null) => {
               <span>{{ $t('workflows.detail.taskGraph') }}</span>
             </button>
             <button
+              v-if="showDelegations"
               type="button"
               class="mode-tab"
               :aria-pressed="store?.graphMode.value === 'delegations'"

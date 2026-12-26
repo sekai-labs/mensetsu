@@ -1,5 +1,7 @@
 """Artifact persistence and graph projections."""
 
+from typing import Any, cast
+
 from src.contracts.v1 import (
     Artifact,
     ArtifactReviewStatus,
@@ -16,8 +18,10 @@ from src.contracts.v1 import (
 )
 from src.orchestration.id_validator import validate_id
 
+from .base import LedgerHostStub
 
-class ArtifactMixin:
+
+class ArtifactMixin(LedgerHostStub):
     async def save_artifact(self, artifact: Artifact) -> None:
         """Upsert an artifact record for the given run.
 
@@ -309,7 +313,7 @@ class ArtifactMixin:
                     data=DelegationGraphEdgeData(
                         delegation_id=d.id,
                         objective=d.objective,
-                        status=d.status,
+                        status=cast(Any, d.status),
                         created_at=d.created_at,
                         parent_agent_id=d.parent_agent_id,
                         child_agent_id=d.child_agent_id,

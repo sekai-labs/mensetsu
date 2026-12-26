@@ -130,6 +130,7 @@ jobs:
   publish:
     runs-on: ubuntu-24.04
     needs: [linux, windows, android, ios]
+    if: ${{ always() && (needs.linux.result == 'success' || needs.windows.result == 'success' || needs.android.result == 'success' || needs.ios.result == 'success') }}
     permissions:
       contents: write
     steps:

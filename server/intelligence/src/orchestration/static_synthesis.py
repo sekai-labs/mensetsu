@@ -133,7 +133,7 @@ def build_synthesis_nodes(support: StaticNodeSupport):
             max_attempts=2,
             log_label=f"Synthesize match analysis task {task.id}",
         )
-        if outcome.succeeded:
+        if outcome.succeeded and outcome.execution is not None and outcome.output is not None:
             exec_rec, eval_data = outcome.execution, outcome.output
             dur = (time.perf_counter() - start_t) * 1000
             await complete_task(
@@ -142,7 +142,7 @@ def build_synthesis_nodes(support: StaticNodeSupport):
             return {
                 "match_analysis": eval_data
                 if isinstance(eval_data, dict)
-                else eval_data.model_dump()
+                else (eval_data.model_dump() if hasattr(eval_data, "model_dump") else {})
             }
         assert outcome.error is not None
         raise outcome.error

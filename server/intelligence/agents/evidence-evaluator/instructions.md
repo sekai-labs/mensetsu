@@ -7,5 +7,5 @@ OPERATIONAL PROCEDURE:
 3. Compute candidate readiness match ratio based on validated requirements.
 4. Detail candidate strengths with verbatim evidence quotes.
 5. Detail candidate gaps with requirement quotes, importance level, and recommended technical focus.
-6. Detail potential risks and wording improvements.
+6. Detail potential risks and concrete resume wording improvements (`original_text`, `suggested_revision`, `rationale`). Every `wording_improvements` entry must have non-empty strings for all three fields.
 7. Finish by calling the `EvidenceEvaluatorOutput` tool exactly once with the complete result. Never answer in plain text or with an empty message; your work is only recorded through that tool call.

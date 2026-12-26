@@ -5,8 +5,8 @@ import {
 } from '../components/navigation/types'
 
 describe('Navigation Architecture & Contracts', () => {
-  it('defines all 11 workspace destinations', () => {
-    expect(ALL_WORKSPACE_NAV_ROUTES).toHaveLength(11)
+  it('defines all 12 workspace destinations', () => {
+    expect(ALL_WORKSPACE_NAV_ROUTES).toHaveLength(12)
     const expected = [
       'overview',
       'match',
@@ -15,6 +15,7 @@ describe('Navigation Architecture & Contracts', () => {
       'role',
       'sources',
       'learning',
+      'chat',
       'questions',
       'practice',
       'knowledge',
@@ -25,13 +26,12 @@ describe('Navigation Architecture & Contracts', () => {
     }
   })
 
-  it('groups routes into 4 semantic categories with Lucide icons', () => {
-    expect(WORKSPACE_NAV_SECTIONS).toHaveLength(4)
+  it('groups routes into 3 semantic categories with Lucide icons', () => {
+    expect(WORKSPACE_NAV_SECTIONS).toHaveLength(3)
     expect(WORKSPACE_NAV_SECTIONS.map((s) => s.title)).toEqual([
-      'Overview & Match',
-      'Company & Role',
-      'Preparation & Questions',
-      'Settings',
+      'Diagnose',
+      'Research',
+      'Prepare',
     ])
     for (const section of WORKSPACE_NAV_SECTIONS) {
       expect(section.items.length).toBeGreaterThan(0)

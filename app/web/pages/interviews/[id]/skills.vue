@@ -1,7 +1,12 @@
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import AppSearchInput from '~/components/ui/AppSearchInput.vue'
+import { X, GitBranch, Calendar, Layers, ArrowRight } from 'lucide-vue-next'
+import AppChart, { type ChartSeries } from '~/components/ui/AppChart.vue'
+import AppDataTable, { type DataTableColumn } from '~/components/ui/AppDataTable.vue'
+import AppFilterBar, { type FilterFieldConfig } from '~/components/ui/AppFilterBar.vue'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
+import type { KnowledgeSkillNode } from '~/features/interviews/models/interview.model'
 import { getSkillNodeLabel, getSkillNodeStatusCategory } from '~/features/interviews/utils/interview.util'
 
 definePageMeta({
@@ -14,8 +19,9 @@ const workspaceId = computed(() => String(route.params.id))
 const { getWorkspaceKnowledge } = useInterviewService()
 
 const { data: graphData, pending, error, refresh } = await useAsyncData(
-  `skills-map-${workspaceId.value}`,
-  () => getWorkspaceKnowledge(workspaceId.value)
+  () => `skills-map-${workspaceId.value}`,
+  () => getWorkspaceKnowledge(workspaceId.value),
+  { watch: [workspaceId] }
 )
 
 const activeCategory = ref<string>('all')
@@ -69,6 +75,168 @@ const filteredNodes = computed(() => {
     return matchesSearch && matchesCat && matchesStatus
   })
 })
+
+const { t } = useI18n()
+
+const skillColumns: DataTableColumn[] = [
+  { key: 'name', label: 'Skill', sortable: true },
+  { key: 'category', label: 'Category', sortable: true },
+  { key: 'importance', label: 'Importance', sortable: true },
+  { key: 'status', label: 'Readiness', sortable: true },
+  { key: 'actions', label: '', align: 'right' },
+]
+
+const skillChartSeries = computed<ChartSeries[]>(() => [
+  {
+    id: 'skill-readiness',
+    label: 'Skills',
+    data: [
+      { label: t('skills.matched'), value: stats.value.matched, color: 'var(--accent-green)' },
+      { label: t('skills.inProgress'), value: stats.value.inProgress, color: 'var(--accent-amber)' },
+      { label: t('skills.gap'), value: stats.value.gap, color: 'var(--accent-coral)' },
+    ],
+  },
+])
+
+const skillFilterFields = computed<FilterFieldConfig[]>(() => {
+  const fields: FilterFieldConfig[] = [
+    {
+      key: 'status',
+      label: 'Readiness',
+      type: 'chips',
+      options: [
+        { label: t('match.filters.all'), value: 'all', count: stats.value.total },
+        { label: t('skills.matched'), value: 'matched', count: stats.value.matched },
+        { label: t('skills.inProgress'), value: 'in_progress', count: stats.value.inProgress },
+        { label: t('skills.gap'), value: 'gap', count: stats.value.gap },
+      ],
+    },
+  ]
+  if (categories.value.length > 1) {
+    fields.push({
+      key: 'category',
+      label: 'Category',
+      type: 'select',
+      options: categories.value.map((cat) => ({
+        label: cat === 'all' ? t('skills.allCategories') : cat.replace(/_/g, ' '),
+        value: cat,
+      })),
+    })
+  }
+  return fields
+})
+
+const skillFilterModel = computed<Record<string, string>>({
+  get: () => ({
+    status: statusFilter.value,
+    category: activeCategory.value,
+  }),
+  set: (val) => {
+    const st = val.status
+    statusFilter.value =
+      st === 'matched' || st === 'in_progress' || st === 'gap' ? st : 'all'
+    activeCategory.value = val.category || 'all'
+  },
+})
+
+const selectedSkill = ref<KnowledgeSkillNode | null>(null)
+const isSkillDrawerOpen = computed(() => selectedSkill.value !== null)
+
+const openSkillDetail = (node: KnowledgeSkillNode) => {
+  selectedSkill.value = node
+}
+
+const closeSkillDetail = () => {
+  selectedSkill.value = null
+}
+
+const handleSkillKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Escape' && isSkillDrawerOpen.value) {
+    closeSkillDetail()
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleSkillKeydown)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleSkillKeydown)
+})
+
+const findSkillNodeByRef = (refName: string): KnowledgeSkillNode | null => {
+  const norm = refName.trim().toLowerCase()
+  return (
+    (graphData.value?.nodes || []).find(
+      (n) =>
+        n.name.toLowerCase() === norm ||
+        n.slug.toLowerCase() === norm ||
+        n.id.toLowerCase() === norm,
+    ) || null
+  )
+}
+
+const getSkillConnections = (node: KnowledgeSkillNode) => {
+  const edges = graphData.value?.edges || []
+  const nodeName = node.name.toLowerCase()
+  const nodeSlug = node.slug.toLowerCase()
+  const matchesNode = (val: string) => {
+    const v = val.trim().toLowerCase()
+    return v === nodeName || v === nodeSlug || v === node.id.toLowerCase()
+  }
+
+  const prerequisites: { label: string; relation: string; node: KnowledgeSkillNode | null }[] = []
+  const dependentsAndRelated: { label: string; relation: string; node: KnowledgeSkillNode | null }[] = []
+
+  for (const edge of edges) {
+    if (matchesNode(edge.target)) {
+      prerequisites.push({
+        label: edge.source,
+        relation: edge.relation,
+        node: findSkillNodeByRef(edge.source),
+      })
+    } else if (matchesNode(edge.source)) {
+      dependentsAndRelated.push({
+        label: edge.target,
+        relation: edge.relation,
+        node: findSkillNodeByRef(edge.target),
+      })
+    }
+  }
+  return { prerequisites, dependentsAndRelated }
+}
+
+const selectedSkillConnections = computed(() => {
+  if (!selectedSkill.value) return { prerequisites: [], dependentsAndRelated: [] }
+  return getSkillConnections(selectedSkill.value)
+})
+
+const formatSkillDate = (raw?: string | null): string => {
+  if (!raw) return 'Not recorded'
+  const date = new Date(raw)
+  if (Number.isNaN(date.getTime())) return raw
+  return date.toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+const getSkillDescription = (node: KnowledgeSkillNode): string => {
+  if (node.description?.trim()) return node.description.trim()
+  const status = getSkillNodeStatusCategory(node)
+  const cat = (node.category || 'general').replace(/_/g, ' ')
+  const imp = node.importance || 'standard'
+  if (status === 'matched') {
+    return `${getSkillNodeLabel(node)} is a ${imp} ${cat} skill supported by your resume evidence. Review edge cases and system trade-offs before interviews.`
+  }
+  if (status === 'in_progress') {
+    return `${getSkillNodeLabel(node)} is a ${imp} ${cat} skill currently in progress. Deepen hands-on examples and failure modes.`
+  }
+  return `${getSkillNodeLabel(node)} is a ${imp} ${cat} skill identified as a study gap for this role. Prioritize its prerequisites and core concepts.`
+}
 </script>
 
 <template>
@@ -77,15 +245,6 @@ const filteredNodes = computed(() => {
       <div>
         <h1>{{ $t('skills.title') }}</h1>
         <p class="wb-page-lede">Skills from your resume and the role, with evidence and study gaps.</p>
-      </div>
-
-      <div class="search-field">
-        <label class="sr-only" for="skill-search">{{ $t('skills.searchPlaceholder') }}</label>
-        <AppSearchInput
-          id="skill-search"
-          v-model="searchQuery"
-          :placeholder="$t('skills.searchPlaceholder')"
-        />
       </div>
     </header>
 
@@ -102,103 +261,187 @@ const filteredNodes = computed(() => {
       </div>
     </section>
 
-    <template v-else>
-      <section class="wb-telemetry-strip tally-strip" aria-label="Skill readiness summary">
-        <button
-          type="button"
-          class="tally-cell"
-          :class="{ 'is-active': statusFilter === 'all' }"
-          :aria-pressed="statusFilter === 'all'"
-          @click="statusFilter = 'all'"
-        >
-          <span class="wb-telemetry-label">{{ $t('match.filters.all') }}</span>
-          <strong>{{ stats.total }}</strong>
-        </button>
-        <button
-          type="button"
-          class="tally-cell"
-          data-state="matched"
-          :class="{ 'is-active': statusFilter === 'matched' }"
-          :aria-pressed="statusFilter === 'matched'"
-          @click="statusFilter = 'matched'"
-        >
-          <span class="tally-mark" aria-hidden="true" />
-          <span class="wb-telemetry-label">{{ $t('skills.matched') }}</span>
-          <strong>{{ stats.matched }}</strong>
-        </button>
-        <button
-          type="button"
-          class="tally-cell"
-          data-state="in_progress"
-          :class="{ 'is-active': statusFilter === 'in_progress' }"
-          :aria-pressed="statusFilter === 'in_progress'"
-          @click="statusFilter = 'in_progress'"
-        >
-          <span class="tally-mark" aria-hidden="true" />
-          <span class="wb-telemetry-label">{{ $t('skills.inProgress') }}</span>
-          <strong>{{ stats.inProgress }}</strong>
-        </button>
-        <button
-          type="button"
-          class="tally-cell"
-          data-state="gap"
-          :class="{ 'is-active': statusFilter === 'gap' }"
-          :aria-pressed="statusFilter === 'gap'"
-          @click="statusFilter = 'gap'"
-        >
-          <span class="tally-mark" aria-hidden="true" />
-          <span class="wb-telemetry-label">{{ $t('skills.gap') }}</span>
-          <strong>{{ stats.gap }}</strong>
-        </button>
-      </section>
+    <section v-else class="wb-panel" aria-label="Skills readiness and matrix">
+      <AppChart
+        title="Skill readiness"
+        type="horizontal-bar"
+        :allow-type-toggle="false"
+        :show-legend="false"
+        embedded
+        :hbar-max="stats.total || 1"
+        :series="skillChartSeries"
+      />
 
-      <section class="category-row" aria-label="Skill categories">
-        <span class="row-caption">Categories</span>
-        <div class="category-tabs" role="group" aria-label="Filter by skill category">
-          <button
-            v-for="cat in categories"
-            :key="cat"
-            type="button"
-            class="category-tab"
-            :class="{ 'is-active': activeCategory === cat }"
-            :aria-pressed="activeCategory === cat"
-            @click="activeCategory = cat"
-          >
-            {{ cat === 'all' ? $t('skills.allCategories') : cat.replace(/_/g, ' ') }}
-          </button>
-        </div>
-        <span class="result-count">{{ filteredNodes.length }} of {{ stats.total }}</span>
-      </section>
+      <AppFilterBar
+        v-model="skillFilterModel"
+        v-model:search="searchQuery"
+        :filters="skillFilterFields"
+        :search-placeholder="$t('skills.searchPlaceholder')"
+        :result-count="filteredNodes.length"
+        result-label="skills"
+        embedded
+      />
 
-      <section v-if="!filteredNodes.length" class="wb-state">
-        <h2>No skills in this view</h2>
-        <p>No skills match the selected category and readiness filter.</p>
-      </section>
+      <AppDataTable
+        :columns="skillColumns"
+        :rows="filteredNodes"
+        row-key="id"
+        aria-label="Skills"
+        client-sort
+        embedded
+        row-clickable
+        empty-title="No skills in this view"
+        empty-text="No skills match the selected category and readiness filter."
+        @row-click="openSkillDetail"
+      >
+        <template #cell-name="{ row }">
+          <div class="skill-main">
+            <strong :title="getSkillNodeLabel(row)">{{ getSkillNodeLabel(row) }}</strong>
+            <span
+              v-if="getSkillConnections(row).prerequisites.length + getSkillConnections(row).dependentsAndRelated.length > 0"
+              class="skill-meta"
+            >
+              {{ getSkillConnections(row).prerequisites.length + getSkillConnections(row).dependentsAndRelated.length }} links
+            </span>
+          </div>
+        </template>
 
-      <section v-else class="wb-panel" aria-label="Skills">
-        <div class="skill-register">
-          <article
-            v-for="(node, index) in filteredNodes"
-            :key="node.id || node.slug || node.name"
-            class="skill-row"
-            :data-state="getSkillNodeStatusCategory(node)"
-          >
-            <span class="row-gutter" aria-hidden="true" />
-            <span class="row-index" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
-            <div class="skill-main">
-              <h2 :title="getSkillNodeLabel(node)">{{ getSkillNodeLabel(node) }}</h2>
-              <span class="skill-meta">
-                {{ (node.category || 'general').replace(/_/g, ' ') }} · {{ node.importance || 'standard' }}
+        <template #cell-category="{ row }">
+          <span class="skill-meta">{{ (row.category || 'general').replace(/_/g, ' ') }}</span>
+        </template>
+
+        <template #cell-importance="{ row }">
+          <span class="skill-meta">{{ row.importance || 'standard' }}</span>
+        </template>
+
+        <template #cell-status="{ row }">
+          <span class="status-stamp" :data-state="getSkillNodeStatusCategory(row)">
+            <span class="status-dot" aria-hidden="true" />
+            {{ getSkillNodeStatusCategory(row) === 'matched' ? $t('skills.matched') : (getSkillNodeStatusCategory(row) === 'in_progress' ? $t('skills.inProgress') : $t('skills.gap')) }}
+          </span>
+        </template>
+
+        <template #cell-actions>
+          <ArrowRight class="row-chevron" aria-hidden="true" />
+        </template>
+      </AppDataTable>
+    </section>
+
+    <Teleport to="body">
+      <Transition name="skill-backdrop">
+        <div
+          v-if="isSkillDrawerOpen"
+          class="skill-drawer-backdrop"
+          aria-hidden="true"
+          @click="closeSkillDetail"
+        />
+      </Transition>
+      <Transition name="skill-slide-left">
+        <aside
+          v-if="selectedSkill"
+          class="skill-detail-drawer"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="getSkillNodeLabel(selectedSkill)"
+        >
+          <header class="drawer-head">
+            <div class="drawer-title-group">
+              <span class="drawer-kicker">{{ (selectedSkill.category || 'general').replace(/_/g, ' ') }}</span>
+              <h2>{{ getSkillNodeLabel(selectedSkill) }}</h2>
+            </div>
+            <button type="button" class="drawer-close-btn" aria-label="Close skill details" @click="closeSkillDetail">
+              <X class="btn-icon" aria-hidden="true" />
+            </button>
+          </header>
+
+          <div class="drawer-body">
+            <div class="drawer-badges" :data-state="getSkillNodeStatusCategory(selectedSkill)">
+              <span class="status-stamp">
+                <span class="status-dot" aria-hidden="true" />
+                {{ getSkillNodeStatusCategory(selectedSkill) === 'matched' ? $t('skills.matched') : (getSkillNodeStatusCategory(selectedSkill) === 'in_progress' ? $t('skills.inProgress') : $t('skills.gap')) }}
+              </span>
+              <span class="meta-pill">Importance: {{ selectedSkill.importance || 'standard' }}</span>
+              <span class="meta-pill">
+                <Layers class="meta-icon" aria-hidden="true" />
+                {{ (selectedSkill.category || 'general').replace(/_/g, ' ') }}
               </span>
             </div>
-            <span class="status-stamp">
-              <span class="status-dot" aria-hidden="true" />
-              {{ getSkillNodeStatusCategory(node) === 'matched' ? $t('skills.matched') : (getSkillNodeStatusCategory(node) === 'in_progress' ? $t('skills.inProgress') : $t('skills.gap')) }}
-            </span>
-          </article>
-        </div>
-      </section>
-    </template>
+
+            <section class="drawer-section">
+              <h3>Detailed Description</h3>
+              <p class="drawer-description">{{ getSkillDescription(selectedSkill) }}</p>
+            </section>
+
+            <section class="drawer-section drawer-dates">
+              <div class="date-cell">
+                <span class="date-label">
+                  <Calendar class="meta-icon" aria-hidden="true" />
+                  Created
+                </span>
+                <strong>{{ formatSkillDate(selectedSkill.created_at) }}</strong>
+              </div>
+              <div class="date-cell">
+                <span class="date-label">
+                  <Calendar class="meta-icon" aria-hidden="true" />
+                  Updated
+                </span>
+                <strong>{{ formatSkillDate(selectedSkill.updated_at) }}</strong>
+              </div>
+            </section>
+
+            <section class="drawer-section">
+              <h3>
+                <GitBranch class="meta-icon" aria-hidden="true" />
+                Dependencies (Prerequisites)
+              </h3>
+              <ul v-if="selectedSkillConnections.prerequisites.length" class="relation-list">
+                <li v-for="(rel, rIdx) in selectedSkillConnections.prerequisites" :key="`pre-${rIdx}`">
+                  <button
+                    v-if="rel.node"
+                    type="button"
+                    class="relation-chip is-clickable"
+                    @click="openSkillDetail(rel.node)"
+                  >
+                    <span>{{ rel.label }}</span>
+                    <small>{{ rel.relation.replace(/_/g, ' ') }}</small>
+                  </button>
+                  <span v-else class="relation-chip">
+                    <span>{{ rel.label }}</span>
+                    <small>{{ rel.relation.replace(/_/g, ' ') }}</small>
+                  </span>
+                </li>
+              </ul>
+              <p v-else class="drawer-empty">No upstream prerequisites recorded.</p>
+            </section>
+
+            <section class="drawer-section">
+              <h3>
+                <GitBranch class="meta-icon" aria-hidden="true" />
+                Related &amp; Dependent Skills
+              </h3>
+              <ul v-if="selectedSkillConnections.dependentsAndRelated.length" class="relation-list">
+                <li v-for="(rel, rIdx) in selectedSkillConnections.dependentsAndRelated" :key="`rel-${rIdx}`">
+                  <button
+                    v-if="rel.node"
+                    type="button"
+                    class="relation-chip is-clickable"
+                    @click="openSkillDetail(rel.node)"
+                  >
+                    <span>{{ rel.label }}</span>
+                    <small>{{ rel.relation.replace(/_/g, ' ') }}</small>
+                  </button>
+                  <span v-else class="relation-chip">
+                    <span>{{ rel.label }}</span>
+                    <small>{{ rel.relation.replace(/_/g, ' ') }}</small>
+                  </span>
+                </li>
+              </ul>
+              <p v-else class="drawer-empty">No related or downstream skills recorded.</p>
+            </section>
+          </div>
+        </aside>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -284,12 +527,277 @@ const filteredNodes = computed(() => {
   grid-template-columns: 3px 1.8rem minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.7rem;
-  padding: 0.75rem 0.9rem 0.75rem 0;
+  width: 100%;
+  padding: 0.8rem 0.9rem 0.8rem 0;
+  border: 0;
   border-bottom: 1px solid var(--border-hairline);
   border-right: 1px solid var(--border-hairline);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease;
 }
 
-.skill-row:hover { background: var(--bg-elevated); }
+.skill-row:hover,
+.skill-row.is-selected { background: var(--bg-elevated); }
+
+.skill-row-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.row-chevron {
+  width: 0.9rem;
+  height: 0.9rem;
+  color: var(--ink-muted);
+  transition: transform 140ms ease, color 140ms ease;
+}
+
+.skill-row:hover .row-chevron {
+  color: var(--brand-blue);
+  transform: translateX(2px);
+}
+
+.skill-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(15, 23, 42, 0.46);
+  backdrop-filter: blur(3px);
+}
+
+.skill-detail-drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 75;
+  width: min(92vw, 30rem);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-media);
+}
+
+.drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1.25rem 1.35rem;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.drawer-title-group {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.drawer-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent-teal);
+}
+
+.drawer-head h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.drawer-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.drawer-close-btn:hover {
+  color: var(--ink-primary);
+  border-color: var(--border-strong);
+}
+
+.btn-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.drawer-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 1.25rem 1.35rem;
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
+}
+
+.drawer-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.drawer-badges[data-state="in_progress"] .status-stamp {
+  color: var(--accent-amber);
+  border-color: var(--accent-amber-border);
+  background: var(--accent-amber-dim);
+}
+
+.drawer-badges[data-state="gap"] .status-stamp {
+  color: var(--accent-coral);
+  border-color: var(--accent-coral-border);
+  background: var(--accent-coral-dim);
+}
+
+.meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--ink-secondary);
+  text-transform: capitalize;
+}
+
+.meta-icon {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+.drawer-section {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.drawer-section h3 {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+}
+
+.drawer-description {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+}
+
+.drawer-dates {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  padding: 0.85rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+}
+
+.date-cell {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.date-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.date-cell strong {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.relation-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.relation-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.relation-chip small {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+}
+
+.relation-chip.is-clickable {
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.relation-chip.is-clickable:hover {
+  border-color: var(--brand-blue);
+  background: var(--bg-active);
+}
+
+.drawer-empty {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+.skill-backdrop-enter-active,
+.skill-backdrop-leave-active {
+  transition: opacity 200ms ease;
+}
+
+.skill-backdrop-enter-from,
+.skill-backdrop-leave-to {
+  opacity: 0;
+}
+
+.skill-slide-left-enter-active,
+.skill-slide-left-leave-active {
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.skill-slide-left-enter-from,
+.skill-slide-left-leave-to {
+  transform: translateX(-100%);
+}
 
 .row-gutter { align-self: stretch; background: var(--accent-teal); }
 .skill-row[data-state="in_progress"] .row-gutter { background: var(--accent-amber); }
