@@ -2,8 +2,7 @@
 import { ref, computed } from 'vue'
 import { useNavigation } from '~/composables/useNavigation'
 import { useWorkspaceTheme } from '~/composables/useWorkspaceTheme'
-import SidebarShell from '~/components/navigation/SidebarShell.vue'
-import AppHeader from '~/components/navigation/AppHeader.vue'
+import TopStudioHeader from '~/components/navigation/TopStudioHeader.vue'
 import MobileNavigationDrawer from '~/components/navigation/MobileNavigationDrawer.vue'
 
 useWorkspaceTheme()
@@ -21,34 +20,28 @@ const skipLabel = computed(() => tr('common.skipToContent', 'Skip to main conten
   <div class="settings-shell">
     <a class="skip-link" href="#main-content">{{ skipLabel }}</a>
 
-    <div class="shell-rail">
-      <SidebarShell
-        :groups="settingsGroups"
+    <div class="settings-column">
+      <TopStudioHeader
+        mode="settings"
+        brand-to="/dashboard"
         back-to="/dashboard"
         :back-label="backLabel"
-        :aria-label="settingsTitle"
-      >
-        <template #header>
-          <NuxtLink to="/settings" class="shell-brand">
-            <img src="/logo.svg" alt="" width="24" height="24" class="shell-logo" />
-            <div class="shell-brand-text">
-              <span class="shell-word">Mensetsu</span>
-              <span class="shell-sub">{{ settingsTitle }}</span>
-            </div>
-          </NuxtLink>
-        </template>
-      </SidebarShell>
-    </div>
-
-    <div class="settings-column">
-      <AppHeader
-        :title="settingsTitle"
-        brand-to="/settings"
-        back-to="/dashboard"
-        :back-label="tr('dashboard.shortcuts.workspaces', 'Workspace')"
         :is-mobile-menu-open="isMobileMenuOpen"
         @toggle-mobile-menu="isMobileMenuOpen = !isMobileMenuOpen"
       />
+
+      <nav class="subnav-bar" :aria-label="settingsTitle">
+        <NuxtLink
+          v-for="item in settingsGroups.flatMap((g) => g.items)"
+          :key="item.id"
+          :to="item.to"
+          class="subnav-pill"
+          :class="{ 'is-active': item.match ? item.match() : false }"
+        >
+          <component :is="item.icon" class="subnav-icon" aria-hidden="true" />
+          <span>{{ item.label }}</span>
+        </NuxtLink>
+      </nav>
 
       <MobileNavigationDrawer
         :is-open="isMobileMenuOpen"
@@ -139,6 +132,42 @@ const skipLabel = computed(() => tr('common.skipToContent', 'Skip to main conten
   min-width: 0;
   display: flex;
   flex-direction: column;
+}
+
+.subnav-bar {
+  max-width: 66rem;
+  width: 100%;
+  margin: 0.75rem auto 0;
+  padding: 0 clamp(1rem, 3vw, 2rem);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.subnav-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-panel);
+  color: var(--ink-secondary);
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.subnav-pill.is-active {
+  background: var(--bg-active);
+  border-color: var(--accent-teal-border);
+  color: var(--brand-blue);
+  font-weight: 600;
+}
+
+.subnav-icon {
+  width: 0.85rem;
+  height: 0.85rem;
 }
 
 .settings-main {

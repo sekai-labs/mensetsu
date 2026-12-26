@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import AppHeader from '~/components/navigation/AppHeader.vue'
-import AppSidebar from '~/components/navigation/AppSidebar.vue'
+import TopStudioHeader from '~/components/navigation/TopStudioHeader.vue'
 import MobileNavigationDrawer from '~/components/navigation/MobileNavigationDrawer.vue'
 import { useWorkspaceTheme } from '~/composables/useWorkspaceTheme'
 
@@ -13,12 +12,8 @@ const isMobileMenuOpen = ref(false)
   <div class="wb-app-shell">
     <a class="skip-link" href="#main-content">{{ $t('common.skipToContent') }}</a>
 
-    <div class="shell-rail">
-      <AppSidebar />
-    </div>
-
     <div class="shell-column">
-      <AppHeader
+      <TopStudioHeader
         :is-mobile-menu-open="isMobileMenuOpen"
         @toggle-mobile-menu="isMobileMenuOpen = !isMobileMenuOpen"
       />

@@ -118,6 +118,7 @@ const localePath = useLocalePath()
     height: 100vh;
     position: sticky;
     top: 0;
+    padding: 1.25rem;
   }
 
   .auth-hero-img {
@@ -125,6 +126,7 @@ const localePath = useLocalePath()
     height: 100%;
     object-fit: cover;
     display: block;
+    border-radius: 1.75rem;
   }
 }
 </style>

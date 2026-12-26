@@ -185,40 +185,35 @@ const handleToggle = async (unit: LearningUnitResponse) => {
       </NuxtLink>
     </header>
 
-    <section v-if="!error && !(pending && !learningUnits)" class="wb-telemetry-strip" aria-label="Learning progress">
-      <div class="wb-telemetry-cell">
+    <section v-if="!error && !(pending && !learningUnits)" class="learning-hero" aria-label="Learning progress">
+      <dl class="learning-metrics">
         <div>
-          <span class="wb-telemetry-label">Completed</span>
-          <strong class="wb-telemetry-value">{{ progress.completedCount }} <small>/ {{ progress.totalCount }}</small></strong>
+          <dt>Completed</dt>
+          <dd>{{ progress.completedCount }} / {{ progress.totalCount }}</dd>
         </div>
-      </div>
-      <div class="wb-telemetry-cell">
         <div>
-          <span class="wb-telemetry-label">Remaining</span>
-          <strong class="wb-telemetry-value">{{ remainingMinutes }} <small>min</small></strong>
+          <dt>Remaining</dt>
+          <dd>{{ remainingMinutes }} min</dd>
         </div>
-      </div>
-      <div class="wb-telemetry-cell">
         <div>
-          <span class="wb-telemetry-label">Total time</span>
-          <strong class="wb-telemetry-value">{{ progress.totalMinutes }} <small>min</small></strong>
+          <dt>Total time</dt>
+          <dd>{{ progress.totalMinutes }} min</dd>
         </div>
-      </div>
-      <div class="wb-telemetry-cell progress-meter-cell">
-        <div class="meter-wrap">
-          <div class="meter-head">
-            <span class="wb-telemetry-label">Plan progress</span>
-            <strong class="meter-pct">{{ progress.percentage }}%</strong>
-          </div>
-          <div
-            class="progress-meter"
-            role="progressbar"
-            :aria-valuenow="progress.percentage"
-            aria-valuemin="0"
-            aria-valuemax="100"
-          >
-            <span class="progress-fill" :style="{ transform: `scaleX(${progress.percentage / 100})` }" />
-          </div>
+      </dl>
+
+      <div class="meter-wrap">
+        <div class="meter-head">
+          <span class="wb-telemetry-label">Plan progress</span>
+          <strong class="meter-pct">{{ progress.percentage }}%</strong>
+        </div>
+        <div
+          class="progress-meter"
+          role="progressbar"
+          :aria-valuenow="progress.percentage"
+          aria-valuemin="0"
+          aria-valuemax="100"
+        >
+          <span class="progress-fill" :style="{ transform: `scaleX(${progress.percentage / 100})` }" />
         </div>
       </div>
     </section>
@@ -440,6 +435,37 @@ const handleToggle = async (unit: LearningUnitResponse) => {
 </template>
 
 <style scoped>
+.learning-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(14rem, 20rem);
+  gap: 1.25rem;
+  align-items: center;
+  padding: 1.25rem 1.4rem;
+  border-radius: 1.25rem;
+  background: var(--bg-hero);
+}
+.learning-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  margin: 0;
+}
+.learning-metrics dt {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+.learning-metrics dd {
+  margin: 0.15rem 0 0;
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-primary);
+}
+@media (max-width: 720px) {
+  .learning-hero { grid-template-columns: minmax(0, 1fr); }
+}
 .unit-sessions-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.35rem; }
 .strip-label { font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; }
 .session-chip-link { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.22rem 0.55rem; border-radius: var(--radius-pill); border: 1px solid var(--border-hairline); background: var(--bg-elevated); color: var(--ink-primary); font-size: 0.74rem; text-decoration: none; }
