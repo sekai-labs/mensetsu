@@ -41,45 +41,39 @@ const newWorkspaceLabel = computed(() => t('dashboard.newWorkspace').replace(/^\
 
 <template>
   <div class="rc-dashboard">
-    <header class="wb-page-header">
-      <div>
+    <section class="dashboard-hero" aria-label="Workspace summary">
+      <div class="hero-copy">
         <h1>{{ $t('dashboard.title') }}</h1>
-        <p class="wb-page-lede">
+        <p class="hero-lede">
           {{ $t('dashboard.welcome', { name: user?.name || user?.email || 'Engineer' }) }}
         </p>
+
+        <dl class="hero-stats" aria-label="Preparation summary">
+          <div class="hero-stat">
+            <dt>{{ $t('dashboard.activeWorkspaces') }}</dt>
+            <dd>{{ stats.total }}</dd>
+          </div>
+          <div class="hero-stat is-ready">
+            <dt>{{ $t('dashboard.completedWorkspaces') }}</dt>
+            <dd>{{ stats.ready }}</dd>
+          </div>
+          <div class="hero-stat is-progress">
+            <dt>{{ $t('dashboard.analyzing') }}</dt>
+            <dd>{{ stats.active }}</dd>
+          </div>
+          <div v-if="stats.failed > 0" class="hero-stat is-gap">
+            <dt>{{ $t('dashboard.attentionNeeded') }}</dt>
+            <dd>{{ stats.failed }}</dd>
+          </div>
+        </dl>
       </div>
 
-      <NuxtLink to="/interviews/new" class="wb-btn wb-btn-primary">
-        <Plus class="action-icon" aria-hidden="true" />
+      <NuxtLink to="/interviews/new" class="rc-primary-pill">
         <span>{{ newWorkspaceLabel }}</span>
+        <span class="rc-pill-chip" aria-hidden="true">
+          <Plus class="chip-icon" />
+        </span>
       </NuxtLink>
-    </header>
-
-    <section class="wb-telemetry-strip" aria-label="Preparation summary">
-      <div class="wb-telemetry-cell">
-        <div>
-          <span class="wb-telemetry-label">{{ $t('dashboard.activeWorkspaces') }}</span>
-          <strong class="stat-number">{{ stats.total }}</strong>
-        </div>
-      </div>
-      <div class="wb-telemetry-cell is-ready">
-        <div>
-          <span class="wb-telemetry-label">{{ $t('dashboard.completedWorkspaces') }}</span>
-          <strong class="stat-number">{{ stats.ready }}</strong>
-        </div>
-      </div>
-      <div class="wb-telemetry-cell is-progress">
-        <div>
-          <span class="wb-telemetry-label">{{ $t('dashboard.analyzing') }}</span>
-          <strong class="stat-number">{{ stats.active }}</strong>
-        </div>
-      </div>
-      <div class="wb-telemetry-cell is-gap">
-        <div>
-          <span class="wb-telemetry-label">{{ $t('dashboard.attentionNeeded') }}</span>
-          <strong class="stat-number">{{ stats.failed }}</strong>
-        </div>
-      </div>
     </section>
 
     <section aria-labelledby="active-preparations-title" class="wb-panel">
@@ -197,6 +191,74 @@ const newWorkspaceLabel = computed(() => t('dashboard.newWorkspace').replace(/^\
   gap: 1.5rem;
   color: var(--ink-primary);
 }
+
+.dashboard-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: clamp(1.35rem, 2.8vw, 2rem);
+  border-radius: 1.5rem;
+  background: var(--bg-hero);
+}
+
+.hero-copy {
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.hero-copy h1 {
+  margin: 0;
+  font-size: clamp(1.6rem, 2.6vw, 2.2rem);
+  font-weight: 750;
+  letter-spacing: -0.032em;
+  line-height: 1.12;
+  color: var(--ink-primary);
+}
+
+.hero-lede {
+  margin: 0;
+  max-width: 58ch;
+  font-size: 0.94rem;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+.hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0.45rem 0 0;
+  padding-top: 0.85rem;
+  border-top: 1px solid color-mix(in srgb, var(--brand-blue) 18%, transparent);
+}
+
+.hero-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+
+.hero-stat dt {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+
+.hero-stat dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-primary);
+}
+
+.hero-stat.is-ready dd { color: var(--accent-green); }
+.hero-stat.is-progress dd { color: var(--accent-amber); }
+.hero-stat.is-gap dd { color: var(--accent-coral); }
 
 .rc-primary-pill {
   display: inline-flex;

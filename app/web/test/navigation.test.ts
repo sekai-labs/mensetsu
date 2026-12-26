@@ -29,9 +29,9 @@ describe('Navigation Architecture & Contracts', () => {
   it('groups routes into 3 semantic categories with Lucide icons', () => {
     expect(WORKSPACE_NAV_SECTIONS).toHaveLength(3)
     expect(WORKSPACE_NAV_SECTIONS.map((s) => s.title)).toEqual([
-      'Overview & Match',
-      'Company & Role',
-      'Preparation & Questions',
+      'Diagnose',
+      'Research',
+      'Prepare',
     ])
     for (const section of WORKSPACE_NAV_SECTIONS) {
       expect(section.items.length).toBeGreaterThan(0)

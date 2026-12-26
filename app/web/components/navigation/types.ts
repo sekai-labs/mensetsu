@@ -31,7 +31,7 @@ export interface NavSection {
 
 export const WORKSPACE_NAV_SECTIONS: NavSection[] = [
   {
-    title: 'Overview & Match',
+    title: 'Diagnose',
     titleKey: 'navigation.sections.overviewAndMatch',
     items: [
       { id: 'overview', name: 'Overview', nameKey: 'navigation.items.overview', path: 'overview', icon: LayoutDashboard },
@@ -40,7 +40,7 @@ export const WORKSPACE_NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    title: 'Company & Role',
+    title: 'Research',
     titleKey: 'navigation.sections.companyAndRole',
     items: [
       { id: 'company', name: 'Company Dossier', nameKey: 'navigation.items.company', path: 'company', icon: Building2 },
@@ -49,7 +49,7 @@ export const WORKSPACE_NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    title: 'Preparation & Questions',
+    title: 'Prepare',
     titleKey: 'navigation.sections.preparationAndQuestions',
     items: [
       { id: 'learning', name: 'Study Plan', nameKey: 'navigation.items.learning', path: 'learning', icon: BookOpen },

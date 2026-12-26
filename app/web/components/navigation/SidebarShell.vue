@@ -183,13 +183,15 @@ const handleLogout = async () => {
 <style scoped>
 .sidebar-shell {
   position: sticky;
-  top: 0;
-  height: 100vh;
-  width: 15.5rem;
+  top: 0.75rem;
+  height: calc(100vh - 1.5rem);
+  margin: 0.75rem 0 0.75rem 0.75rem;
+  width: 15.25rem;
   flex: none;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--border-hairline);
+  border: 1px solid var(--border-hairline);
+  border-radius: 1.25rem;
   background: var(--bg-panel);
   color: var(--ink-primary);
 }
@@ -225,18 +227,17 @@ const handleLogout = async () => {
   justify-content: center;
   width: 1.85rem;
   height: 1.85rem;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  background: var(--bg-canvas);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
   color: var(--ink-muted);
   cursor: pointer;
   flex: none;
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
 .collapse-btn:hover {
   background: var(--bg-elevated);
-  border-color: var(--border-strong);
   color: var(--ink-primary);
 }
 
@@ -301,8 +302,8 @@ const handleLogout = async () => {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  padding: 0.46rem 0.6rem;
-  border-radius: var(--radius-sm);
+  padding: 0.48rem 0.72rem;
+  border-radius: 0.65rem;
   color: var(--ink-secondary);
   text-decoration: none;
   font-size: 0.835rem;
