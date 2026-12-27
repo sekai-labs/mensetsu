@@ -1,0 +1,153 @@
+{{- if .Values.minio.enabled }}
+{{- if .Values.minio.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "mensetsu.fullname" . }}-minio-data
+  labels:
+    {{- include "mensetsu.componentLabels" (dict "root" . "component" "minio") | nindent 4 }}
+spec:
+  accessModes: ["ReadWriteOnce"]
+  {{- if .Values.minio.persistence.storageClass }}
+  storageClassName: {{ .Values.minio.persistence.storageClass | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.minio.persistence.size }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mensetsu.fullname" . }}-minio
+  labels:
+    {{- include "mensetsu.componentLabels" (dict "root" . "component" "minio") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "mensetsu.componentSelector" (dict "root" . "component" "minio") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "mensetsu.componentSelector" (dict "root" . "component" "minio") | nindent 8 }}
+    spec:
+      containers:
+        - name: minio
+          image: {{ printf "%s:%s" .Values.minio.image.repository .Values.minio.image.tag | quote }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          env:
+            - name: MINIO_ROOT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "mensetsu.secretName" . }}
+                  key: AWS_ACCESS_KEY_ID
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "mensetsu.secretName" . }}
+                  key: AWS_SECRET_ACCESS_KEY
+            - name: MINIO_API_CORS_ALLOW_ORIGIN
+              value: {{ printf "%s,%s" .Values.config.publicWorkspaceUrl .Values.config.publicSiteUrl | quote }}
+          ports:
+            - name: api
+              containerPort: 9000
+            - name: console
+              containerPort: 9001
+          readinessProbe:
+            httpGet:
+              path: /minio/health/live
+              port: api
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /minio/health/live
+              port: api
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /bitnami/minio/data
+          resources:
+            {{- toYaml .Values.minio.resources | nindent 12 }}
+      volumes:
+        - name: data
+          {{- if .Values.minio.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "mensetsu.fullname" . }}-minio-data
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "mensetsu.fullname" . }}-minio
+  labels:
+    {{- include "mensetsu.componentLabels" (dict "root" . "component" "minio") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "mensetsu.componentSelector" (dict "root" . "component" "minio") | nindent 4 }}
+  ports:
+    - name: api
+      port: {{ .Values.minio.service.apiPort }}
+      targetPort: api
+    - name: console
+      port: {{ .Values.minio.service.consolePort }}
+      targetPort: console
+{{- if .Values.minio.initJob.enabled }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "mensetsu.fullname" . }}-minio-init
+  labels:
+    {{- include "mensetsu.componentLabels" (dict "root" . "component" "minio-init") | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  template:
+    metadata:
+      labels:
+        {{- include "mensetsu.componentSelector" (dict "root" . "component" "minio-init") | nindent 8 }}
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: minio-init
+          image: {{ printf "%s:%s" .Values.minio.image.repository .Values.minio.image.tag | quote }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          env:
+            - name: MC_CONFIG_DIR
+              value: /tmp/minio-client
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "mensetsu.secretName" . }}
+                  key: AWS_ACCESS_KEY_ID
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "mensetsu.secretName" . }}
+                  key: AWS_SECRET_ACCESS_KEY
+            - name: S3_BUCKET
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "mensetsu.fullname" . }}-config
+                  key: S3_BUCKET
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              attempt=0
+              until mc alias set local "http://{{ include "mensetsu.fullname" . }}-minio:{{ .Values.minio.service.apiPort }}" "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY"; do
+                attempt=$((attempt + 1))
+                [ "$attempt" -lt 30 ] || exit 1
+                sleep 2
+              done
+              mc mb --ignore-existing "local/${S3_BUCKET}"
+              mc anonymous set none "local/${S3_BUCKET}"
+{{- end }}
+{{- end }}

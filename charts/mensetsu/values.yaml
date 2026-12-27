@@ -1,0 +1,239 @@
+global:
+  imagePullPolicy: IfNotPresent
+  imagePullSecrets: []
+  # Overrides image tag for all Mensetsu services (defaults to v<Chart.AppVersion>).
+  imageTag: ""
+
+nameOverride: ""
+fullnameOverride: ""
+
+secrets:
+  # Set existingSecret to reuse a pre-created Secret with keys:
+  # JWT_SECRET, ENCRYPTION_KEY, INTERNAL_SERVICE_TOKEN, SEARXNG_SECRET,
+  # SURREAL_USER, SURREAL_PASS, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY,
+  # LLM_OPENAI_API_KEY, TAVILY_API_KEY, BRAVE_API_KEY, SERPAPI_API_KEY
+  existingSecret: ""
+  jwtSecret: ""
+  encryptionKey: ""
+  internalServiceToken: ""
+  searxngSecret: ""
+  surrealUser: root
+  surrealPass: root
+  awsAccessKeyId: minioadmin
+  awsSecretAccessKey: minioadmin
+  llmOpenaiApiKey: ""
+  tavilyApiKey: ""
+  braveApiKey: ""
+  serpapiApiKey: ""
+
+config:
+  surrealNs: mensetsu
+  surrealDb: production
+  s3Bucket: mensetsu-resumes
+  awsRegion: us-east-1
+  s3EndpointPublic: http://localhost:9000
+  publicSiteUrl: http://localhost:9090
+  publicWorkspaceUrl: http://app.localhost:9090
+  llmOpenaiBaseUrl: ""
+  llmDefaultModel: gemini-3.8-flash-high
+  maxConcurrentAgents: "8"
+  maxConcurrentAgentsPerRun: "4"
+  llmMaxInflight: "6"
+  embeddingModel: BAAI/bge-small-en-v1.5
+  checkpointTtlMinutes: "180"
+
+api:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: ghcr.io/sekai-labs/mensetsu-api
+    tag: ""
+  service:
+    httpPort: 3000
+    grpcPort: 50052
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
+
+intelligence:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: ghcr.io/sekai-labs/mensetsu-intelligence
+    tag: ""
+  service:
+    grpcPort: 50051
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+worker:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: ghcr.io/sekai-labs/mensetsu-worker
+    tag: ""
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      cpu: "2"
+      memory: 2Gi
+
+retrieval:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: ghcr.io/sekai-labs/mensetsu-retrieval
+    tag: ""
+  service:
+    port: 8001
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+tutor:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: ghcr.io/sekai-labs/mensetsu-tutor
+    tag: ""
+  service:
+    grpcPort: 50053
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+web:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: ghcr.io/sekai-labs/mensetsu-web
+    tag: ""
+  service:
+    port: 3000
+  demoMode: "false"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
+
+landing:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: ghcr.io/sekai-labs/mensetsu-landing
+    tag: ""
+  service:
+    port: 80
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+surrealdb:
+  enabled: true
+  image:
+    repository: surrealdb/surrealdb
+    tag: v3.2.4
+  service:
+    port: 8000
+  persistence:
+    enabled: true
+    size: 5Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+redis:
+  enabled: true
+  image:
+    repository: redis/redis-stack-server
+    tag: 7.4.0-v8
+  service:
+    port: 6379
+  redisArgs: "--maxmemory 2gb --maxmemory-policy volatile-lru"
+  persistence:
+    enabled: true
+    size: 2Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 1500m
+      memory: 3584Mi
+
+searxng:
+  enabled: true
+  image:
+    repository: searxng/searxng
+    tag: 2026.10.11-ad46ebd7d
+  service:
+    port: 8080
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: "1"
+      memory: 384Mi
+
+minio:
+  enabled: true
+  image:
+    repository: bitnamilegacy/minio
+    tag: 2025.7.23-debian-12-r5@sha256:6dabb4a2088c9a79908de3bc05f4586c23ad2182c8908e7e3acbf61c1467fb20
+  service:
+    apiPort: 9000
+    consolePort: 9001
+  initJob:
+    enabled: true
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  webHost: app.mensetsu.local
+  landingHost: mensetsu.local
+  tls: []

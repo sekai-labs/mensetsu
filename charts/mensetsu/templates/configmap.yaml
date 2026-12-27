@@ -1,0 +1,86 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "mensetsu.fullname" . }}-config
+  labels:
+    {{- include "mensetsu.labels" . | nindent 4 }}
+data:
+  SURREAL_NS: {{ .Values.config.surrealNs | quote }}
+  SURREAL_DB: {{ .Values.config.surrealDb | quote }}
+  SURREALDB_NS: {{ .Values.config.surrealNs | quote }}
+  SURREALDB_DB: {{ .Values.config.surrealDb | quote }}
+  SURREAL_URL: {{ printf "ws://%s-surrealdb:%v" (include "mensetsu.fullname" .) .Values.surrealdb.service.port | quote }}
+  SURREAL_ENDPOINT: {{ printf "http://%s-surrealdb:%v" (include "mensetsu.fullname" .) .Values.surrealdb.service.port | quote }}
+  SURREALDB_HTTP_URL: {{ printf "http://%s-surrealdb:%v" (include "mensetsu.fullname" .) .Values.surrealdb.service.port | quote }}
+  REDIS_URL: {{ printf "redis://%s-redis:%v" (include "mensetsu.fullname" .) .Values.redis.service.port | quote }}
+  SEARXNG_URL: {{ printf "http://%s-searxng:%v" (include "mensetsu.fullname" .) .Values.searxng.service.port | quote }}
+  API_GRPC_ENDPOINT: {{ printf "http://%s-api:%v" (include "mensetsu.fullname" .) .Values.api.service.grpcPort | quote }}
+  INTELLIGENCE_GRPC_ENDPOINT: {{ printf "http://%s-intelligence:%v" (include "mensetsu.fullname" .) .Values.intelligence.service.grpcPort | quote }}
+  TUTOR_GRPC_ENDPOINT: {{ printf "http://%s-tutor:%v" (include "mensetsu.fullname" .) .Values.tutor.service.grpcPort | quote }}
+  RETRIEVAL_SERVICE_URL: {{ printf "http://%s-retrieval:%v" (include "mensetsu.fullname" .) .Values.retrieval.service.port | quote }}
+  NUXT_API_BASE_SERVER: {{ printf "http://%s-api:%v" (include "mensetsu.fullname" .) .Values.api.service.httpPort | quote }}
+  S3_BUCKET: {{ .Values.config.s3Bucket | quote }}
+  AWS_REGION: {{ .Values.config.awsRegion | quote }}
+  S3_ENDPOINT_INTERNAL: {{ printf "http://%s-minio:%v" (include "mensetsu.fullname" .) .Values.minio.service.apiPort | quote }}
+  S3_ENDPOINT_PUBLIC: {{ .Values.config.s3EndpointPublic | quote }}
+  S3_DOWNLOAD_ALLOWED_ORIGIN: {{ printf "http://%s-minio:%v" (include "mensetsu.fullname" .) .Values.minio.service.apiPort | quote }}
+  PUBLIC_SITE_URL: {{ .Values.config.publicSiteUrl | quote }}
+  PUBLIC_WORKSPACE_URL: {{ .Values.config.publicWorkspaceUrl | quote }}
+  CORS_ORIGIN: {{ printf "%s,%s" .Values.config.publicWorkspaceUrl .Values.config.publicSiteUrl | quote }}
+  LLM_OPENAI_BASE_URL: {{ .Values.config.llmOpenaiBaseUrl | quote }}
+  LLM_DEFAULT_MODEL: {{ .Values.config.llmDefaultModel | quote }}
+  MAX_CONCURRENT_AGENTS: {{ .Values.config.maxConcurrentAgents | quote }}
+  MAX_CONCURRENT_AGENTS_PER_RUN: {{ .Values.config.maxConcurrentAgentsPerRun | quote }}
+  LLM_MAX_INFLIGHT: {{ .Values.config.llmMaxInflight | quote }}
+  EMBEDDING_MODEL: {{ .Values.config.embeddingModel | quote }}
+  CHECKPOINT_TTL_MINUTES: {{ .Values.config.checkpointTtlMinutes | quote }}
+---
+{{- if .Values.searxng.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "mensetsu.fullname" . }}-searxng
+  labels:
+    {{- include "mensetsu.componentLabels" (dict "root" . "component" "searxng") | nindent 4 }}
+data:
+  settings.yml: |
+    use_default_settings:
+      engines:
+        keep_only:
+          - google
+          - duckduckgo
+          - bing
+          - github
+          - yahoo
+    general:
+      debug: false
+      instance_name: "Mensetsu SearXNG"
+    server:
+      bind_address: "0.0.0.0"
+      port: 8080
+      limiter: false
+    search:
+      safe_search: 0
+      formats:
+        - html
+        - json
+    outgoing:
+      request_timeout: 4.0
+      max_request_timeout: 6.0
+    engines:
+      - name: google
+        engine: google
+        disabled: false
+      - name: duckduckgo
+        engine: duckduckgo
+        disabled: false
+      - name: bing
+        engine: bing
+        disabled: false
+      - name: github
+        engine: github
+        disabled: false
+      - name: yahoo
+        engine: yahoo
+        disabled: false
+{{- end }}

@@ -1,0 +1,66 @@
+{{- if .Values.intelligence.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mensetsu.fullname" . }}-intelligence
+  labels:
+    {{- include "mensetsu.componentLabels" (dict "root" . "component" "intelligence") | nindent 4 }}
+spec:
+  replicas: {{ .Values.intelligence.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "mensetsu.componentSelector" (dict "root" . "component" "intelligence") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "mensetsu.componentSelector" (dict "root" . "component" "intelligence") | nindent 8 }}
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: intelligence
+          image: {{ printf "%s:%s" .Values.intelligence.image.repository (include "mensetsu.imageTag" (dict "root" . "serviceTag" .Values.intelligence.image.tag)) | quote }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "mensetsu.fullname" . }}-config
+            - secretRef:
+                name: {{ include "mensetsu.secretName" . }}
+          env:
+            - name: INTELLIGENCE_PORT
+              value: {{ .Values.intelligence.service.grpcPort | quote }}
+            - name: INTELLIGENCE_HOST
+              value: "0.0.0.0"
+          ports:
+            - name: grpc
+              containerPort: {{ .Values.intelligence.service.grpcPort }}
+          readinessProbe:
+            tcpSocket:
+              port: grpc
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: grpc
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.intelligence.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "mensetsu.fullname" . }}-intelligence
+  labels:
+    {{- include "mensetsu.componentLabels" (dict "root" . "component" "intelligence") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "mensetsu.componentSelector" (dict "root" . "component" "intelligence") | nindent 4 }}
+  ports:
+    - name: grpc
+      port: {{ .Values.intelligence.service.grpcPort }}
+      targetPort: grpc
+{{- end }}

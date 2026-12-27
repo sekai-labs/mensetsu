@@ -1,0 +1,17 @@
+Mensetsu has been deployed!
+
+Services in namespace {{ .Release.Namespace }}:
+{{- if .Values.web.enabled }}
+- Web Workspace: {{ include "mensetsu.fullname" . }}-web:{{ .Values.web.service.port }}
+{{- end }}
+{{- if .Values.landing.enabled }}
+- Landing & Docs: {{ include "mensetsu.fullname" . }}-landing:{{ .Values.landing.service.port }}
+{{- end }}
+{{- if .Values.api.enabled }}
+- Core API: {{ include "mensetsu.fullname" . }}-api:{{ .Values.api.service.httpPort }} (gRPC {{ .Values.api.service.grpcPort }})
+{{- end }}
+
+{{- if not .Values.ingress.enabled }}
+Port-forward the workspace locally:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "mensetsu.fullname" . }}-web 3000:{{ .Values.web.service.port }}
+{{- end }}

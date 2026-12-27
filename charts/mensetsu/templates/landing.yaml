@@ -1,0 +1,58 @@
+{{- if .Values.landing.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mensetsu.fullname" . }}-landing
+  labels:
+    {{- include "mensetsu.componentLabels" (dict "root" . "component" "landing") | nindent 4 }}
+spec:
+  replicas: {{ .Values.landing.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "mensetsu.componentSelector" (dict "root" . "component" "landing") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "mensetsu.componentSelector" (dict "root" . "component" "landing") | nindent 8 }}
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: landing
+          image: {{ printf "%s:%s" .Values.landing.image.repository (include "mensetsu.imageTag" (dict "root" . "serviceTag" .Values.landing.image.tag)) | quote }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.landing.service.port }}
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.landing.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "mensetsu.fullname" . }}-landing
+  labels:
+    {{- include "mensetsu.componentLabels" (dict "root" . "component" "landing") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "mensetsu.componentSelector" (dict "root" . "component" "landing") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.landing.service.port }}
+      targetPort: http
+{{- end }}

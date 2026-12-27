@@ -1,0 +1,63 @@
+{{- if .Values.retrieval.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mensetsu.fullname" . }}-retrieval
+  labels:
+    {{- include "mensetsu.componentLabels" (dict "root" . "component" "retrieval") | nindent 4 }}
+spec:
+  replicas: {{ .Values.retrieval.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "mensetsu.componentSelector" (dict "root" . "component" "retrieval") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "mensetsu.componentSelector" (dict "root" . "component" "retrieval") | nindent 8 }}
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: retrieval
+          image: {{ printf "%s:%s" .Values.retrieval.image.repository (include "mensetsu.imageTag" (dict "root" . "serviceTag" .Values.retrieval.image.tag)) | quote }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "mensetsu.fullname" . }}-config
+            - secretRef:
+                name: {{ include "mensetsu.secretName" . }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.retrieval.service.port }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          resources:
+            {{- toYaml .Values.retrieval.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "mensetsu.fullname" . }}-retrieval
+  labels:
+    {{- include "mensetsu.componentLabels" (dict "root" . "component" "retrieval") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "mensetsu.componentSelector" (dict "root" . "component" "retrieval") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.retrieval.service.port }}
+      targetPort: http
+{{- end }}

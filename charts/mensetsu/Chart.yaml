@@ -1,0 +1,55 @@
+apiVersion: v2
+name: mensetsu
+description: Evidence-backed AI interview preparation platform — CV/JD analysis, hybrid RAG, knowledge graph, study plans, and gRPC tutor workspace.
+type: application
+version: 1.0.11
+appVersion: "1.0.11"
+home: https://codeberg.org/sekai-labs/mensetsu
+sources:
+  - https://codeberg.org/sekai-labs/mensetsu
+  - https://github.com/sekai-labs/mensetsu
+keywords:
+  - interview-prep
+  - rag
+  - knowledge-graph
+  - surrealdb
+  - ai-agents
+  - rust
+  - python
+  - nuxt
+maintainers:
+  - name: sekai-labs
+    url: https://codeberg.org/sekai-labs
+annotations:
+  artifacthub.io/license: Apache-2.0
+  artifacthub.io/links: |
+    - name: Source Code
+      url: https://codeberg.org/sekai-labs/mensetsu
+    - name: GitHub Mirror
+      url: https://github.com/sekai-labs/mensetsu
+  artifacthub.io/changes: |
+    - kind: added
+      description: Initial Helm chart for Mensetsu v1.0.11 including api, intelligence, worker, retrieval, tutor, web, landing, surrealdb, redis, searxng, and minio.
+  artifacthub.io/images: |
+    - name: mensetsu-api
+      image: ghcr.io/sekai-labs/mensetsu-api:v1.0.11
+    - name: mensetsu-intelligence
+      image: ghcr.io/sekai-labs/mensetsu-intelligence:v1.0.11
+    - name: mensetsu-worker
+      image: ghcr.io/sekai-labs/mensetsu-worker:v1.0.11
+    - name: mensetsu-retrieval
+      image: ghcr.io/sekai-labs/mensetsu-retrieval:v1.0.11
+    - name: mensetsu-tutor
+      image: ghcr.io/sekai-labs/mensetsu-tutor:v1.0.11
+    - name: mensetsu-web
+      image: ghcr.io/sekai-labs/mensetsu-web:v1.0.11
+    - name: mensetsu-landing
+      image: ghcr.io/sekai-labs/mensetsu-landing:v1.0.11
+    - name: surrealdb
+      image: surrealdb/surrealdb:v3.2.4
+    - name: redis-stack-server
+      image: redis/redis-stack-server:7.4.0-v8
+    - name: searxng
+      image: searxng/searxng:2026.10.11-ad46ebd7d
+    - name: minio
+      image: bitnamilegacy/minio:2025.7.23-debian-12-r5@sha256:6dabb4a2088c9a79908de3bc05f4586c23ad2182c8908e7e3acbf61c1467fb20

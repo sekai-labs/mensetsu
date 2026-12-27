@@ -1,0 +1,94 @@
+{{- if .Values.surrealdb.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "mensetsu.fullname" . }}-surrealdb
+  labels:
+    {{- include "mensetsu.componentLabels" (dict "root" . "component" "surrealdb") | nindent 4 }}
+spec:
+  serviceName: {{ include "mensetsu.fullname" . }}-surrealdb
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "mensetsu.componentSelector" (dict "root" . "component" "surrealdb") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "mensetsu.componentSelector" (dict "root" . "component" "surrealdb") | nindent 8 }}
+    spec:
+      containers:
+        - name: surrealdb
+          image: {{ printf "%s:%s" .Values.surrealdb.image.repository .Values.surrealdb.image.tag | quote }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          args:
+            - start
+            - --log
+            - info
+            - --user
+            - $(SURREAL_USER)
+            - --pass
+            - $(SURREAL_PASS)
+            - surrealkv:/data/surreal.db
+          env:
+            - name: SURREAL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "mensetsu.secretName" . }}
+                  key: SURREAL_USER
+            - name: SURREAL_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "mensetsu.secretName" . }}
+                  key: SURREAL_PASS
+          ports:
+            - name: http
+              containerPort: 8000
+          readinessProbe:
+            exec:
+              command: ["/surreal", "is-ready"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["/surreal", "is-ready"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            {{- toYaml .Values.surrealdb.resources | nindent 12 }}
+      {{- if not .Values.surrealdb.persistence.enabled }}
+      volumes:
+        - name: data
+          emptyDir: {}
+      {{- end }}
+  {{- if .Values.surrealdb.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- if .Values.surrealdb.persistence.storageClass }}
+        storageClassName: {{ .Values.surrealdb.persistence.storageClass | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.surrealdb.persistence.size }}
+  {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "mensetsu.fullname" . }}-surrealdb
+  labels:
+    {{- include "mensetsu.componentLabels" (dict "root" . "component" "surrealdb") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "mensetsu.componentSelector" (dict "root" . "component" "surrealdb") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.surrealdb.service.port }}
+      targetPort: http
+{{- end }}

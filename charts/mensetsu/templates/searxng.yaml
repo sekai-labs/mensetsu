@@ -1,0 +1,63 @@
+{{- if .Values.searxng.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mensetsu.fullname" . }}-searxng
+  labels:
+    {{- include "mensetsu.componentLabels" (dict "root" . "component" "searxng") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "mensetsu.componentSelector" (dict "root" . "component" "searxng") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "mensetsu.componentSelector" (dict "root" . "component" "searxng") | nindent 8 }}
+    spec:
+      containers:
+        - name: searxng
+          image: {{ printf "%s:%s" .Values.searxng.image.repository .Values.searxng.image.tag | quote }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          env:
+            - name: SEARXNG_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "mensetsu.secretName" . }}
+                  key: SEARXNG_SECRET
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          volumeMounts:
+            - name: settings
+              mountPath: /etc/searxng/settings.yml
+              subPath: settings.yml
+              readOnly: true
+          resources:
+            {{- toYaml .Values.searxng.resources | nindent 12 }}
+      volumes:
+        - name: settings
+          configMap:
+            name: {{ include "mensetsu.fullname" . }}-searxng
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "mensetsu.fullname" . }}-searxng
+  labels:
+    {{- include "mensetsu.componentLabels" (dict "root" . "component" "searxng") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "mensetsu.componentSelector" (dict "root" . "component" "searxng") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.searxng.service.port }}
+      targetPort: http
+{{- end }}
