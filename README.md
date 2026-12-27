@@ -1,6 +1,8 @@
 # Mensetsu (面接)
 
-![Container images pipeline](https://github.com/sekai-labs/mensetsu/actions/workflows/images.yml/badge.svg?branch=main) 
+![Container images pipeline](https://github.com/sekai-labs/mensetsu/actions/workflows/images.yml/badge.svg?branch=main)
+[![Helm release](https://github.com/sekai-labs/mensetsu/actions/workflows/helm-release.yml/badge.svg?branch=main)](https://github.com/sekai-labs/mensetsu/actions/workflows/helm-release.yml)
+[![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/mensetsu)](https://artifacthub.io/packages/search?repo=mensetsu)
 
 ![Rust API](https://img.shields.io/badge/API-Rust-555555?logo=rust&logoColor=white) ![Python worker](https://img.shields.io/badge/Worker-Python-555555?logo=python&logoColor=white) ![Nuxt web](https://img.shields.io/badge/Web-Nuxt-555555?logo=nuxt&logoColor=white) ![SurrealDB](https://img.shields.io/badge/Data-SurrealDB-555555) ![Redis](https://img.shields.io/badge/Jobs-Redis-555555?logo=redis&logoColor=white)
 
@@ -42,13 +44,25 @@ AI-generated material can be wrong. Check important claims against their cited s
    ```bash
     docker compose up -d --build
    ```
-4. Open the public landing and documentation at [**http://localhost:3002**](http://localhost:3002) and the interactive candidate workspace at [**http://localhost:3001**](http://localhost:3001). Create the first administrator through **POST `/api/v1/setup/initialize`**. The API health check is [**http://localhost:3000/health/live**](http://localhost:3000/health/live). If a service does not start, inspect it with `docker compose ps` and `docker compose logs <service>`.
+4. Open the public landing and documentation at [**http://localhost:9090**](http://localhost:9090) and the interactive candidate workspace at [**http://app.localhost:9090**](http://app.localhost:9090) (served through the Caddy edge proxy). Create the first administrator through **POST `/api/v1/setup/initialize`** (or via `http://app.localhost:9090/api/backend/...`). If a service does not start, inspect it with `docker compose ps` and `docker compose logs <service>`.
 
 Stop the stack with `docker compose down`. Do **not** add `-v` unless you intend to delete the database, Redis, and object-storage volumes.
 
+### Kubernetes (Helm)
+
+Deploy the full stack on Kubernetes using the published OCI Helm chart:
+
+```bash
+helm install mensetsu oci://ghcr.io/sekai-labs/charts/mensetsu \
+  --namespace mensetsu --create-namespace \
+  --set secrets.llmOpenaiApiKey="sk-..."
+```
+
+See [charts/mensetsu/README.md](charts/mensetsu/README.md) and [charts/mensetsu/values.yaml](charts/mensetsu/values.yaml) for configuration options, `existingSecret` support, persistence, and Ingress settings.
+
 ### Hosting beyond localhost
 
-The sample Compose file publishes the API, SurrealDB, and Redis ports and configures development database credentials. Do not expose it unchanged to the internet. For a shared or public deployment, configure TLS and allowed origins, restrict internal service access, replace all sample credentials, protect the object store, and arrange persistent storage and backups. Uploaded résumés contain personal data; secure and retain them accordingly.
+The sample Compose file publishes Caddy (`9090`/`443`), SurrealDB (`8000`), and Redis (`6379`) ports and configures development database credentials. Do not expose it unchanged to the internet. For a shared or public deployment, configure TLS and allowed origins, restrict internal service access, replace all sample credentials, protect the object store, and arrange persistent storage and backups. Uploaded résumés contain personal data; secure and retain them accordingly.
 
 PDF uploads use short-lived signed URLs to private S3-compatible storage. Set `S3_ENDPOINT_PUBLIC` to an HTTPS endpoint reachable by the **browser or native device** at the same hostname used in the signed URL; the default `localhost:9000` only works on the machine running the local stack. See the [system architecture](docs/architecture/system-overview.md) for service boundaries.
 
@@ -116,6 +130,9 @@ Saved jobs load in pages of 25. **Load more** appends the next page and disappea
 | [`app/web`](app/web)                            | Nuxt web UI; proxies API requests and manages browser sessions             |
 | [`server/api`](server/api)                      | Rust API; identity, authorization, workspaces, storage access, and OpenAPI |
 | [`server/intelligence`](server/intelligence)    | Python intelligence service and worker; research and analysis              |
+| [`server/retrieval`](server/retrieval)          | Local ONNX + SurrealDB BM25 hybrid retrieval service (zero LLM cost)       |
+| [`server/tutor`](server/tutor)                  | Isolated gRPC tutor & study chat service                                   |
+| [`infra/caddy`](infra/caddy)                    | Rate-limited Caddy reverse proxy edge (`localhost:9090`, `app.localhost:9090`) |
 | [`contracts`](contracts)                        | REST/OpenAPI and internal gRPC contracts; generated client code            |
 | SurrealDB, Redis, SearXNG, S3-compatible storage | Workspace data, job coordination, web search, and private PDF objects      |
 
