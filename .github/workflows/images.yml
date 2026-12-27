@@ -34,6 +34,22 @@ jobs:
             context: .
             file: app/web/Dockerfile
             target: ""
+          - image: retrieval
+            context: server/retrieval
+            file: server/retrieval/Dockerfile
+            target: ""
+          - image: tutor
+            context: server/tutor
+            file: server/tutor/Dockerfile
+            target: ""
+          - image: landing
+            context: .
+            file: app/landing/Dockerfile
+            target: ""
+          - image: caddy
+            context: .
+            file: infra/caddy/Dockerfile
+            target: ""
 
     steps:
       - uses: actions/checkout@v4
