@@ -13,7 +13,8 @@ import AnyCodable
 open class OauthAPI {
 
     /**
-
+     Deletes an OAuth provider configuration.
+     
      - parameter providerKey: (path) OAuth provider key 
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -31,7 +32,9 @@ open class OauthAPI {
     }
 
     /**
+     Deletes an OAuth provider configuration.
      - DELETE /api/v1/admin/oauth/providers/{provider_key}
+     - Requires authentication and admin privileges. Returns 204 on success, 403 for non-admins, and 404 when the provider does not exist.  # Arguments * `state` - Application state providing the OAuth service. * `auth_user` - Authenticated caller whose admin role is verified. * `provider_key` - Provider key from the path.  # Returns `204 No Content` after deletion.  # Errors Returns [`AppError`] for forbidden callers, missing providers, or service failures.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -60,7 +63,8 @@ open class OauthAPI {
     }
 
     /**
-
+     Lists configured OAuth providers with secrets redacted.
+     
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
@@ -77,7 +81,9 @@ open class OauthAPI {
     }
 
     /**
+     Lists configured OAuth providers with secrets redacted.
      - GET /api/v1/admin/oauth/providers
+     - Requires authentication and admin privileges via [`verify_admin`]; non-admins get 403.  # Arguments * `state` - Application state providing the OAuth service. * `auth_user` - Authenticated caller whose admin role is verified.  # Returns Provider configurations safe to expose to admins.  # Errors Returns [`AppError::Forbidden`] for non-admins and propagates service failures.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -102,7 +108,8 @@ open class OauthAPI {
     }
 
     /**
-
+     Creates or updates an OAuth provider configuration.
+     
      - parameter providerKey: (path) OAuth provider key 
      - parameter oAuthProviderUpsertRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
@@ -121,7 +128,9 @@ open class OauthAPI {
     }
 
     /**
+     Creates or updates an OAuth provider configuration.
      - PUT /api/v1/admin/oauth/providers/{provider_key}
+     - Requires authentication and admin privileges. The provider key comes from the path; omitted fields in the payload preserve their stored values. Validation errors yield 400 and non-admins 403.  # Arguments * `state` - Application state providing the OAuth service. * `auth_user` - Authenticated caller whose admin role is verified. * `provider_key` - Provider key from the path. * `payload` - Provider configuration; omitted fields are preserved.  # Returns The saved provider configuration with secrets redacted.  # Errors Returns [`AppError`] for validation failures, forbidden callers, or service errors.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -151,7 +160,8 @@ open class OauthAPI {
     }
 
     /**
-
+     Starts linking an additional OAuth identity to the authenticated account.
+     
      - parameter providerKey: (path) OAuth provider key 
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -169,7 +179,9 @@ open class OauthAPI {
     }
 
     /**
+     Starts linking an additional OAuth identity to the authenticated account.
      - POST /api/v1/auth/oauth/link/{provider_key}
+     - Requires authentication. Returns the provider authorization URL that the client opens to complete linking; the account is bound via the state token.  # Arguments * `state` - Application state providing the OAuth service. * `auth_user` - Authenticated caller linking the identity. * `provider_key` - Provider key from the path.  # Returns The provider authorization URL.  # Errors Returns [`AppError`] for unknown providers or service failures.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -198,7 +210,8 @@ open class OauthAPI {
     }
 
     /**
-
+     Starts an OAuth login and redirects the browser to the identity provider.
+     
      - parameter providerKey: (path) OAuth provider key 
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -216,7 +229,9 @@ open class OauthAPI {
     }
 
     /**
+     Starts an OAuth login and redirects the browser to the identity provider.
      - GET /api/v1/auth/oauth/authorize/{provider_key}
+     - Unauthenticated. Generates a CSRF state value and sets it in a short-lived secure cookie before issuing a 303 redirect. An unknown or disabled provider yields 404.  # Arguments * `state` - Application state providing the OAuth service. * `provider_key` - Provider key from the path.  # Returns A 303 redirect response carrying the state cookie.  # Errors Returns [`AppError`] for unknown providers, service failures, or invalid header values.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -245,7 +260,8 @@ open class OauthAPI {
     }
 
     /**
-
+     Exchanges a one-use OAuth handoff code for session credentials.
+     
      - parameter oAuthExchangeRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -263,7 +279,9 @@ open class OauthAPI {
     }
 
     /**
+     Exchanges a one-use OAuth handoff code for session credentials.
      - POST /api/v1/auth/oauth/exchange
+     - Unauthenticated. The response is marked `Cache-Control: no-store` to avoid caching credentials. Invalid, expired, or reused codes yield 401.  # Arguments * `state` - Application state providing the OAuth service. * `payload` - Handoff code produced by the callback.  # Returns The exchanged session payload, uncached.  # Errors Returns [`AppError`] when the code is invalid, expired, or reused.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -289,7 +307,8 @@ open class OauthAPI {
     }
 
     /**
-
+     Lists external identities linked to the authenticated account.
+     
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
@@ -306,7 +325,9 @@ open class OauthAPI {
     }
 
     /**
+     Lists external identities linked to the authenticated account.
      - GET /api/v1/auth/oauth/accounts
+     - Requires authentication.  # Arguments * `state` - Application state providing the OAuth service. * `auth_user` - Authenticated caller whose identities are listed.  # Returns The caller's linked OAuth identities.  # Errors Returns [`AppError`] when OAuth is unconfigured or the service query fails.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -331,7 +352,8 @@ open class OauthAPI {
     }
 
     /**
-
+     Lists publicly visible OAuth providers enabled for sign-in.
+     
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
@@ -348,7 +370,9 @@ open class OauthAPI {
     }
 
     /**
+     Lists publicly visible OAuth providers enabled for sign-in.
      - GET /api/v1/auth/oauth/providers
+     - Unauthenticated. Returns 200 with enabled providers, or 503 when OAuth is not configured (from [`oauth_service`]).  # Arguments * `state` - Application state providing the OAuth service.  # Returns Enabled provider summaries.  # Errors Returns [`AppError::ServiceUnavailable`] when OAuth is unconfigured or propagates service lookup failures.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -373,7 +397,8 @@ open class OauthAPI {
     }
 
     /**
-
+     Handles the identity-provider redirect, completing login or account linking.
+     
      - parameter code: (query)  (optional)
      - parameter state: (query)  (optional)
      - parameter error: (query)  (optional)
@@ -393,7 +418,9 @@ open class OauthAPI {
     }
 
     /**
+     Handles the identity-provider redirect, completing login or account linking.
      - GET /api/v1/auth/oauth/callback
+     - Unauthenticated. Validates the state against the cookie, exchanges the code upstream, and redirects to the web BFF with a one-use exchange code or a stable error code. The state cookie is always cleared. Invalid state yields 400.  # Arguments * `state` - Application state providing the OAuth service. * `query` - Callback code/state/error parameters from the provider. * `headers` - Request headers used for the state cookie, user agent, and client IP.  # Returns A 303 redirect to the web BFF with the state cookie cleared.  # Errors Returns [`AppError`] for invalid state, upstream exchange failures, or invalid header values.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -426,7 +453,8 @@ open class OauthAPI {
     }
 
     /**
-
+     Unlinks an external identity from the authenticated account.
+     
      - parameter identityId: (path) Linked identity id 
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -444,7 +472,9 @@ open class OauthAPI {
     }
 
     /**
+     Unlinks an external identity from the authenticated account.
      - DELETE /api/v1/auth/oauth/accounts/{identity_id}
+     - Requires authentication. Returns 204 on success, 404 when the identity is not linked, and 409 when removing it would leave the account without a usable sign-in method.  # Arguments * `state` - Application state providing the OAuth service. * `auth_user` - Authenticated caller unlinking the identity. * `identity_id` - Linked identity id from the path.  # Returns `204 No Content` after unlinking.  # Errors Returns [`AppError`] for not-found, last-sign-in-method conflicts, or service failures.
      - Bearer Token:
        - type: http
        - name: bearerAuth

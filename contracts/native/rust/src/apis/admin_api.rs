@@ -39,6 +39,14 @@ pub enum ListAdminProvidersError {
     UnknownValue(serde_json::Value),
 }
 
+/// struct for typed errors of method [`list_admin_users`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ListAdminUsersError {
+    Status403(),
+    UnknownValue(serde_json::Value),
+}
+
 /// struct for typed errors of method [`list_pipelines`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -55,6 +63,16 @@ pub enum UpdateAdminSettingsError {
     UnknownValue(serde_json::Value),
 }
 
+/// struct for typed errors of method [`update_admin_user`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum UpdateAdminUserError {
+    Status400(),
+    Status403(),
+    Status404(),
+    UnknownValue(serde_json::Value),
+}
+
 /// struct for typed errors of method [`upsert_admin_provider`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -64,6 +82,7 @@ pub enum UpsertAdminProviderError {
 }
 
 
+/// # Arguments * `state` - Application state providing the database client. * `auth_user` - Authenticated user; must be an admin.  # Returns A JSON object mapping each `system_config` key to its stored value.  # Errors Returns `Forbidden` for non-admins and a database error when the config query fails.
 pub async fn get_admin_settings(configuration: &configuration::Configuration, ) -> Result<serde_json::Value, Error<GetAdminSettingsError>> {
 
     let uri_str = format!("{}/api/v1/admin/settings", configuration.base_path);
@@ -101,6 +120,7 @@ pub async fn get_admin_settings(configuration: &configuration::Configuration, ) 
     }
 }
 
+/// The cursor is bound to the admin scope and a fingerprint of the workspace id. A one-row lookahead produces the next cursor, and helper `cursor_*` fields are stripped from the output.  # Arguments * `state` - Application state providing the database and JWT signing secret. * `auth_user` - Authenticated user; must be an admin. * `workspace_id` - Workspace whose logs are requested. * `query` - Page size and optional cursor.  # Returns The log page, optional next cursor, total count, and cleaned workspace id.  # Errors Returns `Forbidden` for non-admins, validation errors for bad limits/cursors, and database errors for failed queries or malformed rows.
 pub async fn get_pipeline_logs(configuration: &configuration::Configuration, workspace_id: &str, limit: Option<i32>, cursor: Option<&str>, q: Option<&str>) -> Result<models::AdminPipelineLogsResponseDto, Error<GetPipelineLogsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_workspace_id = workspace_id;
@@ -152,6 +172,7 @@ pub async fn get_pipeline_logs(configuration: &configuration::Configuration, wor
     }
 }
 
+/// Encrypted keys are never returned; only a `has_key` flag indicates whether one is stored. When no providers are configured, a built-in default list (OpenAI, Anthropic, Gemini, OpenRouter, Ollama) is returned with keys disabled.  # Arguments * `state` - Application state providing the database client. * `auth_user` - Authenticated user; must be an admin.  # Returns Provider descriptors safe for administrative display.  # Errors Returns `Forbidden` for non-admins and a database error when the provider query fails.
 pub async fn list_admin_providers(configuration: &configuration::Configuration, ) -> Result<Vec<models::AdminProviderDto>, Error<ListAdminProvidersError>> {
 
     let uri_str = format!("{}/api/v1/admin/providers", configuration.base_path);
@@ -189,6 +210,44 @@ pub async fn list_admin_providers(configuration: &configuration::Configuration, 
     }
 }
 
+pub async fn list_admin_users(configuration: &configuration::Configuration, ) -> Result<models::AdminUserListResponseDto, Error<ListAdminUsersError>> {
+
+    let uri_str = format!("{}/api/v1/admin/users", configuration.base_path);
+    let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref token) = configuration.bearer_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+
+    let req = req_builder.build()?;
+    let resp = configuration.client.execute(req).await?;
+
+    let status = resp.status();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = resp.text().await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::AdminUserListResponseDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::AdminUserListResponseDto`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<ListAdminUsersError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(ResponseContent { status, content, entity }))
+    }
+}
+
+/// Results are ordered by creation time descending. The cursor is bound to the admin scope and a fingerprint of the search term; a tampered or mismatched cursor is rejected. A one-row lookahead decides whether a next cursor is emitted, and matching execution records are joined by id.  # Arguments * `state` - Application state providing the database and JWT signing secret. * `auth_user` - Authenticated user; must be an admin. * `query` - Page size, optional cursor, and optional search text.  # Returns The pipeline page, optional next cursor, and total matching count.  # Errors Returns `Forbidden` for non-admins, validation errors for bad limits/q/cursors, and database errors when queries fail or rows are missing required fields.
 pub async fn list_pipelines(configuration: &configuration::Configuration, limit: Option<i32>, cursor: Option<&str>, q: Option<&str>) -> Result<models::AdminPipelineListResponseDto, Error<ListPipelinesError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_query_limit = limit;
@@ -239,6 +298,7 @@ pub async fn list_pipelines(configuration: &configuration::Configuration, limit:
     }
 }
 
+/// Non-object payloads are accepted but perform no writes. Entries are written sequentially and marked non-secret with the acting admin as `updated_by`; the operation is not transactional.  # Arguments * `state` - Application state providing the database client. * `auth_user` - Authenticated user; must be an admin and is recorded as the updater. * `payload` - JSON object of configuration keys to new values.  # Returns `200 OK` after processing all entries.  # Errors Returns `Forbidden` for non-admins and a database error for the first failed upsert, including the offending key.
 pub async fn update_admin_settings(configuration: &configuration::Configuration, body: Option<serde_json::Value>) -> Result<(), Error<UpdateAdminSettingsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_body = body;
@@ -268,6 +328,48 @@ pub async fn update_admin_settings(configuration: &configuration::Configuration,
     }
 }
 
+pub async fn update_admin_user(configuration: &configuration::Configuration, user_id: &str, update_admin_user_request_dto: models::UpdateAdminUserRequestDto) -> Result<models::AdminUserSummaryDto, Error<UpdateAdminUserError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_user_id = user_id;
+    let p_body_update_admin_user_request_dto = update_admin_user_request_dto;
+
+    let uri_str = format!("{}/api/v1/admin/users/{user_id}", configuration.base_path, user_id=crate::apis::urlencode(p_path_user_id));
+    let mut req_builder = configuration.client.request(reqwest::Method::PATCH, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref token) = configuration.bearer_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+    req_builder = req_builder.json(&p_body_update_admin_user_request_dto);
+
+    let req = req_builder.build()?;
+    let resp = configuration.client.execute(req).await?;
+
+    let status = resp.status();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = resp.text().await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::AdminUserSummaryDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::AdminUserSummaryDto`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<UpdateAdminUserError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(ResponseContent { status, content, entity }))
+    }
+}
+
+/// Fields absent from the payload inherit the existing record's values (or defaults). A supplied non-blank base URL is SSRF-validated, and a supplied non-blank API key is encrypted before storage; omitting the key preserves the existing one. The provider key is lowercased.  # Arguments * `state` - Application state providing the database, encryption service, and SSRF allowlist. * `auth_user` - Authenticated user; must be an admin. * `payload` - Provider key plus optional name, base URL, API key, enabled flag, and models.  # Returns `200 OK` after the upsert succeeds.  # Errors Returns `Forbidden` for non-admins, an SSRF/encryption error for unsafe inputs, and a database error when reading or writing the provider fails.
 pub async fn upsert_admin_provider(configuration: &configuration::Configuration, upsert_admin_provider_request_dto: models::UpsertAdminProviderRequestDto) -> Result<(), Error<UpsertAdminProviderError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_upsert_admin_provider_request_dto = upsert_admin_provider_request_dto;

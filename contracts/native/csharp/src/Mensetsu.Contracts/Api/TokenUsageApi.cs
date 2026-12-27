@@ -36,10 +36,10 @@ namespace Mensetsu.Contracts.Api
         TokenUsageApiEvents Events { get; }
 
         /// <summary>
-        /// 
+        /// Returns per-day token usage across all users over the last 30 days.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and re-checks the admin role from the database, returning 403 for non-admins.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose admin role is verified.  # Returns Daily usage items plus platform-wide period totals.  # Errors Returns [&#x60;AppError::Forbidden&#x60;] for non-admins and [&#x60;AppError::Database&#x60;] on failures.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -47,20 +47,20 @@ namespace Mensetsu.Contracts.Api
         Task<IAdminDailyTokenUsageApiResponse> AdminDailyTokenUsageAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns per-day token usage across all users over the last 30 days.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and re-checks the admin role from the database, returning 403 for non-admins.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose admin role is verified.  # Returns Daily usage items plus platform-wide period totals.  # Errors Returns [&#x60;AppError::Forbidden&#x60;] for non-admins and [&#x60;AppError::Database&#x60;] on failures.
         /// </remarks>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IAdminDailyTokenUsageApiResponse"/>?&gt;</returns>
         Task<IAdminDailyTokenUsageApiResponse?> AdminDailyTokenUsageOrDefaultAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns paginated token-usage records across all users.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and re-checks the admin role from the database, returning 403 for non-admins. Filter aliases and dates are resolved like the user endpoint, with an optional &#x60;user_id&#x60; filter; totals cover the platform scope.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose admin role is verified. * &#x60;query&#x60; - Pagination, search, and filter parameters.  # Returns A page of usage rows with platform-wide totals and the next cursor.  # Errors Returns [&#x60;AppError::Forbidden&#x60;] for non-admins, [&#x60;AppError::Validation&#x60;] for bad cursors/dates, and [&#x60;AppError::Database&#x60;] on query failures.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="beforeTimestamp"> (optional)</param>
@@ -84,10 +84,10 @@ namespace Mensetsu.Contracts.Api
         Task<IAdminTokenUsageApiResponse> AdminTokenUsageAsync(Option<string> beforeTimestamp = default, Option<string> beforeEventId = default, Option<int> limit = default, Option<string> q = default, Option<string> search = default, Option<string> provider = default, Option<string> modelProvider = default, Option<string> agent = default, Option<string> agentId = default, Option<string> from = default, Option<string> fromDate = default, Option<string> startDate = default, Option<string> to = default, Option<string> toDate = default, Option<string> endDate = default, Option<string> userId = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns paginated token-usage records across all users.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and re-checks the admin role from the database, returning 403 for non-admins. Filter aliases and dates are resolved like the user endpoint, with an optional &#x60;user_id&#x60; filter; totals cover the platform scope.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose admin role is verified. * &#x60;query&#x60; - Pagination, search, and filter parameters.  # Returns A page of usage rows with platform-wide totals and the next cursor.  # Errors Returns [&#x60;AppError::Forbidden&#x60;] for non-admins, [&#x60;AppError::Validation&#x60;] for bad cursors/dates, and [&#x60;AppError::Database&#x60;] on query failures.
         /// </remarks>
         /// <param name="beforeTimestamp"> (optional)</param>
         /// <param name="beforeEventId"> (optional)</param>
@@ -110,10 +110,10 @@ namespace Mensetsu.Contracts.Api
         Task<IAdminTokenUsageApiResponse?> AdminTokenUsageOrDefaultAsync(Option<string> beforeTimestamp = default, Option<string> beforeEventId = default, Option<int> limit = default, Option<string> q = default, Option<string> search = default, Option<string> provider = default, Option<string> modelProvider = default, Option<string> agent = default, Option<string> agentId = default, Option<string> from = default, Option<string> fromDate = default, Option<string> startDate = default, Option<string> to = default, Option<string> toDate = default, Option<string> endDate = default, Option<string> userId = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns per-day token usage for the authenticated user over the last 30 days.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. Items are ordered chronologically and include aggregate totals over the period.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose daily usage is returned.  # Returns Daily usage items plus period totals.  # Errors Returns [&#x60;AppError::Database&#x60;] on query failures or malformed aggregate rows.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -121,20 +121,20 @@ namespace Mensetsu.Contracts.Api
         Task<IUserDailyTokenUsageApiResponse> UserDailyTokenUsageAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns per-day token usage for the authenticated user over the last 30 days.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. Items are ordered chronologically and include aggregate totals over the period.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose daily usage is returned.  # Returns Daily usage items plus period totals.  # Errors Returns [&#x60;AppError::Database&#x60;] on query failures or malformed aggregate rows.
         /// </remarks>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IUserDailyTokenUsageApiResponse"/>?&gt;</returns>
         Task<IUserDailyTokenUsageApiResponse?> UserDailyTokenUsageOrDefaultAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns paginated token-usage records for the authenticated user.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. Filter aliases (&#x60;q&#x60;/&#x60;search&#x60;, &#x60;provider&#x60;/&#x60;model_provider&#x60;, &#x60;agent&#x60;/&#x60;agent_id&#x60;, and the date aliases) are resolved, dates normalized, and the limit clamped to &#x60;1..&#x3D;100&#x60; (default 25). Results are ordered newest-first with a keyset cursor; totals cover the whole user scope independently of page and cursor.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose usage is returned. * &#x60;query&#x60; - Pagination, search, and filter parameters.  # Returns A page of usage rows with scope-wide totals and the next cursor.  # Errors Returns [&#x60;AppError::Validation&#x60;] for malformed cursors/dates and [&#x60;AppError::Database&#x60;] on query failures.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="beforeTimestamp"> (optional)</param>
@@ -158,10 +158,10 @@ namespace Mensetsu.Contracts.Api
         Task<IUserTokenUsageApiResponse> UserTokenUsageAsync(Option<string> beforeTimestamp = default, Option<string> beforeEventId = default, Option<int> limit = default, Option<string> q = default, Option<string> search = default, Option<string> provider = default, Option<string> modelProvider = default, Option<string> agent = default, Option<string> agentId = default, Option<string> from = default, Option<string> fromDate = default, Option<string> startDate = default, Option<string> to = default, Option<string> toDate = default, Option<string> endDate = default, Option<string> userId = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns paginated token-usage records for the authenticated user.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. Filter aliases (&#x60;q&#x60;/&#x60;search&#x60;, &#x60;provider&#x60;/&#x60;model_provider&#x60;, &#x60;agent&#x60;/&#x60;agent_id&#x60;, and the date aliases) are resolved, dates normalized, and the limit clamped to &#x60;1..&#x3D;100&#x60; (default 25). Results are ordered newest-first with a keyset cursor; totals cover the whole user scope independently of page and cursor.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose usage is returned. * &#x60;query&#x60; - Pagination, search, and filter parameters.  # Returns A page of usage rows with scope-wide totals and the next cursor.  # Errors Returns [&#x60;AppError::Validation&#x60;] for malformed cursors/dates and [&#x60;AppError::Database&#x60;] on query failures.
         /// </remarks>
         /// <param name="beforeTimestamp"> (optional)</param>
         /// <param name="beforeEventId"> (optional)</param>
@@ -432,7 +432,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorAdminDailyTokenUsage(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar);
 
         /// <summary>
-        ///  
+        /// Returns per-day token usage across all users over the last 30 days. Requires authentication and re-checks the admin role from the database, returning 403 for non-admins.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose admin role is verified.  # Returns Daily usage items plus platform-wide period totals.  # Errors Returns [&#x60;AppError::Forbidden&#x60;] for non-admins and [&#x60;AppError::Database&#x60;] on failures.
         /// </summary>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IAdminDailyTokenUsageApiResponse"/>&gt;</returns>
@@ -449,7 +449,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Returns per-day token usage across all users over the last 30 days. Requires authentication and re-checks the admin role from the database, returning 403 for non-admins.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose admin role is verified.  # Returns Daily usage items plus platform-wide period totals.  # Errors Returns [&#x60;AppError::Forbidden&#x60;] for non-admins and [&#x60;AppError::Database&#x60;] on failures.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -800,7 +800,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorAdminTokenUsage(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, Option<string> beforeTimestamp, Option<string> beforeEventId, Option<int> limit, Option<string> q, Option<string> search, Option<string> provider, Option<string> modelProvider, Option<string> agent, Option<string> agentId, Option<string> from, Option<string> fromDate, Option<string> startDate, Option<string> to, Option<string> toDate, Option<string> endDate, Option<string> userId);
 
         /// <summary>
-        ///  
+        /// Returns paginated token-usage records across all users. Requires authentication and re-checks the admin role from the database, returning 403 for non-admins. Filter aliases and dates are resolved like the user endpoint, with an optional &#x60;user_id&#x60; filter; totals cover the platform scope.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose admin role is verified. * &#x60;query&#x60; - Pagination, search, and filter parameters.  # Returns A page of usage rows with platform-wide totals and the next cursor.  # Errors Returns [&#x60;AppError::Forbidden&#x60;] for non-admins, [&#x60;AppError::Validation&#x60;] for bad cursors/dates, and [&#x60;AppError::Database&#x60;] on query failures.
         /// </summary>
         /// <param name="beforeTimestamp"> (optional)</param>
         /// <param name="beforeEventId"> (optional)</param>
@@ -833,7 +833,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Returns paginated token-usage records across all users. Requires authentication and re-checks the admin role from the database, returning 403 for non-admins. Filter aliases and dates are resolved like the user endpoint, with an optional &#x60;user_id&#x60; filter; totals cover the platform scope.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose admin role is verified. * &#x60;query&#x60; - Pagination, search, and filter parameters.  # Returns A page of usage rows with platform-wide totals and the next cursor.  # Errors Returns [&#x60;AppError::Forbidden&#x60;] for non-admins, [&#x60;AppError::Validation&#x60;] for bad cursors/dates, and [&#x60;AppError::Database&#x60;] on query failures.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="beforeTimestamp"> (optional)</param>
@@ -1123,7 +1123,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorUserDailyTokenUsage(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar);
 
         /// <summary>
-        ///  
+        /// Returns per-day token usage for the authenticated user over the last 30 days. Requires authentication. Items are ordered chronologically and include aggregate totals over the period.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose daily usage is returned.  # Returns Daily usage items plus period totals.  # Errors Returns [&#x60;AppError::Database&#x60;] on query failures or malformed aggregate rows.
         /// </summary>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IUserDailyTokenUsageApiResponse"/>&gt;</returns>
@@ -1140,7 +1140,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Returns per-day token usage for the authenticated user over the last 30 days. Requires authentication. Items are ordered chronologically and include aggregate totals over the period.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose daily usage is returned.  # Returns Daily usage items plus period totals.  # Errors Returns [&#x60;AppError::Database&#x60;] on query failures or malformed aggregate rows.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -1491,7 +1491,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorUserTokenUsage(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, Option<string> beforeTimestamp, Option<string> beforeEventId, Option<int> limit, Option<string> q, Option<string> search, Option<string> provider, Option<string> modelProvider, Option<string> agent, Option<string> agentId, Option<string> from, Option<string> fromDate, Option<string> startDate, Option<string> to, Option<string> toDate, Option<string> endDate, Option<string> userId);
 
         /// <summary>
-        ///  
+        /// Returns paginated token-usage records for the authenticated user. Requires authentication. Filter aliases (&#x60;q&#x60;/&#x60;search&#x60;, &#x60;provider&#x60;/&#x60;model_provider&#x60;, &#x60;agent&#x60;/&#x60;agent_id&#x60;, and the date aliases) are resolved, dates normalized, and the limit clamped to &#x60;1..&#x3D;100&#x60; (default 25). Results are ordered newest-first with a keyset cursor; totals cover the whole user scope independently of page and cursor.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose usage is returned. * &#x60;query&#x60; - Pagination, search, and filter parameters.  # Returns A page of usage rows with scope-wide totals and the next cursor.  # Errors Returns [&#x60;AppError::Validation&#x60;] for malformed cursors/dates and [&#x60;AppError::Database&#x60;] on query failures.
         /// </summary>
         /// <param name="beforeTimestamp"> (optional)</param>
         /// <param name="beforeEventId"> (optional)</param>
@@ -1524,7 +1524,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Returns paginated token-usage records for the authenticated user. Requires authentication. Filter aliases (&#x60;q&#x60;/&#x60;search&#x60;, &#x60;provider&#x60;/&#x60;model_provider&#x60;, &#x60;agent&#x60;/&#x60;agent_id&#x60;, and the date aliases) are resolved, dates normalized, and the limit clamped to &#x60;1..&#x3D;100&#x60; (default 25). Results are ordered newest-first with a keyset cursor; totals cover the whole user scope independently of page and cursor.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose usage is returned. * &#x60;query&#x60; - Pagination, search, and filter parameters.  # Returns A page of usage rows with scope-wide totals and the next cursor.  # Errors Returns [&#x60;AppError::Validation&#x60;] for malformed cursors/dates and [&#x60;AppError::Database&#x60;] on query failures.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="beforeTimestamp"> (optional)</param>

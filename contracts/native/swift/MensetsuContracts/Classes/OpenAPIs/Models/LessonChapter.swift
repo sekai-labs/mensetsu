@@ -12,26 +12,39 @@ import AnyCodable
 
 public struct LessonChapter: Codable, JSONEncodable, Hashable {
 
+    public static let estimatedMinutesRule = NumericRule<Int>(minimum: 0, exclusiveMinimum: false, maximum: nil, exclusiveMaximum: false, multipleOf: nil)
+    public var completed: Bool?
     public var content: String?
+    public var contentMarkdown: String?
+    public var estimatedMinutes: Int?
     public var focusArea: String?
     public var id: String?
+    public var sessionId: String?
     public var summary: String?
     public var timestamp: String
     public var title: String
 
-    public init(content: String? = nil, focusArea: String? = nil, id: String? = nil, summary: String? = nil, timestamp: String, title: String) {
+    public init(completed: Bool? = nil, content: String? = nil, contentMarkdown: String? = nil, estimatedMinutes: Int? = nil, focusArea: String? = nil, id: String? = nil, sessionId: String? = nil, summary: String? = nil, timestamp: String, title: String) {
+        self.completed = completed
         self.content = content
+        self.contentMarkdown = contentMarkdown
+        self.estimatedMinutes = estimatedMinutes
         self.focusArea = focusArea
         self.id = id
+        self.sessionId = sessionId
         self.summary = summary
         self.timestamp = timestamp
         self.title = title
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
+        case completed
         case content
+        case contentMarkdown = "content_markdown"
+        case estimatedMinutes = "estimated_minutes"
         case focusArea = "focus_area"
         case id
+        case sessionId = "session_id"
         case summary
         case timestamp
         case title
@@ -41,9 +54,13 @@ public struct LessonChapter: Codable, JSONEncodable, Hashable {
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(completed, forKey: .completed)
         try container.encodeIfPresent(content, forKey: .content)
+        try container.encodeIfPresent(contentMarkdown, forKey: .contentMarkdown)
+        try container.encodeIfPresent(estimatedMinutes, forKey: .estimatedMinutes)
         try container.encodeIfPresent(focusArea, forKey: .focusArea)
         try container.encodeIfPresent(id, forKey: .id)
+        try container.encodeIfPresent(sessionId, forKey: .sessionId)
         try container.encodeIfPresent(summary, forKey: .summary)
         try container.encode(timestamp, forKey: .timestamp)
         try container.encode(title, forKey: .title)

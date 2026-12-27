@@ -13,7 +13,8 @@ import AnyCodable
 open class MetricsAPI {
 
     /**
-
+     Returns token-usage totals for the caller and, for admins, platform-wide totals and service gauges.
+     
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
@@ -30,7 +31,9 @@ open class MetricsAPI {
     }
 
     /**
+     Returns token-usage totals for the caller and, for admins, platform-wide totals and service gauges.
      - GET /api/v1/metrics/summary
+     - # Arguments * `state` - Application state providing the database, collector, and token-usage loader. * `auth_user` - Authenticated user whose role determines extra fields.  # Returns A summary with the user's token totals; `platform_token_totals` and `service_metrics` are populated only when the caller has the `admin` role.  # Errors Returns a database error when the role lookup or token-usage queries fail.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -55,7 +58,8 @@ open class MetricsAPI {
     }
 
     /**
-
+     Serves Prometheus metrics after validating a dedicated bearer token.
+     
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
@@ -72,7 +76,9 @@ open class MetricsAPI {
     }
 
     /**
+     Serves Prometheus metrics after validating a dedicated bearer token.
      - GET /metrics
+     - The endpoint is disabled (returning unauthorized) when no non-empty `prometheus_metrics_token` is configured. Comparison of the supplied token is constant-time.  # Arguments * `state` - Application state providing the collector and configured metrics token. * `headers` - Request headers expected to contain `Authorization: Bearer <token>`.  # Returns The exposition text with content type `text/plain; version=0.0.4; charset=utf-8`.  # Errors Returns `Unauthorized` when metrics are disabled, the header is missing/malformed, or the token does not match.
      - Bearer Token:
        - type: http
        - name: bearerAuth

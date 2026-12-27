@@ -36,10 +36,10 @@ namespace Mensetsu.Contracts.Api
         SettingsApiEvents Events { get; }
 
         /// <summary>
-        /// 
+        /// Deletes the authenticated user&#39;s configuration for one LLM provider.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. Idempotent: deleting a missing row still succeeds. The provider path segment is case-normalised before deletion.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose config is deleted. * &#x60;provider&#x60; - Provider identifier from the URL path.  # Returns &#x60;200 OK&#x60; once the delete statement executes.  # Errors Returns [&#x60;AppError::Database&#x60;] when the delete query fails.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="provider"></param>
@@ -48,10 +48,10 @@ namespace Mensetsu.Contracts.Api
         Task<IDeleteLlmSettingApiResponse> DeleteLlmSettingAsync(string provider, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Deletes the authenticated user&#39;s configuration for one LLM provider.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. Idempotent: deleting a missing row still succeeds. The provider path segment is case-normalised before deletion.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose config is deleted. * &#x60;provider&#x60; - Provider identifier from the URL path.  # Returns &#x60;200 OK&#x60; once the delete statement executes.  # Errors Returns [&#x60;AppError::Database&#x60;] when the delete query fails.
         /// </remarks>
         /// <param name="provider"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -59,10 +59,10 @@ namespace Mensetsu.Contracts.Api
         Task<IDeleteLlmSettingApiResponse?> DeleteLlmSettingOrDefaultAsync(string provider, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Deletes the caller&#39;s BYOK override for one provider, reverting to admin configuration.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. Idempotent; the provider path segment is lower-cased and combined with the user id to form the record id.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose override is removed. * &#x60;provider_key&#x60; - Provider identifier from the URL path.  # Returns &#x60;200 OK&#x60; once the delete statement executes.  # Errors Returns [&#x60;AppError::Database&#x60;] when the delete query fails.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="providerKey"></param>
@@ -71,10 +71,10 @@ namespace Mensetsu.Contracts.Api
         Task<IDeleteUserProviderApiResponse> DeleteUserProviderAsync(string providerKey, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Deletes the caller&#39;s BYOK override for one provider, reverting to admin configuration.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. Idempotent; the provider path segment is lower-cased and combined with the user id to form the record id.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose override is removed. * &#x60;provider_key&#x60; - Provider identifier from the URL path.  # Returns &#x60;200 OK&#x60; once the delete statement executes.  # Errors Returns [&#x60;AppError::Database&#x60;] when the delete query fails.
         /// </remarks>
         /// <param name="providerKey"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -82,10 +82,10 @@ namespace Mensetsu.Contracts.Api
         Task<IDeleteUserProviderApiResponse?> DeleteUserProviderOrDefaultAsync(string providerKey, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Discovers available models for a provider by querying its &#x60;/models&#x60; endpoint.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. The base URL is taken from the payload or a provider default, passed through [&#x60;resolve_public_model_url&#x60;], and contacted with redirects disabled, no proxy, a five-second timeout, and DNS pinned to the verified addresses. A caller-supplied API key is sent as a bearer token. On a failed or non-success response, a static per-provider fallback list is returned instead of an error.  # Arguments * &#x60;state&#x60; - Application state (unused by this handler). * &#x60;auth_user&#x60; - Authenticated caller (authorization only). * &#x60;payload&#x60; - Provider key, optional base URL override, and optional API key.  # Returns The provider&#39;s JSON model listing, or a &#x60;{ \&quot;data\&quot;: [...] }&#x60; fallback document.  # Errors Returns [&#x60;AppError::Forbidden&#x60;] for SSRF-rejected URLs and [&#x60;AppError::Internal&#x60;] when the HTTP client cannot be built.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="discoverModelsRequestDto"></param>
@@ -94,10 +94,10 @@ namespace Mensetsu.Contracts.Api
         Task<IDiscoverModelsApiResponse> DiscoverModelsAsync(DiscoverModelsRequestDto discoverModelsRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Discovers available models for a provider by querying its &#x60;/models&#x60; endpoint.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. The base URL is taken from the payload or a provider default, passed through [&#x60;resolve_public_model_url&#x60;], and contacted with redirects disabled, no proxy, a five-second timeout, and DNS pinned to the verified addresses. A caller-supplied API key is sent as a bearer token. On a failed or non-success response, a static per-provider fallback list is returned instead of an error.  # Arguments * &#x60;state&#x60; - Application state (unused by this handler). * &#x60;auth_user&#x60; - Authenticated caller (authorization only). * &#x60;payload&#x60; - Provider key, optional base URL override, and optional API key.  # Returns The provider&#39;s JSON model listing, or a &#x60;{ \&quot;data\&quot;: [...] }&#x60; fallback document.  # Errors Returns [&#x60;AppError::Forbidden&#x60;] for SSRF-rejected URLs and [&#x60;AppError::Internal&#x60;] when the HTTP client cannot be built.
         /// </remarks>
         /// <param name="discoverModelsRequestDto"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -105,10 +105,10 @@ namespace Mensetsu.Contracts.Api
         Task<IDiscoverModelsApiResponse?> DiscoverModelsOrDefaultAsync(DiscoverModelsRequestDto discoverModelsRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns the authenticated user&#39;s stored candidate profile.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. When no profile row exists yet, an empty profile is returned rather than a 404. 401 comes from the auth extractor.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose profile row is read.  # Returns The stored profile, or an all-empty [&#x60;CandidateProfileDto&#x60;] when none exists.  # Errors Returns [&#x60;AppError::Database&#x60;] when the query fails or the stored row is malformed.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -116,20 +116,20 @@ namespace Mensetsu.Contracts.Api
         Task<IGetCandidateProfileApiResponse> GetCandidateProfileAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns the authenticated user&#39;s stored candidate profile.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. When no profile row exists yet, an empty profile is returned rather than a 404. 401 comes from the auth extractor.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose profile row is read.  # Returns The stored profile, or an all-empty [&#x60;CandidateProfileDto&#x60;] when none exists.  # Errors Returns [&#x60;AppError::Database&#x60;] when the query fails or the stored row is malformed.
         /// </remarks>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetCandidateProfileApiResponse"/>?&gt;</returns>
         Task<IGetCandidateProfileApiResponse?> GetCandidateProfileOrDefaultAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Merges enabled system providers and the caller&#39;s BYOK overrides into one list.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. For each enabled system provider the active key source is reported as &#x60;user&#x60;, &#x60;system&#x60;, or &#x60;none&#x60;, based on which encrypted key exists. Known default providers missing from the system list are appended with source &#x60;none&#x60; so the UI can always render the standard providers.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose overrides are merged.  # Returns A [&#x60;ProviderStatusItemDto&#x60;] per system provider followed by any missing defaults.  # Errors Returns [&#x60;AppError::Database&#x60;] when either provider query fails.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -137,20 +137,20 @@ namespace Mensetsu.Contracts.Api
         Task<IGetCombinedProvidersApiResponse> GetCombinedProvidersAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Merges enabled system providers and the caller&#39;s BYOK overrides into one list.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. For each enabled system provider the active key source is reported as &#x60;user&#x60;, &#x60;system&#x60;, or &#x60;none&#x60;, based on which encrypted key exists. Known default providers missing from the system list are appended with source &#x60;none&#x60; so the UI can always render the standard providers.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose overrides are merged.  # Returns A [&#x60;ProviderStatusItemDto&#x60;] per system provider followed by any missing defaults.  # Errors Returns [&#x60;AppError::Database&#x60;] when either provider query fails.
         /// </remarks>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetCombinedProvidersApiResponse"/>?&gt;</returns>
         Task<IGetCombinedProvidersApiResponse?> GetCombinedProvidersOrDefaultAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists the caller&#39;s LLM provider configuration, including shared and inherited entries.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. For each known provider the user&#39;s own config wins; otherwise an admin-shared config is reported as inherited. Admin users see every stored config as their own; non-admins additionally read &#x60;is_shared &#x3D; true&#x60; rows. Keys are decrypted only to compute masked display values.  # Arguments * &#x60;state&#x60; - Application state providing identity, database, and encryption services. * &#x60;auth_user&#x60; - Authenticated caller whose configuration is listed.  # Returns One [&#x60;LlmConfigItemDto&#x60;] per known provider, always in the fixed provider order.  # Errors Propagates identity lookup and database query failures.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -158,20 +158,20 @@ namespace Mensetsu.Contracts.Api
         Task<IGetLlmSettingsApiResponse> GetLlmSettingsAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists the caller&#39;s LLM provider configuration, including shared and inherited entries.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. For each known provider the user&#39;s own config wins; otherwise an admin-shared config is reported as inherited. Admin users see every stored config as their own; non-admins additionally read &#x60;is_shared &#x3D; true&#x60; rows. Keys are decrypted only to compute masked display values.  # Arguments * &#x60;state&#x60; - Application state providing identity, database, and encryption services. * &#x60;auth_user&#x60; - Authenticated caller whose configuration is listed.  # Returns One [&#x60;LlmConfigItemDto&#x60;] per known provider, always in the fixed provider order.  # Errors Propagates identity lookup and database query failures.
         /// </remarks>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetLlmSettingsApiResponse"/>?&gt;</returns>
         Task<IGetLlmSettingsApiResponse?> GetLlmSettingsOrDefaultAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns the authenticated user&#39;s profile (id, email, name, role).
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication via [&#x60;AuthenticatedUser&#x60;]; the user is loaded from the identity service by the authenticated id. 401 is produced by the extractor when the request is unauthenticated.  # Arguments * &#x60;state&#x60; - Application state providing the identity service. * &#x60;auth_user&#x60; - Authenticated caller whose profile is returned.  # Returns The caller&#39;s profile as [&#x60;UserProfileResponseDto&#x60;].  # Errors Propagates identity lookup failures (e.g. user not found, database errors).
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -179,20 +179,20 @@ namespace Mensetsu.Contracts.Api
         Task<IGetProfileApiResponse> GetProfileAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns the authenticated user&#39;s profile (id, email, name, role).
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication via [&#x60;AuthenticatedUser&#x60;]; the user is loaded from the identity service by the authenticated id. 401 is produced by the extractor when the request is unauthenticated.  # Arguments * &#x60;state&#x60; - Application state providing the identity service. * &#x60;auth_user&#x60; - Authenticated caller whose profile is returned.  # Returns The caller&#39;s profile as [&#x60;UserProfileResponseDto&#x60;].  # Errors Propagates identity lookup failures (e.g. user not found, database errors).
         /// </remarks>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetProfileApiResponse"/>?&gt;</returns>
         Task<IGetProfileApiResponse?> GetProfileOrDefaultAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns the caller&#39;s per-slot model routing matrix.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. A missing record or unparsable slots value degrades to an empty map rather than an error.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose routing is read.  # Returns The stored slot-to-configuration mapping, or an empty map when none is stored.  # Errors Returns [&#x60;AppError::Database&#x60;] when the routing query fails.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -200,20 +200,20 @@ namespace Mensetsu.Contracts.Api
         Task<IGetUserRoutingApiResponse> GetUserRoutingAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns the caller&#39;s per-slot model routing matrix.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. A missing record or unparsable slots value degrades to an empty map rather than an error.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose routing is read.  # Returns The stored slot-to-configuration mapping, or an empty map when none is stored.  # Errors Returns [&#x60;AppError::Database&#x60;] when the routing query fails.
         /// </remarks>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetUserRoutingApiResponse"/>?&gt;</returns>
         Task<IGetUserRoutingApiResponse?> GetUserRoutingOrDefaultAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Validates and upserts the authenticated user&#39;s candidate profile.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. The record id is derived deterministically from the user id, so repeated calls overwrite the same profile. 400 is returned for invalid payloads and 401 from the auth extractor.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose profile is written. * &#x60;payload&#x60; - Candidate profile update to validate and persist.  # Returns The persisted profile as returned by the upsert (&#x60;RETURN AFTER&#x60;).  # Errors Returns [&#x60;AppError::Validation&#x60;] for constraint violations and [&#x60;AppError::Database&#x60;] when the upsert fails or returns a missing/malformed row.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="updateCandidateProfileRequestDto"></param>
@@ -222,10 +222,10 @@ namespace Mensetsu.Contracts.Api
         Task<IUpdateCandidateProfileApiResponse> UpdateCandidateProfileAsync(UpdateCandidateProfileRequestDto updateCandidateProfileRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Validates and upserts the authenticated user&#39;s candidate profile.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. The record id is derived deterministically from the user id, so repeated calls overwrite the same profile. 400 is returned for invalid payloads and 401 from the auth extractor.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose profile is written. * &#x60;payload&#x60; - Candidate profile update to validate and persist.  # Returns The persisted profile as returned by the upsert (&#x60;RETURN AFTER&#x60;).  # Errors Returns [&#x60;AppError::Validation&#x60;] for constraint violations and [&#x60;AppError::Database&#x60;] when the upsert fails or returns a missing/malformed row.
         /// </remarks>
         /// <param name="updateCandidateProfileRequestDto"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -233,10 +233,10 @@ namespace Mensetsu.Contracts.Api
         Task<IUpdateCandidateProfileApiResponse?> UpdateCandidateProfileOrDefaultAsync(UpdateCandidateProfileRequestDto updateCandidateProfileRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Replaces the caller&#39;s per-slot model routing matrix.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. The whole slot map is serialised and upserted under the user&#39;s routing record, overwriting any previous matrix.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose routing is written. * &#x60;payload&#x60; - Complete slot-to-configuration mapping to persist.  # Returns &#x60;200 OK&#x60; once the upsert executes.  # Errors Returns [&#x60;AppError::Validation&#x60;] if the slots cannot be serialised and [&#x60;AppError::Database&#x60;] when the upsert query fails.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="updateUserRoutingRequestDto"></param>
@@ -245,10 +245,10 @@ namespace Mensetsu.Contracts.Api
         Task<IUpdateUserRoutingApiResponse> UpdateUserRoutingAsync(UpdateUserRoutingRequestDto updateUserRoutingRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Replaces the caller&#39;s per-slot model routing matrix.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. The whole slot map is serialised and upserted under the user&#39;s routing record, overwriting any previous matrix.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose routing is written. * &#x60;payload&#x60; - Complete slot-to-configuration mapping to persist.  # Returns &#x60;200 OK&#x60; once the upsert executes.  # Errors Returns [&#x60;AppError::Validation&#x60;] if the slots cannot be serialised and [&#x60;AppError::Database&#x60;] when the upsert query fails.
         /// </remarks>
         /// <param name="updateUserRoutingRequestDto"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -256,10 +256,10 @@ namespace Mensetsu.Contracts.Api
         Task<IUpdateUserRoutingApiResponse?> UpdateUserRoutingOrDefaultAsync(UpdateUserRoutingRequestDto updateUserRoutingRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Creates or updates one LLM provider configuration for the authenticated user.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. The provider name is case-normalised and must be one of the supported providers. Omitted or blank API keys preserve the stored secret; omitted optional fields fall back to existing values. Only admins may mark a configuration shared; non-admins always store &#x60;is_shared &#x3D; false&#x60;. 400 is returned for unsupported providers and 403 for non-admins attempting to share.  # Arguments * &#x60;state&#x60; - Application state providing identity, database, and encryption services. * &#x60;auth_user&#x60; - Authenticated caller owning the configuration. * &#x60;payload&#x60; - Provider configuration to upsert.  # Returns The resulting configuration with masked key metadata.  # Errors Returns [&#x60;AppError::Validation&#x60;] for unsupported providers and [&#x60;AppError::Database&#x60;] when the read or upsert query fails.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="upsertLlmConfigRequestDto"></param>
@@ -268,10 +268,10 @@ namespace Mensetsu.Contracts.Api
         Task<IUpsertLlmSettingApiResponse> UpsertLlmSettingAsync(UpsertLlmConfigRequestDto upsertLlmConfigRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Creates or updates one LLM provider configuration for the authenticated user.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. The provider name is case-normalised and must be one of the supported providers. Omitted or blank API keys preserve the stored secret; omitted optional fields fall back to existing values. Only admins may mark a configuration shared; non-admins always store &#x60;is_shared &#x3D; false&#x60;. 400 is returned for unsupported providers and 403 for non-admins attempting to share.  # Arguments * &#x60;state&#x60; - Application state providing identity, database, and encryption services. * &#x60;auth_user&#x60; - Authenticated caller owning the configuration. * &#x60;payload&#x60; - Provider configuration to upsert.  # Returns The resulting configuration with masked key metadata.  # Errors Returns [&#x60;AppError::Validation&#x60;] for unsupported providers and [&#x60;AppError::Database&#x60;] when the read or upsert query fails.
         /// </remarks>
         /// <param name="upsertLlmConfigRequestDto"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -279,10 +279,10 @@ namespace Mensetsu.Contracts.Api
         Task<IUpsertLlmSettingApiResponse?> UpsertLlmSettingOrDefaultAsync(UpsertLlmConfigRequestDto upsertLlmConfigRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Creates or updates the caller&#39;s BYOK credentials for one provider.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. The provider key is lower-cased and the record id is derived from the user id and provider key. A supplied base URL is validated against SSRF protections before being stored; blank base URLs clear the override while an omitted one preserves the existing value. Key handling follows [&#x60;resolve_user_provider_key&#x60;].  # Arguments * &#x60;state&#x60; - Application state providing the database, encryption, and SSRF config. * &#x60;auth_user&#x60; - Authenticated caller owning the override. * &#x60;payload&#x60; - Provider key, optional API key, and optional base URL.  # Returns &#x60;200 OK&#x60; once the override is persisted.  # Errors Returns [&#x60;AppError&#x60;] for SSRF/URL validation failures, encryption failures, or database errors from the read/upsert queries.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="upsertUserProviderRequestDto"></param>
@@ -291,10 +291,10 @@ namespace Mensetsu.Contracts.Api
         Task<IUpsertUserProviderApiResponse> UpsertUserProviderAsync(UpsertUserProviderRequestDto upsertUserProviderRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Creates or updates the caller&#39;s BYOK credentials for one provider.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. The provider key is lower-cased and the record id is derived from the user id and provider key. A supplied base URL is validated against SSRF protections before being stored; blank base URLs clear the override while an omitted one preserves the existing value. Key handling follows [&#x60;resolve_user_provider_key&#x60;].  # Arguments * &#x60;state&#x60; - Application state providing the database, encryption, and SSRF config. * &#x60;auth_user&#x60; - Authenticated caller owning the override. * &#x60;payload&#x60; - Provider key, optional API key, and optional base URL.  # Returns &#x60;200 OK&#x60; once the override is persisted.  # Errors Returns [&#x60;AppError&#x60;] for SSRF/URL validation failures, encryption failures, or database errors from the read/upsert queries.
         /// </remarks>
         /// <param name="upsertUserProviderRequestDto"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -847,7 +847,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorDeleteLlmSetting(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string provider);
 
         /// <summary>
-        ///  
+        /// Deletes the authenticated user&#39;s configuration for one LLM provider. Requires authentication. Idempotent: deleting a missing row still succeeds. The provider path segment is case-normalised before deletion.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose config is deleted. * &#x60;provider&#x60; - Provider identifier from the URL path.  # Returns &#x60;200 OK&#x60; once the delete statement executes.  # Errors Returns [&#x60;AppError::Database&#x60;] when the delete query fails.
         /// </summary>
         /// <param name="provider"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -865,7 +865,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Deletes the authenticated user&#39;s configuration for one LLM provider. Requires authentication. Idempotent: deleting a missing row still succeeds. The provider path segment is case-normalised before deletion.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose config is deleted. * &#x60;provider&#x60; - Provider identifier from the URL path.  # Returns &#x60;200 OK&#x60; once the delete statement executes.  # Errors Returns [&#x60;AppError::Database&#x60;] when the delete query fails.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="provider"></param>
@@ -1065,7 +1065,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorDeleteUserProvider(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string providerKey);
 
         /// <summary>
-        ///  
+        /// Deletes the caller&#39;s BYOK override for one provider, reverting to admin configuration. Requires authentication. Idempotent; the provider path segment is lower-cased and combined with the user id to form the record id.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose override is removed. * &#x60;provider_key&#x60; - Provider identifier from the URL path.  # Returns &#x60;200 OK&#x60; once the delete statement executes.  # Errors Returns [&#x60;AppError::Database&#x60;] when the delete query fails.
         /// </summary>
         /// <param name="providerKey"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -1083,7 +1083,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Deletes the caller&#39;s BYOK override for one provider, reverting to admin configuration. Requires authentication. Idempotent; the provider path segment is lower-cased and combined with the user id to form the record id.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose override is removed. * &#x60;provider_key&#x60; - Provider identifier from the URL path.  # Returns &#x60;200 OK&#x60; once the delete statement executes.  # Errors Returns [&#x60;AppError::Database&#x60;] when the delete query fails.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="providerKey"></param>
@@ -1277,7 +1277,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorDiscoverModels(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, DiscoverModelsRequestDto discoverModelsRequestDto);
 
         /// <summary>
-        ///  
+        /// Discovers available models for a provider by querying its &#x60;/models&#x60; endpoint. Requires authentication. The base URL is taken from the payload or a provider default, passed through [&#x60;resolve_public_model_url&#x60;], and contacted with redirects disabled, no proxy, a five-second timeout, and DNS pinned to the verified addresses. A caller-supplied API key is sent as a bearer token. On a failed or non-success response, a static per-provider fallback list is returned instead of an error.  # Arguments * &#x60;state&#x60; - Application state (unused by this handler). * &#x60;auth_user&#x60; - Authenticated caller (authorization only). * &#x60;payload&#x60; - Provider key, optional base URL override, and optional API key.  # Returns The provider&#39;s JSON model listing, or a &#x60;{ \&quot;data\&quot;: [...] }&#x60; fallback document.  # Errors Returns [&#x60;AppError::Forbidden&#x60;] for SSRF-rejected URLs and [&#x60;AppError::Internal&#x60;] when the HTTP client cannot be built.
         /// </summary>
         /// <param name="discoverModelsRequestDto"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -1295,7 +1295,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Discovers available models for a provider by querying its &#x60;/models&#x60; endpoint. Requires authentication. The base URL is taken from the payload or a provider default, passed through [&#x60;resolve_public_model_url&#x60;], and contacted with redirects disabled, no proxy, a five-second timeout, and DNS pinned to the verified addresses. A caller-supplied API key is sent as a bearer token. On a failed or non-success response, a static per-provider fallback list is returned instead of an error.  # Arguments * &#x60;state&#x60; - Application state (unused by this handler). * &#x60;auth_user&#x60; - Authenticated caller (authorization only). * &#x60;payload&#x60; - Provider key, optional base URL override, and optional API key.  # Returns The provider&#39;s JSON model listing, or a &#x60;{ \&quot;data\&quot;: [...] }&#x60; fallback document.  # Errors Returns [&#x60;AppError::Forbidden&#x60;] for SSRF-rejected URLs and [&#x60;AppError::Internal&#x60;] when the HTTP client cannot be built.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="discoverModelsRequestDto"></param>
@@ -1525,7 +1525,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorGetCandidateProfile(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar);
 
         /// <summary>
-        ///  
+        /// Returns the authenticated user&#39;s stored candidate profile. Requires authentication. When no profile row exists yet, an empty profile is returned rather than a 404. 401 comes from the auth extractor.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose profile row is read.  # Returns The stored profile, or an all-empty [&#x60;CandidateProfileDto&#x60;] when none exists.  # Errors Returns [&#x60;AppError::Database&#x60;] when the query fails or the stored row is malformed.
         /// </summary>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetCandidateProfileApiResponse"/>&gt;</returns>
@@ -1542,7 +1542,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Returns the authenticated user&#39;s stored candidate profile. Requires authentication. When no profile row exists yet, an empty profile is returned rather than a 404. 401 comes from the auth extractor.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose profile row is read.  # Returns The stored profile, or an all-empty [&#x60;CandidateProfileDto&#x60;] when none exists.  # Errors Returns [&#x60;AppError::Database&#x60;] when the query fails or the stored row is malformed.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -1760,7 +1760,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorGetCombinedProviders(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar);
 
         /// <summary>
-        ///  
+        /// Merges enabled system providers and the caller&#39;s BYOK overrides into one list. Requires authentication. For each enabled system provider the active key source is reported as &#x60;user&#x60;, &#x60;system&#x60;, or &#x60;none&#x60;, based on which encrypted key exists. Known default providers missing from the system list are appended with source &#x60;none&#x60; so the UI can always render the standard providers.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose overrides are merged.  # Returns A [&#x60;ProviderStatusItemDto&#x60;] per system provider followed by any missing defaults.  # Errors Returns [&#x60;AppError::Database&#x60;] when either provider query fails.
         /// </summary>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetCombinedProvidersApiResponse"/>&gt;</returns>
@@ -1777,7 +1777,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Merges enabled system providers and the caller&#39;s BYOK overrides into one list. Requires authentication. For each enabled system provider the active key source is reported as &#x60;user&#x60;, &#x60;system&#x60;, or &#x60;none&#x60;, based on which encrypted key exists. Known default providers missing from the system list are appended with source &#x60;none&#x60; so the UI can always render the standard providers.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose overrides are merged.  # Returns A [&#x60;ProviderStatusItemDto&#x60;] per system provider followed by any missing defaults.  # Errors Returns [&#x60;AppError::Database&#x60;] when either provider query fails.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -1989,7 +1989,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorGetLlmSettings(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar);
 
         /// <summary>
-        ///  
+        /// Lists the caller&#39;s LLM provider configuration, including shared and inherited entries. Requires authentication. For each known provider the user&#39;s own config wins; otherwise an admin-shared config is reported as inherited. Admin users see every stored config as their own; non-admins additionally read &#x60;is_shared &#x3D; true&#x60; rows. Keys are decrypted only to compute masked display values.  # Arguments * &#x60;state&#x60; - Application state providing identity, database, and encryption services. * &#x60;auth_user&#x60; - Authenticated caller whose configuration is listed.  # Returns One [&#x60;LlmConfigItemDto&#x60;] per known provider, always in the fixed provider order.  # Errors Propagates identity lookup and database query failures.
         /// </summary>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetLlmSettingsApiResponse"/>&gt;</returns>
@@ -2006,7 +2006,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Lists the caller&#39;s LLM provider configuration, including shared and inherited entries. Requires authentication. For each known provider the user&#39;s own config wins; otherwise an admin-shared config is reported as inherited. Admin users see every stored config as their own; non-admins additionally read &#x60;is_shared &#x3D; true&#x60; rows. Keys are decrypted only to compute masked display values.  # Arguments * &#x60;state&#x60; - Application state providing identity, database, and encryption services. * &#x60;auth_user&#x60; - Authenticated caller whose configuration is listed.  # Returns One [&#x60;LlmConfigItemDto&#x60;] per known provider, always in the fixed provider order.  # Errors Propagates identity lookup and database query failures.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -2224,7 +2224,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorGetProfile(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar);
 
         /// <summary>
-        ///  
+        /// Returns the authenticated user&#39;s profile (id, email, name, role). Requires authentication via [&#x60;AuthenticatedUser&#x60;]; the user is loaded from the identity service by the authenticated id. 401 is produced by the extractor when the request is unauthenticated.  # Arguments * &#x60;state&#x60; - Application state providing the identity service. * &#x60;auth_user&#x60; - Authenticated caller whose profile is returned.  # Returns The caller&#39;s profile as [&#x60;UserProfileResponseDto&#x60;].  # Errors Propagates identity lookup failures (e.g. user not found, database errors).
         /// </summary>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetProfileApiResponse"/>&gt;</returns>
@@ -2241,7 +2241,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Returns the authenticated user&#39;s profile (id, email, name, role). Requires authentication via [&#x60;AuthenticatedUser&#x60;]; the user is loaded from the identity service by the authenticated id. 401 is produced by the extractor when the request is unauthenticated.  # Arguments * &#x60;state&#x60; - Application state providing the identity service. * &#x60;auth_user&#x60; - Authenticated caller whose profile is returned.  # Returns The caller&#39;s profile as [&#x60;UserProfileResponseDto&#x60;].  # Errors Propagates identity lookup failures (e.g. user not found, database errors).
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -2459,7 +2459,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorGetUserRouting(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar);
 
         /// <summary>
-        ///  
+        /// Returns the caller&#39;s per-slot model routing matrix. Requires authentication. A missing record or unparsable slots value degrades to an empty map rather than an error.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose routing is read.  # Returns The stored slot-to-configuration mapping, or an empty map when none is stored.  # Errors Returns [&#x60;AppError::Database&#x60;] when the routing query fails.
         /// </summary>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetUserRoutingApiResponse"/>&gt;</returns>
@@ -2476,7 +2476,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Returns the caller&#39;s per-slot model routing matrix. Requires authentication. A missing record or unparsable slots value degrades to an empty map rather than an error.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose routing is read.  # Returns The stored slot-to-configuration mapping, or an empty map when none is stored.  # Errors Returns [&#x60;AppError::Database&#x60;] when the routing query fails.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -2705,7 +2705,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorUpdateCandidateProfile(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, UpdateCandidateProfileRequestDto updateCandidateProfileRequestDto);
 
         /// <summary>
-        ///  
+        /// Validates and upserts the authenticated user&#39;s candidate profile. Requires authentication. The record id is derived deterministically from the user id, so repeated calls overwrite the same profile. 400 is returned for invalid payloads and 401 from the auth extractor.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose profile is written. * &#x60;payload&#x60; - Candidate profile update to validate and persist.  # Returns The persisted profile as returned by the upsert (&#x60;RETURN AFTER&#x60;).  # Errors Returns [&#x60;AppError::Validation&#x60;] for constraint violations and [&#x60;AppError::Database&#x60;] when the upsert fails or returns a missing/malformed row.
         /// </summary>
         /// <param name="updateCandidateProfileRequestDto"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -2723,7 +2723,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Validates and upserts the authenticated user&#39;s candidate profile. Requires authentication. The record id is derived deterministically from the user id, so repeated calls overwrite the same profile. 400 is returned for invalid payloads and 401 from the auth extractor.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose profile is written. * &#x60;payload&#x60; - Candidate profile update to validate and persist.  # Returns The persisted profile as returned by the upsert (&#x60;RETURN AFTER&#x60;).  # Errors Returns [&#x60;AppError::Validation&#x60;] for constraint violations and [&#x60;AppError::Database&#x60;] when the upsert fails or returns a missing/malformed row.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="updateCandidateProfileRequestDto"></param>
@@ -2982,7 +2982,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorUpdateUserRouting(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, UpdateUserRoutingRequestDto updateUserRoutingRequestDto);
 
         /// <summary>
-        ///  
+        /// Replaces the caller&#39;s per-slot model routing matrix. Requires authentication. The whole slot map is serialised and upserted under the user&#39;s routing record, overwriting any previous matrix.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose routing is written. * &#x60;payload&#x60; - Complete slot-to-configuration mapping to persist.  # Returns &#x60;200 OK&#x60; once the upsert executes.  # Errors Returns [&#x60;AppError::Validation&#x60;] if the slots cannot be serialised and [&#x60;AppError::Database&#x60;] when the upsert query fails.
         /// </summary>
         /// <param name="updateUserRoutingRequestDto"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -3000,7 +3000,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Replaces the caller&#39;s per-slot model routing matrix. Requires authentication. The whole slot map is serialised and upserted under the user&#39;s routing record, overwriting any previous matrix.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose routing is written. * &#x60;payload&#x60; - Complete slot-to-configuration mapping to persist.  # Returns &#x60;200 OK&#x60; once the upsert executes.  # Errors Returns [&#x60;AppError::Validation&#x60;] if the slots cannot be serialised and [&#x60;AppError::Database&#x60;] when the upsert query fails.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="updateUserRoutingRequestDto"></param>
@@ -3206,7 +3206,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorUpsertLlmSetting(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, UpsertLlmConfigRequestDto upsertLlmConfigRequestDto);
 
         /// <summary>
-        ///  
+        /// Creates or updates one LLM provider configuration for the authenticated user. Requires authentication. The provider name is case-normalised and must be one of the supported providers. Omitted or blank API keys preserve the stored secret; omitted optional fields fall back to existing values. Only admins may mark a configuration shared; non-admins always store &#x60;is_shared &#x3D; false&#x60;. 400 is returned for unsupported providers and 403 for non-admins attempting to share.  # Arguments * &#x60;state&#x60; - Application state providing identity, database, and encryption services. * &#x60;auth_user&#x60; - Authenticated caller owning the configuration. * &#x60;payload&#x60; - Provider configuration to upsert.  # Returns The resulting configuration with masked key metadata.  # Errors Returns [&#x60;AppError::Validation&#x60;] for unsupported providers and [&#x60;AppError::Database&#x60;] when the read or upsert query fails.
         /// </summary>
         /// <param name="upsertLlmConfigRequestDto"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -3224,7 +3224,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Creates or updates one LLM provider configuration for the authenticated user. Requires authentication. The provider name is case-normalised and must be one of the supported providers. Omitted or blank API keys preserve the stored secret; omitted optional fields fall back to existing values. Only admins may mark a configuration shared; non-admins always store &#x60;is_shared &#x3D; false&#x60;. 400 is returned for unsupported providers and 403 for non-admins attempting to share.  # Arguments * &#x60;state&#x60; - Application state providing identity, database, and encryption services. * &#x60;auth_user&#x60; - Authenticated caller owning the configuration. * &#x60;payload&#x60; - Provider configuration to upsert.  # Returns The resulting configuration with masked key metadata.  # Errors Returns [&#x60;AppError::Validation&#x60;] for unsupported providers and [&#x60;AppError::Database&#x60;] when the read or upsert query fails.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="upsertLlmConfigRequestDto"></param>
@@ -3483,7 +3483,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorUpsertUserProvider(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, UpsertUserProviderRequestDto upsertUserProviderRequestDto);
 
         /// <summary>
-        ///  
+        /// Creates or updates the caller&#39;s BYOK credentials for one provider. Requires authentication. The provider key is lower-cased and the record id is derived from the user id and provider key. A supplied base URL is validated against SSRF protections before being stored; blank base URLs clear the override while an omitted one preserves the existing value. Key handling follows [&#x60;resolve_user_provider_key&#x60;].  # Arguments * &#x60;state&#x60; - Application state providing the database, encryption, and SSRF config. * &#x60;auth_user&#x60; - Authenticated caller owning the override. * &#x60;payload&#x60; - Provider key, optional API key, and optional base URL.  # Returns &#x60;200 OK&#x60; once the override is persisted.  # Errors Returns [&#x60;AppError&#x60;] for SSRF/URL validation failures, encryption failures, or database errors from the read/upsert queries.
         /// </summary>
         /// <param name="upsertUserProviderRequestDto"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -3501,7 +3501,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Creates or updates the caller&#39;s BYOK credentials for one provider. Requires authentication. The provider key is lower-cased and the record id is derived from the user id and provider key. A supplied base URL is validated against SSRF protections before being stored; blank base URLs clear the override while an omitted one preserves the existing value. Key handling follows [&#x60;resolve_user_provider_key&#x60;].  # Arguments * &#x60;state&#x60; - Application state providing the database, encryption, and SSRF config. * &#x60;auth_user&#x60; - Authenticated caller owning the override. * &#x60;payload&#x60; - Provider key, optional API key, and optional base URL.  # Returns &#x60;200 OK&#x60; once the override is persisted.  # Errors Returns [&#x60;AppError&#x60;] for SSRF/URL validation failures, encryption failures, or database errors from the read/upsert queries.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="upsertUserProviderRequestDto"></param>

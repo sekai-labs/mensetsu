@@ -42,12 +42,13 @@ namespace Mensetsu.Contracts.Model
         /// <param name="content">content</param>
         /// <param name="evidence">evidence</param>
         /// <param name="evidenceIds">evidenceIds</param>
+        /// <param name="reviewStatus">reviewStatus</param>
         /// <param name="sourceLinks">sourceLinks</param>
         /// <param name="surrealRecordId">surrealRecordId</param>
         /// <param name="taskId">taskId</param>
         /// <param name="varVersion">varVersion</param>
         [JsonConstructor]
-        public Artifact(string createdAt, string id, string runId, string title, ArtifactType type, Option<string?> agentExecutionId = default, Option<ArtifactContent?> content = default, Option<EvidenceProvenance?> evidence = default, Option<List<string>?> evidenceIds = default, Option<List<SourceLink>?> sourceLinks = default, Option<string?> surrealRecordId = default, Option<string?> taskId = default, Option<long?> varVersion = default)
+        public Artifact(string createdAt, string id, string runId, string title, ArtifactType type, Option<string?> agentExecutionId = default, Option<ArtifactContent?> content = default, Option<EvidenceProvenance?> evidence = default, Option<List<string>?> evidenceIds = default, Option<ArtifactReviewStatus?> reviewStatus = default, Option<List<SourceLink>?> sourceLinks = default, Option<string?> surrealRecordId = default, Option<string?> taskId = default, Option<long?> varVersion = default)
         {
             CreatedAt = createdAt;
             Id = id;
@@ -58,6 +59,7 @@ namespace Mensetsu.Contracts.Model
             ContentOption = content;
             EvidenceOption = evidence;
             EvidenceIdsOption = evidenceIds;
+            ReviewStatusOption = reviewStatus;
             SourceLinksOption = sourceLinks;
             SurrealRecordIdOption = surrealRecordId;
             TaskIdOption = taskId;
@@ -72,6 +74,19 @@ namespace Mensetsu.Contracts.Model
         /// </summary>
         [JsonPropertyName("type")]
         public ArtifactType Type { get; set; }
+
+        /// <summary>
+        /// Used to track the state of ReviewStatus
+        /// </summary>
+        [JsonIgnore]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public Option<ArtifactReviewStatus?> ReviewStatusOption { get; private set; }
+
+        /// <summary>
+        /// Gets or Sets ReviewStatus
+        /// </summary>
+        [JsonPropertyName("review_status")]
+        public ArtifactReviewStatus? ReviewStatus { get { return this.ReviewStatusOption; } set { this.ReviewStatusOption = new(value); } }
 
         /// <summary>
         /// Gets or Sets CreatedAt
@@ -218,6 +233,7 @@ namespace Mensetsu.Contracts.Model
             sb.Append("  Content: ").Append(Content).Append("\n");
             sb.Append("  Evidence: ").Append(Evidence).Append("\n");
             sb.Append("  EvidenceIds: ").Append(EvidenceIds).Append("\n");
+            sb.Append("  ReviewStatus: ").Append(ReviewStatus).Append("\n");
             sb.Append("  SourceLinks: ").Append(SourceLinks).Append("\n");
             sb.Append("  SurrealRecordId: ").Append(SurrealRecordId).Append("\n");
             sb.Append("  TaskId: ").Append(TaskId).Append("\n");
@@ -268,6 +284,7 @@ namespace Mensetsu.Contracts.Model
             Option<ArtifactContent?> content = default;
             Option<EvidenceProvenance?> evidence = default;
             Option<List<string>?> evidenceIds = default;
+            Option<ArtifactReviewStatus?> reviewStatus = default;
             Option<List<SourceLink>?> sourceLinks = default;
             Option<string?> surrealRecordId = default;
             Option<string?> taskId = default;
@@ -316,6 +333,11 @@ namespace Mensetsu.Contracts.Model
                             break;
                         case "evidence_ids":
                             evidenceIds = new Option<List<string>?>(JsonSerializer.Deserialize<List<string>>(ref utf8JsonReader, jsonSerializerOptions)!);
+                            break;
+                        case "review_status":
+                            string? reviewStatusRawValue = utf8JsonReader.GetString();
+                            if (reviewStatusRawValue != null)
+                                reviewStatus = new Option<ArtifactReviewStatus?>(ArtifactReviewStatusValueConverter.FromStringOrDefault(reviewStatusRawValue));
                             break;
                         case "source_links":
                             sourceLinks = new Option<List<SourceLink>?>(JsonSerializer.Deserialize<List<SourceLink>>(ref utf8JsonReader, jsonSerializerOptions)!);
@@ -371,13 +393,16 @@ namespace Mensetsu.Contracts.Model
             if (evidenceIds.IsSet && evidenceIds.Value == null)
                 throw new ArgumentNullException(nameof(evidenceIds), "Property is not nullable for class Artifact.");
 
+            if (reviewStatus.IsSet && reviewStatus.Value == null)
+                throw new ArgumentNullException(nameof(reviewStatus), "Property is not nullable for class Artifact.");
+
             if (sourceLinks.IsSet && sourceLinks.Value == null)
                 throw new ArgumentNullException(nameof(sourceLinks), "Property is not nullable for class Artifact.");
 
             if (varVersion.IsSet && varVersion.Value == null)
                 throw new ArgumentNullException(nameof(varVersion), "Property is not nullable for class Artifact.");
 
-            return new Artifact(createdAt.Value!, id.Value!, runId.Value!, title.Value!, type.Value!.Value!, agentExecutionId, content, evidence, evidenceIds, sourceLinks, surrealRecordId, taskId, varVersion);
+            return new Artifact(createdAt.Value!, id.Value!, runId.Value!, title.Value!, type.Value!.Value!, agentExecutionId, content, evidence, evidenceIds, reviewStatus, sourceLinks, surrealRecordId, taskId, varVersion);
         }
 
         /// <summary>
@@ -459,6 +484,11 @@ namespace Mensetsu.Contracts.Model
             {
                 writer.WritePropertyName("evidence_ids");
                 JsonSerializer.Serialize(writer, artifact.EvidenceIds, jsonSerializerOptions);
+            }
+            if (artifact.ReviewStatusOption.IsSet)
+            {
+                var reviewStatusRawValue = ArtifactReviewStatusValueConverter.ToJsonValue(artifact.ReviewStatus!.Value);
+                writer.WriteString("review_status", reviewStatusRawValue);
             }
             if (artifact.SourceLinksOption.IsSet)
             {

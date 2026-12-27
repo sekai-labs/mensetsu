@@ -61,6 +61,7 @@ pub enum PrepareSavedJobError {
 }
 
 
+/// Idempotent: approving an already approved job returns it unchanged.  # Arguments * `State(s)` — application state with the DB client. * `a` — authenticated owner. * `Path(id)` — saved-job record ID.  # Returns `200 OK` with the approved saved job.  # Errors Returns `404` when the job is missing or not owned, and `409` when it is dismissed or the state changes concurrently.
 pub async fn approve_saved_job(configuration: &configuration::Configuration, id: &str) -> Result<models::SavedJobResponseDto, Error<ApproveSavedJobError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -100,6 +101,7 @@ pub async fn approve_saved_job(configuration: &configuration::Configuration, id:
     }
 }
 
+/// Validates the source URL against LinkedIn/TopCV, canonicalizes it, validates all optional fields, and either creates a new `awaiting_approval` row or delegates to [`merge_existing_saved_job`].  # Arguments * `State(s)` — application state with the DB client. * `a` — authenticated owner of the saved job. * `Json(p)` — source URL plus optional job facts and contact/application URLs.  # Returns `201 Created` with the new saved job, or `200 OK` with the merged existing saved job.  # Errors Returns `400` for an invalid URL, email, or oversized field, and `409` when the duplicate merge conflicts with a terminal application or a write loses a race.
 pub async fn create_saved_job(configuration: &configuration::Configuration, create_saved_job_request_dto: models::CreateSavedJobRequestDto) -> Result<models::SavedJobResponseDto, Error<CreateSavedJobError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_create_saved_job_request_dto = create_saved_job_request_dto;
@@ -140,6 +142,7 @@ pub async fn create_saved_job(configuration: &configuration::Configuration, crea
     }
 }
 
+/// Dismissal is rejected when any application (linked by ID or matching canonical URL) exists for the job. Repeating dismissal on an already dismissed job returns it unchanged.  # Arguments * `State(s)` — application state with the DB client. * `a` — authenticated owner. * `Path(id)` — saved-job record ID.  # Returns `200 OK` with the dismissed saved job.  # Errors Returns `404` when the job is missing or not owned, and `409` when an application exists or the state changes concurrently.
 pub async fn dismiss_saved_job(configuration: &configuration::Configuration, id: &str) -> Result<models::SavedJobResponseDto, Error<DismissSavedJobError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -179,6 +182,7 @@ pub async fn dismiss_saved_job(configuration: &configuration::Configuration, id:
     }
 }
 
+/// # Arguments * `State(s)` — application state with DB and JWT configuration. * `a` — authenticated user; results are scoped to them. * `Query(q)` — `limit`, opaque `cursor`, and free-text `q`.  # Returns A page of saved-job DTOs (with linked application lifecycle fields) in descending creation order, the next cursor when more rows exist, and the total non-dismissed count.  # Errors Returns `400` for an invalid limit, filter, or cursor, and database errors when the page or count query fails.
 pub async fn list_saved_jobs(configuration: &configuration::Configuration, limit: Option<i32>, cursor: Option<&str>, q: Option<&str>) -> Result<models::SavedJobsPageResponseDto, Error<ListSavedJobsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_query_limit = limit;
@@ -229,6 +233,7 @@ pub async fn list_saved_jobs(configuration: &configuration::Configuration, limit
     }
 }
 
+/// Requires role title, company name, and job description on the saved job, resolves the contact email, validates the resume upload, and then either reuses/re-prepares an existing application for the same job or creates and links a new one. Retries with identical inputs are idempotent.  # Arguments * `State(s)` — application state with DB, identity, and config services. * `a` — authenticated owner. * `Path(id)` — saved-job record ID. * `Json(p)` — resume upload, application method, and optional contact email.  # Returns `200 OK` with the linked or newly created application DTO.  # Errors Returns `404` when the job is missing or not owned, `400` for invalid IDs/emails/URLs, and `409` when the job is not approved, lacks required details, conflicts with an existing linked application, or a write loses a race.
 pub async fn prepare_saved_job(configuration: &configuration::Configuration, id: &str, prepare_saved_job_request_dto: models::PrepareSavedJobRequestDto) -> Result<models::JobApplicationResponseDto, Error<PrepareSavedJobError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;

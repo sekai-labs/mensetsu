@@ -17,29 +17,37 @@ public struct LearningUnit: Codable, JSONEncodable, Hashable {
     public var completed: Bool?
     public var contentMarkdown: String
     public var createdAt: Date
+    public var deepenedAt: Date?
+    public var depthTier: String?
     public var diagram: VisualDiagram?
     public var estimatedMinutes: Int
     public var id: String
+    public var lessonNotes: String?
     public var prerequisites: [String]
     public var skill: String
     public var summary: String
     public var title: String
+    public var videoResources: [AnyCodable]?
     public var videoTitle: String?
     public var videoUrl: String?
     public var workspaceId: String
 
-    public init(chapters: [LessonChapter]? = nil, completed: Bool? = nil, contentMarkdown: String, createdAt: Date, diagram: VisualDiagram? = nil, estimatedMinutes: Int, id: String, prerequisites: [String], skill: String, summary: String, title: String, videoTitle: String? = nil, videoUrl: String? = nil, workspaceId: String) {
+    public init(chapters: [LessonChapter]? = nil, completed: Bool? = nil, contentMarkdown: String, createdAt: Date, deepenedAt: Date? = nil, depthTier: String? = nil, diagram: VisualDiagram? = nil, estimatedMinutes: Int, id: String, lessonNotes: String? = nil, prerequisites: [String], skill: String, summary: String, title: String, videoResources: [AnyCodable]? = nil, videoTitle: String? = nil, videoUrl: String? = nil, workspaceId: String) {
         self.chapters = chapters
         self.completed = completed
         self.contentMarkdown = contentMarkdown
         self.createdAt = createdAt
+        self.deepenedAt = deepenedAt
+        self.depthTier = depthTier
         self.diagram = diagram
         self.estimatedMinutes = estimatedMinutes
         self.id = id
+        self.lessonNotes = lessonNotes
         self.prerequisites = prerequisites
         self.skill = skill
         self.summary = summary
         self.title = title
+        self.videoResources = videoResources
         self.videoTitle = videoTitle
         self.videoUrl = videoUrl
         self.workspaceId = workspaceId
@@ -50,13 +58,17 @@ public struct LearningUnit: Codable, JSONEncodable, Hashable {
         case completed
         case contentMarkdown = "content_markdown"
         case createdAt = "created_at"
+        case deepenedAt = "deepened_at"
+        case depthTier = "depth_tier"
         case diagram
         case estimatedMinutes = "estimated_minutes"
         case id
+        case lessonNotes = "lesson_notes"
         case prerequisites
         case skill
         case summary
         case title
+        case videoResources = "video_resources"
         case videoTitle = "video_title"
         case videoUrl = "video_url"
         case workspaceId = "workspace_id"
@@ -70,13 +82,17 @@ public struct LearningUnit: Codable, JSONEncodable, Hashable {
         try container.encodeIfPresent(completed, forKey: .completed)
         try container.encode(contentMarkdown, forKey: .contentMarkdown)
         try container.encode(createdAt, forKey: .createdAt)
+        try container.encodeIfPresent(deepenedAt, forKey: .deepenedAt)
+        try container.encodeIfPresent(depthTier, forKey: .depthTier)
         try container.encodeIfPresent(diagram, forKey: .diagram)
         try container.encode(estimatedMinutes, forKey: .estimatedMinutes)
         try container.encode(id, forKey: .id)
+        try container.encodeIfPresent(lessonNotes, forKey: .lessonNotes)
         try container.encode(prerequisites, forKey: .prerequisites)
         try container.encode(skill, forKey: .skill)
         try container.encode(summary, forKey: .summary)
         try container.encode(title, forKey: .title)
+        try container.encodeIfPresent(videoResources, forKey: .videoResources)
         try container.encodeIfPresent(videoTitle, forKey: .videoTitle)
         try container.encodeIfPresent(videoUrl, forKey: .videoUrl)
         try container.encode(workspaceId, forKey: .workspaceId)

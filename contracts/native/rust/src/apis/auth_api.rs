@@ -95,6 +95,7 @@ pub enum Verify2faError {
 }
 
 
+/// # Arguments * `state` - Application state providing the identity service. * `auth_user` - Authenticated user disabling 2FA. * `payload` - TOTP code proving possession of the second factor.  # Returns JSON of the updated user with 2FA disabled.  # Errors Propagates an invalid-code error or identity-service failures.
 pub async fn disable2fa(configuration: &configuration::Configuration, verify_totp_request_dto: models::VerifyTotpRequestDto) -> Result<models::UserResponseDto, Error<Disable2faError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_verify_totp_request_dto = verify_totp_request_dto;
@@ -135,6 +136,7 @@ pub async fn disable2fa(configuration: &configuration::Configuration, verify_tot
     }
 }
 
+/// When the identity service reports `requires_2fa`, the response contains the challenge and no cookies; otherwise auth cookies are attached to the `200 OK` response.  # Arguments * `state` - Application state providing the identity service and cookie TTL configuration. * `headers` - Request headers used to capture `User-Agent` and forwarded IP. * `payload` - Login credentials.  # Returns A `200 OK` login response, with cookies only when authentication completed without 2FA.  # Errors Propagates authentication failures such as invalid credentials or a suspended account.
 pub async fn login(configuration: &configuration::Configuration, login_request_dto: models::LoginRequestDto) -> Result<models::LoginResponseDto, Error<LoginError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_login_request_dto = login_request_dto;
@@ -175,6 +177,7 @@ pub async fn login(configuration: &configuration::Configuration, login_request_d
     }
 }
 
+/// On success issues access/refresh cookies just like a normal login.  # Arguments * `state` - Application state providing the identity service and cookie TTL configuration. * `headers` - Request headers used to capture `User-Agent` and forwarded IP. * `payload` - Challenge token and TOTP code.  # Returns A `200 OK` auth response with auth cookies attached.  # Errors Propagates invalid/expired 2FA code or session errors.
 pub async fn login2fa(configuration: &configuration::Configuration, login2fa_request_dto: models::Login2faRequestDto) -> Result<models::AuthResponseDto, Error<Login2faError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_login2fa_request_dto = login2fa_request_dto;
@@ -215,6 +218,7 @@ pub async fn login2fa(configuration: &configuration::Configuration, login2fa_req
     }
 }
 
+/// # Arguments * `state` - Application state providing the identity service. * `auth_user` - Authenticated user/session to log out.  # Returns A `200 OK` message response with both auth cookies expired.  # Errors Propagates identity-service errors when the session cannot be invalidated.
 pub async fn logout(configuration: &configuration::Configuration, ) -> Result<models::MessageResponseDto, Error<LogoutError>> {
 
     let uri_str = format!("{}/api/v1/auth/logout", configuration.base_path);
@@ -252,6 +256,7 @@ pub async fn logout(configuration: &configuration::Configuration, ) -> Result<mo
     }
 }
 
+/// # Arguments * `state` - Application state providing the identity service. * `auth_user` - User whose sessions should all be invalidated.  # Returns A `200 OK` message response with both auth cookies expired.  # Errors Propagates identity-service errors when sessions cannot be revoked.
 pub async fn logout_all(configuration: &configuration::Configuration, ) -> Result<models::MessageResponseDto, Error<LogoutAllError>> {
 
     let uri_str = format!("{}/api/v1/auth/logout-all", configuration.base_path);
@@ -289,6 +294,7 @@ pub async fn logout_all(configuration: &configuration::Configuration, ) -> Resul
     }
 }
 
+/// # Arguments * `state` - Application state providing the identity service. * `auth_user` - Authenticated user whose profile is requested.  # Returns JSON of the form `{\"user\": {...}}` containing the current profile.  # Errors Propagates identity-service lookup errors, including user-not-found.
 pub async fn me(configuration: &configuration::Configuration, ) -> Result<models::UserResponseDto, Error<MeError>> {
 
     let uri_str = format!("{}/api/v1/auth/me", configuration.base_path);
@@ -326,6 +332,7 @@ pub async fn me(configuration: &configuration::Configuration, ) -> Result<models
     }
 }
 
+/// # Arguments * `state` - Application state providing the identity service and cookie TTL configuration. * `headers` - Request headers that may carry the refresh cookie. * `body` - Optional JSON body carrying an explicit refresh token; takes precedence over cookie.  # Returns A `200 OK` token response with the rotated access/refresh cookies set.  # Errors Returns `Unauthorized` when no refresh token is supplied, and propagates invalid or expired token errors from the identity service.
 pub async fn refresh(configuration: &configuration::Configuration, refresh_token_request_dto: Option<models::RefreshTokenRequestDto>) -> Result<models::TokenResponseDto, Error<RefreshError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_refresh_token_request_dto = refresh_token_request_dto;
@@ -366,6 +373,7 @@ pub async fn refresh(configuration: &configuration::Configuration, refresh_token
     }
 }
 
+/// Captures the user agent and client IP for the session audit trail, delegates registration to the identity service, and sets auth cookies on the `201 Created` response.  # Arguments * `state` - Application state providing the identity service and cookie TTL configuration. * `headers` - Request headers used to capture `User-Agent` and forwarded IP. * `payload` - Registration details to validate and persist.  # Returns A `201 Created` JSON auth response with access/refresh cookies attached.  # Errors Propagates registration failures such as validation errors or an already-registered email.
 pub async fn register(configuration: &configuration::Configuration, register_request_dto: models::RegisterRequestDto) -> Result<models::AuthResponseDto, Error<RegisterError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_register_request_dto = register_request_dto;
@@ -406,6 +414,7 @@ pub async fn register(configuration: &configuration::Configuration, register_req
     }
 }
 
+/// # Arguments * `state` - Application state providing the identity service. * `auth_user` - Authenticated user enrolling in 2FA.  # Returns JSON with the TOTP setup data (including the QR/provisioning information).  # Errors Propagates identity-service errors, such as the user not being found.
 pub async fn setup2fa(configuration: &configuration::Configuration, ) -> Result<models::TotpSetupResponseDto, Error<Setup2faError>> {
 
     let uri_str = format!("{}/api/v1/auth/2fa/setup", configuration.base_path);
@@ -443,6 +452,7 @@ pub async fn setup2fa(configuration: &configuration::Configuration, ) -> Result<
     }
 }
 
+/// # Arguments * `state` - Application state providing the identity service. * `auth_user` - Authenticated user completing enrollment. * `payload` - TOTP code to validate.  # Returns JSON of the updated user with 2FA enabled.  # Errors Propagates an invalid-code error or identity-service failures.
 pub async fn verify2fa(configuration: &configuration::Configuration, verify_totp_request_dto: models::VerifyTotpRequestDto) -> Result<models::UserResponseDto, Error<Verify2faError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_verify_totp_request_dto = verify_totp_request_dto;

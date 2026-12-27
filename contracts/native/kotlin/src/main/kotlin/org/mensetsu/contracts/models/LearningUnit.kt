@@ -35,7 +35,11 @@ import com.squareup.moshi.JsonClass
  * @param workspaceId 
  * @param chapters 
  * @param completed 
+ * @param deepenedAt 
+ * @param depthTier 
  * @param diagram 
+ * @param lessonNotes 
+ * @param videoResources 
  * @param videoTitle 
  * @param videoUrl 
  */
@@ -76,8 +80,20 @@ data class LearningUnit (
     @Json(name = "completed")
     val completed: kotlin.Boolean? = null,
 
+    @Json(name = "deepened_at")
+    val deepenedAt: java.time.OffsetDateTime? = null,
+
+    @Json(name = "depth_tier")
+    val depthTier: kotlin.String? = null,
+
     @Json(name = "diagram")
     val diagram: VisualDiagram? = null,
+
+    @Json(name = "lesson_notes")
+    val lessonNotes: kotlin.String? = null,
+
+    @Json(name = "video_resources")
+    val videoResources: kotlin.collections.List<kotlin.Any>? = null,
 
     @Json(name = "video_title")
     val videoTitle: kotlin.String? = null,

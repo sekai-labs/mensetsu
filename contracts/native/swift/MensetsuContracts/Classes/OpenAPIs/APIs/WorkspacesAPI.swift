@@ -13,7 +13,8 @@ import AnyCodable
 open class WorkspacesAPI {
 
     /**
-
+     Creates a workspace for the caller, optionally attaching a completed resume upload, resume text, and job description, then kicks off the preparation workflow.
+     
      - parameter createWorkspaceRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -31,7 +32,9 @@ open class WorkspacesAPI {
     }
 
     /**
+     Creates a workspace for the caller, optionally attaching a completed resume upload, resume text, and job description, then kicks off the preparation workflow.
      - POST /api/v1/workspaces
+     - When `resume_upload_id` is supplied it must be a UUID owned by the caller with `completed` status, and it cannot be combined with `resume_text`. Workspace, resume, and job-description writes are committed in one transaction; transient write conflicts are retried up to three times, and the upload is guarded by a compare-and-swap on `updated_at`. A failed workflow start marks the workspace `failed` rather than failing the request.  # Arguments * `state` - Application state providing services, database, and gRPC client. * `auth_user` - Owner of the new workspace. * `payload` - Validated workspace creation input.  # Returns `201 Created` with the workspace response reflecting its initial pipeline state.  # Errors Returns `Validation` for bad upload ids or conflicting resume inputs, `Forbidden` for an upload not owned by the caller, `Conflict` for non-completed or concurrently modified uploads, and database errors for failed transactions.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -57,7 +60,8 @@ open class WorkspacesAPI {
     }
 
     /**
-
+     Returns a single workspace owned by the caller.
+     
      - parameter id: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -75,7 +79,9 @@ open class WorkspacesAPI {
     }
 
     /**
+     Returns a single workspace owned by the caller.
      - GET /api/v1/workspaces/{id}
+     - # Arguments * `state` - Application state providing the workspace service. * `auth_user` - Owner expected to match the workspace. * `id` - Workspace id, optionally `workspace:`-prefixed.  # Returns JSON with the workspace's current pipeline details.  # Errors Returns `NotFound` (or authorization errors) from the workspace service when the workspace is missing or not owned by the caller.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -104,7 +110,8 @@ open class WorkspacesAPI {
     }
 
     /**
-
+     Returns aggregate pipeline statistics for the authenticated user's workspaces.
+     
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
@@ -121,7 +128,9 @@ open class WorkspacesAPI {
     }
 
     /**
+     Returns aggregate pipeline statistics for the authenticated user's workspaces.
      - GET /api/v1/workspaces/stats
+     - # Arguments * `state` - Application state providing the workspace service. * `auth_user` - User whose workspace stats are computed.  # Returns JSON workspace statistics for that user.  # Errors Propagates workspace-service query errors.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -146,7 +155,8 @@ open class WorkspacesAPI {
     }
 
     /**
-
+     Lists the caller's workspaces with optional status filter, search, and cursor pagination.
+     
      - parameter limit: (query)  (optional)
      - parameter cursor: (query)  (optional)
      - parameter q: (query)  (optional)
@@ -167,7 +177,9 @@ open class WorkspacesAPI {
     }
 
     /**
+     Lists the caller's workspaces with optional status filter, search, and cursor pagination.
      - GET /api/v1/workspaces
+     - The cursor is bound to the user's scope and a fingerprint of the search term and status, and is re-encoded from the last returned row when more results exist. Ordering and the exact page semantics are delegated to the workspace service.  # Arguments * `state` - Application state providing the workspace service and signing secret. * `auth_user` - Owner whose workspaces are listed. * `query` - Page size, optional cursor, search text, and optional status filter.  # Returns A page of workspace responses, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors and propagates workspace-service errors.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -202,7 +214,8 @@ open class WorkspacesAPI {
     }
 
     /**
-
+     Toggles a learning unit's `completed` flag within the workspace and returns the new state.
+     
      - parameter id: (path)  
      - parameter lessonId: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
@@ -221,7 +234,9 @@ open class WorkspacesAPI {
     }
 
     /**
+     Toggles a learning unit's `completed` flag within the workspace and returns the new state.
      - PUT /api/v1/workspaces/{id}/learning/{lesson_id}/toggle
+     - Reads the current value, flips it, and applies a conditional update scoped to the workspace.  # Arguments * `state` - Application state containing the database client. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path. * `lesson_id` - Learning-unit id from the path.  # Returns JSON with the lesson id and its new `completed` value.  # Errors Returns `NotFound` when the unit is missing before or after the update, and database errors for read/update failures; also propagates ownership-check errors.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -251,5 +266,57 @@ open class WorkspacesAPI {
         let localVariableRequestBuilder: RequestBuilder<AnyCodable>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
 
         return localVariableRequestBuilder.init(method: "PUT", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
+    }
+
+    /**
+     Updates a workspace's current objective and asks the latest workflow run to resume preparation.
+     
+     - parameter id: (path)  
+     - parameter patchWorkspaceObjectiveDto: (body)  
+     - parameter apiResponseQueue: The queue on which api response is dispatched.
+     - parameter completion: completion handler to receive the data and the error objects
+     */
+    @discardableResult
+    open class func updateWorkspaceObjective(id: String, patchWorkspaceObjectiveDto: PatchWorkspaceObjectiveDto, apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: AnyCodable?, _ error: Error?) -> Void)) -> RequestTask {
+        return updateWorkspaceObjectiveWithRequestBuilder(id: id, patchWorkspaceObjectiveDto: patchWorkspaceObjectiveDto).execute(apiResponseQueue) { result in
+            switch result {
+            case let .success(response):
+                completion(response.body, nil)
+            case let .failure(error):
+                completion(nil, error)
+            }
+        }
+    }
+
+    /**
+     Updates a workspace's current objective and asks the latest workflow run to resume preparation.
+     - PATCH /api/v1/workspaces/{id}/objective
+     - The ownership check runs first. If a latest run exists, a resume-plan request is sent; failures there are logged and do not fail the HTTP request.  # Arguments * `state` - Application state providing the workspace service, database, and gRPC client. * `auth_user` - Owner expected to match the workspace. * `id` - Workspace id, optionally `workspace:`-prefixed. * `payload` - New objective prompt.  # Returns JSON confirming the workspace id, new objective, and `updated` status.  # Errors Returns ownership/not-found errors before any write, and a database error if the objective update fails.
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter id: (path)  
+     - parameter patchWorkspaceObjectiveDto: (body)  
+     - returns: RequestBuilder<AnyCodable> 
+     */
+    open class func updateWorkspaceObjectiveWithRequestBuilder(id: String, patchWorkspaceObjectiveDto: PatchWorkspaceObjectiveDto) -> RequestBuilder<AnyCodable> {
+        var localVariablePath = "/api/v1/workspaces/{id}/objective"
+        let idPreEscape = "\(APIHelper.mapValueToPathItem(id))"
+        let idPostEscape = idPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{id}", with: idPostEscape, options: .literal, range: nil)
+        let localVariableURLString = MensetsuContractsAPI.basePath + localVariablePath
+        let localVariableParameters = JSONEncodingHelper.encodingParameters(forEncodableObject: patchWorkspaceObjectiveDto)
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: Any?] = [
+            "Content-Type": "application/json",
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<AnyCodable>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "PATCH", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
     }
 }

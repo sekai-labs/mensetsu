@@ -132,6 +132,7 @@ export type ModelName1 = string
 export type InputTokens = number
 export type OutputTokens = number
 export type TotalTokens = number
+export type CachedTokens = number
 export type SchemaVersion6 = string
 export type EventId6 = string
 export type RunId7 = string
@@ -1177,6 +1178,7 @@ export interface AgentModelUsagePayload {
   input_tokens: InputTokens
   output_tokens: OutputTokens
   total_tokens: TotalTokens
+  cached_tokens?: CachedTokens
 }
 
 export interface AgentStartedEvent {

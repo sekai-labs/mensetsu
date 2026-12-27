@@ -15,6 +15,8 @@ public struct CreateWorkspaceSheet: View {
     @State private var roleTitle = ""
     @State private var resumeText = ""
     @State private var jobDescription = ""
+    @State private var jdUrl = ""
+    @State private var companyUrlsText = ""
     @State private var resumeSource: ResumeSource = .text
     @State private var selectedPDF: URL?
     @State private var isImportingPDF = false
@@ -110,6 +112,8 @@ public struct CreateWorkspaceSheet: View {
 
                         registerSection("03", "Job description") {
                             labeledEditor("Job description text", text: $jobDescription, identifier: AccessibilityID.createJobDescriptionField)
+                            labeledTextField("Job posting URL (optional)", placeholder: "https://...", text: $jdUrl, identifier: "create_jd_url_field")
+                            labeledTextField("Company URLs (comma-separated, optional)", placeholder: "https://company.com", text: $companyUrlsText, identifier: "create_company_urls_field")
                         }
                     }
                     .padding(.horizontal, 20)
@@ -255,23 +259,31 @@ public struct CreateWorkspaceSheet: View {
             let company = companyName.trimmingCharacters(in: .whitespaces)
             let role = roleTitle.trimmingCharacters(in: .whitespaces)
             let description = jobDescription.trimmingCharacters(in: .whitespaces)
-            let workspace: WorkspaceResponseDto
+            let jdUrlTrimmed = jdUrl.trimmingCharacters(in: .whitespaces)
+            let companyUrls = companyUrlsText
+                .split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+            let uploadId: String?
             switch resumeSource {
             case .text:
-                workspace = try await service.createWorkspace(
-                    companyName: company, roleTitle: role,
-                    resumeText: resumeText.trimmingCharacters(in: .whitespaces),
-                    jobDescription: description
-                )
+                uploadId = nil
             case .pdf:
                 guard let selectedPDF = selectedPDF else {
                     throw APIError.validation("Choose a PDF résumé.")
                 }
-                workspace = try await service.createWorkspaceWithPDF(
-                    companyName: company, roleTitle: role,
-                    jobDescription: description, fileURL: selectedPDF
-                )
+                uploadId = try await service.uploadResumePDF(fileURL: selectedPDF)
             }
+            let req = CreateWorkspaceRequestDto(
+                companyName: company,
+                companyUrls: companyUrls,
+                jdUrl: jdUrlTrimmed.isEmpty ? nil : jdUrlTrimmed,
+                jobDescription: description.isEmpty ? nil : description,
+                resumeText: resumeSource == .text ? resumeText.trimmingCharacters(in: .whitespaces) : nil,
+                resumeUploadId: uploadId,
+                roleTitle: role
+            )
+            let workspace = try await service.createWorkspace(request: req)
             onCreated(workspace)
             presentationMode.wrappedValue.dismiss()
         } catch {

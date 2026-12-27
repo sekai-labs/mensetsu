@@ -53,8 +53,8 @@ class OauthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * DELETE /api/v1/admin/oauth/providers/{provider_key}
-     * 
-     * 
+     * Deletes an OAuth provider configuration.
+     * Requires authentication and admin privileges. Returns 204 on success, 403 for non-admins, and 404 when the provider does not exist.  # Arguments * &#x60;state&#x60; - Application state providing the OAuth service. * &#x60;auth_user&#x60; - Authenticated caller whose admin role is verified. * &#x60;provider_key&#x60; - Provider key from the path.  # Returns &#x60;204 No Content&#x60; after deletion.  # Errors Returns [&#x60;AppError&#x60;] for forbidden callers, missing providers, or service failures.
      * @param providerKey OAuth provider key
      * @return void
      * @throws IllegalStateException If the request is not correctly configured
@@ -84,8 +84,8 @@ class OauthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * DELETE /api/v1/admin/oauth/providers/{provider_key}
-     * 
-     * 
+     * Deletes an OAuth provider configuration.
+     * Requires authentication and admin privileges. Returns 204 on success, 403 for non-admins, and 404 when the provider does not exist.  # Arguments * &#x60;state&#x60; - Application state providing the OAuth service. * &#x60;auth_user&#x60; - Authenticated caller whose admin role is verified. * &#x60;provider_key&#x60; - Provider key from the path.  # Returns &#x60;204 No Content&#x60; after deletion.  # Errors Returns [&#x60;AppError&#x60;] for forbidden callers, missing providers, or service failures.
      * @param providerKey OAuth provider key
      * @return ApiResponse<Unit?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -123,8 +123,8 @@ class OauthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * GET /api/v1/admin/oauth/providers
-     * 
-     * 
+     * Lists configured OAuth providers with secrets redacted.
+     * Requires authentication and admin privileges via [&#x60;verify_admin&#x60;]; non-admins get 403.  # Arguments * &#x60;state&#x60; - Application state providing the OAuth service. * &#x60;auth_user&#x60; - Authenticated caller whose admin role is verified.  # Returns Provider configurations safe to expose to admins.  # Errors Returns [&#x60;AppError::Forbidden&#x60;] for non-admins and propagates service failures.
      * @return kotlin.collections.List<OAuthProviderAdminDto>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -154,8 +154,8 @@ class OauthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * GET /api/v1/admin/oauth/providers
-     * 
-     * 
+     * Lists configured OAuth providers with secrets redacted.
+     * Requires authentication and admin privileges via [&#x60;verify_admin&#x60;]; non-admins get 403.  # Arguments * &#x60;state&#x60; - Application state providing the OAuth service. * &#x60;auth_user&#x60; - Authenticated caller whose admin role is verified.  # Returns Provider configurations safe to expose to admins.  # Errors Returns [&#x60;AppError::Forbidden&#x60;] for non-admins and propagates service failures.
      * @return ApiResponse<kotlin.collections.List<OAuthProviderAdminDto>?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -193,8 +193,8 @@ class OauthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * PUT /api/v1/admin/oauth/providers/{provider_key}
-     * 
-     * 
+     * Creates or updates an OAuth provider configuration.
+     * Requires authentication and admin privileges. The provider key comes from the path; omitted fields in the payload preserve their stored values. Validation errors yield 400 and non-admins 403.  # Arguments * &#x60;state&#x60; - Application state providing the OAuth service. * &#x60;auth_user&#x60; - Authenticated caller whose admin role is verified. * &#x60;provider_key&#x60; - Provider key from the path. * &#x60;payload&#x60; - Provider configuration; omitted fields are preserved.  # Returns The saved provider configuration with secrets redacted.  # Errors Returns [&#x60;AppError&#x60;] for validation failures, forbidden callers, or service errors.
      * @param providerKey OAuth provider key
      * @param oauthProviderUpsertRequestDto 
      * @return OAuthProviderAdminDto
@@ -226,8 +226,8 @@ class OauthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * PUT /api/v1/admin/oauth/providers/{provider_key}
-     * 
-     * 
+     * Creates or updates an OAuth provider configuration.
+     * Requires authentication and admin privileges. The provider key comes from the path; omitted fields in the payload preserve their stored values. Validation errors yield 400 and non-admins 403.  # Arguments * &#x60;state&#x60; - Application state providing the OAuth service. * &#x60;auth_user&#x60; - Authenticated caller whose admin role is verified. * &#x60;provider_key&#x60; - Provider key from the path. * &#x60;payload&#x60; - Provider configuration; omitted fields are preserved.  # Returns The saved provider configuration with secrets redacted.  # Errors Returns [&#x60;AppError&#x60;] for validation failures, forbidden callers, or service errors.
      * @param providerKey OAuth provider key
      * @param oauthProviderUpsertRequestDto 
      * @return ApiResponse<OAuthProviderAdminDto?>
@@ -270,8 +270,8 @@ class OauthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * POST /api/v1/auth/oauth/link/{provider_key}
-     * 
-     * 
+     * Starts linking an additional OAuth identity to the authenticated account.
+     * Requires authentication. Returns the provider authorization URL that the client opens to complete linking; the account is bound via the state token.  # Arguments * &#x60;state&#x60; - Application state providing the OAuth service. * &#x60;auth_user&#x60; - Authenticated caller linking the identity. * &#x60;provider_key&#x60; - Provider key from the path.  # Returns The provider authorization URL.  # Errors Returns [&#x60;AppError&#x60;] for unknown providers or service failures.
      * @param providerKey OAuth provider key
      * @return OAuthLinkStartResponseDto
      * @throws IllegalStateException If the request is not correctly configured
@@ -302,8 +302,8 @@ class OauthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * POST /api/v1/auth/oauth/link/{provider_key}
-     * 
-     * 
+     * Starts linking an additional OAuth identity to the authenticated account.
+     * Requires authentication. Returns the provider authorization URL that the client opens to complete linking; the account is bound via the state token.  # Arguments * &#x60;state&#x60; - Application state providing the OAuth service. * &#x60;auth_user&#x60; - Authenticated caller linking the identity. * &#x60;provider_key&#x60; - Provider key from the path.  # Returns The provider authorization URL.  # Errors Returns [&#x60;AppError&#x60;] for unknown providers or service failures.
      * @param providerKey OAuth provider key
      * @return ApiResponse<OAuthLinkStartResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -343,8 +343,8 @@ class OauthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * GET /api/v1/auth/oauth/authorize/{provider_key}
-     * 
-     * 
+     * Starts an OAuth login and redirects the browser to the identity provider.
+     * Unauthenticated. Generates a CSRF state value and sets it in a short-lived secure cookie before issuing a 303 redirect. An unknown or disabled provider yields 404.  # Arguments * &#x60;state&#x60; - Application state providing the OAuth service. * &#x60;provider_key&#x60; - Provider key from the path.  # Returns A 303 redirect response carrying the state cookie.  # Errors Returns [&#x60;AppError&#x60;] for unknown providers, service failures, or invalid header values.
      * @param providerKey OAuth provider key
      * @return void
      * @throws IllegalStateException If the request is not correctly configured
@@ -374,8 +374,8 @@ class OauthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * GET /api/v1/auth/oauth/authorize/{provider_key}
-     * 
-     * 
+     * Starts an OAuth login and redirects the browser to the identity provider.
+     * Unauthenticated. Generates a CSRF state value and sets it in a short-lived secure cookie before issuing a 303 redirect. An unknown or disabled provider yields 404.  # Arguments * &#x60;state&#x60; - Application state providing the OAuth service. * &#x60;provider_key&#x60; - Provider key from the path.  # Returns A 303 redirect response carrying the state cookie.  # Errors Returns [&#x60;AppError&#x60;] for unknown providers, service failures, or invalid header values.
      * @param providerKey OAuth provider key
      * @return ApiResponse<Unit?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -413,8 +413,8 @@ class OauthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * POST /api/v1/auth/oauth/exchange
-     * 
-     * 
+     * Exchanges a one-use OAuth handoff code for session credentials.
+     * Unauthenticated. The response is marked &#x60;Cache-Control: no-store&#x60; to avoid caching credentials. Invalid, expired, or reused codes yield 401.  # Arguments * &#x60;state&#x60; - Application state providing the OAuth service. * &#x60;payload&#x60; - Handoff code produced by the callback.  # Returns The exchanged session payload, uncached.  # Errors Returns [&#x60;AppError&#x60;] when the code is invalid, expired, or reused.
      * @param oauthExchangeRequestDto 
      * @return OAuthExchangeResponseDto
      * @throws IllegalStateException If the request is not correctly configured
@@ -445,8 +445,8 @@ class OauthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * POST /api/v1/auth/oauth/exchange
-     * 
-     * 
+     * Exchanges a one-use OAuth handoff code for session credentials.
+     * Unauthenticated. The response is marked &#x60;Cache-Control: no-store&#x60; to avoid caching credentials. Invalid, expired, or reused codes yield 401.  # Arguments * &#x60;state&#x60; - Application state providing the OAuth service. * &#x60;payload&#x60; - Handoff code produced by the callback.  # Returns The exchanged session payload, uncached.  # Errors Returns [&#x60;AppError&#x60;] when the code is invalid, expired, or reused.
      * @param oauthExchangeRequestDto 
      * @return ApiResponse<OAuthExchangeResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -487,8 +487,8 @@ class OauthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * GET /api/v1/auth/oauth/accounts
-     * 
-     * 
+     * Lists external identities linked to the authenticated account.
+     * Requires authentication.  # Arguments * &#x60;state&#x60; - Application state providing the OAuth service. * &#x60;auth_user&#x60; - Authenticated caller whose identities are listed.  # Returns The caller&#39;s linked OAuth identities.  # Errors Returns [&#x60;AppError&#x60;] when OAuth is unconfigured or the service query fails.
      * @return kotlin.collections.List<OAuthIdentityDto>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -518,8 +518,8 @@ class OauthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * GET /api/v1/auth/oauth/accounts
-     * 
-     * 
+     * Lists external identities linked to the authenticated account.
+     * Requires authentication.  # Arguments * &#x60;state&#x60; - Application state providing the OAuth service. * &#x60;auth_user&#x60; - Authenticated caller whose identities are listed.  # Returns The caller&#39;s linked OAuth identities.  # Errors Returns [&#x60;AppError&#x60;] when OAuth is unconfigured or the service query fails.
      * @return ApiResponse<kotlin.collections.List<OAuthIdentityDto>?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -557,8 +557,8 @@ class OauthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * GET /api/v1/auth/oauth/providers
-     * 
-     * 
+     * Lists publicly visible OAuth providers enabled for sign-in.
+     * Unauthenticated. Returns 200 with enabled providers, or 503 when OAuth is not configured (from [&#x60;oauth_service&#x60;]).  # Arguments * &#x60;state&#x60; - Application state providing the OAuth service.  # Returns Enabled provider summaries.  # Errors Returns [&#x60;AppError::ServiceUnavailable&#x60;] when OAuth is unconfigured or propagates service lookup failures.
      * @return kotlin.collections.List<OAuthProviderSummaryDto>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -588,8 +588,8 @@ class OauthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * GET /api/v1/auth/oauth/providers
-     * 
-     * 
+     * Lists publicly visible OAuth providers enabled for sign-in.
+     * Unauthenticated. Returns 200 with enabled providers, or 503 when OAuth is not configured (from [&#x60;oauth_service&#x60;]).  # Arguments * &#x60;state&#x60; - Application state providing the OAuth service.  # Returns Enabled provider summaries.  # Errors Returns [&#x60;AppError::ServiceUnavailable&#x60;] when OAuth is unconfigured or propagates service lookup failures.
      * @return ApiResponse<kotlin.collections.List<OAuthProviderSummaryDto>?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -627,8 +627,8 @@ class OauthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * GET /api/v1/auth/oauth/callback
-     * 
-     * 
+     * Handles the identity-provider redirect, completing login or account linking.
+     * Unauthenticated. Validates the state against the cookie, exchanges the code upstream, and redirects to the web BFF with a one-use exchange code or a stable error code. The state cookie is always cleared. Invalid state yields 400.  # Arguments * &#x60;state&#x60; - Application state providing the OAuth service. * &#x60;query&#x60; - Callback code/state/error parameters from the provider. * &#x60;headers&#x60; - Request headers used for the state cookie, user agent, and client IP.  # Returns A 303 redirect to the web BFF with the state cookie cleared.  # Errors Returns [&#x60;AppError&#x60;] for invalid state, upstream exchange failures, or invalid header values.
      * @param code  (optional)
      * @param state  (optional)
      * @param error  (optional)
@@ -660,8 +660,8 @@ class OauthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * GET /api/v1/auth/oauth/callback
-     * 
-     * 
+     * Handles the identity-provider redirect, completing login or account linking.
+     * Unauthenticated. Validates the state against the cookie, exchanges the code upstream, and redirects to the web BFF with a one-use exchange code or a stable error code. The state cookie is always cleared. Invalid state yields 400.  # Arguments * &#x60;state&#x60; - Application state providing the OAuth service. * &#x60;query&#x60; - Callback code/state/error parameters from the provider. * &#x60;headers&#x60; - Request headers used for the state cookie, user agent, and client IP.  # Returns A 303 redirect to the web BFF with the state cookie cleared.  # Errors Returns [&#x60;AppError&#x60;] for invalid state, upstream exchange failures, or invalid header values.
      * @param code  (optional)
      * @param state  (optional)
      * @param error  (optional)
@@ -714,8 +714,8 @@ class OauthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * DELETE /api/v1/auth/oauth/accounts/{identity_id}
-     * 
-     * 
+     * Unlinks an external identity from the authenticated account.
+     * Requires authentication. Returns 204 on success, 404 when the identity is not linked, and 409 when removing it would leave the account without a usable sign-in method.  # Arguments * &#x60;state&#x60; - Application state providing the OAuth service. * &#x60;auth_user&#x60; - Authenticated caller unlinking the identity. * &#x60;identity_id&#x60; - Linked identity id from the path.  # Returns &#x60;204 No Content&#x60; after unlinking.  # Errors Returns [&#x60;AppError&#x60;] for not-found, last-sign-in-method conflicts, or service failures.
      * @param identityId Linked identity id
      * @return void
      * @throws IllegalStateException If the request is not correctly configured
@@ -745,8 +745,8 @@ class OauthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * DELETE /api/v1/auth/oauth/accounts/{identity_id}
-     * 
-     * 
+     * Unlinks an external identity from the authenticated account.
+     * Requires authentication. Returns 204 on success, 404 when the identity is not linked, and 409 when removing it would leave the account without a usable sign-in method.  # Arguments * &#x60;state&#x60; - Application state providing the OAuth service. * &#x60;auth_user&#x60; - Authenticated caller unlinking the identity. * &#x60;identity_id&#x60; - Linked identity id from the path.  # Returns &#x60;204 No Content&#x60; after unlinking.  # Errors Returns [&#x60;AppError&#x60;] for not-found, last-sign-in-method conflicts, or service failures.
      * @param identityId Linked identity id
      * @return ApiResponse<Unit?>
      * @throws IllegalStateException If the request is not correctly configured

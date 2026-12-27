@@ -40,6 +40,7 @@ import com.squareup.moshi.JsonClass
  * @param degradedReasons 
  * @param durationMs 
  * @param errorMessage 
+ * @param finalRevisionTarget 
  * @param finalRevisionsUsed 
  * @param lastSeq 
  * @param planRevision 
@@ -94,6 +95,9 @@ data class WorkflowRun (
 
     @Json(name = "error_message")
     val errorMessage: kotlin.String? = null,
+
+    @Json(name = "final_revision_target")
+    val finalRevisionTarget: kotlin.String? = null,
 
     @Json(name = "final_revisions_used")
     val finalRevisionsUsed: kotlin.Long? = null,

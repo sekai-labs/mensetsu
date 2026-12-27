@@ -19,9 +19,10 @@ public struct TaskGraphNodeData: Codable, JSONEncodable, Hashable {
     public var group: String?
     public var _required: Bool
     public var status: TaskStatus
+    public var supersededInRevision: Int64?
     public var taskType: String
 
-    public init(addedInRevision: Int64, assignedAgent: String, attempt: Int64, executionIds: [String]? = nil, group: String? = nil, _required: Bool, status: TaskStatus, taskType: String) {
+    public init(addedInRevision: Int64, assignedAgent: String, attempt: Int64, executionIds: [String]? = nil, group: String? = nil, _required: Bool, status: TaskStatus, supersededInRevision: Int64? = nil, taskType: String) {
         self.addedInRevision = addedInRevision
         self.assignedAgent = assignedAgent
         self.attempt = attempt
@@ -29,6 +30,7 @@ public struct TaskGraphNodeData: Codable, JSONEncodable, Hashable {
         self.group = group
         self._required = _required
         self.status = status
+        self.supersededInRevision = supersededInRevision
         self.taskType = taskType
     }
 
@@ -40,6 +42,7 @@ public struct TaskGraphNodeData: Codable, JSONEncodable, Hashable {
         case group
         case _required = "required"
         case status
+        case supersededInRevision = "superseded_in_revision"
         case taskType = "task_type"
     }
 
@@ -54,6 +57,7 @@ public struct TaskGraphNodeData: Codable, JSONEncodable, Hashable {
         try container.encodeIfPresent(group, forKey: .group)
         try container.encode(_required, forKey: ._required)
         try container.encode(status, forKey: .status)
+        try container.encodeIfPresent(supersededInRevision, forKey: .supersededInRevision)
         try container.encode(taskType, forKey: .taskType)
     }
 }

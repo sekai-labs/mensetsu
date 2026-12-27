@@ -36,10 +36,10 @@ namespace Mensetsu.Contracts.Api
         WorkspacesRoleHandlersApiEvents Events { get; }
 
         /// <summary>
-        /// 
+        /// Returns the workspace&#39;s job-description role details, falling back to workspace fields.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Authenticated caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path.  # Returns JSON with the role title, company, summary, raw text, requirements, and responsibilities; empty lists and strings are returned when no job description exists.  # Errors Propagates ownership-check errors and database errors from loading the job description or workspace.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -48,10 +48,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkspaceRoleApiResponse> GetWorkspaceRoleAsync(string id, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns the workspace&#39;s job-description role details, falling back to workspace fields.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Authenticated caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path.  # Returns JSON with the role title, company, summary, raw text, requirements, and responsibilities; empty lists and strings are returned when no job description exists.  # Errors Propagates ownership-check errors and database errors from loading the job description or workspace.
         /// </remarks>
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -59,10 +59,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkspaceRoleApiResponse?> GetWorkspaceRoleOrDefaultAsync(string id, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Records a placeholder job description for a role imported from an external URL.
         /// </summary>
         /// <remarks>
-        /// 
+        /// The row is written with a provisional title and &#x60;raw_text&#x60; marker so a later extraction step can fill in the details; it is not fetched here. If &#x60;custom_title&#x60; is absent, \&quot;Imported Role\&quot; is used.  # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Authenticated caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;payload&#x60; - Source URL and optional title override.  # Returns JSON confirming the import with the workspace id, &#x60;imported&#x60; status, and source URL.  # Errors Propagates ownership-check errors and returns a database error when the placeholder record cannot be written.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -72,10 +72,10 @@ namespace Mensetsu.Contracts.Api
         Task<IImportJobDescriptionUrlApiResponse> ImportJobDescriptionUrlAsync(string id, ImportJdUrlRequestDto importJdUrlRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Records a placeholder job description for a role imported from an external URL.
         /// </summary>
         /// <remarks>
-        /// 
+        /// The row is written with a provisional title and &#x60;raw_text&#x60; marker so a later extraction step can fill in the details; it is not fetched here. If &#x60;custom_title&#x60; is absent, \&quot;Imported Role\&quot; is used.  # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Authenticated caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;payload&#x60; - Source URL and optional title override.  # Returns JSON confirming the import with the workspace id, &#x60;imported&#x60; status, and source URL.  # Errors Propagates ownership-check errors and returns a database error when the placeholder record cannot be written.
         /// </remarks>
         /// <param name="id"></param>
         /// <param name="importJdUrlRequestDto"></param>
@@ -273,7 +273,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorGetWorkspaceRole(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id);
 
         /// <summary>
-        ///  
+        /// Returns the workspace&#39;s job-description role details, falling back to workspace fields. # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Authenticated caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path.  # Returns JSON with the role title, company, summary, raw text, requirements, and responsibilities; empty lists and strings are returned when no job description exists.  # Errors Propagates ownership-check errors and database errors from loading the job description or workspace.
         /// </summary>
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -291,7 +291,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Returns the workspace&#39;s job-description role details, falling back to workspace fields. # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Authenticated caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path.  # Returns JSON with the role title, company, summary, raw text, requirements, and responsibilities; empty lists and strings are returned when no job description exists.  # Errors Propagates ownership-check errors and database errors from loading the job description or workspace.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -540,7 +540,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorImportJobDescriptionUrl(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id, ImportJdUrlRequestDto importJdUrlRequestDto);
 
         /// <summary>
-        ///  
+        /// Records a placeholder job description for a role imported from an external URL. The row is written with a provisional title and &#x60;raw_text&#x60; marker so a later extraction step can fill in the details; it is not fetched here. If &#x60;custom_title&#x60; is absent, \&quot;Imported Role\&quot; is used.  # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Authenticated caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;payload&#x60; - Source URL and optional title override.  # Returns JSON confirming the import with the workspace id, &#x60;imported&#x60; status, and source URL.  # Errors Propagates ownership-check errors and returns a database error when the placeholder record cannot be written.
         /// </summary>
         /// <param name="id"></param>
         /// <param name="importJdUrlRequestDto"></param>
@@ -559,7 +559,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Records a placeholder job description for a role imported from an external URL. The row is written with a provisional title and &#x60;raw_text&#x60; marker so a later extraction step can fill in the details; it is not fetched here. If &#x60;custom_title&#x60; is absent, \&quot;Imported Role\&quot; is used.  # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Authenticated caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;payload&#x60; - Source URL and optional title override.  # Returns JSON confirming the import with the workspace id, &#x60;imported&#x60; status, and source URL.  # Errors Propagates ownership-check errors and returns a database error when the placeholder record cannot be written.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>

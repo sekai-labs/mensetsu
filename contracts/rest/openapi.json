@@ -135,6 +135,64 @@
         ],
         "type": "object"
       },
+      "AdminUserListResponseDto": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminUserSummaryDto"
+            },
+            "type": "array"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "AdminUserSummaryDto": {
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "totp_enabled": {
+            "type": "boolean"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "role",
+          "status",
+          "totp_enabled",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
       "AgentExecution": {
         "additionalProperties": false,
         "properties": {
@@ -1900,6 +1958,18 @@
           "category": {
             "type": "string"
           },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "id": {
             "type": "string"
           },
@@ -1911,6 +1981,12 @@
           },
           "slug": {
             "type": "string"
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -1963,6 +2039,19 @@
             "format": "date-time",
             "type": "string"
           },
+          "deepened_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "depth_tier": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "diagram": {
             "oneOf": [
               {
@@ -1981,6 +2070,12 @@
           "id": {
             "type": "string"
           },
+          "lesson_notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "prerequisites": {
             "items": {
               "type": "string"
@@ -1995,6 +2090,13 @@
           },
           "title": {
             "type": "string"
+          },
+          "video_resources": {
+            "items": {},
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "video_title": {
             "type": [
@@ -2053,9 +2155,29 @@
       },
       "LessonChapter": {
         "properties": {
+          "completed": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "content": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "content_markdown": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "estimated_minutes": {
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
               "null"
             ]
           },
@@ -2066,6 +2188,12 @@
             ]
           },
           "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "session_id": {
             "type": [
               "string",
               "null"
@@ -2823,6 +2951,18 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "PatchWorkspaceObjectiveDto": {
+        "additionalProperties": false,
+        "properties": {
+          "prompt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
         "type": "object"
       },
       "PipelinePhase": {
@@ -3602,6 +3742,7 @@
           "running",
           "completed",
           "failed",
+          "timeout",
           "retrying",
           "blocked",
           "cancelled",
@@ -3917,6 +4058,23 @@
           "workflow_id",
           "workspace_id"
         ],
+        "type": "object"
+      },
+      "UpdateAdminUserRequestDto": {
+        "properties": {
+          "role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "UpdateCandidateProfileRequestDto": {
@@ -4730,6 +4888,155 @@
         ],
         "type": "object"
       },
+      "WorkspaceChatCitationDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "snippet": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "snippet"
+        ],
+        "type": "object"
+      },
+      "WorkspaceChatRequestDto": {
+        "properties": {
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceChatTurnDto"
+            },
+            "type": "array"
+          },
+          "lesson_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "section_context": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "session_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "type": "object"
+      },
+      "WorkspaceChatResponseDto": {
+        "properties": {
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceChatCitationDto"
+            },
+            "type": "array"
+          },
+          "model_used": {
+            "type": "string"
+          },
+          "provider_used": {
+            "type": "string"
+          },
+          "reply": {
+            "type": "string"
+          },
+          "tool_events": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "videos": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceChatVideoDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "reply"
+        ],
+        "type": "object"
+      },
+      "WorkspaceChatTurnDto": {
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "content"
+        ],
+        "type": "object"
+      },
+      "WorkspaceChatVideoDto": {
+        "properties": {
+          "channel": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "video_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id",
+          "title",
+          "url",
+          "channel",
+          "duration"
+        ],
+        "type": "object"
+      },
       "WorkspaceId": {
         "type": "string"
       },
@@ -4919,6 +5226,7 @@
   "paths": {
     "/api/v1/admin/analytics/tokens/daily": {
       "get": {
+        "description": "Requires authentication and re-checks the admin role from the database, returning\n403 for non-admins.\n\n# Arguments\n* `state` - Application state providing the database.\n* `auth_user` - Authenticated caller whose admin role is verified.\n\n# Returns\nDaily usage items plus platform-wide period totals.\n\n# Errors\nReturns [`AppError::Forbidden`] for non-admins and [`AppError::Database`] on failures.",
         "operationId": "admin_daily_token_usage",
         "responses": {
           "200": {
@@ -4940,6 +5248,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Returns per-day token usage across all users over the last 30 days.",
         "tags": [
           "token_usage"
         ]
@@ -4947,6 +5256,7 @@
     },
     "/api/v1/admin/oauth/providers": {
       "get": {
+        "description": "Requires authentication and admin privileges via [`verify_admin`]; non-admins get 403.\n\n# Arguments\n* `state` - Application state providing the OAuth service.\n* `auth_user` - Authenticated caller whose admin role is verified.\n\n# Returns\nProvider configurations safe to expose to admins.\n\n# Errors\nReturns [`AppError::Forbidden`] for non-admins and propagates service failures.",
         "operationId": "admin_list_providers",
         "responses": {
           "200": {
@@ -4966,6 +5276,7 @@
             "description": "Forbidden"
           }
         },
+        "summary": "Lists configured OAuth providers with secrets redacted.",
         "tags": [
           "oauth"
         ]
@@ -4973,6 +5284,7 @@
     },
     "/api/v1/admin/oauth/providers/{provider_key}": {
       "delete": {
+        "description": "Requires authentication and admin privileges. Returns 204 on success, 403 for\nnon-admins, and 404 when the provider does not exist.\n\n# Arguments\n* `state` - Application state providing the OAuth service.\n* `auth_user` - Authenticated caller whose admin role is verified.\n* `provider_key` - Provider key from the path.\n\n# Returns\n`204 No Content` after deletion.\n\n# Errors\nReturns [`AppError`] for forbidden callers, missing providers, or service failures.",
         "operationId": "admin_delete_provider",
         "parameters": [
           {
@@ -4996,11 +5308,13 @@
             "description": "Provider not found"
           }
         },
+        "summary": "Deletes an OAuth provider configuration.",
         "tags": [
           "oauth"
         ]
       },
       "put": {
+        "description": "Requires authentication and admin privileges. The provider key comes from the path;\nomitted fields in the payload preserve their stored values. Validation errors yield\n400 and non-admins 403.\n\n# Arguments\n* `state` - Application state providing the OAuth service.\n* `auth_user` - Authenticated caller whose admin role is verified.\n* `provider_key` - Provider key from the path.\n* `payload` - Provider configuration; omitted fields are preserved.\n\n# Returns\nThe saved provider configuration with secrets redacted.\n\n# Errors\nReturns [`AppError`] for validation failures, forbidden callers, or service errors.",
         "operationId": "admin_upsert_provider",
         "parameters": [
           {
@@ -5041,6 +5355,7 @@
             "description": "Forbidden"
           }
         },
+        "summary": "Creates or updates an OAuth provider configuration.",
         "tags": [
           "oauth"
         ]
@@ -5048,6 +5363,7 @@
     },
     "/api/v1/admin/pipelines": {
       "get": {
+        "description": "Results are ordered by creation time descending. The cursor is bound to the admin scope and a\nfingerprint of the search term; a tampered or mismatched cursor is rejected. A one-row lookahead\ndecides whether a next cursor is emitted, and matching execution records are joined by id.\n\n# Arguments\n* `state` - Application state providing the database and JWT signing secret.\n* `auth_user` - Authenticated user; must be an admin.\n* `query` - Page size, optional cursor, and optional search text.\n\n# Returns\nThe pipeline page, optional next cursor, and total matching count.\n\n# Errors\nReturns `Forbidden` for non-admins, validation errors for bad limits/q/cursors, and database\nerrors when queries fail or rows are missing required fields.",
         "operationId": "list_pipelines",
         "parameters": [
           {
@@ -5092,6 +5408,7 @@
             "description": ""
           }
         },
+        "summary": "Lists workspace pipelines for administrators with search and cursor pagination.",
         "tags": [
           "admin"
         ]
@@ -5099,6 +5416,7 @@
     },
     "/api/v1/admin/pipelines/{workspace_id}/logs": {
       "get": {
+        "description": "The cursor is bound to the admin scope and a fingerprint of the workspace id. A one-row\nlookahead produces the next cursor, and helper `cursor_*` fields are stripped from the output.\n\n# Arguments\n* `state` - Application state providing the database and JWT signing secret.\n* `auth_user` - Authenticated user; must be an admin.\n* `workspace_id` - Workspace whose logs are requested.\n* `query` - Page size and optional cursor.\n\n# Returns\nThe log page, optional next cursor, total count, and cleaned workspace id.\n\n# Errors\nReturns `Forbidden` for non-admins, validation errors for bad limits/cursors, and database\nerrors for failed queries or malformed rows.",
         "operationId": "get_pipeline_logs",
         "parameters": [
           {
@@ -5151,6 +5469,7 @@
             "description": ""
           }
         },
+        "summary": "Returns a workspace's pipeline logs in ascending time order with cursor pagination.",
         "tags": [
           "admin"
         ]
@@ -5158,6 +5477,7 @@
     },
     "/api/v1/admin/providers": {
       "get": {
+        "description": "Encrypted keys are never returned; only a `has_key` flag indicates whether one is stored. When\nno providers are configured, a built-in default list (OpenAI, Anthropic, Gemini, OpenRouter,\nOllama) is returned with keys disabled.\n\n# Arguments\n* `state` - Application state providing the database client.\n* `auth_user` - Authenticated user; must be an admin.\n\n# Returns\nProvider descriptors safe for administrative display.\n\n# Errors\nReturns `Forbidden` for non-admins and a database error when the provider query fails.",
         "operationId": "list_admin_providers",
         "responses": {
           "200": {
@@ -5177,11 +5497,13 @@
             "description": "Forbidden"
           }
         },
+        "summary": "Lists configured platform LLM providers for administrators.",
         "tags": [
           "admin"
         ]
       },
       "post": {
+        "description": "Fields absent from the payload inherit the existing record's values (or defaults). A supplied\nnon-blank base URL is SSRF-validated, and a supplied non-blank API key is encrypted before\nstorage; omitting the key preserves the existing one. The provider key is lowercased.\n\n# Arguments\n* `state` - Application state providing the database, encryption service, and SSRF allowlist.\n* `auth_user` - Authenticated user; must be an admin.\n* `payload` - Provider key plus optional name, base URL, API key, enabled flag, and models.\n\n# Returns\n`200 OK` after the upsert succeeds.\n\n# Errors\nReturns `Forbidden` for non-admins, an SSRF/encryption error for unsafe inputs, and a database\nerror when reading or writing the provider fails.",
         "operationId": "upsert_admin_provider",
         "requestBody": {
           "content": {
@@ -5201,6 +5523,7 @@
             "description": "Forbidden"
           }
         },
+        "summary": "Creates or updates a platform LLM provider for administrators.",
         "tags": [
           "admin"
         ]
@@ -5208,6 +5531,7 @@
     },
     "/api/v1/admin/settings": {
       "get": {
+        "description": "# Arguments\n* `state` - Application state providing the database client.\n* `auth_user` - Authenticated user; must be an admin.\n\n# Returns\nA JSON object mapping each `system_config` key to its stored value.\n\n# Errors\nReturns `Forbidden` for non-admins and a database error when the config query fails.",
         "operationId": "get_admin_settings",
         "responses": {
           "200": {
@@ -5222,11 +5546,13 @@
             "description": "Forbidden"
           }
         },
+        "summary": "Returns all dynamic system configuration entries as a key/value object for administrators.",
         "tags": [
           "admin"
         ]
       },
       "put": {
+        "description": "Non-object payloads are accepted but perform no writes. Entries are written sequentially and\nmarked non-secret with the acting admin as `updated_by`; the operation is not transactional.\n\n# Arguments\n* `state` - Application state providing the database client.\n* `auth_user` - Authenticated user; must be an admin and is recorded as the updater.\n* `payload` - JSON object of configuration keys to new values.\n\n# Returns\n`200 OK` after processing all entries.\n\n# Errors\nReturns `Forbidden` for non-admins and a database error for the first failed upsert, including\nthe offending key.",
         "operationId": "update_admin_settings",
         "requestBody": {
           "content": {
@@ -5244,6 +5570,7 @@
             "description": "Forbidden"
           }
         },
+        "summary": "Upserts each key/value pair in the JSON payload into `system_config` for administrators.",
         "tags": [
           "admin"
         ]
@@ -5251,6 +5578,7 @@
     },
     "/api/v1/admin/usage/tokens": {
       "get": {
+        "description": "Requires authentication and re-checks the admin role from the database, returning\n403 for non-admins. Filter aliases and dates are resolved like the user endpoint,\nwith an optional `user_id` filter; totals cover the platform scope.\n\n# Arguments\n* `state` - Application state providing the database.\n* `auth_user` - Authenticated caller whose admin role is verified.\n* `query` - Pagination, search, and filter parameters.\n\n# Returns\nA page of usage rows with platform-wide totals and the next cursor.\n\n# Errors\nReturns [`AppError::Forbidden`] for non-admins, [`AppError::Validation`] for bad\ncursors/dates, and [`AppError::Database`] on query failures.",
         "operationId": "admin_token_usage",
         "parameters": [
           {
@@ -5403,13 +5731,87 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Returns paginated token-usage records across all users.",
         "tags": [
           "token_usage"
         ]
       }
     },
+    "/api/v1/admin/users": {
+      "get": {
+        "operationId": "list_admin_users",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserListResponseDto"
+                }
+              }
+            },
+            "description": "List of platform users for admins"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{user_id}": {
+      "patch": {
+        "operationId": "update_admin_user",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAdminUserRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserSummaryDto"
+                }
+              }
+            },
+            "description": "Updated user record"
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "User not found"
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/analytics/tokens/daily": {
       "get": {
+        "description": "Requires authentication. Items are ordered chronologically and include aggregate\ntotals over the period.\n\n# Arguments\n* `state` - Application state providing the database.\n* `auth_user` - Authenticated caller whose daily usage is returned.\n\n# Returns\nDaily usage items plus period totals.\n\n# Errors\nReturns [`AppError::Database`] on query failures or malformed aggregate rows.",
         "operationId": "user_daily_token_usage",
         "responses": {
           "200": {
@@ -5431,6 +5833,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Returns per-day token usage for the authenticated user over the last 30 days.",
         "tags": [
           "token_usage"
         ]
@@ -5438,6 +5841,7 @@
     },
     "/api/v1/applications": {
       "get": {
+        "description": "# Arguments\n* `state` — application state with the DB client and JWT secret.\n* `auth` — authenticated user; results are always scoped to this user.\n* `query` — `limit`, opaque `cursor`, free-text `q`, and optional `canonical_url`.\n\n# Returns\nA page of application DTOs in descending creation order, the next cursor when more rows exist,\nand the total matching count.\n\n# Errors\nReturns `400` validation errors for an invalid limit, filter, or cursor, and database errors\nwhen the page or count query fails.",
         "operationId": "list_applications",
         "parameters": [
           {
@@ -5491,11 +5895,13 @@
             "description": ""
           }
         },
+        "summary": "Lists the authenticated user's job applications with cursor pagination, optional text search,\nand an exact canonical-URL filter.",
         "tags": [
           "applications"
         ]
       },
       "post": {
+        "description": "# Arguments\n* `State(s)` — application state with DB and identity services.\n* `a` — authenticated user; the application is owned by them.\n* `Json(p)` — job details, resume upload, and application method/email.\n\n# Returns\n`201 Created` with the new application, or `200 OK` when an identical application already\nexists for the same canonical URL.\n\n# Errors\nReturns `400` for invalid URL/text/email/upload input and `409` when a duplicate exists with\ndifferent details or a guarded write loses a race.",
         "operationId": "prepare_application",
         "requestBody": {
           "content": {
@@ -5525,6 +5931,7 @@
             "description": ""
           }
         },
+        "summary": "`POST /api/v1/applications` — prepares a new application for the authenticated user.",
         "tags": [
           "applications"
         ]
@@ -5532,6 +5939,7 @@
     },
     "/api/v1/applications/{id}": {
       "get": {
+        "description": "# Arguments\n* `State(s)` — application state with the DB client.\n* `a` — authenticated user; access is restricted to their applications.\n* `Path(id)` — application record ID from the URL.\n\n# Returns\n`200 OK` with the application DTO.\n\n# Errors\nReturns `400` for a malformed ID, `404` when the application is absent or owned by someone\nelse, and database errors on query failure.",
         "operationId": "get_application",
         "parameters": [
           {
@@ -5558,6 +5966,7 @@
             "description": ""
           }
         },
+        "summary": "Fetches one application owned by the authenticated user.",
         "tags": [
           "applications"
         ]
@@ -5565,6 +5974,7 @@
     },
     "/api/v1/applications/{id}/approve": {
       "post": {
+        "description": "# Arguments\n* `State(s)` — application state with the DB client.\n* `a` — authenticated owner.\n* `Path(id)` — application record ID.\n* `Json(p)` — `revision` the caller reviewed; must match the stored revision.\n\n# Returns\n`200 OK` with the approved application.\n\n# Errors\nReturns `404` when the application is missing or not owned by the user, `409` when the\nrevision is stale, the resume is unavailable, or the status is not `prepared`.",
         "operationId": "approve_application",
         "parameters": [
           {
@@ -5601,6 +6011,7 @@
             "description": ""
           }
         },
+        "summary": "`POST /api/v1/applications/{id}/approve` — approves a prepared application pinned to a\nrevision.",
         "tags": [
           "applications"
         ]
@@ -5608,6 +6019,7 @@
     },
     "/api/v1/applications/{id}/block": {
       "post": {
+        "description": "# Arguments\n* `State(s)` — application state with the DB client.\n* `a` — authenticated owner.\n* `Path(id)` — application record ID.\n* `Json(p)` — `reason_code` describing why automation was blocked.\n\n# Returns\n`200 OK` with the application in `needs_review`.\n\n# Errors\nReturns `404` when the application is missing or not owned by the user and `409` when its\nstatus is not `prepared`/`approved` or the write loses a race.",
         "operationId": "block_application",
         "parameters": [
           {
@@ -5644,6 +6056,7 @@
             "description": ""
           }
         },
+        "summary": "`POST /api/v1/applications/{id}/block` — moves a prepared or approved application to\n`needs_review` with a reason code.",
         "tags": [
           "applications"
         ]
@@ -5651,6 +6064,7 @@
     },
     "/api/v1/applications/{id}/prepare": {
       "put": {
+        "description": "# Arguments\n* `State(s)` — application state with DB and identity services.\n* `a` — authenticated user; only their application can be updated.\n* `Path(id)` — application record ID from the URL.\n* `Json(p)` — replacement job details, resume upload, and method/email.\n\n# Returns\n`200 OK` with the re-prepared application.\n\n# Errors\nReturns `404` when the application is missing or not owned by the user, `409` when its status\nis not `needs_review` or a write conflicts, and `400` for invalid input.",
         "operationId": "reprepare_application",
         "parameters": [
           {
@@ -5684,6 +6098,7 @@
             "description": ""
           }
         },
+        "summary": "`PUT /api/v1/applications/{id}/prepare` — re-prepares an application currently needing review.",
         "tags": [
           "applications"
         ]
@@ -5691,6 +6106,7 @@
     },
     "/api/v1/applications/{id}/reconcile": {
       "post": {
+        "description": "When `submitted` is true, an `unknown` application is promoted to `submitted` (creating or\nrecovering its workspace); an already submitted one only has its dispatch state verified.\nWhen false, an `unknown` application returns to `needs_review`.\n\n# Arguments\n* `State(s)` — application state with DB and workspace services.\n* `a` — authenticated owner.\n* `Path(id)` — application record ID.\n* `Json(p)` — whether the submission is now confirmed.\n\n# Returns\n`200 OK` with the reconciled application.\n\n# Errors\nReturns `404` when not found or not owned and `409` when the status does not permit\nreconciliation or a guarded write races.",
         "operationId": "reconcile_application",
         "parameters": [
           {
@@ -5727,6 +6143,7 @@
             "description": ""
           }
         },
+        "summary": "`POST /api/v1/applications/{id}/reconcile` — resolves an application whose submission outcome\nwas uncertain.",
         "tags": [
           "applications"
         ]
@@ -5734,6 +6151,7 @@
     },
     "/api/v1/applications/{id}/result": {
       "post": {
+        "description": "Confirmed marks the application submitted (requiring a valid confirmation URL for web\napplications); uncertain marks it `unknown`; not submitted returns it to `needs_review`.\nRepeating `confirmed` on an already submitted application verifies and repairs dispatch\nstate.\n\n# Arguments\n* `State(s)` — application state with DB and workspace services.\n* `a` — authenticated owner.\n* `Path(id)` — application record ID.\n* `Json(p)` — outcome and optional confirmation URL.\n\n# Returns\n`200 OK` with the application in its resulting status.\n\n# Errors\nReturns `404` when not found or not owned, and `409` when the status does not permit recording,\nthe confirmation URL is invalid, a submitted outcome cannot change, or a guarded write races.",
         "operationId": "record_result",
         "parameters": [
           {
@@ -5770,6 +6188,7 @@
             "description": ""
           }
         },
+        "summary": "`POST /api/v1/applications/{id}/result` — records the automation outcome for a submitting\napplication and creates the workspace on confirmed submission.",
         "tags": [
           "applications"
         ]
@@ -5777,6 +6196,7 @@
     },
     "/api/v1/applications/{id}/start": {
       "post": {
+        "description": "# Arguments\n* `State(s)` — application state with the DB client.\n* `a` — authenticated owner.\n* `Path(id)` — application record ID.\n\n# Returns\n`200 OK` with the application in `submitting` status.\n\n# Errors\nReturns `404` when the application is missing or not owned by the user, `409` when the resume\nis unavailable or the status is not `approved`.",
         "operationId": "start_application",
         "parameters": [
           {
@@ -5803,6 +6223,7 @@
             "description": ""
           }
         },
+        "summary": "`POST /api/v1/applications/{id}/start` — marks an approved application as submitting.",
         "tags": [
           "applications"
         ]
@@ -5810,6 +6231,7 @@
     },
     "/api/v1/auth/2fa/disable": {
       "post": {
+        "description": "# Arguments\n* `state` - Application state providing the identity service.\n* `auth_user` - Authenticated user disabling 2FA.\n* `payload` - TOTP code proving possession of the second factor.\n\n# Returns\nJSON of the updated user with 2FA disabled.\n\n# Errors\nPropagates an invalid-code error or identity-service failures.",
         "operationId": "disable_2fa",
         "requestBody": {
           "content": {
@@ -5836,6 +6258,7 @@
             "description": "Invalid code"
           }
         },
+        "summary": "Verifies the current TOTP code and disables 2FA for the authenticated user.",
         "tags": [
           "auth"
         ]
@@ -5843,6 +6266,7 @@
     },
     "/api/v1/auth/2fa/setup": {
       "post": {
+        "description": "# Arguments\n* `state` - Application state providing the identity service.\n* `auth_user` - Authenticated user enrolling in 2FA.\n\n# Returns\nJSON with the TOTP setup data (including the QR/provisioning information).\n\n# Errors\nPropagates identity-service errors, such as the user not being found.",
         "operationId": "setup_2fa",
         "responses": {
           "200": {
@@ -5859,6 +6283,7 @@
             "description": "Unauthorized"
           }
         },
+        "summary": "Begins TOTP enrollment for the authenticated user, returning the secret and provisioning URI.",
         "tags": [
           "auth"
         ]
@@ -5866,6 +6291,7 @@
     },
     "/api/v1/auth/2fa/verify": {
       "post": {
+        "description": "# Arguments\n* `state` - Application state providing the identity service.\n* `auth_user` - Authenticated user completing enrollment.\n* `payload` - TOTP code to validate.\n\n# Returns\nJSON of the updated user with 2FA enabled.\n\n# Errors\nPropagates an invalid-code error or identity-service failures.",
         "operationId": "verify_2fa",
         "requestBody": {
           "content": {
@@ -5892,6 +6318,7 @@
             "description": "Invalid code"
           }
         },
+        "summary": "Verifies a TOTP code and activates 2FA for the authenticated user.",
         "tags": [
           "auth"
         ]
@@ -5899,6 +6326,7 @@
     },
     "/api/v1/auth/login": {
       "post": {
+        "description": "When the identity service reports `requires_2fa`, the response contains the challenge and no\ncookies; otherwise auth cookies are attached to the `200 OK` response.\n\n# Arguments\n* `state` - Application state providing the identity service and cookie TTL configuration.\n* `headers` - Request headers used to capture `User-Agent` and forwarded IP.\n* `payload` - Login credentials.\n\n# Returns\nA `200 OK` login response, with cookies only when authentication completed without 2FA.\n\n# Errors\nPropagates authentication failures such as invalid credentials or a suspended account.",
         "operationId": "login",
         "requestBody": {
           "content": {
@@ -5928,6 +6356,7 @@
         "security": [
           {}
         ],
+        "summary": "Authenticates with email and password, optionally returning a 2FA challenge.",
         "tags": [
           "auth"
         ]
@@ -5935,6 +6364,7 @@
     },
     "/api/v1/auth/login-2fa": {
       "post": {
+        "description": "On success issues access/refresh cookies just like a normal login.\n\n# Arguments\n* `state` - Application state providing the identity service and cookie TTL configuration.\n* `headers` - Request headers used to capture `User-Agent` and forwarded IP.\n* `payload` - Challenge token and TOTP code.\n\n# Returns\nA `200 OK` auth response with auth cookies attached.\n\n# Errors\nPropagates invalid/expired 2FA code or session errors.",
         "operationId": "login_2fa",
         "requestBody": {
           "content": {
@@ -5964,6 +6394,7 @@
         "security": [
           {}
         ],
+        "summary": "Completes login by validating a TOTP code for a user that required 2FA.",
         "tags": [
           "auth"
         ]
@@ -5971,6 +6402,7 @@
     },
     "/api/v1/auth/logout": {
       "post": {
+        "description": "# Arguments\n* `state` - Application state providing the identity service.\n* `auth_user` - Authenticated user/session to log out.\n\n# Returns\nA `200 OK` message response with both auth cookies expired.\n\n# Errors\nPropagates identity-service errors when the session cannot be invalidated.",
         "operationId": "logout",
         "responses": {
           "200": {
@@ -5984,6 +6416,7 @@
             "description": "Logged out successfully"
           }
         },
+        "summary": "Ends the caller's current session and clears auth cookies.",
         "tags": [
           "auth"
         ]
@@ -5991,6 +6424,7 @@
     },
     "/api/v1/auth/logout-all": {
       "post": {
+        "description": "# Arguments\n* `state` - Application state providing the identity service.\n* `auth_user` - User whose sessions should all be invalidated.\n\n# Returns\nA `200 OK` message response with both auth cookies expired.\n\n# Errors\nPropagates identity-service errors when sessions cannot be revoked.",
         "operationId": "logout_all",
         "responses": {
           "200": {
@@ -6004,6 +6438,7 @@
             "description": "Logged out from all sessions"
           }
         },
+        "summary": "Revokes every session belonging to the authenticated user and clears auth cookies.",
         "tags": [
           "auth"
         ]
@@ -6011,6 +6446,7 @@
     },
     "/api/v1/auth/me": {
       "get": {
+        "description": "# Arguments\n* `state` - Application state providing the identity service.\n* `auth_user` - Authenticated user whose profile is requested.\n\n# Returns\nJSON of the form `{\"user\": {...}}` containing the current profile.\n\n# Errors\nPropagates identity-service lookup errors, including user-not-found.",
         "operationId": "me",
         "responses": {
           "200": {
@@ -6027,6 +6463,7 @@
             "description": "Unauthorized"
           }
         },
+        "summary": "Returns the authenticated user's profile wrapped in a `user` object.",
         "tags": [
           "auth"
         ]
@@ -6034,6 +6471,7 @@
     },
     "/api/v1/auth/oauth/accounts": {
       "get": {
+        "description": "Requires authentication.\n\n# Arguments\n* `state` - Application state providing the OAuth service.\n* `auth_user` - Authenticated caller whose identities are listed.\n\n# Returns\nThe caller's linked OAuth identities.\n\n# Errors\nReturns [`AppError`] when OAuth is unconfigured or the service query fails.",
         "operationId": "list_accounts",
         "responses": {
           "200": {
@@ -6053,6 +6491,7 @@
             "description": "Unauthorized"
           }
         },
+        "summary": "Lists external identities linked to the authenticated account.",
         "tags": [
           "oauth"
         ]
@@ -6060,6 +6499,7 @@
     },
     "/api/v1/auth/oauth/accounts/{identity_id}": {
       "delete": {
+        "description": "Requires authentication. Returns 204 on success, 404 when the identity is not linked,\nand 409 when removing it would leave the account without a usable sign-in method.\n\n# Arguments\n* `state` - Application state providing the OAuth service.\n* `auth_user` - Authenticated caller unlinking the identity.\n* `identity_id` - Linked identity id from the path.\n\n# Returns\n`204 No Content` after unlinking.\n\n# Errors\nReturns [`AppError`] for not-found, last-sign-in-method conflicts, or service failures.",
         "operationId": "unlink_account",
         "parameters": [
           {
@@ -6086,6 +6526,7 @@
             "description": "Cannot remove the last usable sign-in method"
           }
         },
+        "summary": "Unlinks an external identity from the authenticated account.",
         "tags": [
           "oauth"
         ]
@@ -6093,6 +6534,7 @@
     },
     "/api/v1/auth/oauth/authorize/{provider_key}": {
       "get": {
+        "description": "Unauthenticated. Generates a CSRF state value and sets it in a short-lived secure\ncookie before issuing a 303 redirect. An unknown or disabled provider yields 404.\n\n# Arguments\n* `state` - Application state providing the OAuth service.\n* `provider_key` - Provider key from the path.\n\n# Returns\nA 303 redirect response carrying the state cookie.\n\n# Errors\nReturns [`AppError`] for unknown providers, service failures, or invalid header values.",
         "operationId": "authorize_login",
         "parameters": [
           {
@@ -6116,6 +6558,7 @@
         "security": [
           {}
         ],
+        "summary": "Starts an OAuth login and redirects the browser to the identity provider.",
         "tags": [
           "oauth"
         ]
@@ -6123,6 +6566,7 @@
     },
     "/api/v1/auth/oauth/callback": {
       "get": {
+        "description": "Unauthenticated. Validates the state against the cookie, exchanges the code upstream,\nand redirects to the web BFF with a one-use exchange code or a stable error code. The\nstate cookie is always cleared. Invalid state yields 400.\n\n# Arguments\n* `state` - Application state providing the OAuth service.\n* `query` - Callback code/state/error parameters from the provider.\n* `headers` - Request headers used for the state cookie, user agent, and client IP.\n\n# Returns\nA 303 redirect to the web BFF with the state cookie cleared.\n\n# Errors\nReturns [`AppError`] for invalid state, upstream exchange failures, or invalid header values.",
         "operationId": "oauth_callback",
         "parameters": [
           {
@@ -6161,6 +6605,7 @@
         "security": [
           {}
         ],
+        "summary": "Handles the identity-provider redirect, completing login or account linking.",
         "tags": [
           "oauth"
         ]
@@ -6168,6 +6613,7 @@
     },
     "/api/v1/auth/oauth/exchange": {
       "post": {
+        "description": "Unauthenticated. The response is marked `Cache-Control: no-store` to avoid caching\ncredentials. Invalid, expired, or reused codes yield 401.\n\n# Arguments\n* `state` - Application state providing the OAuth service.\n* `payload` - Handoff code produced by the callback.\n\n# Returns\nThe exchanged session payload, uncached.\n\n# Errors\nReturns [`AppError`] when the code is invalid, expired, or reused.",
         "operationId": "exchange_handoff",
         "requestBody": {
           "content": {
@@ -6197,6 +6643,7 @@
         "security": [
           {}
         ],
+        "summary": "Exchanges a one-use OAuth handoff code for session credentials.",
         "tags": [
           "oauth"
         ]
@@ -6204,6 +6651,7 @@
     },
     "/api/v1/auth/oauth/link/{provider_key}": {
       "post": {
+        "description": "Requires authentication. Returns the provider authorization URL that the client\nopens to complete linking; the account is bound via the state token.\n\n# Arguments\n* `state` - Application state providing the OAuth service.\n* `auth_user` - Authenticated caller linking the identity.\n* `provider_key` - Provider key from the path.\n\n# Returns\nThe provider authorization URL.\n\n# Errors\nReturns [`AppError`] for unknown providers or service failures.",
         "operationId": "authorize_link",
         "parameters": [
           {
@@ -6231,6 +6679,7 @@
             "description": "Unauthorized"
           }
         },
+        "summary": "Starts linking an additional OAuth identity to the authenticated account.",
         "tags": [
           "oauth"
         ]
@@ -6238,6 +6687,7 @@
     },
     "/api/v1/auth/oauth/providers": {
       "get": {
+        "description": "Unauthenticated. Returns 200 with enabled providers, or 503 when OAuth is not\nconfigured (from [`oauth_service`]).\n\n# Arguments\n* `state` - Application state providing the OAuth service.\n\n# Returns\nEnabled provider summaries.\n\n# Errors\nReturns [`AppError::ServiceUnavailable`] when OAuth is unconfigured or propagates\nservice lookup failures.",
         "operationId": "list_providers",
         "responses": {
           "200": {
@@ -6257,6 +6707,7 @@
         "security": [
           {}
         ],
+        "summary": "Lists publicly visible OAuth providers enabled for sign-in.",
         "tags": [
           "oauth"
         ]
@@ -6264,6 +6715,7 @@
     },
     "/api/v1/auth/refresh": {
       "post": {
+        "description": "# Arguments\n* `state` - Application state providing the identity service and cookie TTL configuration.\n* `headers` - Request headers that may carry the refresh cookie.\n* `body` - Optional JSON body carrying an explicit refresh token; takes precedence over cookie.\n\n# Returns\nA `200 OK` token response with the rotated access/refresh cookies set.\n\n# Errors\nReturns `Unauthorized` when no refresh token is supplied, and propagates invalid or expired\ntoken errors from the identity service.",
         "operationId": "refresh",
         "requestBody": {
           "content": {
@@ -6299,6 +6751,7 @@
         "security": [
           {}
         ],
+        "summary": "Rotates tokens using a refresh token from the JSON body or the refresh cookie.",
         "tags": [
           "auth"
         ]
@@ -6306,6 +6759,7 @@
     },
     "/api/v1/auth/register": {
       "post": {
+        "description": "Captures the user agent and client IP for the session audit trail, delegates registration to the\nidentity service, and sets auth cookies on the `201 Created` response.\n\n# Arguments\n* `state` - Application state providing the identity service and cookie TTL configuration.\n* `headers` - Request headers used to capture `User-Agent` and forwarded IP.\n* `payload` - Registration details to validate and persist.\n\n# Returns\nA `201 Created` JSON auth response with access/refresh cookies attached.\n\n# Errors\nPropagates registration failures such as validation errors or an already-registered email.",
         "operationId": "register",
         "requestBody": {
           "content": {
@@ -6338,6 +6792,7 @@
         "security": [
           {}
         ],
+        "summary": "Registers a new account and starts an authenticated session.",
         "tags": [
           "auth"
         ]
@@ -6345,6 +6800,7 @@
     },
     "/api/v1/candidate-profile": {
       "get": {
+        "description": "Requires authentication. When no profile row exists yet, an empty profile is\nreturned rather than a 404. 401 comes from the auth extractor.\n\n# Arguments\n* `state` - Application state providing the database client.\n* `auth_user` - Authenticated caller whose profile row is read.\n\n# Returns\nThe stored profile, or an all-empty [`CandidateProfileDto`] when none exists.\n\n# Errors\nReturns [`AppError::Database`] when the query fails or the stored row is malformed.",
         "operationId": "get_candidate_profile",
         "responses": {
           "200": {
@@ -6361,11 +6817,13 @@
             "description": "Unauthorized"
           }
         },
+        "summary": "Returns the authenticated user's stored candidate profile.",
         "tags": [
           "settings"
         ]
       },
       "put": {
+        "description": "Requires authentication. The record id is derived deterministically from the user\nid, so repeated calls overwrite the same profile. 400 is returned for invalid\npayloads and 401 from the auth extractor.\n\n# Arguments\n* `state` - Application state providing the database client.\n* `auth_user` - Authenticated caller whose profile is written.\n* `payload` - Candidate profile update to validate and persist.\n\n# Returns\nThe persisted profile as returned by the upsert (`RETURN AFTER`).\n\n# Errors\nReturns [`AppError::Validation`] for constraint violations and [`AppError::Database`]\nwhen the upsert fails or returns a missing/malformed row.",
         "operationId": "update_candidate_profile",
         "requestBody": {
           "content": {
@@ -6395,13 +6853,63 @@
             "description": "Unauthorized"
           }
         },
+        "summary": "Validates and upserts the authenticated user's candidate profile.",
         "tags": [
           "settings"
         ]
       }
     },
+    "/api/v1/llm/providers": {
+      "get": {
+        "operationId": "list_tutor_providers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Lists configured LLM providers for Tutor/Study Chat using backend credentials.",
+        "tags": [
+          "workspaces::learning_handlers"
+        ]
+      }
+    },
+    "/api/v1/llm/providers/{provider_key}/models": {
+      "get": {
+        "operationId": "list_tutor_provider_models",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider_key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Fetches available models for a configured LLM provider from the backend.",
+        "tags": [
+          "workspaces::learning_handlers"
+        ]
+      }
+    },
     "/api/v1/metrics/summary": {
       "get": {
+        "description": "# Arguments\n* `state` - Application state providing the database, collector, and token-usage loader.\n* `auth_user` - Authenticated user whose role determines extra fields.\n\n# Returns\nA summary with the user's token totals; `platform_token_totals` and `service_metrics` are\npopulated only when the caller has the `admin` role.\n\n# Errors\nReturns a database error when the role lookup or token-usage queries fail.",
         "operationId": "metrics_summary",
         "responses": {
           "200": {
@@ -6423,6 +6931,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Returns token-usage totals for the caller and, for admins, platform-wide totals and service\ngauges.",
         "tags": [
           "metrics"
         ]
@@ -6430,6 +6939,7 @@
     },
     "/api/v1/resume-uploads": {
       "get": {
+        "description": "Requires authentication. Supports a case-insensitive filename search and a signed\ncursor bound to the user scope and search fingerprint; an invalid or mismatched\ncursor yields 400. Returns newest-first results plus the total matching count.\n\n# Arguments\n* `state` - Application state providing the database and cursor signing secret.\n* `auth_user` - Authenticated caller whose uploads are listed.\n* `query` - Page limit, cursor, and optional search term.\n\n# Returns\nA page of completed uploads with the next cursor and total count.\n\n# Errors\nReturns [`AppError::Validation`] for invalid pagination/cursors and\n[`AppError::Database`] on query failures.",
         "operationId": "list_resume_uploads",
         "parameters": [
           {
@@ -6482,11 +6992,13 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Lists the caller's completed resume uploads with cursor pagination.",
         "tags": [
           "resume_uploads"
         ]
       },
       "post": {
+        "description": "Requires authentication. Enforces a 1 byte–5 MiB size and `application/pdf` content\ntype, validates/sanitizes the filename, and records a `pending` upload with a staging\nkey. The presigned URL expires after five minutes. 400 for invalid payloads, 401 from\nthe auth extractor, 502 on storage failures.\n\n# Arguments\n* `state` - Application state providing storage and the database.\n* `auth_user` - Authenticated caller owning the upload.\n* `payload` - Filename, declared size, and content type.\n\n# Returns\n`201 Created` with the upload id, presigned upload URL, and expiry.\n\n# Errors\nReturns [`AppError::Validation`] for size/content-type/filename violations,\n[`AppError::ExternalService`] for presign failures, and [`AppError::Database`] when\nrecording the upload fails.",
         "operationId": "create_resume_upload",
         "requestBody": {
           "content": {
@@ -6524,6 +7036,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Initiates a resumable resume upload by presigning a staging PUT URL.",
         "tags": [
           "resume_uploads"
         ]
@@ -6531,6 +7044,7 @@
     },
     "/api/v1/resume-uploads/{upload_id}": {
       "delete": {
+        "description": "Requires authentication and ownership. A transaction marks the record `deleting`\nafter rejecting records referenced by a resume or job application (409). The object\nis then deleted from storage; on storage failure the record is restored to\n`completed`. Finally the metadata row is removed. Malformed ids yield 404.\n\n# Arguments\n* `state` - Application state providing the database and storage.\n* `auth_user` - Authenticated caller deleting the upload.\n* `raw_upload_id` - Upload id from the path.\n\n# Returns\n`204 No Content` after the object and metadata are removed.\n\n# Errors\nReturns [`AppError::NotFound`] for unknown/malformed ids, [`AppError::Conflict`] when\nreferenced or the object key is unavailable, and [`AppError::Database`] on query failures.",
         "operationId": "delete_resume_upload",
         "parameters": [
           {
@@ -6561,6 +7075,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Deletes a completed resume upload and its stored object.",
         "tags": [
           "resume_uploads"
         ]
@@ -6568,6 +7083,7 @@
     },
     "/api/v1/resume-uploads/{upload_id}/complete": {
       "post": {
+        "description": "Requires authentication and ownership. Verifies the staging object's size and\ncontent type, copies it to the final key, re-checks the final size/content type and\n`%PDF` magic bytes (deleting the final object on any failure), then CAS-updates the\nrecord from `pending` to `completed`. Already-completed uploads return success\nidempotently; concurrent completion conflicts yield 409. 400 for validation\nfailures, 403 for non-owners, 404 for unknown ids, and 502 for storage failures.\n\n# Arguments\n* `state` - Application state providing storage and the database.\n* `auth_user` - Authenticated caller completing the upload.\n* `raw_upload_id` - Upload id from the path.\n\n# Returns\nThe upload id and its `completed` status.\n\n# Errors\nReturns [`AppError`] for not-found, forbidden, conflict, validation, storage, or\ndatabase failures as described above.",
         "operationId": "complete_resume_upload",
         "parameters": [
           {
@@ -6612,6 +7128,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Finalizes a staged resume upload after validating the stored object.",
         "tags": [
           "resume_uploads"
         ]
@@ -6619,6 +7136,7 @@
     },
     "/api/v1/resume-uploads/{upload_id}/download": {
       "get": {
+        "description": "Requires authentication; the query is scoped to the caller's user id and completed\nrecords only, so other users' uploads appear as 404. Only final object keys are\nserved. The response is `application/pdf` with an attachment filename and `no-store`.\n\n# Arguments\n* `state` - Application state providing the database and storage.\n* `auth_user` - Authenticated caller requesting the download.\n* `raw_upload_id` - Upload id from the path.\n\n# Returns\nA streaming PDF response.\n\n# Errors\nReturns [`AppError::NotFound`] for unknown/malformed/foreign ids,\n[`AppError::Conflict`] when the object key is missing or not final, and storage or\nresponse-building errors.",
         "operationId": "download_resume_upload",
         "parameters": [
           {
@@ -6649,6 +7167,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Streams a completed resume PDF to its owner.",
         "tags": [
           "resume_uploads"
         ]
@@ -6656,6 +7175,7 @@
     },
     "/api/v1/saved-jobs": {
       "get": {
+        "description": "# Arguments\n* `State(s)` — application state with DB and JWT configuration.\n* `a` — authenticated user; results are scoped to them.\n* `Query(q)` — `limit`, opaque `cursor`, and free-text `q`.\n\n# Returns\nA page of saved-job DTOs (with linked application lifecycle fields) in descending creation\norder, the next cursor when more rows exist, and the total non-dismissed count.\n\n# Errors\nReturns `400` for an invalid limit, filter, or cursor, and database errors when the page or\ncount query fails.",
         "operationId": "list_saved_jobs",
         "parameters": [
           {
@@ -6700,11 +7220,13 @@
             "description": ""
           }
         },
+        "summary": "`GET /api/v1/saved-jobs` — lists the authenticated user's non-dismissed saved jobs with cursor\npagination and optional text search.",
         "tags": [
           "saved_jobs"
         ]
       },
       "post": {
+        "description": "Validates the source URL against LinkedIn/TopCV, canonicalizes it, validates all optional\nfields, and either creates a new `awaiting_approval` row or delegates to\n[`merge_existing_saved_job`].\n\n# Arguments\n* `State(s)` — application state with the DB client.\n* `a` — authenticated owner of the saved job.\n* `Json(p)` — source URL plus optional job facts and contact/application URLs.\n\n# Returns\n`201 Created` with the new saved job, or `200 OK` with the merged existing saved job.\n\n# Errors\nReturns `400` for an invalid URL, email, or oversized field, and `409` when the duplicate merge\nconflicts with a terminal application or a write loses a race.",
         "operationId": "create_saved_job",
         "requestBody": {
           "content": {
@@ -6744,6 +7266,7 @@
             "description": ""
           }
         },
+        "summary": "`POST /api/v1/saved-jobs` — saves a job posting, or merges it into an existing saved job with\nthe same canonical URL.",
         "tags": [
           "saved_jobs"
         ]
@@ -6751,6 +7274,7 @@
     },
     "/api/v1/saved-jobs/{id}/approve": {
       "post": {
+        "description": "Idempotent: approving an already approved job returns it unchanged.\n\n# Arguments\n* `State(s)` — application state with the DB client.\n* `a` — authenticated owner.\n* `Path(id)` — saved-job record ID.\n\n# Returns\n`200 OK` with the approved saved job.\n\n# Errors\nReturns `404` when the job is missing or not owned, and `409` when it is dismissed or the state\nchanges concurrently.",
         "operationId": "approve_saved_job",
         "parameters": [
           {
@@ -6780,6 +7304,7 @@
             "description": ""
           }
         },
+        "summary": "`POST /api/v1/saved-jobs/{id}/approve` — approves a saved job so an application can be\nprepared from it.",
         "tags": [
           "saved_jobs"
         ]
@@ -6787,6 +7312,7 @@
     },
     "/api/v1/saved-jobs/{id}/dismiss": {
       "post": {
+        "description": "Dismissal is rejected when any application (linked by ID or matching canonical URL) exists for\nthe job. Repeating dismissal on an already dismissed job returns it unchanged.\n\n# Arguments\n* `State(s)` — application state with the DB client.\n* `a` — authenticated owner.\n* `Path(id)` — saved-job record ID.\n\n# Returns\n`200 OK` with the dismissed saved job.\n\n# Errors\nReturns `404` when the job is missing or not owned, and `409` when an application exists or the\nstate changes concurrently.",
         "operationId": "dismiss_saved_job",
         "parameters": [
           {
@@ -6816,6 +7342,7 @@
             "description": ""
           }
         },
+        "summary": "`POST /api/v1/saved-jobs/{id}/dismiss` — dismisses a saved job that has no application.",
         "tags": [
           "saved_jobs"
         ]
@@ -6823,6 +7350,7 @@
     },
     "/api/v1/saved-jobs/{id}/prepare": {
       "post": {
+        "description": "Requires role title, company name, and job description on the saved job, resolves the contact\nemail, validates the resume upload, and then either reuses/re-prepares an existing application\nfor the same job or creates and links a new one. Retries with identical inputs are idempotent.\n\n# Arguments\n* `State(s)` — application state with DB, identity, and config services.\n* `a` — authenticated owner.\n* `Path(id)` — saved-job record ID.\n* `Json(p)` — resume upload, application method, and optional contact email.\n\n# Returns\n`200 OK` with the linked or newly created application DTO.\n\n# Errors\nReturns `404` when the job is missing or not owned, `400` for invalid IDs/emails/URLs, and\n`409` when the job is not approved, lacks required details, conflicts with an existing linked\napplication, or a write loses a race.",
         "operationId": "prepare_saved_job",
         "parameters": [
           {
@@ -6865,6 +7393,7 @@
             "description": ""
           }
         },
+        "summary": "`POST /api/v1/saved-jobs/{id}/prepare` — turns an approved saved job into a prepared job\napplication.",
         "tags": [
           "saved_jobs"
         ]
@@ -6872,6 +7401,7 @@
     },
     "/api/v1/settings/llm": {
       "get": {
+        "description": "Requires authentication. For each known provider the user's own config wins;\notherwise an admin-shared config is reported as inherited. Admin users see every\nstored config as their own; non-admins additionally read `is_shared = true` rows.\nKeys are decrypted only to compute masked display values.\n\n# Arguments\n* `state` - Application state providing identity, database, and encryption services.\n* `auth_user` - Authenticated caller whose configuration is listed.\n\n# Returns\nOne [`LlmConfigItemDto`] per known provider, always in the fixed provider order.\n\n# Errors\nPropagates identity lookup and database query failures.",
         "operationId": "get_llm_settings",
         "responses": {
           "200": {
@@ -6891,11 +7421,13 @@
             "description": "Unauthorized"
           }
         },
+        "summary": "Lists the caller's LLM provider configuration, including shared and inherited entries.",
         "tags": [
           "settings"
         ]
       },
       "put": {
+        "description": "Requires authentication. The provider name is case-normalised and must be one of\nthe supported providers. Omitted or blank API keys preserve the stored secret;\nomitted optional fields fall back to existing values. Only admins may mark a\nconfiguration shared; non-admins always store `is_shared = false`. 400 is returned\nfor unsupported providers and 403 for non-admins attempting to share.\n\n# Arguments\n* `state` - Application state providing identity, database, and encryption services.\n* `auth_user` - Authenticated caller owning the configuration.\n* `payload` - Provider configuration to upsert.\n\n# Returns\nThe resulting configuration with masked key metadata.\n\n# Errors\nReturns [`AppError::Validation`] for unsupported providers and [`AppError::Database`]\nwhen the read or upsert query fails.",
         "operationId": "upsert_llm_setting",
         "requestBody": {
           "content": {
@@ -6925,6 +7457,7 @@
             "description": "Forbidden to share configuration"
           }
         },
+        "summary": "Creates or updates one LLM provider configuration for the authenticated user.",
         "tags": [
           "settings"
         ]
@@ -6932,6 +7465,7 @@
     },
     "/api/v1/settings/llm/models": {
       "post": {
+        "description": "Requires authentication. The base URL is taken from the payload or a provider\ndefault, passed through [`resolve_public_model_url`], and contacted with redirects\ndisabled, no proxy, a five-second timeout, and DNS pinned to the verified addresses.\nA caller-supplied API key is sent as a bearer token. On a failed or non-success\nresponse, a static per-provider fallback list is returned instead of an error.\n\n# Arguments\n* `state` - Application state (unused by this handler).\n* `auth_user` - Authenticated caller (authorization only).\n* `payload` - Provider key, optional base URL override, and optional API key.\n\n# Returns\nThe provider's JSON model listing, or a `{ \"data\": [...] }` fallback document.\n\n# Errors\nReturns [`AppError::Forbidden`] for SSRF-rejected URLs and [`AppError::Internal`]\nwhen the HTTP client cannot be built.",
         "operationId": "discover_models",
         "requestBody": {
           "content": {
@@ -6953,6 +7487,7 @@
             "description": "Discovered models list"
           }
         },
+        "summary": "Discovers available models for a provider by querying its `/models` endpoint.",
         "tags": [
           "settings"
         ]
@@ -6960,6 +7495,7 @@
     },
     "/api/v1/settings/llm/providers": {
       "get": {
+        "description": "Requires authentication. For each enabled system provider the active key source is\nreported as `user`, `system`, or `none`, based on which encrypted key exists. Known\ndefault providers missing from the system list are appended with source `none` so\nthe UI can always render the standard providers.\n\n# Arguments\n* `state` - Application state providing the database client.\n* `auth_user` - Authenticated caller whose overrides are merged.\n\n# Returns\nA [`ProviderStatusItemDto`] per system provider followed by any missing defaults.\n\n# Errors\nReturns [`AppError::Database`] when either provider query fails.",
         "operationId": "get_combined_providers",
         "responses": {
           "200": {
@@ -6976,11 +7512,13 @@
             "description": "Combined LLM provider list with active key source"
           }
         },
+        "summary": "Merges enabled system providers and the caller's BYOK overrides into one list.",
         "tags": [
           "settings"
         ]
       },
       "put": {
+        "description": "Requires authentication. The provider key is lower-cased and the record id is\nderived from the user id and provider key. A supplied base URL is validated against\nSSRF protections before being stored; blank base URLs clear the override while an\nomitted one preserves the existing value. Key handling follows\n[`resolve_user_provider_key`].\n\n# Arguments\n* `state` - Application state providing the database, encryption, and SSRF config.\n* `auth_user` - Authenticated caller owning the override.\n* `payload` - Provider key, optional API key, and optional base URL.\n\n# Returns\n`200 OK` once the override is persisted.\n\n# Errors\nReturns [`AppError`] for SSRF/URL validation failures, encryption failures, or\ndatabase errors from the read/upsert queries.",
         "operationId": "upsert_user_provider",
         "requestBody": {
           "content": {
@@ -6997,6 +7535,7 @@
             "description": "User BYOK provider credentials updated"
           }
         },
+        "summary": "Creates or updates the caller's BYOK credentials for one provider.",
         "tags": [
           "settings"
         ]
@@ -7004,6 +7543,7 @@
     },
     "/api/v1/settings/llm/providers/{provider_key}": {
       "delete": {
+        "description": "Requires authentication. Idempotent; the provider path segment is lower-cased and\ncombined with the user id to form the record id.\n\n# Arguments\n* `state` - Application state providing the database client.\n* `auth_user` - Authenticated caller whose override is removed.\n* `provider_key` - Provider identifier from the URL path.\n\n# Returns\n`200 OK` once the delete statement executes.\n\n# Errors\nReturns [`AppError::Database`] when the delete query fails.",
         "operationId": "delete_user_provider",
         "parameters": [
           {
@@ -7020,6 +7560,7 @@
             "description": "User provider override reverted to admin"
           }
         },
+        "summary": "Deletes the caller's BYOK override for one provider, reverting to admin configuration.",
         "tags": [
           "settings"
         ]
@@ -7027,6 +7568,7 @@
     },
     "/api/v1/settings/llm/routing": {
       "get": {
+        "description": "Requires authentication. A missing record or unparsable slots value degrades to an\nempty map rather than an error.\n\n# Arguments\n* `state` - Application state providing the database client.\n* `auth_user` - Authenticated caller whose routing is read.\n\n# Returns\nThe stored slot-to-configuration mapping, or an empty map when none is stored.\n\n# Errors\nReturns [`AppError::Database`] when the routing query fails.",
         "operationId": "get_user_routing",
         "responses": {
           "200": {
@@ -7040,11 +7582,13 @@
             "description": "User model routing matrix"
           }
         },
+        "summary": "Returns the caller's per-slot model routing matrix.",
         "tags": [
           "settings"
         ]
       },
       "put": {
+        "description": "Requires authentication. The whole slot map is serialised and upserted under the\nuser's routing record, overwriting any previous matrix.\n\n# Arguments\n* `state` - Application state providing the database client.\n* `auth_user` - Authenticated caller whose routing is written.\n* `payload` - Complete slot-to-configuration mapping to persist.\n\n# Returns\n`200 OK` once the upsert executes.\n\n# Errors\nReturns [`AppError::Validation`] if the slots cannot be serialised and\n[`AppError::Database`] when the upsert query fails.",
         "operationId": "update_user_routing",
         "requestBody": {
           "content": {
@@ -7061,6 +7605,7 @@
             "description": "Model routing matrix updated"
           }
         },
+        "summary": "Replaces the caller's per-slot model routing matrix.",
         "tags": [
           "settings"
         ]
@@ -7068,6 +7613,7 @@
     },
     "/api/v1/settings/llm/{provider}": {
       "delete": {
+        "description": "Requires authentication. Idempotent: deleting a missing row still succeeds. The\nprovider path segment is case-normalised before deletion.\n\n# Arguments\n* `state` - Application state providing the database client.\n* `auth_user` - Authenticated caller whose config is deleted.\n* `provider` - Provider identifier from the URL path.\n\n# Returns\n`200 OK` once the delete statement executes.\n\n# Errors\nReturns [`AppError::Database`] when the delete query fails.",
         "operationId": "delete_llm_setting",
         "parameters": [
           {
@@ -7087,6 +7633,7 @@
             "description": "Unauthorized"
           }
         },
+        "summary": "Deletes the authenticated user's configuration for one LLM provider.",
         "tags": [
           "settings"
         ]
@@ -7094,6 +7641,7 @@
     },
     "/api/v1/settings/profile": {
       "get": {
+        "description": "Requires authentication via [`AuthenticatedUser`]; the user is loaded from the\nidentity service by the authenticated id. 401 is produced by the extractor when\nthe request is unauthenticated.\n\n# Arguments\n* `state` - Application state providing the identity service.\n* `auth_user` - Authenticated caller whose profile is returned.\n\n# Returns\nThe caller's profile as [`UserProfileResponseDto`].\n\n# Errors\nPropagates identity lookup failures (e.g. user not found, database errors).",
         "operationId": "get_profile",
         "responses": {
           "200": {
@@ -7110,6 +7658,7 @@
             "description": "Unauthorized"
           }
         },
+        "summary": "Returns the authenticated user's profile (id, email, name, role).",
         "tags": [
           "settings"
         ]
@@ -7117,6 +7666,7 @@
     },
     "/api/v1/usage/tokens": {
       "get": {
+        "description": "Requires authentication. Filter aliases (`q`/`search`, `provider`/`model_provider`,\n`agent`/`agent_id`, and the date aliases) are resolved, dates normalized, and the\nlimit clamped to `1..=100` (default 25). Results are ordered newest-first with a\nkeyset cursor; totals cover the whole user scope independently of page and cursor.\n\n# Arguments\n* `state` - Application state providing the database.\n* `auth_user` - Authenticated caller whose usage is returned.\n* `query` - Pagination, search, and filter parameters.\n\n# Returns\nA page of usage rows with scope-wide totals and the next cursor.\n\n# Errors\nReturns [`AppError::Validation`] for malformed cursors/dates and\n[`AppError::Database`] on query failures.",
         "operationId": "user_token_usage",
         "parameters": [
           {
@@ -7269,6 +7819,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Returns paginated token-usage records for the authenticated user.",
         "tags": [
           "token_usage"
         ]
@@ -7276,6 +7827,7 @@
     },
     "/api/v1/workflows": {
       "get": {
+        "description": "Requires authentication. Definitions are fetched from the intelligence service.\n\n# Arguments\n* `state` - Application state providing the gRPC client.\n* `_auth_user` - Authenticated caller (authorization only).\n\n# Returns\nAll workflow definitions.\n\n# Errors\nPropagates intelligence/gRPC failures as [`AppError`].",
         "operationId": "list_workflows",
         "responses": {
           "200": {
@@ -7298,6 +7850,7 @@
             "description": "Intelligence response did not match contract"
           }
         },
+        "summary": "Lists the workflow definitions available to the caller.",
         "tags": [
           "workflows"
         ]
@@ -7305,6 +7858,7 @@
     },
     "/api/v1/workflows/runs": {
       "get": {
+        "description": "Requires authentication. The run id page is resolved by the workflow service using\nthe caller's id (enforcing ownership), then hydrated from intelligence; upstream runs\noutside the requested ids are dropped with a warning. A limit outside `1..=100`\nyields 400; a workspace the caller does not own yields 403/404.\n\n# Arguments\n* `state` - Application state providing the workflow service and gRPC client.\n* `auth_user` - Authenticated caller whose runs are listed.\n* `query` - Workspace/status/type filters plus limit and cursor.\n\n# Returns\nA page of runs in the order returned by the workflow service, with the next cursor.\n\n# Errors\nReturns [`AppError::Validation`] for an invalid limit and propagates service/gRPC errors.",
         "operationId": "list_workflow_runs",
         "parameters": [
           {
@@ -7376,11 +7930,13 @@
             "description": "Intelligence response did not match contract"
           }
         },
+        "summary": "Lists a page of the caller's workflow runs, optionally filtered by workspace, status,\nand run type.",
         "tags": [
           "workflows"
         ]
       },
       "post": {
+        "description": "Requires authentication and verifies workspace ownership before forwarding to the\nworkflow service. An `Idempotency-Key` header is forwarded so retries dedupe; an\nunknown workflow id yields 400 and reused keys with different requests yield 409.\n\n# Arguments\n* `state` - Application state providing the database and workflow service.\n* `auth_user` - Authenticated caller starting the run.\n* `headers` - Request headers, read for `Idempotency-Key`.\n* `payload` - Workflow and workspace identifiers.\n\n# Returns\n`201 Created` with the newly created run.\n\n# Errors\nReturns [`AppError`] for ownership/authorization failures, unknown workflows,\nidempotency conflicts, or intelligence errors.",
         "operationId": "trigger_workflow_run",
         "parameters": [
           {
@@ -7442,13 +7998,43 @@
             "description": "Intelligence unavailable"
           }
         },
+        "summary": "Starts a new workflow run in a workspace owned by the caller.",
         "tags": [
           "workflows"
         ]
       }
     },
     "/api/v1/workflows/runs/{run_id}": {
+      "delete": {
+        "operationId": "delete_workflow_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Run deleted"
+          },
+          "404": {
+            "description": "Unknown run or not owned by caller; nothing is forwarded upstream"
+          },
+          "502": {
+            "description": "Intelligence response did not match contract"
+          }
+        },
+        "summary": "Permanently deletes a workflow run owned by the caller.",
+        "tags": [
+          "workflows"
+        ]
+      },
       "get": {
+        "description": "Requires authentication and run ownership authorization. The response is verified to\nreference the requested run before ids are normalised.\n\n# Arguments\n* `state` - Application state providing the workflow service and gRPC client.\n* `auth_user` - Authenticated caller.\n* `run_id` - Run id from the path.\n\n# Returns\nThe run snapshot.\n\n# Errors\nReturns [`AppError::NotFound`] when unauthorized/unknown and\n[`AppError::ExternalService`] on contract mismatch.",
         "operationId": "get_workflow_run",
         "parameters": [
           {
@@ -7478,6 +8064,7 @@
             "description": "Intelligence response did not match contract"
           }
         },
+        "summary": "Returns a snapshot of one workflow run owned by the caller.",
         "tags": [
           "workflows"
         ]
@@ -7485,6 +8072,7 @@
     },
     "/api/v1/workflows/runs/{run_id}/agents": {
       "get": {
+        "description": "Requires authentication and run ownership authorization. Cursor and limit are\nvalidated (`1..=100`), and each agent is verified to reference the authorized run.\n\n# Arguments\n* `state` - Application state providing the workflow service and gRPC client.\n* `auth_user` - Authenticated caller.\n* `run_id` - Run id from the path.\n* `query` - Optional cursor and page size.\n\n# Returns\nA page of agent executions.\n\n# Errors\nReturns [`AppError::Validation`] for bad cursor/limit, [`AppError::NotFound`] when\nunauthorized/unknown, and [`AppError::ExternalService`] on run mismatch.",
         "operationId": "list_workflow_run_agents",
         "parameters": [
           {
@@ -7531,6 +8119,7 @@
             "description": "Intelligence response did not match contract"
           }
         },
+        "summary": "Lists a page of agent executions for a run owned by the caller.",
         "tags": [
           "workflows"
         ]
@@ -7538,6 +8127,7 @@
     },
     "/api/v1/workflows/runs/{run_id}/agents/{execution_id}": {
       "get": {
+        "description": "Requires authentication and run ownership authorization; the execution is verified\nto reference the authorized run.\n\n# Arguments\n* `state` - Application state providing the workflow service and gRPC client.\n* `auth_user` - Authenticated caller.\n* `run_id` - Run id from the path.\n* `execution_id` - Agent execution id from the path.\n\n# Returns\nThe agent execution details.\n\n# Errors\nReturns [`AppError::NotFound`] when unauthorized/unknown and\n[`AppError::ExternalService`] if the execution references another run.",
         "operationId": "get_workflow_run_agent",
         "parameters": [
           {
@@ -7575,6 +8165,7 @@
             "description": "Intelligence response did not match contract"
           }
         },
+        "summary": "Returns details for one agent execution within a run owned by the caller.",
         "tags": [
           "workflows"
         ]
@@ -7582,6 +8173,7 @@
     },
     "/api/v1/workflows/runs/{run_id}/agents/{execution_id}/tools": {
       "get": {
+        "description": "Requires authentication and run ownership authorization. The agent is first fetched\nand verified, then the tool page is requested with a validated cursor and limit; any\ninvocation referencing another execution is rejected as a contract mismatch.\n\n# Arguments\n* `state` - Application state providing the workflow service and gRPC client.\n* `auth_user` - Authenticated caller.\n* `run_id` - Run id from the path.\n* `execution_id` - Agent execution id from the path.\n* `query` - Optional cursor and page size.\n\n# Returns\nA page of tool invocations for the execution.\n\n# Errors\nReturns [`AppError::Validation`] for bad cursor/limit, [`AppError::NotFound`] when\nunauthorized/unknown, and [`AppError::ExternalService`] on run/execution mismatch.",
         "operationId": "list_workflow_run_agent_tools",
         "parameters": [
           {
@@ -7637,6 +8229,7 @@
             "description": "Intelligence response did not match contract"
           }
         },
+        "summary": "Lists tool invocations for one agent execution in a run owned by the caller.",
         "tags": [
           "workflows"
         ]
@@ -7644,6 +8237,7 @@
     },
     "/api/v1/workflows/runs/{run_id}/artifacts": {
       "get": {
+        "description": "Requires authentication and run ownership authorization. Cursor and limit are\nvalidated (`1..=100`), and every artifact is verified to reference the run.\n\n# Arguments\n* `state` - Application state providing the workflow service and gRPC client.\n* `auth_user` - Authenticated caller.\n* `run_id` - Run id from the path.\n* `query` - Optional cursor and page size.\n\n# Returns\nA page of artifacts.\n\n# Errors\nReturns [`AppError::Validation`] for bad cursor/limit, [`AppError::NotFound`] when\nunauthorized/unknown, and [`AppError::ExternalService`] on run mismatch.",
         "operationId": "get_workflow_run_artifacts",
         "parameters": [
           {
@@ -7690,6 +8284,7 @@
             "description": "Intelligence response did not match contract"
           }
         },
+        "summary": "Lists a page of artifacts produced by a run owned by the caller.",
         "tags": [
           "workflows"
         ]
@@ -7697,6 +8292,7 @@
     },
     "/api/v1/workflows/runs/{run_id}/cancel": {
       "post": {
+        "description": "Requires authentication and run ownership authorization. Idempotent: cancelling an\nalready-cancelled run returns its current state. The returned run is verified to\nreference the authorized run.\n\n# Arguments\n* `state` - Application state providing the workflow service and gRPC client.\n* `auth_user` - Authenticated caller.\n* `run_id` - Run id from the path.\n\n# Returns\nThe run state after cancellation.\n\n# Errors\nReturns [`AppError::NotFound`] when unauthorized/unknown (nothing is forwarded\nupstream) and [`AppError::ExternalService`] on contract mismatch.",
         "operationId": "cancel_workflow_run",
         "parameters": [
           {
@@ -7726,6 +8322,7 @@
             "description": "Intelligence response did not match contract"
           }
         },
+        "summary": "Requests cancellation of a run owned by the caller.",
         "tags": [
           "workflows"
         ]
@@ -7733,6 +8330,7 @@
     },
     "/api/v1/workflows/runs/{run_id}/delegations": {
       "get": {
+        "description": "Requires authentication and run ownership authorization. Cursor and limit are\nvalidated (`1..=100`), and every delegation is verified to reference the run.\n\n# Arguments\n* `state` - Application state providing the workflow service and gRPC client.\n* `auth_user` - Authenticated caller.\n* `run_id` - Run id from the path.\n* `query` - Optional cursor and page size.\n\n# Returns\nA page of delegations.\n\n# Errors\nReturns [`AppError::Validation`] for bad cursor/limit, [`AppError::NotFound`] when\nunauthorized/unknown, and [`AppError::ExternalService`] on run mismatch.",
         "operationId": "get_workflow_run_delegations",
         "parameters": [
           {
@@ -7779,6 +8377,7 @@
             "description": "Intelligence response did not match contract"
           }
         },
+        "summary": "Lists a page of delegations for a run owned by the caller.",
         "tags": [
           "workflows"
         ]
@@ -7786,6 +8385,7 @@
     },
     "/api/v1/workflows/runs/{run_id}/delegations/graph": {
       "get": {
+        "description": "Requires authentication and run ownership authorization.\n\n# Arguments\n* `state` - Application state providing the workflow service and gRPC client.\n* `auth_user` - Authenticated caller.\n* `run_id` - Run id from the path.\n\n# Returns\nThe delegation graph for the run.\n\n# Errors\nReturns [`AppError::NotFound`] when unauthorized/unknown and propagates gRPC errors.",
         "operationId": "get_workflow_run_delegation_graph",
         "parameters": [
           {
@@ -7815,6 +8415,7 @@
             "description": "Intelligence response did not match contract"
           }
         },
+        "summary": "Returns the agent delegation graph for a run owned by the caller.",
         "tags": [
           "workflows"
         ]
@@ -7822,6 +8423,7 @@
     },
     "/api/v1/workflows/runs/{run_id}/events": {
       "get": {
+        "description": "Requires authentication and run ownership authorization. Resumption starts after\n`after_seq`, falling back to the `Last-Event-ID` header and then 0. Frames carry the\nsequence as SSE `id`, the event type as `event`, and the event JSON as `data`, with a\n15-second keep-alive.\n\n# Arguments\n* `state` - Application state providing the workflow service and gRPC client.\n* `auth_user` - Authenticated caller.\n* `headers` - Request headers, read for `Last-Event-ID`.\n* `run_id` - Run id from the path.\n* `query` - Optional `after_seq` resume cursor.\n\n# Returns\nAn SSE stream of execution events.\n\n# Errors\nReturns [`AppError::NotFound`] when unauthorized/unknown and propagates gRPC errors.",
         "operationId": "workflow_run_events",
         "parameters": [
           {
@@ -7866,6 +8468,7 @@
             "description": "Unknown run or not owned by caller"
           }
         },
+        "summary": "Streams a run's execution events as server-sent events.",
         "tags": [
           "workflows"
         ]
@@ -7873,6 +8476,7 @@
     },
     "/api/v1/workflows/runs/{run_id}/events/history": {
       "get": {
+        "description": "Requires authentication and run ownership authorization. Defaults to `after_seq = 0`\nand `limit = 50`; each event is verified to reference the authorized run.\n\n# Arguments\n* `state` - Application state providing the workflow service and gRPC client.\n* `auth_user` - Authenticated caller.\n* `run_id` - Run id from the path.\n* `query` - Optional starting sequence and page size.\n\n# Returns\nA page of historical events.\n\n# Errors\nReturns [`AppError::NotFound`] when unauthorized/unknown and\n[`AppError::ExternalService`] if an event references another run.",
         "operationId": "get_workflow_run_events_history",
         "parameters": [
           {
@@ -7921,6 +8525,7 @@
             "description": "Intelligence response did not match contract"
           }
         },
+        "summary": "Returns historical execution events for a run owned by the caller.",
         "tags": [
           "workflows"
         ]
@@ -7928,6 +8533,7 @@
     },
     "/api/v1/workflows/runs/{run_id}/graph": {
       "get": {
+        "description": "Requires authentication and run ownership authorization.\n\n# Arguments\n* `state` - Application state providing the workflow service and gRPC client.\n* `auth_user` - Authenticated caller.\n* `run_id` - Run id from the path.\n\n# Returns\nThe task graph for the run.\n\n# Errors\nReturns [`AppError::NotFound`] when unauthorized/unknown and propagates gRPC errors.",
         "operationId": "get_workflow_run_graph",
         "parameters": [
           {
@@ -7957,6 +8563,7 @@
             "description": "Intelligence response did not match contract"
           }
         },
+        "summary": "Returns the task dependency graph for a run owned by the caller.",
         "tags": [
           "workflows"
         ]
@@ -7964,6 +8571,7 @@
     },
     "/api/v1/workflows/runs/{run_id}/logs": {
       "get": {
+        "description": "Requires authentication and run ownership authorization. Defaults to 100 entries;\nevery returned log entry is checked to reference the authorized run.\n\n# Arguments\n* `state` - Application state providing the workflow service and gRPC client.\n* `auth_user` - Authenticated caller.\n* `run_id` - Run id from the path.\n* `query` - Cursor, limit, severity, task, and execution filters.\n\n# Returns\nA page of logs.\n\n# Errors\nReturns [`AppError::NotFound`] when unauthorized/unknown and\n[`AppError::ExternalService`] if an entry references another run.",
         "operationId": "get_workflow_run_logs",
         "parameters": [
           {
@@ -8035,6 +8643,7 @@
             "description": "Intelligence response did not match contract"
           }
         },
+        "summary": "Returns a page of execution logs for a run owned by the caller.",
         "tags": [
           "workflows"
         ]
@@ -8042,6 +8651,7 @@
     },
     "/api/v1/workflows/runs/{run_id}/tasks/{task_id}": {
       "get": {
+        "description": "Requires authentication and run ownership authorization; the task is verified to\nreference the authorized run.\n\n# Arguments\n* `state` - Application state providing the workflow service and gRPC client.\n* `auth_user` - Authenticated caller.\n* `run_id` - Run id from the path.\n* `task_id` - Task id from the path.\n\n# Returns\nThe task details.\n\n# Errors\nReturns [`AppError::NotFound`] when unauthorized/unknown and\n[`AppError::ExternalService`] if the task references another run.",
         "operationId": "get_workflow_run_task",
         "parameters": [
           {
@@ -8079,6 +8689,7 @@
             "description": "Intelligence response did not match contract"
           }
         },
+        "summary": "Returns details for one task within a run owned by the caller.",
         "tags": [
           "workflows"
         ]
@@ -8086,6 +8697,7 @@
     },
     "/api/v1/workflows/runs/{run_id}/tools/{tool_invocation_id}/output": {
       "get": {
+        "description": "Requires authentication and run ownership authorization. Defaults to offset 0 and\nlimit 1000; the response is verified to reference the requested invocation.\n\n# Arguments\n* `state` - Application state providing the workflow service and gRPC client.\n* `auth_user` - Authenticated caller.\n* `run_id` - Run id from the path.\n* `tool_invocation_id` - Tool invocation id from the path.\n* `query` - Optional byte offset and chunk size.\n\n# Returns\nThe requested output chunk.\n\n# Errors\nReturns [`AppError::NotFound`] when unauthorized/unknown and\n[`AppError::ExternalService`] if the response references another invocation.",
         "operationId": "get_workflow_run_tool_output",
         "parameters": [
           {
@@ -8143,6 +8755,7 @@
             "description": "Intelligence response did not match contract"
           }
         },
+        "summary": "Returns a chunk of a tool invocation's output.",
         "tags": [
           "workflows"
         ]
@@ -8150,6 +8763,7 @@
     },
     "/api/v1/workspaces": {
       "get": {
+        "description": "The cursor is bound to the user's scope and a fingerprint of the search term and status, and is\nre-encoded from the last returned row when more results exist. Ordering and the exact page\nsemantics are delegated to the workspace service.\n\n# Arguments\n* `state` - Application state providing the workspace service and signing secret.\n* `auth_user` - Owner whose workspaces are listed.\n* `query` - Page size, optional cursor, search text, and optional status filter.\n\n# Returns\nA page of workspace responses, optional next cursor, and total matching count.\n\n# Errors\nReturns validation errors for bad limits/q/cursors and propagates workspace-service errors.",
         "operationId": "list_workspaces",
         "parameters": [
           {
@@ -8199,11 +8813,13 @@
             "description": "List workspaces"
           }
         },
+        "summary": "Lists the caller's workspaces with optional status filter, search, and cursor pagination.",
         "tags": [
           "workspaces"
         ]
       },
       "post": {
+        "description": "When `resume_upload_id` is supplied it must be a UUID owned by the caller with `completed`\nstatus, and it cannot be combined with `resume_text`. Workspace, resume, and job-description\nwrites are committed in one transaction; transient write conflicts are retried up to three\ntimes, and the upload is guarded by a compare-and-swap on `updated_at`. A failed workflow start\nmarks the workspace `failed` rather than failing the request.\n\n# Arguments\n* `state` - Application state providing services, database, and gRPC client.\n* `auth_user` - Owner of the new workspace.\n* `payload` - Validated workspace creation input.\n\n# Returns\n`201 Created` with the workspace response reflecting its initial pipeline state.\n\n# Errors\nReturns `Validation` for bad upload ids or conflicting resume inputs, `Forbidden` for an upload\nnot owned by the caller, `Conflict` for non-completed or concurrently modified uploads, and\ndatabase errors for failed transactions.",
         "operationId": "create_workspace",
         "requestBody": {
           "content": {
@@ -8230,6 +8846,7 @@
             "description": "Invalid payload"
           }
         },
+        "summary": "Creates a workspace for the caller, optionally attaching a completed resume upload, resume text,\nand job description, then kicks off the preparation workflow.",
         "tags": [
           "workspaces"
         ]
@@ -8237,6 +8854,7 @@
     },
     "/api/v1/workspaces/stats": {
       "get": {
+        "description": "# Arguments\n* `state` - Application state providing the workspace service.\n* `auth_user` - User whose workspace stats are computed.\n\n# Returns\nJSON workspace statistics for that user.\n\n# Errors\nPropagates workspace-service query errors.",
         "operationId": "get_workspace_stats",
         "responses": {
           "200": {
@@ -8250,6 +8868,7 @@
             "description": ""
           }
         },
+        "summary": "Returns aggregate pipeline statistics for the authenticated user's workspaces.",
         "tags": [
           "workspaces"
         ]
@@ -8257,6 +8876,7 @@
     },
     "/api/v1/workspaces/{id}": {
       "get": {
+        "description": "# Arguments\n* `state` - Application state providing the workspace service.\n* `auth_user` - Owner expected to match the workspace.\n* `id` - Workspace id, optionally `workspace:`-prefixed.\n\n# Returns\nJSON with the workspace's current pipeline details.\n\n# Errors\nReturns `NotFound` (or authorization errors) from the workspace service when the workspace is\nmissing or not owned by the caller.",
         "operationId": "get_workspace",
         "parameters": [
           {
@@ -8283,13 +8903,60 @@
             "description": "Workspace not found"
           }
         },
+        "summary": "Returns a single workspace owned by the caller.",
         "tags": [
           "workspaces"
         ]
       }
     },
+    "/api/v1/workspaces/{id}/chat": {
+      "post": {
+        "operationId": "workspace_tutor_chat",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceChatRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "summary": "Answers a candidate's study question grounded in the active lesson or workspace RAG context.",
+        "tags": [
+          "workspaces::learning_handlers"
+        ]
+      }
+    },
     "/api/v1/workspaces/{id}/claims": {
       "get": {
+        "description": "Search matches statement, claim type, or evidence snippet. The cursor is bound to the workspace\nscope and a fingerprint of the search term; ordering is descending `(created_at, id)`.\n\n# Arguments\n* `state` - Application state providing the database and signing secret.\n* `auth_user` - Caller used for the ownership check.\n* `id` - Workspace id from the path.\n* `query` - Page size, optional cursor, and optional search term.\n\n# Returns\nThe claim page, optional next cursor, and total matching count.\n\n# Errors\nReturns validation errors for bad limits/q/cursors, database errors, and ownership-check errors.",
         "operationId": "get_workspace_claims",
         "parameters": [
           {
@@ -8342,6 +9009,7 @@
             "description": ""
           }
         },
+        "summary": "Lists the workspace's research claims newest-first with search and cursor pagination.",
         "tags": [
           "workspaces::research_handlers"
         ]
@@ -8349,6 +9017,7 @@
     },
     "/api/v1/workspaces/{id}/company": {
       "get": {
+        "description": "Loads the stored dossier, fills `company_name` from the workspace when absent, removes the raw\n`sources`/`claims` arrays, and stamps the workspace id onto the response.\n\n# Arguments\n* `state` - Application state containing the database client.\n* `auth_user` - Caller used for the ownership check.\n* `id` - Workspace id from the path.\n\n# Returns\nThe structured company dossier.\n\n# Errors\nReturns `NotFound` when no dossier or company name exists, `Database` for malformed data or\nquery failures, and ownership-check errors.",
         "operationId": "get_workspace_company",
         "parameters": [
           {
@@ -8378,6 +9047,7 @@
             "description": ""
           }
         },
+        "summary": "Returns the company research dossier for the workspace.",
         "tags": [
           "workspaces::research_handlers"
         ]
@@ -8385,6 +9055,7 @@
     },
     "/api/v1/workspaces/{id}/events": {
       "get": {
+        "description": "Authorizes ownership first, then polls the workspace row every 500 ms and emits a `progress`\nevent whenever the phase or percentage changes. The stream ends after a `ready` or `failed`\nphase and sends keep-alive pings every 15 seconds while open.\n\n# Arguments\n* `state` - Application state containing the SurrealDB client.\n* `auth_user` - Authenticated caller, used for the ownership check.\n* `id` - Workspace id from the path, optionally `workspace:`-prefixed.\n\n# Returns\nAn SSE response carrying progress events for the workspace.\n\n# Errors\nReturns the error from the ownership check when the caller may not read this workspace.",
         "operationId": "workspace_events",
         "parameters": [
           {
@@ -8404,6 +9075,7 @@
             "description": ""
           }
         },
+        "summary": "Streams workspace phase/progress changes to the client as server-sent events.",
         "tags": [
           "workspaces::event_handlers"
         ]
@@ -8411,6 +9083,7 @@
     },
     "/api/v1/workspaces/{id}/import-jd": {
       "post": {
+        "description": "The row is written with a provisional title and `raw_text` marker so a later extraction step\ncan fill in the details; it is not fetched here. If `custom_title` is absent, \"Imported Role\" is\nused.\n\n# Arguments\n* `state` - Application state containing the database client.\n* `auth_user` - Authenticated caller used for the ownership check.\n* `id` - Workspace id from the path.\n* `payload` - Source URL and optional title override.\n\n# Returns\nJSON confirming the import with the workspace id, `imported` status, and source URL.\n\n# Errors\nPropagates ownership-check errors and returns a database error when the placeholder record\ncannot be written.",
         "operationId": "import_job_description_url",
         "parameters": [
           {
@@ -8445,6 +9118,7 @@
             "description": ""
           }
         },
+        "summary": "Records a placeholder job description for a role imported from an external URL.",
         "tags": [
           "workspaces::role_handlers"
         ]
@@ -8452,6 +9126,7 @@
     },
     "/api/v1/workspaces/{id}/knowledge": {
       "get": {
+        "description": "Each stream uses a cursor bound to the workspace scope and a fixed filter fingerprint, an\nascending id order, and one-row lookahead to decide completion. Clients track\n`nodes_done`/`edges_done`; supplying a cursor together with its \"done\" flag is rejected.\n\n# Arguments\n* `state` - Application state providing the database and signing secret.\n* `auth_user` - Caller used for the ownership check.\n* `id` - Workspace id from the path.\n* `query` - Page size, independent node/edge cursors, and completion flags.\n\n# Returns\nA page of nodes and edges with next cursors and per-stream completion flags.\n\n# Errors\nReturns validation errors for out-of-range limits, cursors supplied with a completed stream, or\ninvalid/mismatched cursors; database errors for failed queries or malformed rows; and\nownership-check errors.",
         "operationId": "get_workspace_knowledge",
         "parameters": [
           {
@@ -8520,6 +9195,7 @@
             "description": ""
           }
         },
+        "summary": "Returns the workspace knowledge graph, paginating skills (nodes) and skill relations (edges)\nindependently by record id.",
         "tags": [
           "workspaces::learning_handlers"
         ]
@@ -8527,6 +9203,7 @@
     },
     "/api/v1/workspaces/{id}/learning": {
       "get": {
+        "description": "Search matches the lowercased title or skill. The cursor is bound to the workspace scope and a\nfingerprint of the search term; a one-row lookahead and a total-count query accompany the page.\n\n# Arguments\n* `state` - Application state providing the database and signing secret.\n* `auth_user` - Caller used for the ownership check.\n* `id` - Workspace id from the path.\n* `query` - Page size, optional cursor, and optional search term.\n\n# Returns\nThe learning-unit page, optional next cursor, and total matching count.\n\n# Errors\nReturns validation errors for bad limits/q/cursors, database errors, and ownership-check errors.",
         "operationId": "get_workspace_learning",
         "parameters": [
           {
@@ -8579,6 +9256,7 @@
             "description": ""
           }
         },
+        "summary": "Lists the workspace's learning units in creation order with search and cursor pagination.",
         "tags": [
           "workspaces::learning_handlers"
         ]
@@ -8586,6 +9264,7 @@
     },
     "/api/v1/workspaces/{id}/learning/stats": {
       "get": {
+        "description": "# Arguments\n* `state` - Application state containing the database client.\n* `auth_user` - Caller used for the ownership check.\n* `id` - Workspace id from the path.\n\n# Returns\nTotals in `total` and `completed` fields.\n\n# Errors\nReturns database errors for failed aggregation or malformed rows, and ownership-check errors.",
         "operationId": "get_workspace_learning_stats",
         "parameters": [
           {
@@ -8612,6 +9291,7 @@
             "description": ""
           }
         },
+        "summary": "Counts the workspace's learning units in total and how many are completed.",
         "tags": [
           "workspaces::learning_handlers"
         ]
@@ -8619,6 +9299,7 @@
     },
     "/api/v1/workspaces/{id}/learning/{lesson_id}": {
       "get": {
+        "description": "# Arguments\n* `state` - Application state containing the database client.\n* `auth_user` - Caller used for the ownership check.\n* `id` - Workspace id from the path.\n* `lesson_id` - Learning-unit id from the path.\n\n# Returns\nThe normalized learning unit.\n\n# Errors\nReturns `NotFound` when the unit is absent from the workspace, `Database` for malformed rows or\nquery failures, and ownership-check errors.",
         "operationId": "get_workspace_learning_unit",
         "parameters": [
           {
@@ -8656,6 +9337,146 @@
             "description": ""
           }
         },
+        "summary": "Returns one learning unit belonging to the workspace.",
+        "tags": [
+          "workspaces::learning_handlers"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{id}/learning/{lesson_id}/deepen": {
+      "post": {
+        "operationId": "deepen_workspace_learning_unit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "lesson_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "summary": "Expands a single learning unit on-demand with deeper sessions and RAG evidence.",
+        "tags": [
+          "workspaces::learning_handlers"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{id}/learning/{lesson_id}/sessions/{session_id}": {
+      "get": {
+        "operationId": "get_workspace_learning_session",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "lesson_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Single learning session detail"
+          },
+          "404": {
+            "description": "Learning session not found"
+          }
+        },
+        "summary": "Returns a single `learning_session` (or legacy chapter fallback) with prev/next navigation ids.",
+        "tags": [
+          "workspaces::learning_handlers"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{id}/learning/{lesson_id}/sessions/{session_id}/toggle": {
+      "put": {
+        "operationId": "toggle_learning_session_completed",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "lesson_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Learning session completion toggled"
+          },
+          "404": {
+            "description": "Learning session not found"
+          }
+        },
+        "summary": "Toggles a `learning_session` record's `completed` flag within the workspace.",
         "tags": [
           "workspaces::learning_handlers"
         ]
@@ -8663,6 +9484,7 @@
     },
     "/api/v1/workspaces/{id}/learning/{lesson_id}/toggle": {
       "put": {
+        "description": "Reads the current value, flips it, and applies a conditional update scoped to the workspace.\n\n# Arguments\n* `state` - Application state containing the database client.\n* `auth_user` - Caller used for the ownership check.\n* `id` - Workspace id from the path.\n* `lesson_id` - Learning-unit id from the path.\n\n# Returns\nJSON with the lesson id and its new `completed` value.\n\n# Errors\nReturns `NotFound` when the unit is missing before or after the update, and database errors for\nread/update failures; also propagates ownership-check errors.",
         "operationId": "toggle_learning_unit_completed",
         "parameters": [
           {
@@ -8695,6 +9517,7 @@
             "description": "Learning unit not found"
           }
         },
+        "summary": "Toggles a learning unit's `completed` flag within the workspace and returns the new state.",
         "tags": [
           "workspaces"
         ]
@@ -8702,6 +9525,7 @@
     },
     "/api/v1/workspaces/{id}/match": {
       "get": {
+        "description": "Record id fields are normalized before returning so stored references serialize as plain ids.\n\n# Arguments\n* `state` - Application state containing the database client.\n* `auth_user` - Caller used for the ownership check.\n* `id` - Workspace id from the path.\n\n# Returns\nJSON containing the match ratios, strengths, gaps, risks, and wording improvements.\n\n# Errors\nPropagates ownership-check errors and database errors from the match-analysis query.",
         "operationId": "get_workspace_match",
         "parameters": [
           {
@@ -8726,13 +9550,58 @@
             "description": ""
           }
         },
+        "summary": "Returns the workspace's match analysis, or an empty zero-match analysis when none exists.",
         "tags": [
           "workspaces::learning_handlers"
         ]
       }
     },
+    "/api/v1/workspaces/{id}/objective": {
+      "patch": {
+        "description": "The ownership check runs first. If a latest run exists, a resume-plan request is sent; failures\nthere are logged and do not fail the HTTP request.\n\n# Arguments\n* `state` - Application state providing the workspace service, database, and gRPC client.\n* `auth_user` - Owner expected to match the workspace.\n* `id` - Workspace id, optionally `workspace:`-prefixed.\n* `payload` - New objective prompt.\n\n# Returns\nJSON confirming the workspace id, new objective, and `updated` status.\n\n# Errors\nReturns ownership/not-found errors before any write, and a database error if the objective\nupdate fails.",
+        "operationId": "update_workspace_objective",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchWorkspaceObjectiveDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Workspace objective updated and resume-plan triggered"
+          },
+          "404": {
+            "description": "Workspace not found"
+          }
+        },
+        "summary": "Updates a workspace's current objective and asks the latest workflow run to resume preparation.",
+        "tags": [
+          "workspaces"
+        ]
+      }
+    },
     "/api/v1/workspaces/{id}/qa": {
       "post": {
+        "description": "Performs keyword retrieval over claims (up to 5) and sources (up to 3), and composes a cited\nanswer. If nothing matches, returns a refusal explaining that no verified evidence exists\nrather than generating unsupported content.\n\n# Arguments\n* `state` - Application state containing the database client.\n* `auth_user` - Caller used for the ownership check.\n* `id` - Workspace id from the path.\n* `payload` - Question to answer.\n\n# Returns\nJSON with the query, answer, cited sources/claims, and an evidence-sufficiency flag.\n\n# Errors\nPropagates ownership-check errors and database errors from loading claims or sources.",
         "operationId": "ask_workspace_knowledge_qa",
         "parameters": [
           {
@@ -8767,6 +9636,7 @@
             "description": ""
           }
         },
+        "summary": "Answers a natural-language question from the workspace's stored claims and sources only.",
         "tags": [
           "workspaces::research_handlers"
         ]
@@ -8774,6 +9644,7 @@
     },
     "/api/v1/workspaces/{id}/questions": {
       "get": {
+        "description": "Search matches the lowercased question text or category. The cursor is bound to the workspace\nscope and a fingerprint of the search term, with descending `(created_at, id)` ordering.\n\n# Arguments\n* `state` - Application state providing the database and signing secret.\n* `auth_user` - Caller used for the ownership check.\n* `id` - Workspace id from the path.\n* `query` - Page size, optional cursor, and optional search term.\n\n# Returns\nThe question page, optional next cursor, and total matching count.\n\n# Errors\nReturns validation errors for bad limits/q/cursors, database errors, and ownership-check errors.",
         "operationId": "get_workspace_questions",
         "parameters": [
           {
@@ -8826,6 +9697,7 @@
             "description": ""
           }
         },
+        "summary": "Lists the workspace's interview questions newest-first with search and cursor pagination.",
         "tags": [
           "workspaces::learning_handlers"
         ]
@@ -8833,6 +9705,7 @@
     },
     "/api/v1/workspaces/{id}/questions/stats": {
       "get": {
+        "description": "# Arguments\n* `state` - Application state containing the database client.\n* `auth_user` - Caller used for the ownership check.\n* `id` - Workspace id from the path.\n\n# Returns\nTotal counts plus maps keyed by category and difficulty.\n\n# Errors\nReturns database errors for failed aggregation or malformed rows (missing category,\ndifficulty, or count), and ownership-check errors.",
         "operationId": "get_workspace_question_stats",
         "parameters": [
           {
@@ -8859,6 +9732,7 @@
             "description": ""
           }
         },
+        "summary": "Counts the workspace's interview questions in total and grouped by category and difficulty.",
         "tags": [
           "workspaces::learning_handlers"
         ]
@@ -8866,6 +9740,7 @@
     },
     "/api/v1/workspaces/{id}/questions/{question_id}": {
       "get": {
+        "description": "# Arguments\n* `state` - Application state containing the database client.\n* `auth_user` - Caller used for the ownership check.\n* `id` - Workspace id from the path.\n* `question_id` - Interview-question id from the path.\n\n# Returns\nThe normalized interview question.\n\n# Errors\nReturns `NotFound` when the question is absent, `Database` for malformed rows or query failures,\nand ownership-check errors.",
         "operationId": "get_workspace_question",
         "parameters": [
           {
@@ -8903,6 +9778,7 @@
             "description": ""
           }
         },
+        "summary": "Returns a single interview question belonging to the workspace.",
         "tags": [
           "workspaces::learning_handlers"
         ]
@@ -8910,6 +9786,7 @@
     },
     "/api/v1/workspaces/{id}/role": {
       "get": {
+        "description": "# Arguments\n* `state` - Application state containing the database client.\n* `auth_user` - Authenticated caller used for the ownership check.\n* `id` - Workspace id from the path.\n\n# Returns\nJSON with the role title, company, summary, raw text, requirements, and responsibilities; empty\nlists and strings are returned when no job description exists.\n\n# Errors\nPropagates ownership-check errors and database errors from loading the job description or\nworkspace.",
         "operationId": "get_workspace_role",
         "parameters": [
           {
@@ -8934,6 +9811,7 @@
             "description": ""
           }
         },
+        "summary": "Returns the workspace's job-description role details, falling back to workspace fields.",
         "tags": [
           "workspaces::role_handlers"
         ]
@@ -8941,6 +9819,7 @@
     },
     "/api/v1/workspaces/{id}/sources": {
       "get": {
+        "description": "Search matches title, URL, domain, or snippet. The cursor is bound to the workspace scope and a\nfingerprint of the search term; ordering is descending `(retrieved_at, id)`.\n\n# Arguments\n* `state` - Application state providing the database and signing secret.\n* `auth_user` - Caller used for the ownership check.\n* `id` - Workspace id from the path.\n* `query` - Page size, optional cursor, and optional search term.\n\n# Returns\nThe source page, optional next cursor, and total matching count.\n\n# Errors\nReturns validation errors for bad limits/q/cursors, database errors, and ownership-check errors.",
         "operationId": "get_workspace_sources",
         "parameters": [
           {
@@ -8993,6 +9872,7 @@
             "description": ""
           }
         },
+        "summary": "Lists the workspace's research source citations newest-first with search and cursor pagination.",
         "tags": [
           "workspaces::research_handlers"
         ]
@@ -9000,6 +9880,7 @@
     },
     "/api/v1/workspaces/{id}/sources/{source_id}": {
       "get": {
+        "description": "# Arguments\n* `state` - Application state containing the database client.\n* `auth_user` - Caller used for the ownership check.\n* `id` - Workspace id from the path.\n* `source_id` - Source id from the path.\n\n# Returns\nThe normalized source citation.\n\n# Errors\nReturns `NotFound` when the source is absent, database errors for query or row-shape failures,\nand ownership-check errors.",
         "operationId": "get_workspace_source",
         "parameters": [
           {
@@ -9037,6 +9918,7 @@
             "description": ""
           }
         },
+        "summary": "Returns a single research source belonging to the workspace.",
         "tags": [
           "workspaces::research_handlers"
         ]
@@ -9044,6 +9926,7 @@
     },
     "/metrics": {
       "get": {
+        "description": "The endpoint is disabled (returning unauthorized) when no non-empty\n`prometheus_metrics_token` is configured. Comparison of the supplied token is constant-time.\n\n# Arguments\n* `state` - Application state providing the collector and configured metrics token.\n* `headers` - Request headers expected to contain `Authorization: Bearer <token>`.\n\n# Returns\nThe exposition text with content type `text/plain; version=0.0.4; charset=utf-8`.\n\n# Errors\nReturns `Unauthorized` when metrics are disabled, the header is missing/malformed, or the token\ndoes not match.",
         "operationId": "prometheus_metrics",
         "responses": {
           "200": {
@@ -9061,6 +9944,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Serves Prometheus metrics after validating a dedicated bearer token.",
         "tags": [
           "metrics"
         ]

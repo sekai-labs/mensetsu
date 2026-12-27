@@ -24,6 +24,7 @@ pub enum WorkspaceEventsError {
 }
 
 
+/// Authorizes ownership first, then polls the workspace row every 500 ms and emits a `progress` event whenever the phase or percentage changes. The stream ends after a `ready` or `failed` phase and sends keep-alive pings every 15 seconds while open.  # Arguments * `state` - Application state containing the SurrealDB client. * `auth_user` - Authenticated caller, used for the ownership check. * `id` - Workspace id from the path, optionally `workspace:`-prefixed.  # Returns An SSE response carrying progress events for the workspace.  # Errors Returns the error from the ownership check when the caller may not read this workspace.
 pub async fn workspace_events(configuration: &configuration::Configuration, id: &str) -> Result<(), Error<WorkspaceEventsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;

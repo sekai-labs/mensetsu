@@ -7,13 +7,18 @@ public struct WorkspaceDetailView: View {
 
     @StateObject private var viewModel: WorkspaceDetailViewModel
     @State private var selectedTab: DetailTab = .overview
+    @State private var showMoreSheet: Bool = false
+    @State private var showObjectiveSheet: Bool = false
+    @State private var objectiveInput: String = ""
 
     public enum DetailTab: String, CaseIterable, Identifiable {
         case overview = "Overview"
         case match = "Match"
         case company = "Company"
-        case learning = "Learning"
+        case learning = "Study"
         case questions = "Questions"
+        case chat = "Chat"
+        case skills = "Skills"
 
         public var id: String { rawValue }
     }
@@ -25,21 +30,6 @@ public struct WorkspaceDetailView: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            Picker("Tabs", selection: $selectedTab) {
-                ForEach(DetailTab.allCases) { tab in
-                    Text(tab.rawValue).tag(tab)
-                }
-            }
-            .pickerStyle(SegmentedPickerStyle())
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .background(AppColors.paperRaised)
-            .tint(AppColors.notebookTeal)
-            .accessibilityLabel("Workspace sections")
-            .accessibilityIdentifier(AccessibilityID.detailTabBar)
-
-            NotebookRule()
-
             if viewModel.isLoading && viewModel.workspace == nil {
                 Spacer()
                 VStack(spacing: 10) {
@@ -92,38 +82,130 @@ public struct WorkspaceDetailView: View {
                     .accessibilityLabel("Refreshing workspace")
                 }
 
-                TabView(selection: $selectedTab) {
-                    overviewView
-                        .tag(DetailTab.overview)
-                        .accessibilityIdentifier(AccessibilityID.tabOverview)
-
-                    matchView
-                        .tag(DetailTab.match)
-                        .accessibilityIdentifier(AccessibilityID.tabMatch)
-
-                    companyView
-                        .tag(DetailTab.company)
-                        .accessibilityIdentifier(AccessibilityID.tabCompany)
-
-                    learningView
-                        .tag(DetailTab.learning)
-                        .accessibilityIdentifier(AccessibilityID.tabLearning)
-
-                    questionsView
-                        .tag(DetailTab.questions)
-                        .accessibilityIdentifier(AccessibilityID.tabQuestions)
+                Group {
+                    switch selectedTab {
+                    case .overview:
+                        overviewView
+                            .accessibilityIdentifier(AccessibilityID.tabOverview)
+                    case .match:
+                        matchView
+                            .accessibilityIdentifier(AccessibilityID.tabMatch)
+                    case .company:
+                        companyView
+                            .accessibilityIdentifier(AccessibilityID.tabCompany)
+                    case .learning:
+                        learningView
+                            .accessibilityIdentifier(AccessibilityID.tabLearning)
+                    case .questions:
+                        questionsView
+                            .accessibilityIdentifier(AccessibilityID.tabQuestions)
+                    case .chat:
+                        StudyChatView(workspaceId: workspaceId)
+                    case .skills:
+                        SkillsKnowledgeView(workspaceId: workspaceId)
+                    }
                 }
-                .tabViewStyle(PageTabViewStyle(indexDisplayMode: .never))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                NotebookRule()
+
+                HStack {
+                    bottomBarButton(title: "Overview", icon: "square.grid.2x2", isSelected: selectedTab == .overview) {
+                        selectedTab = .overview
+                    }
+                    bottomBarButton(title: "Study", icon: "book", isSelected: selectedTab == .learning) {
+                        selectedTab = .learning
+                    }
+                    bottomBarButton(title: "Chat", icon: "bubble.left.and.bubble.right", isSelected: selectedTab == .chat) {
+                        selectedTab = .chat
+                    }
+                    bottomBarButton(
+                        title: "More",
+                        icon: "ellipsis.circle",
+                        isSelected: [.match, .skills, .company, .questions].contains(selectedTab)
+                    ) {
+                        showMoreSheet = true
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 8)
+                .background(AppColors.paperRaised)
             }
         }
         .background(AppColors.paper.ignoresSafeArea())
         .tint(AppColors.notebookTeal)
         .navigationTitle(viewModel.workspace?.companyName ?? "Workspace")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                if let ws = viewModel.workspace {
+                    Button {
+                        objectiveInput = ws.currentObjective ?? ""
+                        showObjectiveSheet = true
+                    } label: {
+                        Image(systemName: "pencil")
+                    }
+                    .accessibilityLabel("Edit objective")
+                }
+            }
+        }
         .task {
             await viewModel.loadAllData()
+            await viewModel.observeLiveEvents()
+        }
+        .sheet(isPresented: $showMoreSheet) {
+            NavigationView {
+                List {
+                    Button("Match Analysis") { selectedTab = .match; showMoreSheet = false }
+                    Button("Skills & Knowledge + Q&A") { selectedTab = .skills; showMoreSheet = false }
+                    Button("Company, Role & Sources") { selectedTab = .company; showMoreSheet = false }
+                    Button("Question Bank") { selectedTab = .questions; showMoreSheet = false }
+                }
+                .navigationTitle("Workspace Sections")
+                .navigationBarTitleDisplayMode(.inline)
+            }
+            .presentationDetents([.medium])
+        }
+        .sheet(isPresented: $showObjectiveSheet) {
+            NavigationView {
+                Form {
+                    Section("Preparation Objective") {
+                        TextEditor(text: $objectiveInput)
+                            .frame(minHeight: 110)
+                    }
+                }
+                .navigationTitle("Update Objective")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { showObjectiveSheet = false }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save & Resume") {
+                            let text = objectiveInput
+                            showObjectiveSheet = false
+                            Task { await viewModel.updateObjective(prompt: text) }
+                        }
+                        .disabled(objectiveInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
+            }
         }
         .accessibilityIdentifier(AccessibilityID.workspaceDetailScreen)
+    }
+
+    private func bottomBarButton(title: String, icon: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 18))
+                Text(title)
+                    .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
+            }
+            .foregroundColor(isSelected ? AppColors.studioBrand : AppColors.inkMuted)
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
     }
 
     private var overviewView: some View {
@@ -1095,7 +1177,16 @@ public struct WorkspaceDetailView: View {
                     NotebookRule()
 
                     ForEach(Array(viewModel.lessons.enumerated()), id: \.element.id) { index, lesson in
-                        lessonRegisterRow(lesson, index: index + 1)
+                        NavigationLink(
+                            destination: LessonDetailView(
+                                workspaceId: workspaceId,
+                                lesson: lesson,
+                                onRefresh: { await viewModel.loadAllData() }
+                            )
+                        ) {
+                            lessonRegisterRow(lesson, index: index + 1)
+                        }
+                        .buttonStyle(.plain)
                         NotebookRule()
                     }
                 }
@@ -1528,6 +1619,36 @@ public final class WorkspaceDetailViewModel: ObservableObject {
             lessonsError = nil
         } catch {
             lessonsError = sectionErrorMessage(error)
+        }
+    }
+
+    public func updateObjective(prompt: String) async {
+        let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        do {
+            try await service.updateObjective(id: workspaceId, prompt: trimmed)
+            await loadAllData()
+        } catch {
+            errorMessage = sectionErrorMessage(error)
+        }
+    }
+
+    public func observeLiveEvents() async {
+        guard let status = workspace?.status, status == .pending || status == .processing else { return }
+        do {
+            for try await event in service.observeWorkspaceEvents(id: workspaceId) {
+                if var ws = workspace {
+                    ws.currentPhase = event.phase
+                    ws.progressPercent = event.percent
+                    workspace = ws
+                }
+                if event.percent >= 100 {
+                    await loadAllData()
+                    break
+                }
+            }
+        } catch {
+            // SSE stream closed or cancelled
         }
     }
 }

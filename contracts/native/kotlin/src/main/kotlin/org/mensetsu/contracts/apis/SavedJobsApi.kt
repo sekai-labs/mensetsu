@@ -51,8 +51,8 @@ class SavedJobsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * POST /api/v1/saved-jobs/{id}/approve
-     * 
-     * 
+     * &#x60;POST /api/v1/saved-jobs/{id}/approve&#x60; — approves a saved job so an application can be prepared from it.
+     * Idempotent: approving an already approved job returns it unchanged.  # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — saved-job record ID.  # Returns &#x60;200 OK&#x60; with the approved saved job.  # Errors Returns &#x60;404&#x60; when the job is missing or not owned, and &#x60;409&#x60; when it is dismissed or the state changes concurrently.
      * @param id 
      * @return SavedJobResponseDto
      * @throws IllegalStateException If the request is not correctly configured
@@ -83,8 +83,8 @@ class SavedJobsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * POST /api/v1/saved-jobs/{id}/approve
-     * 
-     * 
+     * &#x60;POST /api/v1/saved-jobs/{id}/approve&#x60; — approves a saved job so an application can be prepared from it.
+     * Idempotent: approving an already approved job returns it unchanged.  # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — saved-job record ID.  # Returns &#x60;200 OK&#x60; with the approved saved job.  # Errors Returns &#x60;404&#x60; when the job is missing or not owned, and &#x60;409&#x60; when it is dismissed or the state changes concurrently.
      * @param id 
      * @return ApiResponse<SavedJobResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -124,8 +124,8 @@ class SavedJobsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * POST /api/v1/saved-jobs
-     * 
-     * 
+     * &#x60;POST /api/v1/saved-jobs&#x60; — saves a job posting, or merges it into an existing saved job with the same canonical URL.
+     * Validates the source URL against LinkedIn/TopCV, canonicalizes it, validates all optional fields, and either creates a new &#x60;awaiting_approval&#x60; row or delegates to [&#x60;merge_existing_saved_job&#x60;].  # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner of the saved job. * &#x60;Json(p)&#x60; — source URL plus optional job facts and contact/application URLs.  # Returns &#x60;201 Created&#x60; with the new saved job, or &#x60;200 OK&#x60; with the merged existing saved job.  # Errors Returns &#x60;400&#x60; for an invalid URL, email, or oversized field, and &#x60;409&#x60; when the duplicate merge conflicts with a terminal application or a write loses a race.
      * @param createSavedJobRequestDto 
      * @return SavedJobResponseDto
      * @throws IllegalStateException If the request is not correctly configured
@@ -156,8 +156,8 @@ class SavedJobsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * POST /api/v1/saved-jobs
-     * 
-     * 
+     * &#x60;POST /api/v1/saved-jobs&#x60; — saves a job posting, or merges it into an existing saved job with the same canonical URL.
+     * Validates the source URL against LinkedIn/TopCV, canonicalizes it, validates all optional fields, and either creates a new &#x60;awaiting_approval&#x60; row or delegates to [&#x60;merge_existing_saved_job&#x60;].  # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner of the saved job. * &#x60;Json(p)&#x60; — source URL plus optional job facts and contact/application URLs.  # Returns &#x60;201 Created&#x60; with the new saved job, or &#x60;200 OK&#x60; with the merged existing saved job.  # Errors Returns &#x60;400&#x60; for an invalid URL, email, or oversized field, and &#x60;409&#x60; when the duplicate merge conflicts with a terminal application or a write loses a race.
      * @param createSavedJobRequestDto 
      * @return ApiResponse<SavedJobResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -198,8 +198,8 @@ class SavedJobsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * POST /api/v1/saved-jobs/{id}/dismiss
-     * 
-     * 
+     * &#x60;POST /api/v1/saved-jobs/{id}/dismiss&#x60; — dismisses a saved job that has no application.
+     * Dismissal is rejected when any application (linked by ID or matching canonical URL) exists for the job. Repeating dismissal on an already dismissed job returns it unchanged.  # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — saved-job record ID.  # Returns &#x60;200 OK&#x60; with the dismissed saved job.  # Errors Returns &#x60;404&#x60; when the job is missing or not owned, and &#x60;409&#x60; when an application exists or the state changes concurrently.
      * @param id 
      * @return SavedJobResponseDto
      * @throws IllegalStateException If the request is not correctly configured
@@ -230,8 +230,8 @@ class SavedJobsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * POST /api/v1/saved-jobs/{id}/dismiss
-     * 
-     * 
+     * &#x60;POST /api/v1/saved-jobs/{id}/dismiss&#x60; — dismisses a saved job that has no application.
+     * Dismissal is rejected when any application (linked by ID or matching canonical URL) exists for the job. Repeating dismissal on an already dismissed job returns it unchanged.  # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — saved-job record ID.  # Returns &#x60;200 OK&#x60; with the dismissed saved job.  # Errors Returns &#x60;404&#x60; when the job is missing or not owned, and &#x60;409&#x60; when an application exists or the state changes concurrently.
      * @param id 
      * @return ApiResponse<SavedJobResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -271,8 +271,8 @@ class SavedJobsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/saved-jobs
-     * 
-     * 
+     * &#x60;GET /api/v1/saved-jobs&#x60; — lists the authenticated user&#39;s non-dismissed saved jobs with cursor pagination and optional text search.
+     * # Arguments * &#x60;State(s)&#x60; — application state with DB and JWT configuration. * &#x60;a&#x60; — authenticated user; results are scoped to them. * &#x60;Query(q)&#x60; — &#x60;limit&#x60;, opaque &#x60;cursor&#x60;, and free-text &#x60;q&#x60;.  # Returns A page of saved-job DTOs (with linked application lifecycle fields) in descending creation order, the next cursor when more rows exist, and the total non-dismissed count.  # Errors Returns &#x60;400&#x60; for an invalid limit, filter, or cursor, and database errors when the page or count query fails.
      * @param limit  (optional)
      * @param cursor  (optional)
      * @param q  (optional)
@@ -305,8 +305,8 @@ class SavedJobsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/saved-jobs
-     * 
-     * 
+     * &#x60;GET /api/v1/saved-jobs&#x60; — lists the authenticated user&#39;s non-dismissed saved jobs with cursor pagination and optional text search.
+     * # Arguments * &#x60;State(s)&#x60; — application state with DB and JWT configuration. * &#x60;a&#x60; — authenticated user; results are scoped to them. * &#x60;Query(q)&#x60; — &#x60;limit&#x60;, opaque &#x60;cursor&#x60;, and free-text &#x60;q&#x60;.  # Returns A page of saved-job DTOs (with linked application lifecycle fields) in descending creation order, the next cursor when more rows exist, and the total non-dismissed count.  # Errors Returns &#x60;400&#x60; for an invalid limit, filter, or cursor, and database errors when the page or count query fails.
      * @param limit  (optional)
      * @param cursor  (optional)
      * @param q  (optional)
@@ -361,8 +361,8 @@ class SavedJobsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * POST /api/v1/saved-jobs/{id}/prepare
-     * 
-     * 
+     * &#x60;POST /api/v1/saved-jobs/{id}/prepare&#x60; — turns an approved saved job into a prepared job application.
+     * Requires role title, company name, and job description on the saved job, resolves the contact email, validates the resume upload, and then either reuses/re-prepares an existing application for the same job or creates and links a new one. Retries with identical inputs are idempotent.  # Arguments * &#x60;State(s)&#x60; — application state with DB, identity, and config services. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — saved-job record ID. * &#x60;Json(p)&#x60; — resume upload, application method, and optional contact email.  # Returns &#x60;200 OK&#x60; with the linked or newly created application DTO.  # Errors Returns &#x60;404&#x60; when the job is missing or not owned, &#x60;400&#x60; for invalid IDs/emails/URLs, and &#x60;409&#x60; when the job is not approved, lacks required details, conflicts with an existing linked application, or a write loses a race.
      * @param id 
      * @param prepareSavedJobRequestDto 
      * @return JobApplicationResponseDto
@@ -394,8 +394,8 @@ class SavedJobsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * POST /api/v1/saved-jobs/{id}/prepare
-     * 
-     * 
+     * &#x60;POST /api/v1/saved-jobs/{id}/prepare&#x60; — turns an approved saved job into a prepared job application.
+     * Requires role title, company name, and job description on the saved job, resolves the contact email, validates the resume upload, and then either reuses/re-prepares an existing application for the same job or creates and links a new one. Retries with identical inputs are idempotent.  # Arguments * &#x60;State(s)&#x60; — application state with DB, identity, and config services. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — saved-job record ID. * &#x60;Json(p)&#x60; — resume upload, application method, and optional contact email.  # Returns &#x60;200 OK&#x60; with the linked or newly created application DTO.  # Errors Returns &#x60;404&#x60; when the job is missing or not owned, &#x60;400&#x60; for invalid IDs/emails/URLs, and &#x60;409&#x60; when the job is not approved, lacks required details, conflicts with an existing linked application, or a write loses a race.
      * @param id 
      * @param prepareSavedJobRequestDto 
      * @return ApiResponse<JobApplicationResponseDto?>

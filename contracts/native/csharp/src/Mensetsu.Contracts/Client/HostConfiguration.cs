@@ -47,6 +47,8 @@ namespace Mensetsu.Contracts.Client
             _jsonOptions.Converters.Add(new AdminPipelineListResponseDtoJsonConverter());
             _jsonOptions.Converters.Add(new AdminPipelineLogsResponseDtoJsonConverter());
             _jsonOptions.Converters.Add(new AdminProviderDtoJsonConverter());
+            _jsonOptions.Converters.Add(new AdminUserListResponseDtoJsonConverter());
+            _jsonOptions.Converters.Add(new AdminUserSummaryDtoJsonConverter());
             _jsonOptions.Converters.Add(new AgentExecutionJsonConverter());
             _jsonOptions.Converters.Add(new AgentExecutionsPageResponseJsonConverter());
             _jsonOptions.Converters.Add(new ApplicationMethodJsonConverter());
@@ -60,6 +62,8 @@ namespace Mensetsu.Contracts.Client
             _jsonOptions.Converters.Add(new ApproveApplicationRequestDtoJsonConverter());
             _jsonOptions.Converters.Add(new ArtifactJsonConverter());
             _jsonOptions.Converters.Add(new ArtifactContentJsonConverter());
+            _jsonOptions.Converters.Add(new ArtifactReviewStatusJsonConverter());
+            _jsonOptions.Converters.Add(new ArtifactReviewStatusNullableJsonConverter());
             _jsonOptions.Converters.Add(new ArtifactTypeJsonConverter());
             _jsonOptions.Converters.Add(new ArtifactTypeNullableJsonConverter());
             _jsonOptions.Converters.Add(new ArtifactsPageResponseJsonConverter());
@@ -142,6 +146,7 @@ namespace Mensetsu.Contracts.Client
             _jsonOptions.Converters.Add(new OAuthProviderTypeJsonConverter());
             _jsonOptions.Converters.Add(new OAuthProviderTypeNullableJsonConverter());
             _jsonOptions.Converters.Add(new OAuthProviderUpsertRequestDtoJsonConverter());
+            _jsonOptions.Converters.Add(new PatchWorkspaceObjectiveDtoJsonConverter());
             _jsonOptions.Converters.Add(new PipelinePhaseJsonConverter());
             _jsonOptions.Converters.Add(new PipelinePhaseNullableJsonConverter());
             _jsonOptions.Converters.Add(new PrepareApplicationRequestDtoJsonConverter());
@@ -191,6 +196,7 @@ namespace Mensetsu.Contracts.Client
             _jsonOptions.Converters.Add(new ToolStatusNullableJsonConverter());
             _jsonOptions.Converters.Add(new TotpSetupResponseDtoJsonConverter());
             _jsonOptions.Converters.Add(new TriggerWorkflowRunRequestDtoJsonConverter());
+            _jsonOptions.Converters.Add(new UpdateAdminUserRequestDtoJsonConverter());
             _jsonOptions.Converters.Add(new UpdateCandidateProfileRequestDtoJsonConverter());
             _jsonOptions.Converters.Add(new UpdateUserRoutingRequestDtoJsonConverter());
             _jsonOptions.Converters.Add(new UpsertAdminProviderRequestDtoJsonConverter());
@@ -215,6 +221,11 @@ namespace Mensetsu.Contracts.Client
             _jsonOptions.Converters.Add(new WorkflowTypeJsonConverter());
             _jsonOptions.Converters.Add(new WorkflowTypeNullableJsonConverter());
             _jsonOptions.Converters.Add(new WorkspaceJsonConverter());
+            _jsonOptions.Converters.Add(new WorkspaceChatCitationDtoJsonConverter());
+            _jsonOptions.Converters.Add(new WorkspaceChatRequestDtoJsonConverter());
+            _jsonOptions.Converters.Add(new WorkspaceChatResponseDtoJsonConverter());
+            _jsonOptions.Converters.Add(new WorkspaceChatTurnDtoJsonConverter());
+            _jsonOptions.Converters.Add(new WorkspaceChatVideoDtoJsonConverter());
             _jsonOptions.Converters.Add(new WorkspacePageResponseDtoJsonConverter());
             _jsonOptions.Converters.Add(new WorkspaceProgressEventDtoJsonConverter());
             _jsonOptions.Converters.Add(new WorkspaceResponseDtoJsonConverter());

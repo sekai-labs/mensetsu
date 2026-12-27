@@ -20,6 +20,7 @@ import okhttp3.Call
 import okhttp3.HttpUrl
 
 import org.mensetsu.contracts.models.CreateWorkspaceRequestDto
+import org.mensetsu.contracts.models.PatchWorkspaceObjectiveDto
 import org.mensetsu.contracts.models.WorkspacePageResponseDto
 import org.mensetsu.contracts.models.WorkspaceResponseDto
 import org.mensetsu.contracts.models.WorkspaceStatsDto
@@ -51,8 +52,8 @@ class WorkspacesApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * POST /api/v1/workspaces
-     * 
-     * 
+     * Creates a workspace for the caller, optionally attaching a completed resume upload, resume text, and job description, then kicks off the preparation workflow.
+     * When &#x60;resume_upload_id&#x60; is supplied it must be a UUID owned by the caller with &#x60;completed&#x60; status, and it cannot be combined with &#x60;resume_text&#x60;. Workspace, resume, and job-description writes are committed in one transaction; transient write conflicts are retried up to three times, and the upload is guarded by a compare-and-swap on &#x60;updated_at&#x60;. A failed workflow start marks the workspace &#x60;failed&#x60; rather than failing the request.  # Arguments * &#x60;state&#x60; - Application state providing services, database, and gRPC client. * &#x60;auth_user&#x60; - Owner of the new workspace. * &#x60;payload&#x60; - Validated workspace creation input.  # Returns &#x60;201 Created&#x60; with the workspace response reflecting its initial pipeline state.  # Errors Returns &#x60;Validation&#x60; for bad upload ids or conflicting resume inputs, &#x60;Forbidden&#x60; for an upload not owned by the caller, &#x60;Conflict&#x60; for non-completed or concurrently modified uploads, and database errors for failed transactions.
      * @param createWorkspaceRequestDto 
      * @return WorkspaceResponseDto
      * @throws IllegalStateException If the request is not correctly configured
@@ -83,8 +84,8 @@ class WorkspacesApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * POST /api/v1/workspaces
-     * 
-     * 
+     * Creates a workspace for the caller, optionally attaching a completed resume upload, resume text, and job description, then kicks off the preparation workflow.
+     * When &#x60;resume_upload_id&#x60; is supplied it must be a UUID owned by the caller with &#x60;completed&#x60; status, and it cannot be combined with &#x60;resume_text&#x60;. Workspace, resume, and job-description writes are committed in one transaction; transient write conflicts are retried up to three times, and the upload is guarded by a compare-and-swap on &#x60;updated_at&#x60;. A failed workflow start marks the workspace &#x60;failed&#x60; rather than failing the request.  # Arguments * &#x60;state&#x60; - Application state providing services, database, and gRPC client. * &#x60;auth_user&#x60; - Owner of the new workspace. * &#x60;payload&#x60; - Validated workspace creation input.  # Returns &#x60;201 Created&#x60; with the workspace response reflecting its initial pipeline state.  # Errors Returns &#x60;Validation&#x60; for bad upload ids or conflicting resume inputs, &#x60;Forbidden&#x60; for an upload not owned by the caller, &#x60;Conflict&#x60; for non-completed or concurrently modified uploads, and database errors for failed transactions.
      * @param createWorkspaceRequestDto 
      * @return ApiResponse<WorkspaceResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -125,8 +126,8 @@ class WorkspacesApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * GET /api/v1/workspaces/{id}
-     * 
-     * 
+     * Returns a single workspace owned by the caller.
+     * # Arguments * &#x60;state&#x60; - Application state providing the workspace service. * &#x60;auth_user&#x60; - Owner expected to match the workspace. * &#x60;id&#x60; - Workspace id, optionally &#x60;workspace:&#x60;-prefixed.  # Returns JSON with the workspace&#39;s current pipeline details.  # Errors Returns &#x60;NotFound&#x60; (or authorization errors) from the workspace service when the workspace is missing or not owned by the caller.
      * @param id 
      * @return WorkspaceResponseDto
      * @throws IllegalStateException If the request is not correctly configured
@@ -157,8 +158,8 @@ class WorkspacesApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * GET /api/v1/workspaces/{id}
-     * 
-     * 
+     * Returns a single workspace owned by the caller.
+     * # Arguments * &#x60;state&#x60; - Application state providing the workspace service. * &#x60;auth_user&#x60; - Owner expected to match the workspace. * &#x60;id&#x60; - Workspace id, optionally &#x60;workspace:&#x60;-prefixed.  # Returns JSON with the workspace&#39;s current pipeline details.  # Errors Returns &#x60;NotFound&#x60; (or authorization errors) from the workspace service when the workspace is missing or not owned by the caller.
      * @param id 
      * @return ApiResponse<WorkspaceResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -198,8 +199,8 @@ class WorkspacesApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * GET /api/v1/workspaces/stats
-     * 
-     * 
+     * Returns aggregate pipeline statistics for the authenticated user&#39;s workspaces.
+     * # Arguments * &#x60;state&#x60; - Application state providing the workspace service. * &#x60;auth_user&#x60; - User whose workspace stats are computed.  # Returns JSON workspace statistics for that user.  # Errors Propagates workspace-service query errors.
      * @return WorkspaceStatsDto
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -229,8 +230,8 @@ class WorkspacesApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * GET /api/v1/workspaces/stats
-     * 
-     * 
+     * Returns aggregate pipeline statistics for the authenticated user&#39;s workspaces.
+     * # Arguments * &#x60;state&#x60; - Application state providing the workspace service. * &#x60;auth_user&#x60; - User whose workspace stats are computed.  # Returns JSON workspace statistics for that user.  # Errors Propagates workspace-service query errors.
      * @return ApiResponse<WorkspaceStatsDto?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -268,8 +269,8 @@ class WorkspacesApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * GET /api/v1/workspaces
-     * 
-     * 
+     * Lists the caller&#39;s workspaces with optional status filter, search, and cursor pagination.
+     * The cursor is bound to the user&#39;s scope and a fingerprint of the search term and status, and is re-encoded from the last returned row when more results exist. Ordering and the exact page semantics are delegated to the workspace service.  # Arguments * &#x60;state&#x60; - Application state providing the workspace service and signing secret. * &#x60;auth_user&#x60; - Owner whose workspaces are listed. * &#x60;query&#x60; - Page size, optional cursor, search text, and optional status filter.  # Returns A page of workspace responses, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors and propagates workspace-service errors.
      * @param limit  (optional)
      * @param cursor  (optional)
      * @param q  (optional)
@@ -303,8 +304,8 @@ class WorkspacesApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * GET /api/v1/workspaces
-     * 
-     * 
+     * Lists the caller&#39;s workspaces with optional status filter, search, and cursor pagination.
+     * The cursor is bound to the user&#39;s scope and a fingerprint of the search term and status, and is re-encoded from the last returned row when more results exist. Ordering and the exact page semantics are delegated to the workspace service.  # Arguments * &#x60;state&#x60; - Application state providing the workspace service and signing secret. * &#x60;auth_user&#x60; - Owner whose workspaces are listed. * &#x60;query&#x60; - Page size, optional cursor, search text, and optional status filter.  # Returns A page of workspace responses, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors and propagates workspace-service errors.
      * @param limit  (optional)
      * @param cursor  (optional)
      * @param q  (optional)
@@ -364,8 +365,8 @@ class WorkspacesApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * PUT /api/v1/workspaces/{id}/learning/{lesson_id}/toggle
-     * 
-     * 
+     * Toggles a learning unit&#39;s &#x60;completed&#x60; flag within the workspace and returns the new state.
+     * Reads the current value, flips it, and applies a conditional update scoped to the workspace.  # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;lesson_id&#x60; - Learning-unit id from the path.  # Returns JSON with the lesson id and its new &#x60;completed&#x60; value.  # Errors Returns &#x60;NotFound&#x60; when the unit is missing before or after the update, and database errors for read/update failures; also propagates ownership-check errors.
      * @param id 
      * @param lessonId 
      * @return kotlin.Any
@@ -397,8 +398,8 @@ class WorkspacesApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * PUT /api/v1/workspaces/{id}/learning/{lesson_id}/toggle
-     * 
-     * 
+     * Toggles a learning unit&#39;s &#x60;completed&#x60; flag within the workspace and returns the new state.
+     * Reads the current value, flips it, and applies a conditional update scoped to the workspace.  # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;lesson_id&#x60; - Learning-unit id from the path.  # Returns JSON with the lesson id and its new &#x60;completed&#x60; value.  # Errors Returns &#x60;NotFound&#x60; when the unit is missing before or after the update, and database errors for read/update failures; also propagates ownership-check errors.
      * @param id 
      * @param lessonId 
      * @return ApiResponse<kotlin.Any?>
@@ -431,6 +432,83 @@ class WorkspacesApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
         return RequestConfig(
             method = RequestMethod.PUT,
             path = "/api/v1/workspaces/{id}/learning/{lesson_id}/toggle".replace("{"+"id"+"}", encodeURIComponent(id.toString())).replace("{"+"lesson_id"+"}", encodeURIComponent(lessonId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * PATCH /api/v1/workspaces/{id}/objective
+     * Updates a workspace&#39;s current objective and asks the latest workflow run to resume preparation.
+     * The ownership check runs first. If a latest run exists, a resume-plan request is sent; failures there are logged and do not fail the HTTP request.  # Arguments * &#x60;state&#x60; - Application state providing the workspace service, database, and gRPC client. * &#x60;auth_user&#x60; - Owner expected to match the workspace. * &#x60;id&#x60; - Workspace id, optionally &#x60;workspace:&#x60;-prefixed. * &#x60;payload&#x60; - New objective prompt.  # Returns JSON confirming the workspace id, new objective, and &#x60;updated&#x60; status.  # Errors Returns ownership/not-found errors before any write, and a database error if the objective update fails.
+     * @param id 
+     * @param patchWorkspaceObjectiveDto 
+     * @return kotlin.Any
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun updateWorkspaceObjective(id: kotlin.String, patchWorkspaceObjectiveDto: PatchWorkspaceObjectiveDto) : kotlin.Any {
+        val localVarResponse = updateWorkspaceObjectiveWithHttpInfo(id = id, patchWorkspaceObjectiveDto = patchWorkspaceObjectiveDto)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as kotlin.Any
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * PATCH /api/v1/workspaces/{id}/objective
+     * Updates a workspace&#39;s current objective and asks the latest workflow run to resume preparation.
+     * The ownership check runs first. If a latest run exists, a resume-plan request is sent; failures there are logged and do not fail the HTTP request.  # Arguments * &#x60;state&#x60; - Application state providing the workspace service, database, and gRPC client. * &#x60;auth_user&#x60; - Owner expected to match the workspace. * &#x60;id&#x60; - Workspace id, optionally &#x60;workspace:&#x60;-prefixed. * &#x60;payload&#x60; - New objective prompt.  # Returns JSON confirming the workspace id, new objective, and &#x60;updated&#x60; status.  # Errors Returns ownership/not-found errors before any write, and a database error if the objective update fails.
+     * @param id 
+     * @param patchWorkspaceObjectiveDto 
+     * @return ApiResponse<kotlin.Any?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun updateWorkspaceObjectiveWithHttpInfo(id: kotlin.String, patchWorkspaceObjectiveDto: PatchWorkspaceObjectiveDto) : ApiResponse<kotlin.Any?> {
+        val localVariableConfig = updateWorkspaceObjectiveRequestConfig(id = id, patchWorkspaceObjectiveDto = patchWorkspaceObjectiveDto)
+
+        return request<PatchWorkspaceObjectiveDto, kotlin.Any>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation updateWorkspaceObjective
+     *
+     * @param id 
+     * @param patchWorkspaceObjectiveDto 
+     * @return RequestConfig
+     */
+    fun updateWorkspaceObjectiveRequestConfig(id: kotlin.String, patchWorkspaceObjectiveDto: PatchWorkspaceObjectiveDto) : RequestConfig<PatchWorkspaceObjectiveDto> {
+        val localVariableBody = patchWorkspaceObjectiveDto
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.PATCH,
+            path = "/api/v1/workspaces/{id}/objective".replace("{"+"id"+"}", encodeURIComponent(id.toString())),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

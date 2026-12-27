@@ -550,6 +550,8 @@ fun CreateWorkspaceDialog(
     var role by remember { mutableStateOf("") }
     var resumeText by remember { mutableStateOf("") }
     var jobDesc by remember { mutableStateOf("") }
+    var jdUrl by remember { mutableStateOf("") }
+    var companyUrlsText by remember { mutableStateOf("") }
     var usePdf by remember { mutableStateOf(false) }
     var selectedPdf by remember { mutableStateOf<SelectedPdf?>(null) }
 
@@ -701,6 +703,24 @@ fun CreateWorkspaceDialog(
                         .fillMaxWidth()
                         .testTag(AppTestTags.INPUT_CREATE_JOB_DESC)
                 )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                OutlinedTextField(
+                    value = jdUrl,
+                    onValueChange = { jdUrl = it },
+                    label = { Text("Job Posting URL (optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                OutlinedTextField(
+                    value = companyUrlsText,
+                    onValueChange = { companyUrlsText = it },
+                    label = { Text("Company URLs (comma-separated, optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         },
         confirmButton = {
@@ -722,12 +742,17 @@ fun CreateWorkspaceDialog(
                                         companyName, roleTitle, description
                                     )
                                 } else {
+                                    val urls = companyUrlsText.split(",")
+                                        .map { it.trim() }
+                                        .filter { it.isNotEmpty() }
                                     networkManager.getWorkspacesApi().createWorkspace(
                                         CreateWorkspaceRequestDto(
                                             companyName = companyName,
                                             roleTitle = roleTitle,
                                             resumeText = resumeText.trim().ifEmpty { null },
-                                            jobDescription = description.ifEmpty { null }
+                                            jobDescription = description.ifEmpty { null },
+                                            jdUrl = jdUrl.trim().ifEmpty { null },
+                                            companyUrls = urls
                                         )
                                     )
                                 }

@@ -24,9 +24,13 @@ import com.squareup.moshi.JsonClass
  *
  * @param timestamp 
  * @param title 
+ * @param completed 
  * @param content 
+ * @param contentMarkdown 
+ * @param estimatedMinutes 
  * @param focusArea 
  * @param id 
+ * @param sessionId 
  * @param summary 
  */
 
@@ -39,14 +43,26 @@ data class LessonChapter (
     @Json(name = "title")
     val title: kotlin.String,
 
+    @Json(name = "completed")
+    val completed: kotlin.Boolean? = null,
+
     @Json(name = "content")
     val content: kotlin.String? = null,
+
+    @Json(name = "content_markdown")
+    val contentMarkdown: kotlin.String? = null,
+
+    @Json(name = "estimated_minutes")
+    val estimatedMinutes: kotlin.Int? = null,
 
     @Json(name = "focus_area")
     val focusArea: kotlin.String? = null,
 
     @Json(name = "id")
     val id: kotlin.String? = null,
+
+    @Json(name = "session_id")
+    val sessionId: kotlin.String? = null,
 
     @Json(name = "summary")
     val summary: kotlin.String? = null

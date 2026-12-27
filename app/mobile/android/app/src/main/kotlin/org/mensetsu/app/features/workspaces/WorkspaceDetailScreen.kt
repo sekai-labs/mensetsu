@@ -2,7 +2,12 @@ package org.mensetsu.app.features.workspaces
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -19,19 +24,26 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.mensetsu.app.core.network.NetworkManager
+import org.mensetsu.app.core.network.WorkspaceRolePayload
+import org.mensetsu.app.core.network.decodeAnyPayload
 import org.mensetsu.app.core.tags.AppTestTags
+import org.mensetsu.app.features.chat.StudyChatTab
 import org.mensetsu.app.features.company.CompanyDossierTab
+import org.mensetsu.app.features.knowledge.SkillsKnowledgeTab
 import org.mensetsu.app.features.learning.LearningPathTab
 import org.mensetsu.app.features.match.MatchAnalysisTab
 import org.mensetsu.app.features.questions.QuestionBookTab
-import org.mensetsu.app.features.settings.LlmSettingsScreen
 import org.mensetsu.contracts.infrastructure.Serializer
+import org.mensetsu.contracts.models.ClaimResponseDto
 import org.mensetsu.contracts.models.CompanyDossierResponseDto
+import org.mensetsu.contracts.models.ImportJdUrlRequestDto
 import org.mensetsu.contracts.models.SourceCitationResponseDto
 import org.mensetsu.contracts.models.InterviewQuestion
 import org.mensetsu.contracts.models.LearningUnit
 import org.mensetsu.contracts.models.MatchAnalysis
+import org.mensetsu.contracts.models.PatchWorkspaceObjectiveDto
 import org.mensetsu.contracts.models.WorkspaceResponseDto
+import org.mensetsu.contracts.models.WorkspaceStatus
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,6 +62,14 @@ fun WorkspaceDetailScreen(
     var isLoadingMoreSources by remember { mutableStateOf(false) }
     var questions by remember { mutableStateOf<List<InterviewQuestion>>(emptyList()) }
     var learning by remember { mutableStateOf<List<LearningUnit>>(emptyList()) }
+    var role by remember { mutableStateOf<WorkspaceRolePayload?>(null) }
+    var claims by remember { mutableStateOf<List<ClaimResponseDto>>(emptyList()) }
+    var isImportingJd by remember { mutableStateOf(false) }
+
+    var showMoreSheet by remember { mutableStateOf(false) }
+    var showObjectiveDialog by remember { mutableStateOf(false) }
+    var objectiveInput by remember { mutableStateOf("") }
+    var isUpdatingObjective by remember { mutableStateOf(false) }
 
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -99,6 +119,18 @@ fun WorkspaceDetailScreen(
                         company = null
                         companyError = sectionError(e)
                     }
+
+                    runCatching {
+                        val rawRole = networkManager.getRoleHandlersApi().getWorkspaceRole(workspaceId)
+                        decodeAnyPayload<WorkspaceRolePayload>(rawRole)
+                    }.onSuccess { role = it }
+
+                    runCatching {
+                        networkManager.getResearchHandlersApi().getWorkspaceClaims(
+                            id = workspaceId,
+                            limit = 100
+                        ).items
+                    }.onSuccess { claims = it }
 
                     try {
                         val sourcePage = networkManager.getResearchHandlersApi().getWorkspaceSources(
@@ -200,6 +232,69 @@ fun WorkspaceDetailScreen(
         loadAllData()
     }
 
+    LaunchedEffect(workspaceId, workspace?.status) {
+        val status = workspace?.status
+        if (status == WorkspaceStatus.pending || status == WorkspaceStatus.processing) {
+            runCatching {
+                networkManager.observeWorkspaceEvents(workspaceId).collect { event ->
+                    workspace = workspace?.copy(
+                        currentPhase = event.phase,
+                        progressPercent = event.percent
+                    )
+                    if (event.percent >= 100) {
+                        loadAllData()
+                    }
+                }
+            }
+        }
+    }
+
+    fun importJdUrl(url: String) {
+        if (isImportingJd) return
+        isImportingJd = true
+        coroutineScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    networkManager.getRoleHandlersApi().importJobDescriptionUrl(
+                        id = workspaceId,
+                        importJdUrlRequestDto = ImportJdUrlRequestDto(url = url)
+                    )
+                    val rawRole = networkManager.getRoleHandlersApi().getWorkspaceRole(workspaceId)
+                    role = decodeAnyPayload<WorkspaceRolePayload>(rawRole)
+                }
+            } catch (e: Exception) {
+                if (networkManager.isSessionExpired(e)) onSessionExpired()
+                else errorMessage = networkManager.userFacingMessage(e)
+            } finally {
+                isImportingJd = false
+            }
+        }
+    }
+
+    fun saveObjective() {
+        val trimmed = objectiveInput.trim()
+        if (trimmed.isEmpty() || isUpdatingObjective) return
+        isUpdatingObjective = true
+        coroutineScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    networkManager.getWorkspacesApi().updateWorkspaceObjective(
+                        id = workspaceId,
+                        patchWorkspaceObjectiveDto = PatchWorkspaceObjectiveDto(prompt = trimmed)
+                    )
+                }
+                workspace = workspace?.copy(currentObjective = trimmed)
+                showObjectiveDialog = false
+                loadAllData()
+            } catch (e: Exception) {
+                if (networkManager.isSessionExpired(e)) onSessionExpired()
+                else errorMessage = networkManager.userFacingMessage(e)
+            } finally {
+                isUpdatingObjective = false
+            }
+        }
+    }
+
     fun toggleLesson(lessonId: String) {
         coroutineScope.launch {
             try {
@@ -251,17 +346,57 @@ fun WorkspaceDetailScreen(
                         onClick = onBack,
                         modifier = Modifier.testTag(AppTestTags.BUTTON_DETAIL_BACK)
                     ) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back to workspaces")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to workspaces")
                     }
                 },
                 actions = {
                     workspace?.let { ws ->
+                        IconButton(
+                            onClick = {
+                                objectiveInput = ws.currentObjective.orEmpty()
+                                showObjectiveDialog = true
+                            }
+                        ) {
+                            Icon(Icons.Default.Edit, contentDescription = "Edit objective")
+                        }
                         Box(modifier = Modifier.padding(end = 12.dp)) {
                             StatusChip(status = ws.status)
                         }
                     }
                 }
             )
+        },
+        bottomBar = {
+            if (workspace != null) {
+                NavigationBar {
+                    NavigationBarItem(
+                        selected = selectedTabIndex == 0,
+                        onClick = { selectedTabIndex = 0 },
+                        icon = { Icon(Icons.Default.Dashboard, contentDescription = null) },
+                        label = { Text("Overview") },
+                        modifier = Modifier.testTag(AppTestTags.DETAIL_TAB_OVERVIEW)
+                    )
+                    NavigationBarItem(
+                        selected = selectedTabIndex == 3,
+                        onClick = { selectedTabIndex = 3 },
+                        icon = { Icon(Icons.Default.Book, contentDescription = null) },
+                        label = { Text("Study") },
+                        modifier = Modifier.testTag(AppTestTags.DETAIL_TAB_LEARNING)
+                    )
+                    NavigationBarItem(
+                        selected = selectedTabIndex == 6,
+                        onClick = { selectedTabIndex = 6 },
+                        icon = { Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null) },
+                        label = { Text("Chat") }
+                    )
+                    NavigationBarItem(
+                        selected = selectedTabIndex in listOf(1, 2, 4, 7),
+                        onClick = { showMoreSheet = true },
+                        icon = { Icon(Icons.Default.MoreHoriz, contentDescription = null) },
+                        label = { Text("More") }
+                    )
+                }
+            }
         }
     ) { padding ->
         Column(
@@ -322,47 +457,6 @@ fun WorkspaceDetailScreen(
                 else -> {
                     if (isLoading) {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
-                    ScrollableTabRow(
-                        selectedTabIndex = selectedTabIndex,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Tab(
-                            selected = selectedTabIndex == 0,
-                            onClick = { selectedTabIndex = 0 },
-                            text = { Text("Overview") },
-                            modifier = Modifier.testTag(AppTestTags.DETAIL_TAB_OVERVIEW)
-                        )
-                        Tab(
-                            selected = selectedTabIndex == 1,
-                            onClick = { selectedTabIndex = 1 },
-                            text = { Text("Match") },
-                            modifier = Modifier.testTag(AppTestTags.DETAIL_TAB_MATCH)
-                        )
-                        Tab(
-                            selected = selectedTabIndex == 2,
-                            onClick = { selectedTabIndex = 2 },
-                            text = { Text("Company") },
-                            modifier = Modifier.testTag(AppTestTags.DETAIL_TAB_COMPANY)
-                        )
-                        Tab(
-                            selected = selectedTabIndex == 3,
-                            onClick = { selectedTabIndex = 3 },
-                            text = { Text("Learning") },
-                            modifier = Modifier.testTag(AppTestTags.DETAIL_TAB_LEARNING)
-                        )
-                        Tab(
-                            selected = selectedTabIndex == 4,
-                            onClick = { selectedTabIndex = 4 },
-                            text = { Text("Questions") },
-                            modifier = Modifier.testTag(AppTestTags.DETAIL_TAB_QUESTIONS)
-                        )
-                        Tab(
-                            selected = selectedTabIndex == 5,
-                            onClick = { selectedTabIndex = 5 },
-                            text = { Text("LLM") },
-                            modifier = Modifier.testTag(AppTestTags.DETAIL_TAB_SETTINGS)
-                        )
                     }
 
                     if (errorMessage != null) {
@@ -426,7 +520,11 @@ fun WorkspaceDetailScreen(
                                 onLoadMoreSources = { loadMoreSources() },
                                 errorMessage = companyError,
                                 sourcesError = sourcesError,
-                                onRetry = { loadAllData() }
+                                onRetry = { loadAllData() },
+                                role = role,
+                                claims = claims,
+                                isImportingJd = isImportingJd,
+                                onImportJdUrl = ::importJdUrl
                             )
                             3 -> {
                                 val message = learningError
@@ -438,8 +536,12 @@ fun WorkspaceDetailScreen(
                                     )
                                 } else {
                                     LearningPathTab(
+                                        workspaceId = workspaceId,
+                                        networkManager = networkManager,
                                         lessons = learning,
-                                        onToggleCompleted = { toggleLesson(it) }
+                                        onToggleCompleted = { toggleLesson(it) },
+                                        onRefreshLessons = { loadAllData() },
+                                        onSessionExpired = onSessionExpired
                                     )
                                 }
                             }
@@ -455,7 +557,13 @@ fun WorkspaceDetailScreen(
                                     QuestionBookTab(questions = questions, isLoading = isLoading)
                                 }
                             }
-                            5 -> LlmSettingsScreen(
+                            6 -> StudyChatTab(
+                                workspaceId = workspaceId,
+                                networkManager = networkManager,
+                                onSessionExpired = onSessionExpired
+                            )
+                            7 -> SkillsKnowledgeTab(
+                                workspaceId = workspaceId,
                                 networkManager = networkManager,
                                 onSessionExpired = onSessionExpired
                             )
@@ -464,6 +572,67 @@ fun WorkspaceDetailScreen(
                 }
             }
         }
+    }
+
+    if (showMoreSheet) {
+        ModalBottomSheet(onDismissRequest = { showMoreSheet = false }) {
+            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                Text(
+                    text = "Workspace Sections",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+                )
+                listOf(
+                    1 to "Match Analysis",
+                    7 to "Skills & Knowledge + Q&A",
+                    2 to "Company, Role & Sources",
+                    4 to "Question Bank"
+                ).forEach { (tabIdx, title) ->
+                    NavigationDrawerItem(
+                        label = { Text(title) },
+                        selected = selectedTabIndex == tabIdx,
+                        onClick = {
+                            selectedTabIndex = tabIdx
+                            showMoreSheet = false
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    if (showObjectiveDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!isUpdatingObjective) showObjectiveDialog = false },
+            title = { Text("Update preparation objective") },
+            text = {
+                OutlinedTextField(
+                    value = objectiveInput,
+                    onValueChange = { objectiveInput = it },
+                    label = { Text("Objective prompt") },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = ::saveObjective,
+                    enabled = !isUpdatingObjective && objectiveInput.isNotBlank()
+                ) {
+                    Text(if (isUpdatingObjective) "Saving…" else "Save & Resume")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showObjectiveDialog = false },
+                    enabled = !isUpdatingObjective
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 

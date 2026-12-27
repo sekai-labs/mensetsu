@@ -16,6 +16,7 @@
 package org.mensetsu.contracts.models
 
 import org.mensetsu.contracts.models.ArtifactContent
+import org.mensetsu.contracts.models.ArtifactReviewStatus
 import org.mensetsu.contracts.models.ArtifactType
 import org.mensetsu.contracts.models.EvidenceProvenance
 import org.mensetsu.contracts.models.SourceLink
@@ -35,6 +36,7 @@ import com.squareup.moshi.JsonClass
  * @param content 
  * @param evidence 
  * @param evidenceIds 
+ * @param reviewStatus 
  * @param sourceLinks 
  * @param surrealRecordId 
  * @param taskId 
@@ -70,6 +72,9 @@ data class Artifact (
 
     @Json(name = "evidence_ids")
     val evidenceIds: kotlin.collections.List<kotlin.String>? = null,
+
+    @Json(name = "review_status")
+    val reviewStatus: ArtifactReviewStatus? = null,
 
     @Json(name = "source_links")
     val sourceLinks: kotlin.collections.List<SourceLink>? = null,

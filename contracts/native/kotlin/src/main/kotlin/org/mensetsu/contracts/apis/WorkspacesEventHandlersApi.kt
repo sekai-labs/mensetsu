@@ -46,8 +46,8 @@ class WorkspacesEventHandlersApi(basePath: kotlin.String = defaultBasePath, clie
 
     /**
      * GET /api/v1/workspaces/{id}/events
-     * 
-     * 
+     * Streams workspace phase/progress changes to the client as server-sent events.
+     * Authorizes ownership first, then polls the workspace row every 500 ms and emits a &#x60;progress&#x60; event whenever the phase or percentage changes. The stream ends after a &#x60;ready&#x60; or &#x60;failed&#x60; phase and sends keep-alive pings every 15 seconds while open.  # Arguments * &#x60;state&#x60; - Application state containing the SurrealDB client. * &#x60;auth_user&#x60; - Authenticated caller, used for the ownership check. * &#x60;id&#x60; - Workspace id from the path, optionally &#x60;workspace:&#x60;-prefixed.  # Returns An SSE response carrying progress events for the workspace.  # Errors Returns the error from the ownership check when the caller may not read this workspace.
      * @param id 
      * @return void
      * @throws IllegalStateException If the request is not correctly configured
@@ -77,8 +77,8 @@ class WorkspacesEventHandlersApi(basePath: kotlin.String = defaultBasePath, clie
 
     /**
      * GET /api/v1/workspaces/{id}/events
-     * 
-     * 
+     * Streams workspace phase/progress changes to the client as server-sent events.
+     * Authorizes ownership first, then polls the workspace row every 500 ms and emits a &#x60;progress&#x60; event whenever the phase or percentage changes. The stream ends after a &#x60;ready&#x60; or &#x60;failed&#x60; phase and sends keep-alive pings every 15 seconds while open.  # Arguments * &#x60;state&#x60; - Application state containing the SurrealDB client. * &#x60;auth_user&#x60; - Authenticated caller, used for the ownership check. * &#x60;id&#x60; - Workspace id from the path, optionally &#x60;workspace:&#x60;-prefixed.  # Returns An SSE response carrying progress events for the workspace.  # Errors Returns the error from the ownership check when the caller may not read this workspace.
      * @param id 
      * @return ApiResponse<Unit?>
      * @throws IllegalStateException If the request is not correctly configured

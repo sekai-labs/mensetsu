@@ -21,12 +21,18 @@ pub struct LearningUnit {
     pub content_markdown: String,
     #[serde(rename = "created_at")]
     pub created_at: String,
+    #[serde(rename = "deepened_at", default, with = "::serde_with::rust::double_option", skip_serializing_if = "Option::is_none")]
+    pub deepened_at: Option<Option<String>>,
+    #[serde(rename = "depth_tier", default, with = "::serde_with::rust::double_option", skip_serializing_if = "Option::is_none")]
+    pub depth_tier: Option<Option<String>>,
     #[serde(rename = "diagram", default, with = "::serde_with::rust::double_option", skip_serializing_if = "Option::is_none")]
     pub diagram: Option<Option<Box<models::VisualDiagram>>>,
     #[serde(rename = "estimated_minutes")]
     pub estimated_minutes: i32,
     #[serde(rename = "id")]
     pub id: String,
+    #[serde(rename = "lesson_notes", default, with = "::serde_with::rust::double_option", skip_serializing_if = "Option::is_none")]
+    pub lesson_notes: Option<Option<String>>,
     #[serde(rename = "prerequisites")]
     pub prerequisites: Vec<String>,
     #[serde(rename = "skill")]
@@ -35,6 +41,8 @@ pub struct LearningUnit {
     pub summary: String,
     #[serde(rename = "title")]
     pub title: String,
+    #[serde(rename = "video_resources", default, with = "::serde_with::rust::double_option", skip_serializing_if = "Option::is_none")]
+    pub video_resources: Option<Option<Vec<serde_json::Value>>>,
     #[serde(rename = "video_title", default, with = "::serde_with::rust::double_option", skip_serializing_if = "Option::is_none")]
     pub video_title: Option<Option<String>>,
     #[serde(rename = "video_url", default, with = "::serde_with::rust::double_option", skip_serializing_if = "Option::is_none")]
@@ -50,13 +58,17 @@ impl LearningUnit {
             completed: None,
             content_markdown,
             created_at,
+            deepened_at: None,
+            depth_tier: None,
             diagram: None,
             estimated_minutes,
             id,
+            lesson_notes: None,
             prerequisites,
             skill,
             summary,
             title,
+            video_resources: None,
             video_title: None,
             video_url: None,
             workspace_id,

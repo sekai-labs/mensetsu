@@ -5,16 +5,42 @@ import MensetsuContracts
 public protocol WorkspaceServiceProtocol {
     func listWorkspaces() async throws -> [WorkspaceResponseDto]
     func createWorkspace(companyName: String, roleTitle: String, resumeText: String, jobDescription: String) async throws -> WorkspaceResponseDto
+    func createWorkspace(request: CreateWorkspaceRequestDto) async throws -> WorkspaceResponseDto
     func createWorkspaceWithPDF(companyName: String, roleTitle: String, jobDescription: String, fileURL: URL) async throws -> WorkspaceResponseDto
+    func uploadResumePDF(fileURL: URL) async throws -> String
+    func listResumeUploads() async throws -> [ResumeUploadItemDto]
     func getWorkspace(id: String) async throws -> WorkspaceResponseDto
+    func observeWorkspaceEvents(id: String) -> AsyncThrowingStream<WorkspaceProgressEventDto, Error>
+    func updateObjective(id: String, prompt: String) async throws
     func getWorkspaceMatch(id: String) async throws -> MatchAnalysis?
     func getWorkspaceCompany(id: String) async throws -> CompanyDossierResponseDto?
+    func getWorkspaceRole(id: String) async throws -> WorkspaceRolePayload?
+    func importJobDescriptionUrl(id: String, url: String) async throws
     func getWorkspaceSourcesPage(id: String, cursor: String?) async throws -> SourcePageResponseDto
+    func getWorkspaceClaims(id: String) async throws -> [ClaimResponseDto]
+    func getWorkspaceKnowledge(id: String) async throws -> KnowledgeGraphPageResponseDto
+    func askKnowledgeQa(id: String, query: String) async throws -> KnowledgeQaResult
     func getWorkspaceQuestions(id: String) async throws -> [InterviewQuestion]
-    func getWorkspaceLearning(id: String) async throws -> [LearningUnit]
+    func getWorkspaceQuestionStats(id: String) async throws -> QuestionStatsDto
+    func getWorkspaceLearning(id: String, q: String?) async throws -> [LearningUnit]
+    func getWorkspaceLearningStats(id: String) async throws -> LearningStatsDto
+    func getWorkspaceLearningUnit(id: String, lessonId: String) async throws -> LearningUnit
+    func getWorkspaceLearningSession(id: String, lessonId: String, sessionId: String) async throws -> SessionDetailPayload
     func toggleLearningUnit(id: String, lessonId: String) async throws
+    func toggleLearningSession(id: String, lessonId: String, sessionId: String) async throws -> Bool
+    func deepenLearningUnit(id: String, lessonId: String) async throws
+    func sendTutorChat(id: String, request: WorkspaceChatRequestDto) async throws -> WorkspaceChatResponseDto
+    func listTutorProviders() async throws -> [TutorProviderItem]
+    func listTutorProviderModels(providerKey: String) async throws -> [String]
     func getLlmSettings() async throws -> [LlmConfigItemDto]
     func updateLlmSetting(provider: String, apiKey: String, isShared: Bool) async throws -> LlmConfigItemDto
+    func getCombinedProviders() async throws -> [ProviderStatusItemDto]
+    func upsertUserProvider(request: UpsertUserProviderRequestDto) async throws
+    func deleteUserProvider(providerKey: String) async throws
+    func getUserRouting() async throws -> UserRoutingResponseDto
+    func updateUserRouting(request: UpdateUserRoutingRequestDto) async throws
+    func getCandidateProfile() async throws -> CandidateProfileDto
+    func updateCandidateProfile(request: UpdateCandidateProfileRequestDto) async throws -> CandidateProfileDto
     func getTokenUsage(cursor: TokenUsageCursorDto?) async throws -> TokenUsageResponseDto
 }
 
@@ -64,12 +90,7 @@ public final class WorkspaceService: WorkspaceServiceProtocol {
         return try await createWorkspace(request: request)
     }
 
-    public func createWorkspaceWithPDF(
-        companyName: String,
-        roleTitle: String,
-        jobDescription: String,
-        fileURL: URL
-    ) async throws -> WorkspaceResponseDto {
+    public func uploadResumePDF(fileURL: URL) async throws -> String {
         let filename = fileURL.lastPathComponent
         guard filename.count > 4, filename.lowercased().hasSuffix(".pdf") else {
             throw APIError.validation("Choose a PDF résumé.")
@@ -134,16 +155,26 @@ public final class WorkspaceService: WorkspaceServiceProtocol {
         guard completed.status == "completed" else {
             throw APIError.invalidResponse
         }
+        return upload.uploadId
+    }
+
+    public func createWorkspaceWithPDF(
+        companyName: String,
+        roleTitle: String,
+        jobDescription: String,
+        fileURL: URL
+    ) async throws -> WorkspaceResponseDto {
+        let uploadId = try await uploadResumePDF(fileURL: fileURL)
         let request = CreateWorkspaceRequestDto(
             companyName: companyName,
             jobDescription: jobDescription,
-            resumeUploadId: upload.uploadId,
+            resumeUploadId: uploadId,
             roleTitle: roleTitle
         )
         return try await createWorkspace(request: request)
     }
 
-    private func createWorkspace(request: CreateWorkspaceRequestDto) async throws -> WorkspaceResponseDto {
+    public func createWorkspace(request: CreateWorkspaceRequestDto) async throws -> WorkspaceResponseDto {
         try await client.executeWithAuthRetry { _ in
             try await withCheckedThrowingContinuation { continuation in
                 WorkspacesAPI.createWorkspace(createWorkspaceRequestDto: request) { response, error in
@@ -257,19 +288,6 @@ public final class WorkspaceService: WorkspaceServiceProtocol {
         }
     }
 
-    public func getWorkspaceLearning(id: String) async throws -> [LearningUnit] {
-        return try await client.executeWithAuthRetry { _ in
-            var items: [LearningUnit] = []
-            var cursor: String? = nil
-            repeat {
-                let page = try await self.fetchWorkspaceLearningPage(id: id, cursor: cursor)
-                items.append(contentsOf: page.items)
-                cursor = page.nextCursor
-            } while cursor != nil
-            return items
-        }
-    }
-
     private func fetchWorkspaceQuestionPage(
         id: String,
         cursor: String?
@@ -293,13 +311,15 @@ public final class WorkspaceService: WorkspaceServiceProtocol {
 
     private func fetchWorkspaceLearningPage(
         id: String,
-        cursor: String?
+        cursor: String?,
+        q: String? = nil
     ) async throws -> LearningUnitPageResponseDto {
         try await withCheckedThrowingContinuation { continuation in
             WorkspacesLearningHandlersAPI.getWorkspaceLearning(
                 id: id,
                 limit: 100,
-                cursor: cursor
+                cursor: cursor,
+                q: q
             ) { page, error in
                 if let error {
                     continuation.resume(throwing: error)
@@ -377,6 +397,330 @@ public final class WorkspaceService: WorkspaceServiceProtocol {
                     } else {
                         continuation.resume(throwing: APIError.invalidResponse)
                     }
+                }
+            }
+        }
+    }
+
+    public func listResumeUploads() async throws -> [ResumeUploadItemDto] {
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                ResumeUploadsAPI.listResumeUploads(limit: 50) { page, error in
+                    if let error { continuation.resume(throwing: error) }
+                    else { continuation.resume(returning: page?.items ?? []) }
+                }
+            }
+        }
+    }
+
+    public func observeWorkspaceEvents(id: String) -> AsyncThrowingStream<WorkspaceProgressEventDto, Error> {
+        let encoded = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? id
+        let rawStream = client.streamSSE(path: "/api/v1/workspaces/\(encoded)/events")
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    for try await data in rawStream {
+                        if let jsonData = data.data(using: .utf8),
+                           let event = try? JSONDecoder().decode(WorkspaceProgressEventDto.self, from: jsonData) {
+                            continuation.yield(event)
+                        }
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    public func updateObjective(id: String, prompt: String) async throws {
+        let dto = PatchWorkspaceObjectiveDto(prompt: prompt)
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                WorkspacesAPI.updateWorkspaceObjective(id: id, patchWorkspaceObjectiveDto: dto) { _, error in
+                    if let error { continuation.resume(throwing: error) }
+                    else { continuation.resume(returning: ()) }
+                }
+            }
+        }
+    }
+
+    public func getWorkspaceRole(id: String) async throws -> WorkspaceRolePayload? {
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                WorkspacesRoleHandlersAPI.getWorkspaceRole(id: id) { raw, error in
+                    if let error { continuation.resume(throwing: error); return }
+                    continuation.resume(returning: try? StudioJSON.decode(WorkspaceRolePayload.self, from: raw))
+                }
+            }
+        }
+    }
+
+    public func importJobDescriptionUrl(id: String, url: String) async throws {
+        let dto = ImportJdUrlRequestDto(url: url)
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                WorkspacesRoleHandlersAPI.importJobDescriptionUrl(id: id, importJdUrlRequestDto: dto) { _, error in
+                    if let error { continuation.resume(throwing: error) }
+                    else { continuation.resume(returning: ()) }
+                }
+            }
+        }
+    }
+
+    public func getWorkspaceClaims(id: String) async throws -> [ClaimResponseDto] {
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                WorkspacesResearchHandlersAPI.getWorkspaceClaims(id: id, limit: 100) { page, error in
+                    if let error { continuation.resume(throwing: error) }
+                    else { continuation.resume(returning: page?.items ?? []) }
+                }
+            }
+        }
+    }
+
+    public func getWorkspaceKnowledge(id: String) async throws -> KnowledgeGraphPageResponseDto {
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                WorkspacesLearningHandlersAPI.getWorkspaceKnowledge(id: id, limit: 100) { page, error in
+                    if let error { continuation.resume(throwing: error) }
+                    else if let page { continuation.resume(returning: page) }
+                    else { continuation.resume(throwing: APIError.invalidResponse) }
+                }
+            }
+        }
+    }
+
+    public func askKnowledgeQa(id: String, query: String) async throws -> KnowledgeQaResult {
+        let dto = KnowledgeQaRequestDto(query: query)
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                WorkspacesResearchHandlersAPI.askWorkspaceKnowledgeQa(id: id, knowledgeQaRequestDto: dto) { raw, error in
+                    if let error { continuation.resume(throwing: error); return }
+                    do {
+                        continuation.resume(returning: try StudioJSON.decode(KnowledgeQaResult.self, from: raw))
+                    } catch {
+                        continuation.resume(throwing: error)
+                    }
+                }
+            }
+        }
+    }
+
+    public func getWorkspaceQuestionStats(id: String) async throws -> QuestionStatsDto {
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                WorkspacesLearningHandlersAPI.getWorkspaceQuestionStats(id: id) { stats, error in
+                    if let error { continuation.resume(throwing: error) }
+                    else if let stats { continuation.resume(returning: stats) }
+                    else { continuation.resume(throwing: APIError.invalidResponse) }
+                }
+            }
+        }
+    }
+
+    public func getWorkspaceLearning(id: String, q: String? = nil) async throws -> [LearningUnit] {
+        return try await client.executeWithAuthRetry { _ in
+            var items: [LearningUnit] = []
+            var cursor: String? = nil
+            repeat {
+                let page = try await self.fetchWorkspaceLearningPage(id: id, cursor: cursor, q: q)
+                items.append(contentsOf: page.items)
+                cursor = page.nextCursor
+            } while cursor != nil
+            return items
+        }
+    }
+
+    public func getWorkspaceLearningStats(id: String) async throws -> LearningStatsDto {
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                WorkspacesLearningHandlersAPI.getWorkspaceLearningStats(id: id) { stats, error in
+                    if let error { continuation.resume(throwing: error) }
+                    else if let stats { continuation.resume(returning: stats) }
+                    else { continuation.resume(throwing: APIError.invalidResponse) }
+                }
+            }
+        }
+    }
+
+    public func getWorkspaceLearningUnit(id: String, lessonId: String) async throws -> LearningUnit {
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                WorkspacesLearningHandlersAPI.getWorkspaceLearningUnit(id: id, lessonId: lessonId) { unit, error in
+                    if let error { continuation.resume(throwing: error) }
+                    else if let unit { continuation.resume(returning: unit) }
+                    else { continuation.resume(throwing: APIError.invalidResponse) }
+                }
+            }
+        }
+    }
+
+    public func getWorkspaceLearningSession(id: String, lessonId: String, sessionId: String) async throws -> SessionDetailPayload {
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                WorkspacesLearningHandlersAPI.getWorkspaceLearningSession(id: id, lessonId: lessonId, sessionId: sessionId) { raw, error in
+                    if let error { continuation.resume(throwing: error); return }
+                    do {
+                        continuation.resume(returning: try StudioJSON.decode(SessionDetailPayload.self, from: raw))
+                    } catch {
+                        continuation.resume(throwing: error)
+                    }
+                }
+            }
+        }
+    }
+
+    public func toggleLearningSession(id: String, lessonId: String, sessionId: String) async throws -> Bool {
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                WorkspacesLearningHandlersAPI.toggleLearningSessionCompleted(id: id, lessonId: lessonId, sessionId: sessionId) { raw, error in
+                    if let error { continuation.resume(throwing: error); return }
+                    let dict = StudioJSON.decodeDict(from: raw)
+                    continuation.resume(returning: (dict["completed"] as? Bool) ?? false)
+                }
+            }
+        }
+    }
+
+    public func deepenLearningUnit(id: String, lessonId: String) async throws {
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                WorkspacesLearningHandlersAPI.deepenWorkspaceLearningUnit(id: id, lessonId: lessonId) { _, error in
+                    if let error { continuation.resume(throwing: error) }
+                    else { continuation.resume(returning: ()) }
+                }
+            }
+        }
+    }
+
+    public func sendTutorChat(id: String, request: WorkspaceChatRequestDto) async throws -> WorkspaceChatResponseDto {
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                WorkspacesLearningHandlersAPI.workspaceTutorChat(id: id, workspaceChatRequestDto: request) { raw, error in
+                    if let error { continuation.resume(throwing: error); return }
+                    do {
+                        continuation.resume(returning: try StudioJSON.decode(WorkspaceChatResponseDto.self, from: raw))
+                    } catch {
+                        continuation.resume(throwing: error)
+                    }
+                }
+            }
+        }
+    }
+
+    public func listTutorProviders() async throws -> [TutorProviderItem] {
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                WorkspacesLearningHandlersAPI.listTutorProviders { raw, error in
+                    if let error { continuation.resume(throwing: error); return }
+                    let dict = StudioJSON.decodeDict(from: raw)
+                    let arr = (dict["providers"] as? [[String: Any]]) ?? []
+                    let items: [TutorProviderItem] = arr.compactMap { item in
+                        guard let data = try? JSONSerialization.data(withJSONObject: item) else { return nil }
+                        return try? JSONDecoder().decode(TutorProviderItem.self, from: data)
+                    }
+                    continuation.resume(returning: items)
+                }
+            }
+        }
+    }
+
+    public func listTutorProviderModels(providerKey: String) async throws -> [String] {
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                WorkspacesLearningHandlersAPI.listTutorProviderModels(providerKey: providerKey) { raw, error in
+                    if let error { continuation.resume(throwing: error); return }
+                    let dict = StudioJSON.decodeDict(from: raw)
+                    let models = (dict["models"] as? [Any])?.compactMap { entry -> String? in
+                        if let str = entry as? String { return str }
+                        if let obj = entry as? [String: Any] {
+                            return (obj["id"] ?? obj["name"] ?? obj["model"]) as? String
+                        }
+                        return nil
+                    } ?? []
+                    continuation.resume(returning: models)
+                }
+            }
+        }
+    }
+
+    public func getCombinedProviders() async throws -> [ProviderStatusItemDto] {
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                SettingsAPI.getCombinedProviders { items, error in
+                    if let error { continuation.resume(throwing: error) }
+                    else { continuation.resume(returning: items ?? []) }
+                }
+            }
+        }
+    }
+
+    public func upsertUserProvider(request: UpsertUserProviderRequestDto) async throws {
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                SettingsAPI.upsertUserProvider(upsertUserProviderRequestDto: request) { _, error in
+                    if let error { continuation.resume(throwing: error) }
+                    else { continuation.resume(returning: ()) }
+                }
+            }
+        }
+    }
+
+    public func deleteUserProvider(providerKey: String) async throws {
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                SettingsAPI.deleteUserProvider(providerKey: providerKey) { _, error in
+                    if let error { continuation.resume(throwing: error) }
+                    else { continuation.resume(returning: ()) }
+                }
+            }
+        }
+    }
+
+    public func getUserRouting() async throws -> UserRoutingResponseDto {
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                SettingsAPI.getUserRouting { routing, error in
+                    if let error { continuation.resume(throwing: error) }
+                    else if let routing { continuation.resume(returning: routing) }
+                    else { continuation.resume(throwing: APIError.invalidResponse) }
+                }
+            }
+        }
+    }
+
+    public func updateUserRouting(request: UpdateUserRoutingRequestDto) async throws {
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                SettingsAPI.updateUserRouting(updateUserRoutingRequestDto: request) { _, error in
+                    if let error { continuation.resume(throwing: error) }
+                    else { continuation.resume(returning: ()) }
+                }
+            }
+        }
+    }
+
+    public func getCandidateProfile() async throws -> CandidateProfileDto {
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                SettingsAPI.getCandidateProfile { profile, error in
+                    if let error { continuation.resume(throwing: error) }
+                    else if let profile { continuation.resume(returning: profile) }
+                    else { continuation.resume(throwing: APIError.invalidResponse) }
+                }
+            }
+        }
+    }
+
+    public func updateCandidateProfile(request: UpdateCandidateProfileRequestDto) async throws -> CandidateProfileDto {
+        return try await client.executeWithAuthRetry { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                SettingsAPI.updateCandidateProfile(updateCandidateProfileRequestDto: request) { profile, error in
+                    if let error { continuation.resume(throwing: error) }
+                    else if let profile { continuation.resume(returning: profile) }
+                    else { continuation.resume(throwing: APIError.invalidResponse) }
                 }
             }
         }

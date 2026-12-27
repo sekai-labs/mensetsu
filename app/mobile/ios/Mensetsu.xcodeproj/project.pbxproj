@@ -23,6 +23,10 @@
 		A1000014 /* WorkspaceDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000014 /* WorkspaceDetailView.swift */; };
 		A1000015 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000015 /* SettingsView.swift */; };
 		A1000017 /* ServerSetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000017 /* ServerSetupView.swift */; };
+		A1000021 /* StudioModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000022 /* StudioModels.swift */; };
+		A1000022 /* StudyChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000023 /* StudyChatView.swift */; };
+		A1000023 /* SkillsKnowledgeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000024 /* SkillsKnowledgeView.swift */; };
+		A1000024 /* LearningSessionViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000025 /* LearningSessionViews.swift */; };
 		A1000016 /* MensetsuContracts in Frameworks */ = {isa = PBXBuildFile; productRef = P1000001 /* MensetsuContracts */; };
 		A1000020 /* MensetsuUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000020 /* MensetsuUITests.swift */; };
 /* End PBXBuildFile section */
@@ -56,6 +60,10 @@
 		B1000014 /* WorkspaceDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceDetailView.swift; sourceTree = "<group>"; };
 		B1000015 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		B1000017 /* ServerSetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerSetupView.swift; sourceTree = "<group>"; };
+		B1000022 /* StudioModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioModels.swift; sourceTree = "<group>"; };
+		B1000023 /* StudyChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyChatView.swift; sourceTree = "<group>"; };
+		B1000024 /* SkillsKnowledgeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkillsKnowledgeView.swift; sourceTree = "<group>"; };
+		B1000025 /* LearningSessionViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LearningSessionViews.swift; sourceTree = "<group>"; };
 		B1000019 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		B1000020 /* MensetsuUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MensetsuUITests.swift; sourceTree = "<group>"; };
 		B1000021 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -161,6 +169,7 @@
 			isa = PBXGroup;
 			children = (
 				B1000008 /* WorkspaceService.swift */,
+				B1000022 /* StudioModels.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -175,6 +184,9 @@
 				B1000014 /* WorkspaceDetailView.swift */,
 				B1000015 /* SettingsView.swift */,
 				B1000017 /* ServerSetupView.swift */,
+				B1000023 /* StudyChatView.swift */,
+				B1000024 /* SkillsKnowledgeView.swift */,
+				B1000025 /* LearningSessionViews.swift */,
 			);
 			path = UI;
 			sourceTree = "<group>";
@@ -299,6 +311,10 @@
 				A1000014 /* WorkspaceDetailView.swift in Sources */,
 				A1000015 /* SettingsView.swift in Sources */,
 				A1000017 /* ServerSetupView.swift in Sources */,
+				A1000021 /* StudioModels.swift in Sources */,
+				A1000022 /* StudyChatView.swift in Sources */,
+				A1000023 /* SkillsKnowledgeView.swift in Sources */,
+				A1000024 /* LearningSessionViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

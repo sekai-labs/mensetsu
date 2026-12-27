@@ -22,7 +22,7 @@ import com.squareup.moshi.JsonClass
 /**
  * 
  *
- * Values: pending,queued,running,completed,failed,retrying,blocked,cancelled,skipped
+ * Values: pending,queued,running,completed,failed,timeout,retrying,blocked,cancelled,skipped
  */
 
 @JsonClass(generateAdapter = false)
@@ -42,6 +42,9 @@ enum class TaskStatus(val value: kotlin.String) {
 
     @Json(name = "failed")
     failed("failed"),
+
+    @Json(name = "timeout")
+    timeout("timeout"),
 
     @Json(name = "retrying")
     retrying("retrying"),

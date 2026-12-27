@@ -3,6 +3,7 @@ import MensetsuContracts
 
 public enum SettingsTab: String, CaseIterable, Identifiable {
     case providers = "Providers"
+    case profile = "Profile"
     case tokenUsage = "Token Usage"
 
     public var id: String { rawValue }
@@ -40,9 +41,12 @@ public struct SettingsView: View {
 
                 NotebookRule()
 
-                if selectedTab == .providers {
+                switch selectedTab {
+                case .providers:
                     providersView
-                } else {
+                case .profile:
+                    profileAndRoutingView
+                case .tokenUsage:
                     tokenUsageView
                 }
             }
@@ -60,6 +64,7 @@ public struct SettingsView: View {
             .task {
                 if case .authenticated = authViewModel.authState {
                     await viewModel.loadSettings()
+                    await viewModel.loadProfileAndRouting()
                     await viewModel.loadTokenUsage()
                 }
             }
@@ -67,6 +72,64 @@ public struct SettingsView: View {
         .tint(AppColors.notebookTeal)
         .background(AppColors.paper.ignoresSafeArea())
         .accessibilityIdentifier(AccessibilityID.settingsScreen)
+    }
+
+    private var profileAndRoutingView: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                StudioSectionHeader("Candidate Profile")
+                StudioCard {
+                    TextField("Target role", text: $viewModel.targetRole)
+                        .textFieldStyle(.roundedBorder)
+                    TextField("Location", text: $viewModel.location)
+                        .textFieldStyle(.roundedBorder)
+                    TextField("LinkedIn URL", text: $viewModel.linkedinUrl)
+                        .textFieldStyle(.roundedBorder)
+                    TextField("GitHub URL", text: $viewModel.githubUrl)
+                        .textFieldStyle(.roundedBorder)
+                    Button {
+                        Task { await viewModel.saveProfile() }
+                    } label: {
+                        Text(viewModel.isSavingProfile ? "Saving…" : "Save Profile")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(AppColors.studioBrand)
+                    .disabled(viewModel.isSavingProfile)
+                }
+
+                StudioSectionHeader("Model Routing", meta: "\(viewModel.routingSlots.count) slots")
+                if viewModel.routingSlots.isEmpty {
+                    StudioCard {
+                        Text("Using default provider routing.")
+                            .font(.system(size: 13))
+                            .foregroundColor(AppColors.inkMuted)
+                    }
+                } else {
+                    ForEach(Array(viewModel.routingSlots.keys.sorted()), id: \.self) { slot in
+                        if let cfg = viewModel.routingSlots[slot] {
+                            StudioCard {
+                                HStack {
+                                    Text(slot)
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundColor(AppColors.ink)
+                                    Spacer()
+                                    StudioPill(
+                                        text: cfg.primary.providerKey,
+                                        foreground: AppColors.notebookTealDeep,
+                                        background: AppColors.notebookTealSoft
+                                    )
+                                }
+                                Text(cfg.primary.model)
+                                    .font(.system(size: 12, design: .monospaced))
+                                    .foregroundColor(AppColors.inkMuted)
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(20)
+        }
     }
 
     private var providersView: some View {
@@ -652,6 +715,13 @@ public final class SettingsViewModel: ObservableObject {
     @Published public var isLoadingOlder: Bool = false
     @Published public var olderError: String? = nil
 
+    @Published public var targetRole: String = ""
+    @Published public var location: String = ""
+    @Published public var linkedinUrl: String = ""
+    @Published public var githubUrl: String = ""
+    @Published public var isSavingProfile: Bool = false
+    @Published public var routingSlots: [String: ModelRoutingConfigDto] = [:]
+
     private let service: WorkspaceServiceProtocol
 
     public init(service: WorkspaceServiceProtocol = WorkspaceService()) {
@@ -667,6 +737,33 @@ public final class SettingsViewModel: ObservableObject {
             errorMessage = error.localizedDescription
         }
         isLoading = false
+    }
+
+    public func loadProfileAndRouting() async {
+        if let profile = try? await service.getCandidateProfile() {
+            targetRole = profile.targetRole ?? ""
+            location = profile.location ?? ""
+            linkedinUrl = profile.linkedinUrl ?? ""
+            githubUrl = profile.githubUrl ?? ""
+        }
+        if let routing = try? await service.getUserRouting() {
+            routingSlots = routing.slots
+        }
+    }
+
+    public func saveProfile() async {
+        isSavingProfile = true
+        defer { isSavingProfile = false }
+        let req = UpdateCandidateProfileRequestDto(
+            excludedKeywords: [],
+            githubUrl: githubUrl.trimmingCharacters(in: .whitespaces).isEmpty ? nil : githubUrl.trimmingCharacters(in: .whitespaces),
+            linkedinUrl: linkedinUrl.trimmingCharacters(in: .whitespaces).isEmpty ? nil : linkedinUrl.trimmingCharacters(in: .whitespaces),
+            location: location.trimmingCharacters(in: .whitespaces).isEmpty ? nil : location.trimmingCharacters(in: .whitespaces),
+            requiredKeywords: [],
+            targetLocations: [],
+            targetRole: targetRole.trimmingCharacters(in: .whitespaces).isEmpty ? nil : targetRole.trimmingCharacters(in: .whitespaces)
+        )
+        _ = try? await service.updateCandidateProfile(request: req)
     }
 
     public func saveKey(provider: String, key: String) async {

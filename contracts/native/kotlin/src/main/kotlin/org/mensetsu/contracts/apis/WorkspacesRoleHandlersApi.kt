@@ -47,8 +47,8 @@ class WorkspacesRoleHandlersApi(basePath: kotlin.String = defaultBasePath, clien
 
     /**
      * GET /api/v1/workspaces/{id}/role
-     * 
-     * 
+     * Returns the workspace&#39;s job-description role details, falling back to workspace fields.
+     * # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Authenticated caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path.  # Returns JSON with the role title, company, summary, raw text, requirements, and responsibilities; empty lists and strings are returned when no job description exists.  # Errors Propagates ownership-check errors and database errors from loading the job description or workspace.
      * @param id 
      * @return kotlin.Any
      * @throws IllegalStateException If the request is not correctly configured
@@ -79,8 +79,8 @@ class WorkspacesRoleHandlersApi(basePath: kotlin.String = defaultBasePath, clien
 
     /**
      * GET /api/v1/workspaces/{id}/role
-     * 
-     * 
+     * Returns the workspace&#39;s job-description role details, falling back to workspace fields.
+     * # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Authenticated caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path.  # Returns JSON with the role title, company, summary, raw text, requirements, and responsibilities; empty lists and strings are returned when no job description exists.  # Errors Propagates ownership-check errors and database errors from loading the job description or workspace.
      * @param id 
      * @return ApiResponse<kotlin.Any?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -120,8 +120,8 @@ class WorkspacesRoleHandlersApi(basePath: kotlin.String = defaultBasePath, clien
 
     /**
      * POST /api/v1/workspaces/{id}/import-jd
-     * 
-     * 
+     * Records a placeholder job description for a role imported from an external URL.
+     * The row is written with a provisional title and &#x60;raw_text&#x60; marker so a later extraction step can fill in the details; it is not fetched here. If &#x60;custom_title&#x60; is absent, \&quot;Imported Role\&quot; is used.  # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Authenticated caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;payload&#x60; - Source URL and optional title override.  # Returns JSON confirming the import with the workspace id, &#x60;imported&#x60; status, and source URL.  # Errors Propagates ownership-check errors and returns a database error when the placeholder record cannot be written.
      * @param id 
      * @param importJdUrlRequestDto 
      * @return kotlin.Any
@@ -153,8 +153,8 @@ class WorkspacesRoleHandlersApi(basePath: kotlin.String = defaultBasePath, clien
 
     /**
      * POST /api/v1/workspaces/{id}/import-jd
-     * 
-     * 
+     * Records a placeholder job description for a role imported from an external URL.
+     * The row is written with a provisional title and &#x60;raw_text&#x60; marker so a later extraction step can fill in the details; it is not fetched here. If &#x60;custom_title&#x60; is absent, \&quot;Imported Role\&quot; is used.  # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Authenticated caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;payload&#x60; - Source URL and optional title override.  # Returns JSON confirming the import with the workspace id, &#x60;imported&#x60; status, and source URL.  # Errors Propagates ownership-check errors and returns a database error when the placeholder record cannot be written.
      * @param id 
      * @param importJdUrlRequestDto 
      * @return ApiResponse<kotlin.Any?>

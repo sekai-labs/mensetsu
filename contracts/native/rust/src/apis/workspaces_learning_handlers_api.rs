@@ -15,6 +15,15 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 
+/// struct for typed errors of method [`deepen_workspace_learning_unit`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum DeepenWorkspaceLearningUnitError {
+    Status403(),
+    Status404(),
+    UnknownValue(serde_json::Value),
+}
+
 /// struct for typed errors of method [`get_workspace_knowledge`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -28,6 +37,14 @@ pub enum GetWorkspaceKnowledgeError {
 #[serde(untagged)]
 pub enum GetWorkspaceLearningError {
     Status403(),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`get_workspace_learning_session`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum GetWorkspaceLearningSessionError {
+    Status404(),
     UnknownValue(serde_json::Value),
 }
 
@@ -81,7 +98,79 @@ pub enum GetWorkspaceQuestionsError {
     UnknownValue(serde_json::Value),
 }
 
+/// struct for typed errors of method [`list_tutor_provider_models`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ListTutorProviderModelsError {
+    UnknownValue(serde_json::Value),
+}
 
+/// struct for typed errors of method [`list_tutor_providers`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ListTutorProvidersError {
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`toggle_learning_session_completed`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ToggleLearningSessionCompletedError {
+    Status404(),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`workspace_tutor_chat`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum WorkspaceTutorChatError {
+    Status400(),
+    Status403(),
+    UnknownValue(serde_json::Value),
+}
+
+
+pub async fn deepen_workspace_learning_unit(configuration: &configuration::Configuration, id: &str, lesson_id: &str) -> Result<serde_json::Value, Error<DeepenWorkspaceLearningUnitError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+    let p_path_lesson_id = lesson_id;
+
+    let uri_str = format!("{}/api/v1/workspaces/{id}/learning/{lesson_id}/deepen", configuration.base_path, id=crate::apis::urlencode(p_path_id), lesson_id=crate::apis::urlencode(p_path_lesson_id));
+    let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref token) = configuration.bearer_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+
+    let req = req_builder.build()?;
+    let resp = configuration.client.execute(req).await?;
+
+    let status = resp.status();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = resp.text().await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `serde_json::Value`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `serde_json::Value`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<DeepenWorkspaceLearningUnitError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(ResponseContent { status, content, entity }))
+    }
+}
+
+/// Each stream uses a cursor bound to the workspace scope and a fixed filter fingerprint, an ascending id order, and one-row lookahead to decide completion. Clients track `nodes_done`/`edges_done`; supplying a cursor together with its \"done\" flag is rejected.  # Arguments * `state` - Application state providing the database and signing secret. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path. * `query` - Page size, independent node/edge cursors, and completion flags.  # Returns A page of nodes and edges with next cursors and per-stream completion flags.  # Errors Returns validation errors for out-of-range limits, cursors supplied with a completed stream, or invalid/mismatched cursors; database errors for failed queries or malformed rows; and ownership-check errors.
 pub async fn get_workspace_knowledge(configuration: &configuration::Configuration, id: &str, limit: Option<i32>, nodes_cursor: Option<&str>, edges_cursor: Option<&str>, nodes_done: Option<bool>, edges_done: Option<bool>) -> Result<models::KnowledgeGraphPageResponseDto, Error<GetWorkspaceKnowledgeError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -141,6 +230,7 @@ pub async fn get_workspace_knowledge(configuration: &configuration::Configuratio
     }
 }
 
+/// Search matches the lowercased title or skill. The cursor is bound to the workspace scope and a fingerprint of the search term; a one-row lookahead and a total-count query accompany the page.  # Arguments * `state` - Application state providing the database and signing secret. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path. * `query` - Page size, optional cursor, and optional search term.  # Returns The learning-unit page, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors, database errors, and ownership-check errors.
 pub async fn get_workspace_learning(configuration: &configuration::Configuration, id: &str, limit: Option<i32>, cursor: Option<&str>, q: Option<&str>) -> Result<models::LearningUnitPageResponseDto, Error<GetWorkspaceLearningError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -192,6 +282,48 @@ pub async fn get_workspace_learning(configuration: &configuration::Configuration
     }
 }
 
+pub async fn get_workspace_learning_session(configuration: &configuration::Configuration, id: &str, lesson_id: &str, session_id: &str) -> Result<serde_json::Value, Error<GetWorkspaceLearningSessionError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+    let p_path_lesson_id = lesson_id;
+    let p_path_session_id = session_id;
+
+    let uri_str = format!("{}/api/v1/workspaces/{id}/learning/{lesson_id}/sessions/{session_id}", configuration.base_path, id=crate::apis::urlencode(p_path_id), lesson_id=crate::apis::urlencode(p_path_lesson_id), session_id=crate::apis::urlencode(p_path_session_id));
+    let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref token) = configuration.bearer_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+
+    let req = req_builder.build()?;
+    let resp = configuration.client.execute(req).await?;
+
+    let status = resp.status();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = resp.text().await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `serde_json::Value`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `serde_json::Value`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<GetWorkspaceLearningSessionError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(ResponseContent { status, content, entity }))
+    }
+}
+
+/// # Arguments * `state` - Application state containing the database client. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path.  # Returns Totals in `total` and `completed` fields.  # Errors Returns database errors for failed aggregation or malformed rows, and ownership-check errors.
 pub async fn get_workspace_learning_stats(configuration: &configuration::Configuration, id: &str) -> Result<models::LearningStatsDto, Error<GetWorkspaceLearningStatsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -231,6 +363,7 @@ pub async fn get_workspace_learning_stats(configuration: &configuration::Configu
     }
 }
 
+/// # Arguments * `state` - Application state containing the database client. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path. * `lesson_id` - Learning-unit id from the path.  # Returns The normalized learning unit.  # Errors Returns `NotFound` when the unit is absent from the workspace, `Database` for malformed rows or query failures, and ownership-check errors.
 pub async fn get_workspace_learning_unit(configuration: &configuration::Configuration, id: &str, lesson_id: &str) -> Result<models::LearningUnit, Error<GetWorkspaceLearningUnitError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -271,6 +404,7 @@ pub async fn get_workspace_learning_unit(configuration: &configuration::Configur
     }
 }
 
+/// Record id fields are normalized before returning so stored references serialize as plain ids.  # Arguments * `state` - Application state containing the database client. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path.  # Returns JSON containing the match ratios, strengths, gaps, risks, and wording improvements.  # Errors Propagates ownership-check errors and database errors from the match-analysis query.
 pub async fn get_workspace_match(configuration: &configuration::Configuration, id: &str) -> Result<serde_json::Value, Error<GetWorkspaceMatchError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -310,6 +444,7 @@ pub async fn get_workspace_match(configuration: &configuration::Configuration, i
     }
 }
 
+/// # Arguments * `state` - Application state containing the database client. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path. * `question_id` - Interview-question id from the path.  # Returns The normalized interview question.  # Errors Returns `NotFound` when the question is absent, `Database` for malformed rows or query failures, and ownership-check errors.
 pub async fn get_workspace_question(configuration: &configuration::Configuration, id: &str, question_id: &str) -> Result<models::InterviewQuestion, Error<GetWorkspaceQuestionError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -350,6 +485,7 @@ pub async fn get_workspace_question(configuration: &configuration::Configuration
     }
 }
 
+/// # Arguments * `state` - Application state containing the database client. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path.  # Returns Total counts plus maps keyed by category and difficulty.  # Errors Returns database errors for failed aggregation or malformed rows (missing category, difficulty, or count), and ownership-check errors.
 pub async fn get_workspace_question_stats(configuration: &configuration::Configuration, id: &str) -> Result<models::QuestionStatsDto, Error<GetWorkspaceQuestionStatsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -389,6 +525,7 @@ pub async fn get_workspace_question_stats(configuration: &configuration::Configu
     }
 }
 
+/// Search matches the lowercased question text or category. The cursor is bound to the workspace scope and a fingerprint of the search term, with descending `(created_at, id)` ordering.  # Arguments * `state` - Application state providing the database and signing secret. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path. * `query` - Page size, optional cursor, and optional search term.  # Returns The question page, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors, database errors, and ownership-check errors.
 pub async fn get_workspace_questions(configuration: &configuration::Configuration, id: &str, limit: Option<i32>, cursor: Option<&str>, q: Option<&str>) -> Result<models::InterviewQuestionPageResponseDto, Error<GetWorkspaceQuestionsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -436,6 +573,164 @@ pub async fn get_workspace_questions(configuration: &configuration::Configuratio
     } else {
         let content = resp.text().await?;
         let entity: Option<GetWorkspaceQuestionsError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(ResponseContent { status, content, entity }))
+    }
+}
+
+pub async fn list_tutor_provider_models(configuration: &configuration::Configuration, provider_key: &str) -> Result<serde_json::Value, Error<ListTutorProviderModelsError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_provider_key = provider_key;
+
+    let uri_str = format!("{}/api/v1/llm/providers/{provider_key}/models", configuration.base_path, provider_key=crate::apis::urlencode(p_path_provider_key));
+    let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref token) = configuration.bearer_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+
+    let req = req_builder.build()?;
+    let resp = configuration.client.execute(req).await?;
+
+    let status = resp.status();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = resp.text().await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `serde_json::Value`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `serde_json::Value`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<ListTutorProviderModelsError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(ResponseContent { status, content, entity }))
+    }
+}
+
+pub async fn list_tutor_providers(configuration: &configuration::Configuration, ) -> Result<serde_json::Value, Error<ListTutorProvidersError>> {
+
+    let uri_str = format!("{}/api/v1/llm/providers", configuration.base_path);
+    let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref token) = configuration.bearer_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+
+    let req = req_builder.build()?;
+    let resp = configuration.client.execute(req).await?;
+
+    let status = resp.status();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = resp.text().await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `serde_json::Value`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `serde_json::Value`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<ListTutorProvidersError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(ResponseContent { status, content, entity }))
+    }
+}
+
+pub async fn toggle_learning_session_completed(configuration: &configuration::Configuration, id: &str, lesson_id: &str, session_id: &str) -> Result<serde_json::Value, Error<ToggleLearningSessionCompletedError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+    let p_path_lesson_id = lesson_id;
+    let p_path_session_id = session_id;
+
+    let uri_str = format!("{}/api/v1/workspaces/{id}/learning/{lesson_id}/sessions/{session_id}/toggle", configuration.base_path, id=crate::apis::urlencode(p_path_id), lesson_id=crate::apis::urlencode(p_path_lesson_id), session_id=crate::apis::urlencode(p_path_session_id));
+    let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref token) = configuration.bearer_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+
+    let req = req_builder.build()?;
+    let resp = configuration.client.execute(req).await?;
+
+    let status = resp.status();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = resp.text().await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `serde_json::Value`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `serde_json::Value`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<ToggleLearningSessionCompletedError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(ResponseContent { status, content, entity }))
+    }
+}
+
+pub async fn workspace_tutor_chat(configuration: &configuration::Configuration, id: &str, workspace_chat_request_dto: models::WorkspaceChatRequestDto) -> Result<serde_json::Value, Error<WorkspaceTutorChatError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+    let p_body_workspace_chat_request_dto = workspace_chat_request_dto;
+
+    let uri_str = format!("{}/api/v1/workspaces/{id}/chat", configuration.base_path, id=crate::apis::urlencode(p_path_id));
+    let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref token) = configuration.bearer_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+    req_builder = req_builder.json(&p_body_workspace_chat_request_dto);
+
+    let req = req_builder.build()?;
+    let resp = configuration.client.execute(req).await?;
+
+    let status = resp.status();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = resp.text().await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `serde_json::Value`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `serde_json::Value`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<WorkspaceTutorChatError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }

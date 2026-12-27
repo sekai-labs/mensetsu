@@ -36,10 +36,10 @@ namespace Mensetsu.Contracts.Api
         WorkspacesApiEvents Events { get; }
 
         /// <summary>
-        /// 
+        /// Creates a workspace for the caller, optionally attaching a completed resume upload, resume text, and job description, then kicks off the preparation workflow.
         /// </summary>
         /// <remarks>
-        /// 
+        /// When &#x60;resume_upload_id&#x60; is supplied it must be a UUID owned by the caller with &#x60;completed&#x60; status, and it cannot be combined with &#x60;resume_text&#x60;. Workspace, resume, and job-description writes are committed in one transaction; transient write conflicts are retried up to three times, and the upload is guarded by a compare-and-swap on &#x60;updated_at&#x60;. A failed workflow start marks the workspace &#x60;failed&#x60; rather than failing the request.  # Arguments * &#x60;state&#x60; - Application state providing services, database, and gRPC client. * &#x60;auth_user&#x60; - Owner of the new workspace. * &#x60;payload&#x60; - Validated workspace creation input.  # Returns &#x60;201 Created&#x60; with the workspace response reflecting its initial pipeline state.  # Errors Returns &#x60;Validation&#x60; for bad upload ids or conflicting resume inputs, &#x60;Forbidden&#x60; for an upload not owned by the caller, &#x60;Conflict&#x60; for non-completed or concurrently modified uploads, and database errors for failed transactions.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="createWorkspaceRequestDto"></param>
@@ -48,10 +48,10 @@ namespace Mensetsu.Contracts.Api
         Task<ICreateWorkspaceApiResponse> CreateWorkspaceAsync(CreateWorkspaceRequestDto createWorkspaceRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Creates a workspace for the caller, optionally attaching a completed resume upload, resume text, and job description, then kicks off the preparation workflow.
         /// </summary>
         /// <remarks>
-        /// 
+        /// When &#x60;resume_upload_id&#x60; is supplied it must be a UUID owned by the caller with &#x60;completed&#x60; status, and it cannot be combined with &#x60;resume_text&#x60;. Workspace, resume, and job-description writes are committed in one transaction; transient write conflicts are retried up to three times, and the upload is guarded by a compare-and-swap on &#x60;updated_at&#x60;. A failed workflow start marks the workspace &#x60;failed&#x60; rather than failing the request.  # Arguments * &#x60;state&#x60; - Application state providing services, database, and gRPC client. * &#x60;auth_user&#x60; - Owner of the new workspace. * &#x60;payload&#x60; - Validated workspace creation input.  # Returns &#x60;201 Created&#x60; with the workspace response reflecting its initial pipeline state.  # Errors Returns &#x60;Validation&#x60; for bad upload ids or conflicting resume inputs, &#x60;Forbidden&#x60; for an upload not owned by the caller, &#x60;Conflict&#x60; for non-completed or concurrently modified uploads, and database errors for failed transactions.
         /// </remarks>
         /// <param name="createWorkspaceRequestDto"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -59,10 +59,10 @@ namespace Mensetsu.Contracts.Api
         Task<ICreateWorkspaceApiResponse?> CreateWorkspaceOrDefaultAsync(CreateWorkspaceRequestDto createWorkspaceRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns a single workspace owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;state&#x60; - Application state providing the workspace service. * &#x60;auth_user&#x60; - Owner expected to match the workspace. * &#x60;id&#x60; - Workspace id, optionally &#x60;workspace:&#x60;-prefixed.  # Returns JSON with the workspace&#39;s current pipeline details.  # Errors Returns &#x60;NotFound&#x60; (or authorization errors) from the workspace service when the workspace is missing or not owned by the caller.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -71,10 +71,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkspaceApiResponse> GetWorkspaceAsync(string id, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns a single workspace owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;state&#x60; - Application state providing the workspace service. * &#x60;auth_user&#x60; - Owner expected to match the workspace. * &#x60;id&#x60; - Workspace id, optionally &#x60;workspace:&#x60;-prefixed.  # Returns JSON with the workspace&#39;s current pipeline details.  # Errors Returns &#x60;NotFound&#x60; (or authorization errors) from the workspace service when the workspace is missing or not owned by the caller.
         /// </remarks>
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -82,10 +82,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkspaceApiResponse?> GetWorkspaceOrDefaultAsync(string id, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns aggregate pipeline statistics for the authenticated user&#39;s workspaces.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;state&#x60; - Application state providing the workspace service. * &#x60;auth_user&#x60; - User whose workspace stats are computed.  # Returns JSON workspace statistics for that user.  # Errors Propagates workspace-service query errors.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -93,20 +93,20 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkspaceStatsApiResponse> GetWorkspaceStatsAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns aggregate pipeline statistics for the authenticated user&#39;s workspaces.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;state&#x60; - Application state providing the workspace service. * &#x60;auth_user&#x60; - User whose workspace stats are computed.  # Returns JSON workspace statistics for that user.  # Errors Propagates workspace-service query errors.
         /// </remarks>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceStatsApiResponse"/>?&gt;</returns>
         Task<IGetWorkspaceStatsApiResponse?> GetWorkspaceStatsOrDefaultAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists the caller&#39;s workspaces with optional status filter, search, and cursor pagination.
         /// </summary>
         /// <remarks>
-        /// 
+        /// The cursor is bound to the user&#39;s scope and a fingerprint of the search term and status, and is re-encoded from the last returned row when more results exist. Ordering and the exact page semantics are delegated to the workspace service.  # Arguments * &#x60;state&#x60; - Application state providing the workspace service and signing secret. * &#x60;auth_user&#x60; - Owner whose workspaces are listed. * &#x60;query&#x60; - Page size, optional cursor, search text, and optional status filter.  # Returns A page of workspace responses, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors and propagates workspace-service errors.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="limit"> (optional)</param>
@@ -118,10 +118,10 @@ namespace Mensetsu.Contracts.Api
         Task<IListWorkspacesApiResponse> ListWorkspacesAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, Option<WorkspaceStatus> status = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists the caller&#39;s workspaces with optional status filter, search, and cursor pagination.
         /// </summary>
         /// <remarks>
-        /// 
+        /// The cursor is bound to the user&#39;s scope and a fingerprint of the search term and status, and is re-encoded from the last returned row when more results exist. Ordering and the exact page semantics are delegated to the workspace service.  # Arguments * &#x60;state&#x60; - Application state providing the workspace service and signing secret. * &#x60;auth_user&#x60; - Owner whose workspaces are listed. * &#x60;query&#x60; - Page size, optional cursor, search text, and optional status filter.  # Returns A page of workspace responses, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors and propagates workspace-service errors.
         /// </remarks>
         /// <param name="limit"> (optional)</param>
         /// <param name="cursor"> (optional)</param>
@@ -132,10 +132,10 @@ namespace Mensetsu.Contracts.Api
         Task<IListWorkspacesApiResponse?> ListWorkspacesOrDefaultAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, Option<WorkspaceStatus> status = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Toggles a learning unit&#39;s &#x60;completed&#x60; flag within the workspace and returns the new state.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Reads the current value, flips it, and applies a conditional update scoped to the workspace.  # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;lesson_id&#x60; - Learning-unit id from the path.  # Returns JSON with the lesson id and its new &#x60;completed&#x60; value.  # Errors Returns &#x60;NotFound&#x60; when the unit is missing before or after the update, and database errors for read/update failures; also propagates ownership-check errors.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -145,16 +145,41 @@ namespace Mensetsu.Contracts.Api
         Task<IToggleLearningUnitCompletedApiResponse> ToggleLearningUnitCompletedAsync(string id, string lessonId, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Toggles a learning unit&#39;s &#x60;completed&#x60; flag within the workspace and returns the new state.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Reads the current value, flips it, and applies a conditional update scoped to the workspace.  # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;lesson_id&#x60; - Learning-unit id from the path.  # Returns JSON with the lesson id and its new &#x60;completed&#x60; value.  # Errors Returns &#x60;NotFound&#x60; when the unit is missing before or after the update, and database errors for read/update failures; also propagates ownership-check errors.
         /// </remarks>
         /// <param name="id"></param>
         /// <param name="lessonId"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IToggleLearningUnitCompletedApiResponse"/>?&gt;</returns>
         Task<IToggleLearningUnitCompletedApiResponse?> ToggleLearningUnitCompletedOrDefaultAsync(string id, string lessonId, System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Updates a workspace&#39;s current objective and asks the latest workflow run to resume preparation.
+        /// </summary>
+        /// <remarks>
+        /// The ownership check runs first. If a latest run exists, a resume-plan request is sent; failures there are logged and do not fail the HTTP request.  # Arguments * &#x60;state&#x60; - Application state providing the workspace service, database, and gRPC client. * &#x60;auth_user&#x60; - Owner expected to match the workspace. * &#x60;id&#x60; - Workspace id, optionally &#x60;workspace:&#x60;-prefixed. * &#x60;payload&#x60; - New objective prompt.  # Returns JSON confirming the workspace id, new objective, and &#x60;updated&#x60; status.  # Errors Returns ownership/not-found errors before any write, and a database error if the objective update fails.
+        /// </remarks>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="id"></param>
+        /// <param name="patchWorkspaceObjectiveDto"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IUpdateWorkspaceObjectiveApiResponse"/>&gt;</returns>
+        Task<IUpdateWorkspaceObjectiveApiResponse> UpdateWorkspaceObjectiveAsync(string id, PatchWorkspaceObjectiveDto patchWorkspaceObjectiveDto, System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Updates a workspace&#39;s current objective and asks the latest workflow run to resume preparation.
+        /// </summary>
+        /// <remarks>
+        /// The ownership check runs first. If a latest run exists, a resume-plan request is sent; failures there are logged and do not fail the HTTP request.  # Arguments * &#x60;state&#x60; - Application state providing the workspace service, database, and gRPC client. * &#x60;auth_user&#x60; - Owner expected to match the workspace. * &#x60;id&#x60; - Workspace id, optionally &#x60;workspace:&#x60;-prefixed. * &#x60;payload&#x60; - New objective prompt.  # Returns JSON confirming the workspace id, new objective, and &#x60;updated&#x60; status.  # Errors Returns ownership/not-found errors before any write, and a database error if the objective update fails.
+        /// </remarks>
+        /// <param name="id"></param>
+        /// <param name="patchWorkspaceObjectiveDto"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IUpdateWorkspaceObjectiveApiResponse"/>?&gt;</returns>
+        Task<IUpdateWorkspaceObjectiveApiResponse?> UpdateWorkspaceObjectiveOrDefaultAsync(string id, PatchWorkspaceObjectiveDto patchWorkspaceObjectiveDto, System.Threading.CancellationToken cancellationToken = default);
     }
 
     /// <summary>
@@ -221,6 +246,24 @@ namespace Mensetsu.Contracts.Api
     /// The <see cref="IToggleLearningUnitCompletedApiResponse"/>
     /// </summary>
     public interface IToggleLearningUnitCompletedApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<Object?>
+    {
+        /// <summary>
+        /// Returns true if the response is 200 Ok
+        /// </summary>
+        /// <returns></returns>
+        bool IsOk { get; }
+
+        /// <summary>
+        /// Returns true if the response is 404 NotFound
+        /// </summary>
+        /// <returns></returns>
+        bool IsNotFound { get; }
+    }
+
+    /// <summary>
+    /// The <see cref="IUpdateWorkspaceObjectiveApiResponse"/>
+    /// </summary>
+    public interface IUpdateWorkspaceObjectiveApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<Object?>
     {
         /// <summary>
         /// Returns true if the response is 200 Ok
@@ -339,6 +382,26 @@ namespace Mensetsu.Contracts.Api
         {
             OnErrorToggleLearningUnitCompleted?.Invoke(this, new ExceptionEventArgs(exception));
         }
+
+        /// <summary>
+        /// The event raised after the server response
+        /// </summary>
+        public event EventHandler<ApiResponseEventArgs>? OnUpdateWorkspaceObjective;
+
+        /// <summary>
+        /// The event raised after an error querying the server
+        /// </summary>
+        public event EventHandler<ExceptionEventArgs>? OnErrorUpdateWorkspaceObjective;
+
+        internal void ExecuteOnUpdateWorkspaceObjective(WorkspacesApi.UpdateWorkspaceObjectiveApiResponse apiResponse)
+        {
+            OnUpdateWorkspaceObjective?.Invoke(this, new ApiResponseEventArgs(apiResponse));
+        }
+
+        internal void ExecuteOnErrorUpdateWorkspaceObjective(Exception exception)
+        {
+            OnErrorUpdateWorkspaceObjective?.Invoke(this, new ExceptionEventArgs(exception));
+        }
     }
 
     /// <summary>
@@ -448,7 +511,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorCreateWorkspace(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, CreateWorkspaceRequestDto createWorkspaceRequestDto);
 
         /// <summary>
-        ///  
+        /// Creates a workspace for the caller, optionally attaching a completed resume upload, resume text, and job description, then kicks off the preparation workflow. When &#x60;resume_upload_id&#x60; is supplied it must be a UUID owned by the caller with &#x60;completed&#x60; status, and it cannot be combined with &#x60;resume_text&#x60;. Workspace, resume, and job-description writes are committed in one transaction; transient write conflicts are retried up to three times, and the upload is guarded by a compare-and-swap on &#x60;updated_at&#x60;. A failed workflow start marks the workspace &#x60;failed&#x60; rather than failing the request.  # Arguments * &#x60;state&#x60; - Application state providing services, database, and gRPC client. * &#x60;auth_user&#x60; - Owner of the new workspace. * &#x60;payload&#x60; - Validated workspace creation input.  # Returns &#x60;201 Created&#x60; with the workspace response reflecting its initial pipeline state.  # Errors Returns &#x60;Validation&#x60; for bad upload ids or conflicting resume inputs, &#x60;Forbidden&#x60; for an upload not owned by the caller, &#x60;Conflict&#x60; for non-completed or concurrently modified uploads, and database errors for failed transactions.
         /// </summary>
         /// <param name="createWorkspaceRequestDto"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -466,7 +529,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Creates a workspace for the caller, optionally attaching a completed resume upload, resume text, and job description, then kicks off the preparation workflow. When &#x60;resume_upload_id&#x60; is supplied it must be a UUID owned by the caller with &#x60;completed&#x60; status, and it cannot be combined with &#x60;resume_text&#x60;. Workspace, resume, and job-description writes are committed in one transaction; transient write conflicts are retried up to three times, and the upload is guarded by a compare-and-swap on &#x60;updated_at&#x60;. A failed workflow start marks the workspace &#x60;failed&#x60; rather than failing the request.  # Arguments * &#x60;state&#x60; - Application state providing services, database, and gRPC client. * &#x60;auth_user&#x60; - Owner of the new workspace. * &#x60;payload&#x60; - Validated workspace creation input.  # Returns &#x60;201 Created&#x60; with the workspace response reflecting its initial pipeline state.  # Errors Returns &#x60;Validation&#x60; for bad upload ids or conflicting resume inputs, &#x60;Forbidden&#x60; for an upload not owned by the caller, &#x60;Conflict&#x60; for non-completed or concurrently modified uploads, and database errors for failed transactions.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="createWorkspaceRequestDto"></param>
@@ -719,7 +782,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorGetWorkspace(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id);
 
         /// <summary>
-        ///  
+        /// Returns a single workspace owned by the caller. # Arguments * &#x60;state&#x60; - Application state providing the workspace service. * &#x60;auth_user&#x60; - Owner expected to match the workspace. * &#x60;id&#x60; - Workspace id, optionally &#x60;workspace:&#x60;-prefixed.  # Returns JSON with the workspace&#39;s current pipeline details.  # Errors Returns &#x60;NotFound&#x60; (or authorization errors) from the workspace service when the workspace is missing or not owned by the caller.
         /// </summary>
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -737,7 +800,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Returns a single workspace owned by the caller. # Arguments * &#x60;state&#x60; - Application state providing the workspace service. * &#x60;auth_user&#x60; - Owner expected to match the workspace. * &#x60;id&#x60; - Workspace id, optionally &#x60;workspace:&#x60;-prefixed.  # Returns JSON with the workspace&#39;s current pipeline details.  # Errors Returns &#x60;NotFound&#x60; (or authorization errors) from the workspace service when the workspace is missing or not owned by the caller.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -961,7 +1024,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorGetWorkspaceStats(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar);
 
         /// <summary>
-        ///  
+        /// Returns aggregate pipeline statistics for the authenticated user&#39;s workspaces. # Arguments * &#x60;state&#x60; - Application state providing the workspace service. * &#x60;auth_user&#x60; - User whose workspace stats are computed.  # Returns JSON workspace statistics for that user.  # Errors Propagates workspace-service query errors.
         /// </summary>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetWorkspaceStatsApiResponse"/>&gt;</returns>
@@ -978,7 +1041,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Returns aggregate pipeline statistics for the authenticated user&#39;s workspaces. # Arguments * &#x60;state&#x60; - Application state providing the workspace service. * &#x60;auth_user&#x60; - User whose workspace stats are computed.  # Returns JSON workspace statistics for that user.  # Errors Propagates workspace-service query errors.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -1223,7 +1286,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorListWorkspaces(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, Option<int> limit, Option<string> cursor, Option<string> q, Option<WorkspaceStatus> status);
 
         /// <summary>
-        ///  
+        /// Lists the caller&#39;s workspaces with optional status filter, search, and cursor pagination. The cursor is bound to the user&#39;s scope and a fingerprint of the search term and status, and is re-encoded from the last returned row when more results exist. Ordering and the exact page semantics are delegated to the workspace service.  # Arguments * &#x60;state&#x60; - Application state providing the workspace service and signing secret. * &#x60;auth_user&#x60; - Owner whose workspaces are listed. * &#x60;query&#x60; - Page size, optional cursor, search text, and optional status filter.  # Returns A page of workspace responses, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors and propagates workspace-service errors.
         /// </summary>
         /// <param name="limit"> (optional)</param>
         /// <param name="cursor"> (optional)</param>
@@ -1244,7 +1307,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Lists the caller&#39;s workspaces with optional status filter, search, and cursor pagination. The cursor is bound to the user&#39;s scope and a fingerprint of the search term and status, and is re-encoded from the last returned row when more results exist. Ordering and the exact page semantics are delegated to the workspace service.  # Arguments * &#x60;state&#x60; - Application state providing the workspace service and signing secret. * &#x60;auth_user&#x60; - Owner whose workspaces are listed. * &#x60;query&#x60; - Page size, optional cursor, search text, and optional status filter.  # Returns A page of workspace responses, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors and propagates workspace-service errors.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="limit"> (optional)</param>
@@ -1505,7 +1568,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorToggleLearningUnitCompleted(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id, string lessonId);
 
         /// <summary>
-        ///  
+        /// Toggles a learning unit&#39;s &#x60;completed&#x60; flag within the workspace and returns the new state. Reads the current value, flips it, and applies a conditional update scoped to the workspace.  # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;lesson_id&#x60; - Learning-unit id from the path.  # Returns JSON with the lesson id and its new &#x60;completed&#x60; value.  # Errors Returns &#x60;NotFound&#x60; when the unit is missing before or after the update, and database errors for read/update failures; also propagates ownership-check errors.
         /// </summary>
         /// <param name="id"></param>
         /// <param name="lessonId"></param>
@@ -1524,7 +1587,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Toggles a learning unit&#39;s &#x60;completed&#x60; flag within the workspace and returns the new state. Reads the current value, flips it, and applies a conditional update scoped to the workspace.  # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;lesson_id&#x60; - Learning-unit id from the path.  # Returns JSON with the lesson id and its new &#x60;completed&#x60; value.  # Errors Returns &#x60;NotFound&#x60; when the unit is missing before or after the update, and database errors for read/update failures; also propagates ownership-check errors.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -1645,6 +1708,288 @@ namespace Mensetsu.Contracts.Api
             /// <param name="requestedAt"></param>
             /// <param name="jsonSerializerOptions"></param>
             public ToggleLearningUnitCompletedApiResponse(ILogger<ToggleLearningUnitCompletedApiResponse> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, System.IO.Stream contentStream, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, contentStream, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            partial void OnCreated(global::System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage);
+
+            /// <summary>
+            /// Returns true if the response is 200 Ok
+            /// </summary>
+            /// <returns></returns>
+            public bool IsOk => 200 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 200 Ok
+            /// </summary>
+            /// <returns></returns>
+            public Object? Ok()
+            {
+                // This logic may be modified with the AsModel.mustache template
+                return IsOk
+                    ? System.Text.Json.JsonSerializer.Deserialize<Object>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 200 Ok and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryOk([NotNullWhen(true)]out Object? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = Ok();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)200);
+                }
+
+                return result != null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 404 NotFound
+            /// </summary>
+            /// <returns></returns>
+            public bool IsNotFound => 404 == (int)StatusCode;
+
+            private void OnDeserializationErrorDefaultImplementation(Exception exception, HttpStatusCode httpStatusCode)
+            {
+                bool suppressDefaultLog = false;
+                OnDeserializationError(ref suppressDefaultLog, exception, httpStatusCode);
+                if (!suppressDefaultLog)
+                    Logger.LogError(exception, "An error occurred while deserializing the {code} response.", httpStatusCode);
+            }
+
+            partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
+        }
+
+        partial void FormatUpdateWorkspaceObjective(ref string id, PatchWorkspaceObjectiveDto patchWorkspaceObjectiveDto);
+
+        /// <summary>
+        /// Validates the request parameters
+        /// </summary>
+        /// <param name="id"></param>
+        /// <param name="patchWorkspaceObjectiveDto"></param>
+        /// <returns></returns>
+        private void ValidateUpdateWorkspaceObjective(string id, PatchWorkspaceObjectiveDto patchWorkspaceObjectiveDto)
+        {
+            if (id == null)
+                throw new ArgumentNullException(nameof(id));
+
+            if (patchWorkspaceObjectiveDto == null)
+                throw new ArgumentNullException(nameof(patchWorkspaceObjectiveDto));
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="apiResponseLocalVar"></param>
+        /// <param name="id"></param>
+        /// <param name="patchWorkspaceObjectiveDto"></param>
+        private void AfterUpdateWorkspaceObjectiveDefaultImplementation(IUpdateWorkspaceObjectiveApiResponse apiResponseLocalVar, string id, PatchWorkspaceObjectiveDto patchWorkspaceObjectiveDto)
+        {
+            bool suppressDefaultLog = false;
+            AfterUpdateWorkspaceObjective(ref suppressDefaultLog, apiResponseLocalVar, id, patchWorkspaceObjectiveDto);
+            if (!suppressDefaultLog)
+                Logger.LogInformation("{0,-9} | {1} | {3}", (apiResponseLocalVar.DownloadedAt - apiResponseLocalVar.RequestedAt).TotalSeconds, apiResponseLocalVar.StatusCode, apiResponseLocalVar.Path);
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="suppressDefaultLog"></param>
+        /// <param name="apiResponseLocalVar"></param>
+        /// <param name="id"></param>
+        /// <param name="patchWorkspaceObjectiveDto"></param>
+        partial void AfterUpdateWorkspaceObjective(ref bool suppressDefaultLog, IUpdateWorkspaceObjectiveApiResponse apiResponseLocalVar, string id, PatchWorkspaceObjectiveDto patchWorkspaceObjectiveDto);
+
+        /// <summary>
+        /// Logs exceptions that occur while retrieving the server response
+        /// </summary>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        /// <param name="id"></param>
+        /// <param name="patchWorkspaceObjectiveDto"></param>
+        private void OnErrorUpdateWorkspaceObjectiveDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id, PatchWorkspaceObjectiveDto patchWorkspaceObjectiveDto)
+        {
+            bool suppressDefaultLogLocalVar = false;
+            OnErrorUpdateWorkspaceObjective(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, id, patchWorkspaceObjectiveDto);
+            if (!suppressDefaultLogLocalVar)
+                Logger.LogError(exceptionLocalVar, "An error occurred while sending the request to the server.");
+        }
+
+        /// <summary>
+        /// A partial method that gives developers a way to provide customized exception handling
+        /// </summary>
+        /// <param name="suppressDefaultLogLocalVar"></param>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        /// <param name="id"></param>
+        /// <param name="patchWorkspaceObjectiveDto"></param>
+        partial void OnErrorUpdateWorkspaceObjective(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id, PatchWorkspaceObjectiveDto patchWorkspaceObjectiveDto);
+
+        /// <summary>
+        /// Updates a workspace&#39;s current objective and asks the latest workflow run to resume preparation. The ownership check runs first. If a latest run exists, a resume-plan request is sent; failures there are logged and do not fail the HTTP request.  # Arguments * &#x60;state&#x60; - Application state providing the workspace service, database, and gRPC client. * &#x60;auth_user&#x60; - Owner expected to match the workspace. * &#x60;id&#x60; - Workspace id, optionally &#x60;workspace:&#x60;-prefixed. * &#x60;payload&#x60; - New objective prompt.  # Returns JSON confirming the workspace id, new objective, and &#x60;updated&#x60; status.  # Errors Returns ownership/not-found errors before any write, and a database error if the objective update fails.
+        /// </summary>
+        /// <param name="id"></param>
+        /// <param name="patchWorkspaceObjectiveDto"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IUpdateWorkspaceObjectiveApiResponse"/>&gt;</returns>
+        public async Task<IUpdateWorkspaceObjectiveApiResponse?> UpdateWorkspaceObjectiveOrDefaultAsync(string id, PatchWorkspaceObjectiveDto patchWorkspaceObjectiveDto, System.Threading.CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                return await UpdateWorkspaceObjectiveAsync(id, patchWorkspaceObjectiveDto, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Updates a workspace&#39;s current objective and asks the latest workflow run to resume preparation. The ownership check runs first. If a latest run exists, a resume-plan request is sent; failures there are logged and do not fail the HTTP request.  # Arguments * &#x60;state&#x60; - Application state providing the workspace service, database, and gRPC client. * &#x60;auth_user&#x60; - Owner expected to match the workspace. * &#x60;id&#x60; - Workspace id, optionally &#x60;workspace:&#x60;-prefixed. * &#x60;payload&#x60; - New objective prompt.  # Returns JSON confirming the workspace id, new objective, and &#x60;updated&#x60; status.  # Errors Returns ownership/not-found errors before any write, and a database error if the objective update fails.
+        /// </summary>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="id"></param>
+        /// <param name="patchWorkspaceObjectiveDto"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IUpdateWorkspaceObjectiveApiResponse"/>&gt;</returns>
+        public async Task<IUpdateWorkspaceObjectiveApiResponse> UpdateWorkspaceObjectiveAsync(string id, PatchWorkspaceObjectiveDto patchWorkspaceObjectiveDto, System.Threading.CancellationToken cancellationToken = default)
+        {
+            UriBuilder uriBuilderLocalVar = new UriBuilder();
+
+            try
+            {
+                ValidateUpdateWorkspaceObjective(id, patchWorkspaceObjectiveDto);
+
+                FormatUpdateWorkspaceObjective(ref id, patchWorkspaceObjectiveDto);
+
+                using (HttpRequestMessage httpRequestMessageLocalVar = new HttpRequestMessage())
+                {
+                    uriBuilderLocalVar.Host = HttpClient.BaseAddress!.Host;
+                    uriBuilderLocalVar.Port = HttpClient.BaseAddress.Port;
+                    uriBuilderLocalVar.Scheme = HttpClient.BaseAddress.Scheme;
+                    uriBuilderLocalVar.Path = HttpClient.BaseAddress.AbsolutePath == "/"
+                        ? "/api/v1/workspaces/{id}/objective"
+                        : string.Concat(HttpClient.BaseAddress.AbsolutePath, "/api/v1/workspaces/{id}/objective");
+                    uriBuilderLocalVar.Path = uriBuilderLocalVar.Path.Replace("%7Bid%7D", Uri.EscapeDataString(id.ToString()));
+
+                    httpRequestMessageLocalVar.Content = (patchWorkspaceObjectiveDto as object) is System.IO.Stream stream
+                        ? httpRequestMessageLocalVar.Content = new StreamContent(stream)
+                        : httpRequestMessageLocalVar.Content = new StringContent(JsonSerializer.Serialize(patchWorkspaceObjectiveDto, _jsonSerializerOptions));
+
+                    List<TokenBase> tokenBaseLocalVars = new List<TokenBase>();
+                    httpRequestMessageLocalVar.RequestUri = uriBuilderLocalVar.Uri;
+
+                    BearerToken bearerTokenLocalVar1 = (BearerToken) await BearerTokenProvider.GetAsync(cancellation: cancellationToken).ConfigureAwait(false);
+
+                    tokenBaseLocalVars.Add(bearerTokenLocalVar1);
+
+                    bearerTokenLocalVar1.UseInHeader(httpRequestMessageLocalVar, "");
+
+                    string[] contentTypes = new string[] {
+                        "application/json"
+                    };
+
+                    string? contentTypeLocalVar = ClientUtils.SelectHeaderContentType(contentTypes);
+
+                    if (contentTypeLocalVar != null && httpRequestMessageLocalVar.Content != null)
+                        httpRequestMessageLocalVar.Content.Headers.ContentType = new MediaTypeHeaderValue(contentTypeLocalVar);
+
+                    string[] acceptLocalVars = new string[] {
+                        "application/json"
+                    };
+
+                    string? acceptLocalVar = ClientUtils.SelectHeaderAccept(acceptLocalVars);
+
+                    if (acceptLocalVar != null)
+                        httpRequestMessageLocalVar.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(acceptLocalVar));
+
+                    httpRequestMessageLocalVar.Method = HttpMethod.Patch;
+
+                    DateTime requestedAtLocalVar = DateTime.UtcNow;
+
+                    using (HttpResponseMessage httpResponseMessageLocalVar = await HttpClient.SendAsync(httpRequestMessageLocalVar, cancellationToken).ConfigureAwait(false))
+                    {
+                        ILogger<UpdateWorkspaceObjectiveApiResponse> apiResponseLoggerLocalVar = LoggerFactory.CreateLogger<UpdateWorkspaceObjectiveApiResponse>();
+                        UpdateWorkspaceObjectiveApiResponse apiResponseLocalVar;
+
+                        switch ((int)httpResponseMessageLocalVar.StatusCode) {
+                            default: {
+                                string responseContentLocalVar = await httpResponseMessageLocalVar.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                                apiResponseLocalVar = new(apiResponseLoggerLocalVar, httpRequestMessageLocalVar, httpResponseMessageLocalVar, responseContentLocalVar, "/api/v1/workspaces/{id}/objective", requestedAtLocalVar, _jsonSerializerOptions);
+
+                                break;
+                            }
+                        }
+
+                        AfterUpdateWorkspaceObjectiveDefaultImplementation(apiResponseLocalVar, id, patchWorkspaceObjectiveDto);
+
+                        Events.ExecuteOnUpdateWorkspaceObjective(apiResponseLocalVar);
+
+                        if (apiResponseLocalVar.StatusCode == (HttpStatusCode) 429)
+                            foreach(TokenBase tokenBaseLocalVar in tokenBaseLocalVars)
+                                tokenBaseLocalVar.BeginRateLimit();
+
+                        return apiResponseLocalVar;
+                    }
+                }
+            }
+            catch(Exception e)
+            {
+                OnErrorUpdateWorkspaceObjectiveDefaultImplementation(e, "/api/v1/workspaces/{id}/objective", uriBuilderLocalVar.Path, id, patchWorkspaceObjectiveDto);
+                Events.ExecuteOnErrorUpdateWorkspaceObjective(e);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// The <see cref="UpdateWorkspaceObjectiveApiResponse"/>
+        /// </summary>
+        public partial class UpdateWorkspaceObjectiveApiResponse : Mensetsu.Contracts.Client.ApiResponse, IUpdateWorkspaceObjectiveApiResponse
+        {
+            /// <summary>
+            /// The logger
+            /// </summary>
+            public ILogger<UpdateWorkspaceObjectiveApiResponse> Logger { get; }
+
+            /// <summary>
+            /// The <see cref="UpdateWorkspaceObjectiveApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="rawContent"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public UpdateWorkspaceObjectiveApiResponse(ILogger<UpdateWorkspaceObjectiveApiResponse> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, string rawContent, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, rawContent, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            /// <summary>
+            /// The <see cref="UpdateWorkspaceObjectiveApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="contentStream"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public UpdateWorkspaceObjectiveApiResponse(ILogger<UpdateWorkspaceObjectiveApiResponse> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, System.IO.Stream contentStream, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, contentStream, path, requestedAt, jsonSerializerOptions)
             {
                 Logger = logger;
                 OnCreated(httpRequestMessage, httpResponseMessage);

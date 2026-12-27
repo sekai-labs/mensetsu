@@ -22,6 +22,9 @@ import okhttp3.HttpUrl
 import org.mensetsu.contracts.models.AdminPipelineListResponseDto
 import org.mensetsu.contracts.models.AdminPipelineLogsResponseDto
 import org.mensetsu.contracts.models.AdminProviderDto
+import org.mensetsu.contracts.models.AdminUserListResponseDto
+import org.mensetsu.contracts.models.AdminUserSummaryDto
+import org.mensetsu.contracts.models.UpdateAdminUserRequestDto
 import org.mensetsu.contracts.models.UpsertAdminProviderRequestDto
 
 import com.squareup.moshi.Json
@@ -50,8 +53,8 @@ class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * GET /api/v1/admin/settings
-     * 
-     * 
+     * Returns all dynamic system configuration entries as a key/value object for administrators.
+     * # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated user; must be an admin.  # Returns A JSON object mapping each &#x60;system_config&#x60; key to its stored value.  # Errors Returns &#x60;Forbidden&#x60; for non-admins and a database error when the config query fails.
      * @return kotlin.Any
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -81,8 +84,8 @@ class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * GET /api/v1/admin/settings
-     * 
-     * 
+     * Returns all dynamic system configuration entries as a key/value object for administrators.
+     * # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated user; must be an admin.  # Returns A JSON object mapping each &#x60;system_config&#x60; key to its stored value.  # Errors Returns &#x60;Forbidden&#x60; for non-admins and a database error when the config query fails.
      * @return ApiResponse<kotlin.Any?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -120,8 +123,8 @@ class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * GET /api/v1/admin/pipelines/{workspace_id}/logs
-     * 
-     * 
+     * Returns a workspace&#39;s pipeline logs in ascending time order with cursor pagination.
+     * The cursor is bound to the admin scope and a fingerprint of the workspace id. A one-row lookahead produces the next cursor, and helper &#x60;cursor_*&#x60; fields are stripped from the output.  # Arguments * &#x60;state&#x60; - Application state providing the database and JWT signing secret. * &#x60;auth_user&#x60; - Authenticated user; must be an admin. * &#x60;workspace_id&#x60; - Workspace whose logs are requested. * &#x60;query&#x60; - Page size and optional cursor.  # Returns The log page, optional next cursor, total count, and cleaned workspace id.  # Errors Returns &#x60;Forbidden&#x60; for non-admins, validation errors for bad limits/cursors, and database errors for failed queries or malformed rows.
      * @param workspaceId 
      * @param limit  (optional)
      * @param cursor  (optional)
@@ -155,8 +158,8 @@ class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * GET /api/v1/admin/pipelines/{workspace_id}/logs
-     * 
-     * 
+     * Returns a workspace&#39;s pipeline logs in ascending time order with cursor pagination.
+     * The cursor is bound to the admin scope and a fingerprint of the workspace id. A one-row lookahead produces the next cursor, and helper &#x60;cursor_*&#x60; fields are stripped from the output.  # Arguments * &#x60;state&#x60; - Application state providing the database and JWT signing secret. * &#x60;auth_user&#x60; - Authenticated user; must be an admin. * &#x60;workspace_id&#x60; - Workspace whose logs are requested. * &#x60;query&#x60; - Page size and optional cursor.  # Returns The log page, optional next cursor, total count, and cleaned workspace id.  # Errors Returns &#x60;Forbidden&#x60; for non-admins, validation errors for bad limits/cursors, and database errors for failed queries or malformed rows.
      * @param workspaceId 
      * @param limit  (optional)
      * @param cursor  (optional)
@@ -213,8 +216,8 @@ class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * GET /api/v1/admin/providers
-     * 
-     * 
+     * Lists configured platform LLM providers for administrators.
+     * Encrypted keys are never returned; only a &#x60;has_key&#x60; flag indicates whether one is stored. When no providers are configured, a built-in default list (OpenAI, Anthropic, Gemini, OpenRouter, Ollama) is returned with keys disabled.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated user; must be an admin.  # Returns Provider descriptors safe for administrative display.  # Errors Returns &#x60;Forbidden&#x60; for non-admins and a database error when the provider query fails.
      * @return kotlin.collections.List<AdminProviderDto>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -244,8 +247,8 @@ class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * GET /api/v1/admin/providers
-     * 
-     * 
+     * Lists configured platform LLM providers for administrators.
+     * Encrypted keys are never returned; only a &#x60;has_key&#x60; flag indicates whether one is stored. When no providers are configured, a built-in default list (OpenAI, Anthropic, Gemini, OpenRouter, Ollama) is returned with keys disabled.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated user; must be an admin.  # Returns Provider descriptors safe for administrative display.  # Errors Returns &#x60;Forbidden&#x60; for non-admins and a database error when the provider query fails.
      * @return ApiResponse<kotlin.collections.List<AdminProviderDto>?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -282,9 +285,79 @@ class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
     }
 
     /**
+     * GET /api/v1/admin/users
+     * 
+     * 
+     * @return AdminUserListResponseDto
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun listAdminUsers() : AdminUserListResponseDto {
+        val localVarResponse = listAdminUsersWithHttpInfo()
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as AdminUserListResponseDto
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /api/v1/admin/users
+     * 
+     * 
+     * @return ApiResponse<AdminUserListResponseDto?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun listAdminUsersWithHttpInfo() : ApiResponse<AdminUserListResponseDto?> {
+        val localVariableConfig = listAdminUsersRequestConfig()
+
+        return request<Unit, AdminUserListResponseDto>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation listAdminUsers
+     *
+     * @return RequestConfig
+     */
+    fun listAdminUsersRequestConfig() : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/api/v1/admin/users",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
      * GET /api/v1/admin/pipelines
-     * 
-     * 
+     * Lists workspace pipelines for administrators with search and cursor pagination.
+     * Results are ordered by creation time descending. The cursor is bound to the admin scope and a fingerprint of the search term; a tampered or mismatched cursor is rejected. A one-row lookahead decides whether a next cursor is emitted, and matching execution records are joined by id.  # Arguments * &#x60;state&#x60; - Application state providing the database and JWT signing secret. * &#x60;auth_user&#x60; - Authenticated user; must be an admin. * &#x60;query&#x60; - Page size, optional cursor, and optional search text.  # Returns The pipeline page, optional next cursor, and total matching count.  # Errors Returns &#x60;Forbidden&#x60; for non-admins, validation errors for bad limits/q/cursors, and database errors when queries fail or rows are missing required fields.
      * @param limit  (optional)
      * @param cursor  (optional)
      * @param q  (optional)
@@ -317,8 +390,8 @@ class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * GET /api/v1/admin/pipelines
-     * 
-     * 
+     * Lists workspace pipelines for administrators with search and cursor pagination.
+     * Results are ordered by creation time descending. The cursor is bound to the admin scope and a fingerprint of the search term; a tampered or mismatched cursor is rejected. A one-row lookahead decides whether a next cursor is emitted, and matching execution records are joined by id.  # Arguments * &#x60;state&#x60; - Application state providing the database and JWT signing secret. * &#x60;auth_user&#x60; - Authenticated user; must be an admin. * &#x60;query&#x60; - Page size, optional cursor, and optional search text.  # Returns The pipeline page, optional next cursor, and total matching count.  # Errors Returns &#x60;Forbidden&#x60; for non-admins, validation errors for bad limits/q/cursors, and database errors when queries fail or rows are missing required fields.
      * @param limit  (optional)
      * @param cursor  (optional)
      * @param q  (optional)
@@ -373,8 +446,8 @@ class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * PUT /api/v1/admin/settings
-     * 
-     * 
+     * Upserts each key/value pair in the JSON payload into &#x60;system_config&#x60; for administrators.
+     * Non-object payloads are accepted but perform no writes. Entries are written sequentially and marked non-secret with the acting admin as &#x60;updated_by&#x60;; the operation is not transactional.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated user; must be an admin and is recorded as the updater. * &#x60;payload&#x60; - JSON object of configuration keys to new values.  # Returns &#x60;200 OK&#x60; after processing all entries.  # Errors Returns &#x60;Forbidden&#x60; for non-admins and a database error for the first failed upsert, including the offending key.
      * @param body 
      * @return void
      * @throws IllegalStateException If the request is not correctly configured
@@ -404,8 +477,8 @@ class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * PUT /api/v1/admin/settings
-     * 
-     * 
+     * Upserts each key/value pair in the JSON payload into &#x60;system_config&#x60; for administrators.
+     * Non-object payloads are accepted but perform no writes. Entries are written sequentially and marked non-secret with the acting admin as &#x60;updated_by&#x60;; the operation is not transactional.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated user; must be an admin and is recorded as the updater. * &#x60;payload&#x60; - JSON object of configuration keys to new values.  # Returns &#x60;200 OK&#x60; after processing all entries.  # Errors Returns &#x60;Forbidden&#x60; for non-admins and a database error for the first failed upsert, including the offending key.
      * @param body 
      * @return ApiResponse<Unit?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -443,9 +516,86 @@ class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
     }
 
     /**
+     * PATCH /api/v1/admin/users/{user_id}
+     * 
+     * 
+     * @param userId 
+     * @param updateAdminUserRequestDto 
+     * @return AdminUserSummaryDto
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun updateAdminUser(userId: kotlin.String, updateAdminUserRequestDto: UpdateAdminUserRequestDto) : AdminUserSummaryDto {
+        val localVarResponse = updateAdminUserWithHttpInfo(userId = userId, updateAdminUserRequestDto = updateAdminUserRequestDto)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as AdminUserSummaryDto
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * PATCH /api/v1/admin/users/{user_id}
+     * 
+     * 
+     * @param userId 
+     * @param updateAdminUserRequestDto 
+     * @return ApiResponse<AdminUserSummaryDto?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun updateAdminUserWithHttpInfo(userId: kotlin.String, updateAdminUserRequestDto: UpdateAdminUserRequestDto) : ApiResponse<AdminUserSummaryDto?> {
+        val localVariableConfig = updateAdminUserRequestConfig(userId = userId, updateAdminUserRequestDto = updateAdminUserRequestDto)
+
+        return request<UpdateAdminUserRequestDto, AdminUserSummaryDto>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation updateAdminUser
+     *
+     * @param userId 
+     * @param updateAdminUserRequestDto 
+     * @return RequestConfig
+     */
+    fun updateAdminUserRequestConfig(userId: kotlin.String, updateAdminUserRequestDto: UpdateAdminUserRequestDto) : RequestConfig<UpdateAdminUserRequestDto> {
+        val localVariableBody = updateAdminUserRequestDto
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.PATCH,
+            path = "/api/v1/admin/users/{user_id}".replace("{"+"user_id"+"}", encodeURIComponent(userId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
      * POST /api/v1/admin/providers
-     * 
-     * 
+     * Creates or updates a platform LLM provider for administrators.
+     * Fields absent from the payload inherit the existing record&#39;s values (or defaults). A supplied non-blank base URL is SSRF-validated, and a supplied non-blank API key is encrypted before storage; omitting the key preserves the existing one. The provider key is lowercased.  # Arguments * &#x60;state&#x60; - Application state providing the database, encryption service, and SSRF allowlist. * &#x60;auth_user&#x60; - Authenticated user; must be an admin. * &#x60;payload&#x60; - Provider key plus optional name, base URL, API key, enabled flag, and models.  # Returns &#x60;200 OK&#x60; after the upsert succeeds.  # Errors Returns &#x60;Forbidden&#x60; for non-admins, an SSRF/encryption error for unsafe inputs, and a database error when reading or writing the provider fails.
      * @param upsertAdminProviderRequestDto 
      * @return void
      * @throws IllegalStateException If the request is not correctly configured
@@ -475,8 +625,8 @@ class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory =
 
     /**
      * POST /api/v1/admin/providers
-     * 
-     * 
+     * Creates or updates a platform LLM provider for administrators.
+     * Fields absent from the payload inherit the existing record&#39;s values (or defaults). A supplied non-blank base URL is SSRF-validated, and a supplied non-blank API key is encrypted before storage; omitting the key preserves the existing one. The provider key is lowercased.  # Arguments * &#x60;state&#x60; - Application state providing the database, encryption service, and SSRF allowlist. * &#x60;auth_user&#x60; - Authenticated user; must be an admin. * &#x60;payload&#x60; - Provider key plus optional name, base URL, API key, enabled flag, and models.  # Returns &#x60;200 OK&#x60; after the upsert succeeds.  # Errors Returns &#x60;Forbidden&#x60; for non-admins, an SSRF/encryption error for unsafe inputs, and a database error when reading or writing the provider fails.
      * @param upsertAdminProviderRequestDto 
      * @return ApiResponse<Unit?>
      * @throws IllegalStateException If the request is not correctly configured

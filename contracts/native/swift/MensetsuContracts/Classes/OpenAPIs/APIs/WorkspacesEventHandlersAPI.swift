@@ -13,7 +13,8 @@ import AnyCodable
 open class WorkspacesEventHandlersAPI {
 
     /**
-
+     Streams workspace phase/progress changes to the client as server-sent events.
+     
      - parameter id: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -31,7 +32,9 @@ open class WorkspacesEventHandlersAPI {
     }
 
     /**
+     Streams workspace phase/progress changes to the client as server-sent events.
      - GET /api/v1/workspaces/{id}/events
+     - Authorizes ownership first, then polls the workspace row every 500 ms and emits a `progress` event whenever the phase or percentage changes. The stream ends after a `ready` or `failed` phase and sends keep-alive pings every 15 seconds while open.  # Arguments * `state` - Application state containing the SurrealDB client. * `auth_user` - Authenticated caller, used for the ownership check. * `id` - Workspace id from the path, optionally `workspace:`-prefixed.  # Returns An SSE response carrying progress events for the workspace.  # Errors Returns the error from the ownership check when the caller may not read this workspace.
      - Bearer Token:
        - type: http
        - name: bearerAuth

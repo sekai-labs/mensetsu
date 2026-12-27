@@ -36,10 +36,10 @@ namespace Mensetsu.Contracts.Api
         ResumeUploadsApiEvents Events { get; }
 
         /// <summary>
-        /// 
+        /// Finalizes a staged resume upload after validating the stored object.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and ownership. Verifies the staging object&#39;s size and content type, copies it to the final key, re-checks the final size/content type and &#x60;%PDF&#x60; magic bytes (deleting the final object on any failure), then CAS-updates the record from &#x60;pending&#x60; to &#x60;completed&#x60;. Already-completed uploads return success idempotently; concurrent completion conflicts yield 409. 400 for validation failures, 403 for non-owners, 404 for unknown ids, and 502 for storage failures.  # Arguments * &#x60;state&#x60; - Application state providing storage and the database. * &#x60;auth_user&#x60; - Authenticated caller completing the upload. * &#x60;raw_upload_id&#x60; - Upload id from the path.  # Returns The upload id and its &#x60;completed&#x60; status.  # Errors Returns [&#x60;AppError&#x60;] for not-found, forbidden, conflict, validation, storage, or database failures as described above.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="uploadId">Upload ID</param>
@@ -48,10 +48,10 @@ namespace Mensetsu.Contracts.Api
         Task<ICompleteResumeUploadApiResponse> CompleteResumeUploadAsync(string uploadId, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Finalizes a staged resume upload after validating the stored object.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and ownership. Verifies the staging object&#39;s size and content type, copies it to the final key, re-checks the final size/content type and &#x60;%PDF&#x60; magic bytes (deleting the final object on any failure), then CAS-updates the record from &#x60;pending&#x60; to &#x60;completed&#x60;. Already-completed uploads return success idempotently; concurrent completion conflicts yield 409. 400 for validation failures, 403 for non-owners, 404 for unknown ids, and 502 for storage failures.  # Arguments * &#x60;state&#x60; - Application state providing storage and the database. * &#x60;auth_user&#x60; - Authenticated caller completing the upload. * &#x60;raw_upload_id&#x60; - Upload id from the path.  # Returns The upload id and its &#x60;completed&#x60; status.  # Errors Returns [&#x60;AppError&#x60;] for not-found, forbidden, conflict, validation, storage, or database failures as described above.
         /// </remarks>
         /// <param name="uploadId">Upload ID</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -59,10 +59,10 @@ namespace Mensetsu.Contracts.Api
         Task<ICompleteResumeUploadApiResponse?> CompleteResumeUploadOrDefaultAsync(string uploadId, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Initiates a resumable resume upload by presigning a staging PUT URL.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. Enforces a 1 byte–5 MiB size and &#x60;application/pdf&#x60; content type, validates/sanitizes the filename, and records a &#x60;pending&#x60; upload with a staging key. The presigned URL expires after five minutes. 400 for invalid payloads, 401 from the auth extractor, 502 on storage failures.  # Arguments * &#x60;state&#x60; - Application state providing storage and the database. * &#x60;auth_user&#x60; - Authenticated caller owning the upload. * &#x60;payload&#x60; - Filename, declared size, and content type.  # Returns &#x60;201 Created&#x60; with the upload id, presigned upload URL, and expiry.  # Errors Returns [&#x60;AppError::Validation&#x60;] for size/content-type/filename violations, [&#x60;AppError::ExternalService&#x60;] for presign failures, and [&#x60;AppError::Database&#x60;] when recording the upload fails.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="createResumeUploadRequestDto"></param>
@@ -71,10 +71,10 @@ namespace Mensetsu.Contracts.Api
         Task<ICreateResumeUploadApiResponse> CreateResumeUploadAsync(CreateResumeUploadRequestDto createResumeUploadRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Initiates a resumable resume upload by presigning a staging PUT URL.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. Enforces a 1 byte–5 MiB size and &#x60;application/pdf&#x60; content type, validates/sanitizes the filename, and records a &#x60;pending&#x60; upload with a staging key. The presigned URL expires after five minutes. 400 for invalid payloads, 401 from the auth extractor, 502 on storage failures.  # Arguments * &#x60;state&#x60; - Application state providing storage and the database. * &#x60;auth_user&#x60; - Authenticated caller owning the upload. * &#x60;payload&#x60; - Filename, declared size, and content type.  # Returns &#x60;201 Created&#x60; with the upload id, presigned upload URL, and expiry.  # Errors Returns [&#x60;AppError::Validation&#x60;] for size/content-type/filename violations, [&#x60;AppError::ExternalService&#x60;] for presign failures, and [&#x60;AppError::Database&#x60;] when recording the upload fails.
         /// </remarks>
         /// <param name="createResumeUploadRequestDto"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -82,10 +82,10 @@ namespace Mensetsu.Contracts.Api
         Task<ICreateResumeUploadApiResponse?> CreateResumeUploadOrDefaultAsync(CreateResumeUploadRequestDto createResumeUploadRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Deletes a completed resume upload and its stored object.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and ownership. A transaction marks the record &#x60;deleting&#x60; after rejecting records referenced by a resume or job application (409). The object is then deleted from storage; on storage failure the record is restored to &#x60;completed&#x60;. Finally the metadata row is removed. Malformed ids yield 404.  # Arguments * &#x60;state&#x60; - Application state providing the database and storage. * &#x60;auth_user&#x60; - Authenticated caller deleting the upload. * &#x60;raw_upload_id&#x60; - Upload id from the path.  # Returns &#x60;204 No Content&#x60; after the object and metadata are removed.  # Errors Returns [&#x60;AppError::NotFound&#x60;] for unknown/malformed ids, [&#x60;AppError::Conflict&#x60;] when referenced or the object key is unavailable, and [&#x60;AppError::Database&#x60;] on query failures.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="uploadId"></param>
@@ -94,10 +94,10 @@ namespace Mensetsu.Contracts.Api
         Task<IDeleteResumeUploadApiResponse> DeleteResumeUploadAsync(string uploadId, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Deletes a completed resume upload and its stored object.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and ownership. A transaction marks the record &#x60;deleting&#x60; after rejecting records referenced by a resume or job application (409). The object is then deleted from storage; on storage failure the record is restored to &#x60;completed&#x60;. Finally the metadata row is removed. Malformed ids yield 404.  # Arguments * &#x60;state&#x60; - Application state providing the database and storage. * &#x60;auth_user&#x60; - Authenticated caller deleting the upload. * &#x60;raw_upload_id&#x60; - Upload id from the path.  # Returns &#x60;204 No Content&#x60; after the object and metadata are removed.  # Errors Returns [&#x60;AppError::NotFound&#x60;] for unknown/malformed ids, [&#x60;AppError::Conflict&#x60;] when referenced or the object key is unavailable, and [&#x60;AppError::Database&#x60;] on query failures.
         /// </remarks>
         /// <param name="uploadId"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -105,10 +105,10 @@ namespace Mensetsu.Contracts.Api
         Task<IDeleteResumeUploadApiResponse?> DeleteResumeUploadOrDefaultAsync(string uploadId, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Streams a completed resume PDF to its owner.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication; the query is scoped to the caller&#39;s user id and completed records only, so other users&#39; uploads appear as 404. Only final object keys are served. The response is &#x60;application/pdf&#x60; with an attachment filename and &#x60;no-store&#x60;.  # Arguments * &#x60;state&#x60; - Application state providing the database and storage. * &#x60;auth_user&#x60; - Authenticated caller requesting the download. * &#x60;raw_upload_id&#x60; - Upload id from the path.  # Returns A streaming PDF response.  # Errors Returns [&#x60;AppError::NotFound&#x60;] for unknown/malformed/foreign ids, [&#x60;AppError::Conflict&#x60;] when the object key is missing or not final, and storage or response-building errors.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="uploadId"></param>
@@ -117,10 +117,10 @@ namespace Mensetsu.Contracts.Api
         Task<IDownloadResumeUploadApiResponse> DownloadResumeUploadAsync(string uploadId, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Streams a completed resume PDF to its owner.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication; the query is scoped to the caller&#39;s user id and completed records only, so other users&#39; uploads appear as 404. Only final object keys are served. The response is &#x60;application/pdf&#x60; with an attachment filename and &#x60;no-store&#x60;.  # Arguments * &#x60;state&#x60; - Application state providing the database and storage. * &#x60;auth_user&#x60; - Authenticated caller requesting the download. * &#x60;raw_upload_id&#x60; - Upload id from the path.  # Returns A streaming PDF response.  # Errors Returns [&#x60;AppError::NotFound&#x60;] for unknown/malformed/foreign ids, [&#x60;AppError::Conflict&#x60;] when the object key is missing or not final, and storage or response-building errors.
         /// </remarks>
         /// <param name="uploadId"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -128,10 +128,10 @@ namespace Mensetsu.Contracts.Api
         Task<IDownloadResumeUploadApiResponse?> DownloadResumeUploadOrDefaultAsync(string uploadId, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists the caller&#39;s completed resume uploads with cursor pagination.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. Supports a case-insensitive filename search and a signed cursor bound to the user scope and search fingerprint; an invalid or mismatched cursor yields 400. Returns newest-first results plus the total matching count.  # Arguments * &#x60;state&#x60; - Application state providing the database and cursor signing secret. * &#x60;auth_user&#x60; - Authenticated caller whose uploads are listed. * &#x60;query&#x60; - Page limit, cursor, and optional search term.  # Returns A page of completed uploads with the next cursor and total count.  # Errors Returns [&#x60;AppError::Validation&#x60;] for invalid pagination/cursors and [&#x60;AppError::Database&#x60;] on query failures.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="limit"> (optional)</param>
@@ -142,10 +142,10 @@ namespace Mensetsu.Contracts.Api
         Task<IListResumeUploadsApiResponse> ListResumeUploadsAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists the caller&#39;s completed resume uploads with cursor pagination.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. Supports a case-insensitive filename search and a signed cursor bound to the user scope and search fingerprint; an invalid or mismatched cursor yields 400. Returns newest-first results plus the total matching count.  # Arguments * &#x60;state&#x60; - Application state providing the database and cursor signing secret. * &#x60;auth_user&#x60; - Authenticated caller whose uploads are listed. * &#x60;query&#x60; - Page limit, cursor, and optional search term.  # Returns A page of completed uploads with the next cursor and total count.  # Errors Returns [&#x60;AppError::Validation&#x60;] for invalid pagination/cursors and [&#x60;AppError::Database&#x60;] on query failures.
         /// </remarks>
         /// <param name="limit"> (optional)</param>
         /// <param name="cursor"> (optional)</param>
@@ -518,7 +518,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorCompleteResumeUpload(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string uploadId);
 
         /// <summary>
-        ///  
+        /// Finalizes a staged resume upload after validating the stored object. Requires authentication and ownership. Verifies the staging object&#39;s size and content type, copies it to the final key, re-checks the final size/content type and &#x60;%PDF&#x60; magic bytes (deleting the final object on any failure), then CAS-updates the record from &#x60;pending&#x60; to &#x60;completed&#x60;. Already-completed uploads return success idempotently; concurrent completion conflicts yield 409. 400 for validation failures, 403 for non-owners, 404 for unknown ids, and 502 for storage failures.  # Arguments * &#x60;state&#x60; - Application state providing storage and the database. * &#x60;auth_user&#x60; - Authenticated caller completing the upload. * &#x60;raw_upload_id&#x60; - Upload id from the path.  # Returns The upload id and its &#x60;completed&#x60; status.  # Errors Returns [&#x60;AppError&#x60;] for not-found, forbidden, conflict, validation, storage, or database failures as described above.
         /// </summary>
         /// <param name="uploadId">Upload ID</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -536,7 +536,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Finalizes a staged resume upload after validating the stored object. Requires authentication and ownership. Verifies the staging object&#39;s size and content type, copies it to the final key, re-checks the final size/content type and &#x60;%PDF&#x60; magic bytes (deleting the final object on any failure), then CAS-updates the record from &#x60;pending&#x60; to &#x60;completed&#x60;. Already-completed uploads return success idempotently; concurrent completion conflicts yield 409. 400 for validation failures, 403 for non-owners, 404 for unknown ids, and 502 for storage failures.  # Arguments * &#x60;state&#x60; - Application state providing storage and the database. * &#x60;auth_user&#x60; - Authenticated caller completing the upload. * &#x60;raw_upload_id&#x60; - Upload id from the path.  # Returns The upload id and its &#x60;completed&#x60; status.  # Errors Returns [&#x60;AppError&#x60;] for not-found, forbidden, conflict, validation, storage, or database failures as described above.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="uploadId">Upload ID</param>
@@ -801,7 +801,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorCreateResumeUpload(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, CreateResumeUploadRequestDto createResumeUploadRequestDto);
 
         /// <summary>
-        ///  
+        /// Initiates a resumable resume upload by presigning a staging PUT URL. Requires authentication. Enforces a 1 byte–5 MiB size and &#x60;application/pdf&#x60; content type, validates/sanitizes the filename, and records a &#x60;pending&#x60; upload with a staging key. The presigned URL expires after five minutes. 400 for invalid payloads, 401 from the auth extractor, 502 on storage failures.  # Arguments * &#x60;state&#x60; - Application state providing storage and the database. * &#x60;auth_user&#x60; - Authenticated caller owning the upload. * &#x60;payload&#x60; - Filename, declared size, and content type.  # Returns &#x60;201 Created&#x60; with the upload id, presigned upload URL, and expiry.  # Errors Returns [&#x60;AppError::Validation&#x60;] for size/content-type/filename violations, [&#x60;AppError::ExternalService&#x60;] for presign failures, and [&#x60;AppError::Database&#x60;] when recording the upload fails.
         /// </summary>
         /// <param name="createResumeUploadRequestDto"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -819,7 +819,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Initiates a resumable resume upload by presigning a staging PUT URL. Requires authentication. Enforces a 1 byte–5 MiB size and &#x60;application/pdf&#x60; content type, validates/sanitizes the filename, and records a &#x60;pending&#x60; upload with a staging key. The presigned URL expires after five minutes. 400 for invalid payloads, 401 from the auth extractor, 502 on storage failures.  # Arguments * &#x60;state&#x60; - Application state providing storage and the database. * &#x60;auth_user&#x60; - Authenticated caller owning the upload. * &#x60;payload&#x60; - Filename, declared size, and content type.  # Returns &#x60;201 Created&#x60; with the upload id, presigned upload URL, and expiry.  # Errors Returns [&#x60;AppError::Validation&#x60;] for size/content-type/filename violations, [&#x60;AppError::ExternalService&#x60;] for presign failures, and [&#x60;AppError::Database&#x60;] when recording the upload fails.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="createResumeUploadRequestDto"></param>
@@ -1084,7 +1084,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorDeleteResumeUpload(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string uploadId);
 
         /// <summary>
-        ///  
+        /// Deletes a completed resume upload and its stored object. Requires authentication and ownership. A transaction marks the record &#x60;deleting&#x60; after rejecting records referenced by a resume or job application (409). The object is then deleted from storage; on storage failure the record is restored to &#x60;completed&#x60;. Finally the metadata row is removed. Malformed ids yield 404.  # Arguments * &#x60;state&#x60; - Application state providing the database and storage. * &#x60;auth_user&#x60; - Authenticated caller deleting the upload. * &#x60;raw_upload_id&#x60; - Upload id from the path.  # Returns &#x60;204 No Content&#x60; after the object and metadata are removed.  # Errors Returns [&#x60;AppError::NotFound&#x60;] for unknown/malformed ids, [&#x60;AppError::Conflict&#x60;] when referenced or the object key is unavailable, and [&#x60;AppError::Database&#x60;] on query failures.
         /// </summary>
         /// <param name="uploadId"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -1102,7 +1102,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Deletes a completed resume upload and its stored object. Requires authentication and ownership. A transaction marks the record &#x60;deleting&#x60; after rejecting records referenced by a resume or job application (409). The object is then deleted from storage; on storage failure the record is restored to &#x60;completed&#x60;. Finally the metadata row is removed. Malformed ids yield 404.  # Arguments * &#x60;state&#x60; - Application state providing the database and storage. * &#x60;auth_user&#x60; - Authenticated caller deleting the upload. * &#x60;raw_upload_id&#x60; - Upload id from the path.  # Returns &#x60;204 No Content&#x60; after the object and metadata are removed.  # Errors Returns [&#x60;AppError::NotFound&#x60;] for unknown/malformed ids, [&#x60;AppError::Conflict&#x60;] when referenced or the object key is unavailable, and [&#x60;AppError::Database&#x60;] on query failures.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="uploadId"></param>
@@ -1314,7 +1314,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorDownloadResumeUpload(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string uploadId);
 
         /// <summary>
-        ///  
+        /// Streams a completed resume PDF to its owner. Requires authentication; the query is scoped to the caller&#39;s user id and completed records only, so other users&#39; uploads appear as 404. Only final object keys are served. The response is &#x60;application/pdf&#x60; with an attachment filename and &#x60;no-store&#x60;.  # Arguments * &#x60;state&#x60; - Application state providing the database and storage. * &#x60;auth_user&#x60; - Authenticated caller requesting the download. * &#x60;raw_upload_id&#x60; - Upload id from the path.  # Returns A streaming PDF response.  # Errors Returns [&#x60;AppError::NotFound&#x60;] for unknown/malformed/foreign ids, [&#x60;AppError::Conflict&#x60;] when the object key is missing or not final, and storage or response-building errors.
         /// </summary>
         /// <param name="uploadId"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -1332,7 +1332,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Streams a completed resume PDF to its owner. Requires authentication; the query is scoped to the caller&#39;s user id and completed records only, so other users&#39; uploads appear as 404. Only final object keys are served. The response is &#x60;application/pdf&#x60; with an attachment filename and &#x60;no-store&#x60;.  # Arguments * &#x60;state&#x60; - Application state providing the database and storage. * &#x60;auth_user&#x60; - Authenticated caller requesting the download. * &#x60;raw_upload_id&#x60; - Upload id from the path.  # Returns A streaming PDF response.  # Errors Returns [&#x60;AppError::NotFound&#x60;] for unknown/malformed/foreign ids, [&#x60;AppError::Conflict&#x60;] when the object key is missing or not final, and storage or response-building errors.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="uploadId"></param>
@@ -1559,7 +1559,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorListResumeUploads(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, Option<int> limit, Option<string> cursor, Option<string> q);
 
         /// <summary>
-        ///  
+        /// Lists the caller&#39;s completed resume uploads with cursor pagination. Requires authentication. Supports a case-insensitive filename search and a signed cursor bound to the user scope and search fingerprint; an invalid or mismatched cursor yields 400. Returns newest-first results plus the total matching count.  # Arguments * &#x60;state&#x60; - Application state providing the database and cursor signing secret. * &#x60;auth_user&#x60; - Authenticated caller whose uploads are listed. * &#x60;query&#x60; - Page limit, cursor, and optional search term.  # Returns A page of completed uploads with the next cursor and total count.  # Errors Returns [&#x60;AppError::Validation&#x60;] for invalid pagination/cursors and [&#x60;AppError::Database&#x60;] on query failures.
         /// </summary>
         /// <param name="limit"> (optional)</param>
         /// <param name="cursor"> (optional)</param>
@@ -1579,7 +1579,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Lists the caller&#39;s completed resume uploads with cursor pagination. Requires authentication. Supports a case-insensitive filename search and a signed cursor bound to the user scope and search fingerprint; an invalid or mismatched cursor yields 400. Returns newest-first results plus the total matching count.  # Arguments * &#x60;state&#x60; - Application state providing the database and cursor signing secret. * &#x60;auth_user&#x60; - Authenticated caller whose uploads are listed. * &#x60;query&#x60; - Page limit, cursor, and optional search term.  # Returns A page of completed uploads with the next cursor and total count.  # Errors Returns [&#x60;AppError::Validation&#x60;] for invalid pagination/cursors and [&#x60;AppError::Database&#x60;] on query failures.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="limit"> (optional)</param>

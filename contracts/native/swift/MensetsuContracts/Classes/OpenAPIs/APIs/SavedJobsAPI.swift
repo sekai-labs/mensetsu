@@ -13,7 +13,8 @@ import AnyCodable
 open class SavedJobsAPI {
 
     /**
-
+     `POST /api/v1/saved-jobs/{id}/approve` — approves a saved job so an application can be prepared from it.
+     
      - parameter id: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -31,7 +32,9 @@ open class SavedJobsAPI {
     }
 
     /**
+     `POST /api/v1/saved-jobs/{id}/approve` — approves a saved job so an application can be prepared from it.
      - POST /api/v1/saved-jobs/{id}/approve
+     - Idempotent: approving an already approved job returns it unchanged.  # Arguments * `State(s)` — application state with the DB client. * `a` — authenticated owner. * `Path(id)` — saved-job record ID.  # Returns `200 OK` with the approved saved job.  # Errors Returns `404` when the job is missing or not owned, and `409` when it is dismissed or the state changes concurrently.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -60,7 +63,8 @@ open class SavedJobsAPI {
     }
 
     /**
-
+     `POST /api/v1/saved-jobs` — saves a job posting, or merges it into an existing saved job with the same canonical URL.
+     
      - parameter createSavedJobRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -78,7 +82,9 @@ open class SavedJobsAPI {
     }
 
     /**
+     `POST /api/v1/saved-jobs` — saves a job posting, or merges it into an existing saved job with the same canonical URL.
      - POST /api/v1/saved-jobs
+     - Validates the source URL against LinkedIn/TopCV, canonicalizes it, validates all optional fields, and either creates a new `awaiting_approval` row or delegates to [`merge_existing_saved_job`].  # Arguments * `State(s)` — application state with the DB client. * `a` — authenticated owner of the saved job. * `Json(p)` — source URL plus optional job facts and contact/application URLs.  # Returns `201 Created` with the new saved job, or `200 OK` with the merged existing saved job.  # Errors Returns `400` for an invalid URL, email, or oversized field, and `409` when the duplicate merge conflicts with a terminal application or a write loses a race.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -104,7 +110,8 @@ open class SavedJobsAPI {
     }
 
     /**
-
+     `POST /api/v1/saved-jobs/{id}/dismiss` — dismisses a saved job that has no application.
+     
      - parameter id: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -122,7 +129,9 @@ open class SavedJobsAPI {
     }
 
     /**
+     `POST /api/v1/saved-jobs/{id}/dismiss` — dismisses a saved job that has no application.
      - POST /api/v1/saved-jobs/{id}/dismiss
+     - Dismissal is rejected when any application (linked by ID or matching canonical URL) exists for the job. Repeating dismissal on an already dismissed job returns it unchanged.  # Arguments * `State(s)` — application state with the DB client. * `a` — authenticated owner. * `Path(id)` — saved-job record ID.  # Returns `200 OK` with the dismissed saved job.  # Errors Returns `404` when the job is missing or not owned, and `409` when an application exists or the state changes concurrently.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -151,7 +160,8 @@ open class SavedJobsAPI {
     }
 
     /**
-
+     `GET /api/v1/saved-jobs` — lists the authenticated user's non-dismissed saved jobs with cursor pagination and optional text search.
+     
      - parameter limit: (query)  (optional)
      - parameter cursor: (query)  (optional)
      - parameter q: (query)  (optional)
@@ -171,7 +181,9 @@ open class SavedJobsAPI {
     }
 
     /**
+     `GET /api/v1/saved-jobs` — lists the authenticated user's non-dismissed saved jobs with cursor pagination and optional text search.
      - GET /api/v1/saved-jobs
+     - # Arguments * `State(s)` — application state with DB and JWT configuration. * `a` — authenticated user; results are scoped to them. * `Query(q)` — `limit`, opaque `cursor`, and free-text `q`.  # Returns A page of saved-job DTOs (with linked application lifecycle fields) in descending creation order, the next cursor when more rows exist, and the total non-dismissed count.  # Errors Returns `400` for an invalid limit, filter, or cursor, and database errors when the page or count query fails.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -204,7 +216,8 @@ open class SavedJobsAPI {
     }
 
     /**
-
+     `POST /api/v1/saved-jobs/{id}/prepare` — turns an approved saved job into a prepared job application.
+     
      - parameter id: (path)  
      - parameter prepareSavedJobRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
@@ -223,7 +236,9 @@ open class SavedJobsAPI {
     }
 
     /**
+     `POST /api/v1/saved-jobs/{id}/prepare` — turns an approved saved job into a prepared job application.
      - POST /api/v1/saved-jobs/{id}/prepare
+     - Requires role title, company name, and job description on the saved job, resolves the contact email, validates the resume upload, and then either reuses/re-prepares an existing application for the same job or creates and links a new one. Retries with identical inputs are idempotent.  # Arguments * `State(s)` — application state with DB, identity, and config services. * `a` — authenticated owner. * `Path(id)` — saved-job record ID. * `Json(p)` — resume upload, application method, and optional contact email.  # Returns `200 OK` with the linked or newly created application DTO.  # Errors Returns `404` when the job is missing or not owned, `400` for invalid IDs/emails/URLs, and `409` when the job is not approved, lacks required details, conflicts with an existing linked application, or a write loses a race.
      - Bearer Token:
        - type: http
        - name: bearerAuth

@@ -32,6 +32,7 @@ pub enum ImportJobDescriptionUrlError {
 }
 
 
+/// # Arguments * `state` - Application state containing the database client. * `auth_user` - Authenticated caller used for the ownership check. * `id` - Workspace id from the path.  # Returns JSON with the role title, company, summary, raw text, requirements, and responsibilities; empty lists and strings are returned when no job description exists.  # Errors Propagates ownership-check errors and database errors from loading the job description or workspace.
 pub async fn get_workspace_role(configuration: &configuration::Configuration, id: &str) -> Result<serde_json::Value, Error<GetWorkspaceRoleError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -71,6 +72,7 @@ pub async fn get_workspace_role(configuration: &configuration::Configuration, id
     }
 }
 
+/// The row is written with a provisional title and `raw_text` marker so a later extraction step can fill in the details; it is not fetched here. If `custom_title` is absent, \"Imported Role\" is used.  # Arguments * `state` - Application state containing the database client. * `auth_user` - Authenticated caller used for the ownership check. * `id` - Workspace id from the path. * `payload` - Source URL and optional title override.  # Returns JSON confirming the import with the workspace id, `imported` status, and source URL.  # Errors Propagates ownership-check errors and returns a database error when the placeholder record cannot be written.
 pub async fn import_job_description_url(configuration: &configuration::Configuration, id: &str, import_jd_url_request_dto: models::ImportJdUrlRequestDto) -> Result<serde_json::Value, Error<ImportJobDescriptionUrlError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;

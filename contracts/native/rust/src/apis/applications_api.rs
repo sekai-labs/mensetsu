@@ -88,6 +88,7 @@ pub enum StartApplicationError {
 }
 
 
+/// # Arguments * `State(s)` — application state with the DB client. * `a` — authenticated owner. * `Path(id)` — application record ID. * `Json(p)` — `revision` the caller reviewed; must match the stored revision.  # Returns `200 OK` with the approved application.  # Errors Returns `404` when the application is missing or not owned by the user, `409` when the revision is stale, the resume is unavailable, or the status is not `prepared`.
 pub async fn approve_application(configuration: &configuration::Configuration, id: &str, approve_application_request_dto: models::ApproveApplicationRequestDto) -> Result<models::JobApplicationResponseDto, Error<ApproveApplicationError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -129,6 +130,7 @@ pub async fn approve_application(configuration: &configuration::Configuration, i
     }
 }
 
+/// # Arguments * `State(s)` — application state with the DB client. * `a` — authenticated owner. * `Path(id)` — application record ID. * `Json(p)` — `reason_code` describing why automation was blocked.  # Returns `200 OK` with the application in `needs_review`.  # Errors Returns `404` when the application is missing or not owned by the user and `409` when its status is not `prepared`/`approved` or the write loses a race.
 pub async fn block_application(configuration: &configuration::Configuration, id: &str, block_application_request_dto: models::BlockApplicationRequestDto) -> Result<models::JobApplicationResponseDto, Error<BlockApplicationError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -170,6 +172,7 @@ pub async fn block_application(configuration: &configuration::Configuration, id:
     }
 }
 
+/// # Arguments * `State(s)` — application state with the DB client. * `a` — authenticated user; access is restricted to their applications. * `Path(id)` — application record ID from the URL.  # Returns `200 OK` with the application DTO.  # Errors Returns `400` for a malformed ID, `404` when the application is absent or owned by someone else, and database errors on query failure.
 pub async fn get_application(configuration: &configuration::Configuration, id: &str) -> Result<models::JobApplicationResponseDto, Error<GetApplicationError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -209,6 +212,7 @@ pub async fn get_application(configuration: &configuration::Configuration, id: &
     }
 }
 
+/// # Arguments * `state` — application state with the DB client and JWT secret. * `auth` — authenticated user; results are always scoped to this user. * `query` — `limit`, opaque `cursor`, free-text `q`, and optional `canonical_url`.  # Returns A page of application DTOs in descending creation order, the next cursor when more rows exist, and the total matching count.  # Errors Returns `400` validation errors for an invalid limit, filter, or cursor, and database errors when the page or count query fails.
 pub async fn list_applications(configuration: &configuration::Configuration, limit: Option<i32>, cursor: Option<&str>, q: Option<&str>, canonical_url: Option<&str>) -> Result<models::JobApplicationPageResponseDto, Error<ListApplicationsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_query_limit = limit;
@@ -263,6 +267,7 @@ pub async fn list_applications(configuration: &configuration::Configuration, lim
     }
 }
 
+/// # Arguments * `State(s)` — application state with DB and identity services. * `a` — authenticated user; the application is owned by them. * `Json(p)` — job details, resume upload, and application method/email.  # Returns `201 Created` with the new application, or `200 OK` when an identical application already exists for the same canonical URL.  # Errors Returns `400` for invalid URL/text/email/upload input and `409` when a duplicate exists with different details or a guarded write loses a race.
 pub async fn prepare_application(configuration: &configuration::Configuration, prepare_application_request_dto: models::PrepareApplicationRequestDto) -> Result<models::JobApplicationResponseDto, Error<PrepareApplicationError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_prepare_application_request_dto = prepare_application_request_dto;
@@ -303,6 +308,7 @@ pub async fn prepare_application(configuration: &configuration::Configuration, p
     }
 }
 
+/// When `submitted` is true, an `unknown` application is promoted to `submitted` (creating or recovering its workspace); an already submitted one only has its dispatch state verified. When false, an `unknown` application returns to `needs_review`.  # Arguments * `State(s)` — application state with DB and workspace services. * `a` — authenticated owner. * `Path(id)` — application record ID. * `Json(p)` — whether the submission is now confirmed.  # Returns `200 OK` with the reconciled application.  # Errors Returns `404` when not found or not owned and `409` when the status does not permit reconciliation or a guarded write races.
 pub async fn reconcile_application(configuration: &configuration::Configuration, id: &str, reconcile_application_request_dto: models::ReconcileApplicationRequestDto) -> Result<models::JobApplicationResponseDto, Error<ReconcileApplicationError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -344,6 +350,7 @@ pub async fn reconcile_application(configuration: &configuration::Configuration,
     }
 }
 
+/// Confirmed marks the application submitted (requiring a valid confirmation URL for web applications); uncertain marks it `unknown`; not submitted returns it to `needs_review`. Repeating `confirmed` on an already submitted application verifies and repairs dispatch state.  # Arguments * `State(s)` — application state with DB and workspace services. * `a` — authenticated owner. * `Path(id)` — application record ID. * `Json(p)` — outcome and optional confirmation URL.  # Returns `200 OK` with the application in its resulting status.  # Errors Returns `404` when not found or not owned, and `409` when the status does not permit recording, the confirmation URL is invalid, a submitted outcome cannot change, or a guarded write races.
 pub async fn record_result(configuration: &configuration::Configuration, id: &str, result_application_request_dto: models::ResultApplicationRequestDto) -> Result<models::JobApplicationResponseDto, Error<RecordResultError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -385,6 +392,7 @@ pub async fn record_result(configuration: &configuration::Configuration, id: &st
     }
 }
 
+/// # Arguments * `State(s)` — application state with DB and identity services. * `a` — authenticated user; only their application can be updated. * `Path(id)` — application record ID from the URL. * `Json(p)` — replacement job details, resume upload, and method/email.  # Returns `200 OK` with the re-prepared application.  # Errors Returns `404` when the application is missing or not owned by the user, `409` when its status is not `needs_review` or a write conflicts, and `400` for invalid input.
 pub async fn reprepare_application(configuration: &configuration::Configuration, id: &str, prepare_application_request_dto: models::PrepareApplicationRequestDto) -> Result<models::JobApplicationResponseDto, Error<ReprepareApplicationError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -426,6 +434,7 @@ pub async fn reprepare_application(configuration: &configuration::Configuration,
     }
 }
 
+/// # Arguments * `State(s)` — application state with the DB client. * `a` — authenticated owner. * `Path(id)` — application record ID.  # Returns `200 OK` with the application in `submitting` status.  # Errors Returns `404` when the application is missing or not owned by the user, `409` when the resume is unavailable or the status is not `approved`.
 pub async fn start_application(configuration: &configuration::Configuration, id: &str) -> Result<models::JobApplicationResponseDto, Error<StartApplicationError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;

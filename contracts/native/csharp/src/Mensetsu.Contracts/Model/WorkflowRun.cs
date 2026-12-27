@@ -48,13 +48,14 @@ namespace Mensetsu.Contracts.Model
         /// <param name="degradedReasons">degradedReasons</param>
         /// <param name="durationMs">durationMs</param>
         /// <param name="errorMessage">errorMessage</param>
+        /// <param name="finalRevisionTarget">finalRevisionTarget</param>
         /// <param name="finalRevisionsUsed">finalRevisionsUsed</param>
         /// <param name="lastSeq">lastSeq</param>
         /// <param name="planRevision">planRevision</param>
         /// <param name="progress">progress</param>
         /// <param name="startedAt">startedAt</param>
         [JsonConstructor]
-        public WorkflowRun(string createdAt, string id, RunStatus status, WorkflowType type, string updatedAt, string userId, string workflowId, string workflowName, string workspaceId, Option<string?> completedAt = default, Option<string?> currentPhase = default, Option<bool?> degraded = default, Option<List<string>?> degradedReasons = default, Option<double?> durationMs = default, Option<string?> errorMessage = default, Option<long?> finalRevisionsUsed = default, Option<long?> lastSeq = default, Option<long?> planRevision = default, Option<WorkflowProgress?> progress = default, Option<string?> startedAt = default)
+        public WorkflowRun(string createdAt, string id, RunStatus status, WorkflowType type, string updatedAt, string userId, string workflowId, string workflowName, string workspaceId, Option<string?> completedAt = default, Option<string?> currentPhase = default, Option<bool?> degraded = default, Option<List<string>?> degradedReasons = default, Option<double?> durationMs = default, Option<string?> errorMessage = default, Option<string?> finalRevisionTarget = default, Option<long?> finalRevisionsUsed = default, Option<long?> lastSeq = default, Option<long?> planRevision = default, Option<WorkflowProgress?> progress = default, Option<string?> startedAt = default)
         {
             CreatedAt = createdAt;
             Id = id;
@@ -71,6 +72,7 @@ namespace Mensetsu.Contracts.Model
             DegradedReasonsOption = degradedReasons;
             DurationMsOption = durationMs;
             ErrorMessageOption = errorMessage;
+            FinalRevisionTargetOption = finalRevisionTarget;
             FinalRevisionsUsedOption = finalRevisionsUsed;
             LastSeqOption = lastSeq;
             PlanRevisionOption = planRevision;
@@ -214,6 +216,19 @@ namespace Mensetsu.Contracts.Model
         public string? ErrorMessage { get { return this.ErrorMessageOption; } set { this.ErrorMessageOption = new(value); } }
 
         /// <summary>
+        /// Used to track the state of FinalRevisionTarget
+        /// </summary>
+        [JsonIgnore]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public Option<string?> FinalRevisionTargetOption { get; private set; }
+
+        /// <summary>
+        /// Gets or Sets FinalRevisionTarget
+        /// </summary>
+        [JsonPropertyName("final_revision_target")]
+        public string? FinalRevisionTarget { get { return this.FinalRevisionTargetOption; } set { this.FinalRevisionTargetOption = new(value); } }
+
+        /// <summary>
         /// Used to track the state of FinalRevisionsUsed
         /// </summary>
         [JsonIgnore]
@@ -301,6 +316,7 @@ namespace Mensetsu.Contracts.Model
             sb.Append("  DegradedReasons: ").Append(DegradedReasons).Append("\n");
             sb.Append("  DurationMs: ").Append(DurationMs).Append("\n");
             sb.Append("  ErrorMessage: ").Append(ErrorMessage).Append("\n");
+            sb.Append("  FinalRevisionTarget: ").Append(FinalRevisionTarget).Append("\n");
             sb.Append("  FinalRevisionsUsed: ").Append(FinalRevisionsUsed).Append("\n");
             sb.Append("  LastSeq: ").Append(LastSeq).Append("\n");
             sb.Append("  PlanRevision: ").Append(PlanRevision).Append("\n");
@@ -358,6 +374,7 @@ namespace Mensetsu.Contracts.Model
             Option<List<string>?> degradedReasons = default;
             Option<double?> durationMs = default;
             Option<string?> errorMessage = default;
+            Option<string?> finalRevisionTarget = default;
             Option<long?> finalRevisionsUsed = default;
             Option<long?> lastSeq = default;
             Option<long?> planRevision = default;
@@ -427,6 +444,9 @@ namespace Mensetsu.Contracts.Model
                             break;
                         case "error_message":
                             errorMessage = new Option<string?>(utf8JsonReader.GetString());
+                            break;
+                        case "final_revision_target":
+                            finalRevisionTarget = new Option<string?>(utf8JsonReader.GetString());
                             break;
                         case "final_revisions_used":
                             finalRevisionsUsed = new Option<long?>(utf8JsonReader.TokenType == JsonTokenType.Null ? (long?)null : utf8JsonReader.GetInt64());
@@ -524,7 +544,7 @@ namespace Mensetsu.Contracts.Model
             if (progress.IsSet && progress.Value == null)
                 throw new ArgumentNullException(nameof(progress), "Property is not nullable for class WorkflowRun.");
 
-            return new WorkflowRun(createdAt.Value!, id.Value!, status.Value!.Value!, type.Value!.Value!, updatedAt.Value!, userId.Value!, workflowId.Value!, workflowName.Value!, workspaceId.Value!, completedAt, currentPhase, degraded, degradedReasons, durationMs, errorMessage, finalRevisionsUsed, lastSeq, planRevision, progress, startedAt);
+            return new WorkflowRun(createdAt.Value!, id.Value!, status.Value!.Value!, type.Value!.Value!, updatedAt.Value!, userId.Value!, workflowId.Value!, workflowName.Value!, workspaceId.Value!, completedAt, currentPhase, degraded, degradedReasons, durationMs, errorMessage, finalRevisionTarget, finalRevisionsUsed, lastSeq, planRevision, progress, startedAt);
         }
 
         /// <summary>
@@ -629,6 +649,12 @@ namespace Mensetsu.Contracts.Model
                     writer.WriteString("error_message", workflowRun.ErrorMessage);
                 else
                     writer.WriteNull("error_message");
+
+            if (workflowRun.FinalRevisionTargetOption.IsSet)
+                if (workflowRun.FinalRevisionTargetOption.Value != null)
+                    writer.WriteString("final_revision_target", workflowRun.FinalRevisionTarget);
+                else
+                    writer.WriteNull("final_revision_target");
 
             if (workflowRun.FinalRevisionsUsedOption.IsSet)
                 writer.WriteNumber("final_revisions_used", workflowRun.FinalRevisionsUsedOption.Value!.Value);

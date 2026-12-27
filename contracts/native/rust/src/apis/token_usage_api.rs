@@ -48,6 +48,7 @@ pub enum UserTokenUsageError {
 }
 
 
+/// Requires authentication and re-checks the admin role from the database, returning 403 for non-admins.  # Arguments * `state` - Application state providing the database. * `auth_user` - Authenticated caller whose admin role is verified.  # Returns Daily usage items plus platform-wide period totals.  # Errors Returns [`AppError::Forbidden`] for non-admins and [`AppError::Database`] on failures.
 pub async fn admin_daily_token_usage(configuration: &configuration::Configuration, ) -> Result<models::DailyTokenUsageResponseDto, Error<AdminDailyTokenUsageError>> {
 
     let uri_str = format!("{}/api/v1/admin/analytics/tokens/daily", configuration.base_path);
@@ -85,6 +86,7 @@ pub async fn admin_daily_token_usage(configuration: &configuration::Configuratio
     }
 }
 
+/// Requires authentication and re-checks the admin role from the database, returning 403 for non-admins. Filter aliases and dates are resolved like the user endpoint, with an optional `user_id` filter; totals cover the platform scope.  # Arguments * `state` - Application state providing the database. * `auth_user` - Authenticated caller whose admin role is verified. * `query` - Pagination, search, and filter parameters.  # Returns A page of usage rows with platform-wide totals and the next cursor.  # Errors Returns [`AppError::Forbidden`] for non-admins, [`AppError::Validation`] for bad cursors/dates, and [`AppError::Database`] on query failures.
 pub async fn admin_token_usage(configuration: &configuration::Configuration, before_timestamp: Option<&str>, before_event_id: Option<&str>, limit: Option<i32>, q: Option<&str>, search: Option<&str>, provider: Option<&str>, model_provider: Option<&str>, agent: Option<&str>, agent_id: Option<&str>, from: Option<&str>, from_date: Option<&str>, start_date: Option<&str>, to: Option<&str>, to_date: Option<&str>, end_date: Option<&str>, user_id: Option<&str>) -> Result<models::TokenUsageResponseDto, Error<AdminTokenUsageError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_query_before_timestamp = before_timestamp;
@@ -187,6 +189,7 @@ pub async fn admin_token_usage(configuration: &configuration::Configuration, bef
     }
 }
 
+/// Requires authentication. Items are ordered chronologically and include aggregate totals over the period.  # Arguments * `state` - Application state providing the database. * `auth_user` - Authenticated caller whose daily usage is returned.  # Returns Daily usage items plus period totals.  # Errors Returns [`AppError::Database`] on query failures or malformed aggregate rows.
 pub async fn user_daily_token_usage(configuration: &configuration::Configuration, ) -> Result<models::DailyTokenUsageResponseDto, Error<UserDailyTokenUsageError>> {
 
     let uri_str = format!("{}/api/v1/analytics/tokens/daily", configuration.base_path);
@@ -224,6 +227,7 @@ pub async fn user_daily_token_usage(configuration: &configuration::Configuration
     }
 }
 
+/// Requires authentication. Filter aliases (`q`/`search`, `provider`/`model_provider`, `agent`/`agent_id`, and the date aliases) are resolved, dates normalized, and the limit clamped to `1..=100` (default 25). Results are ordered newest-first with a keyset cursor; totals cover the whole user scope independently of page and cursor.  # Arguments * `state` - Application state providing the database. * `auth_user` - Authenticated caller whose usage is returned. * `query` - Pagination, search, and filter parameters.  # Returns A page of usage rows with scope-wide totals and the next cursor.  # Errors Returns [`AppError::Validation`] for malformed cursors/dates and [`AppError::Database`] on query failures.
 pub async fn user_token_usage(configuration: &configuration::Configuration, before_timestamp: Option<&str>, before_event_id: Option<&str>, limit: Option<i32>, q: Option<&str>, search: Option<&str>, provider: Option<&str>, model_provider: Option<&str>, agent: Option<&str>, agent_id: Option<&str>, from: Option<&str>, from_date: Option<&str>, start_date: Option<&str>, to: Option<&str>, to_date: Option<&str>, end_date: Option<&str>, user_id: Option<&str>) -> Result<models::TokenUsageResponseDto, Error<UserTokenUsageError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_query_before_timestamp = before_timestamp;

@@ -97,4 +97,50 @@ public final class NetworkClient {
         let nsError = error as NSError
         return nsError.code == 401
     }
+
+    public func streamSSE(path: String) -> AsyncThrowingStream<String, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    var token = await tokenManager.getAccessToken()
+                    if token == nil {
+                        token = try await tokenManager.refreshToken()
+                    }
+                    guard let validToken = token,
+                          let url = URL(string: "\(MensetsuContractsAPI.basePath.trimmingCharacters(in: CharacterSet(charactersIn: "/")))\(path)") else {
+                        continuation.finish(throwing: APIError.invalidResponse)
+                        return
+                    }
+                    var request = URLRequest(url: url)
+                    request.setValue("Bearer \(validToken)", forHTTPHeaderField: "Authorization")
+                    request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+                    request.timeoutInterval = 0
+
+                    let (bytes, response) = try await URLSession.shared.bytes(for: request)
+                    if let http = response as? HTTPURLResponse, http.statusCode == 401 {
+                        let refreshed = try await tokenManager.refreshToken()
+                        request.setValue("Bearer \(refreshed)", forHTTPHeaderField: "Authorization")
+                        let (retryBytes, _) = try await URLSession.shared.bytes(for: request)
+                        for try await line in retryBytes.lines {
+                            if Task.isCancelled { break }
+                            if line.hasPrefix("data:") {
+                                continuation.yield(String(line.dropFirst(5)).trimmingCharacters(in: .whitespaces))
+                            }
+                        }
+                    } else {
+                        for try await line in bytes.lines {
+                            if Task.isCancelled { break }
+                            if line.hasPrefix("data:") {
+                                continuation.yield(String(line.dropFirst(5)).trimmingCharacters(in: .whitespaces))
+                            }
+                        }
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
 }

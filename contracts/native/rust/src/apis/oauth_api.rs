@@ -99,6 +99,7 @@ pub enum UnlinkAccountError {
 }
 
 
+/// Requires authentication and admin privileges. Returns 204 on success, 403 for non-admins, and 404 when the provider does not exist.  # Arguments * `state` - Application state providing the OAuth service. * `auth_user` - Authenticated caller whose admin role is verified. * `provider_key` - Provider key from the path.  # Returns `204 No Content` after deletion.  # Errors Returns [`AppError`] for forbidden callers, missing providers, or service failures.
 pub async fn admin_delete_provider(configuration: &configuration::Configuration, provider_key: &str) -> Result<(), Error<AdminDeleteProviderError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_provider_key = provider_key;
@@ -127,6 +128,7 @@ pub async fn admin_delete_provider(configuration: &configuration::Configuration,
     }
 }
 
+/// Requires authentication and admin privileges via [`verify_admin`]; non-admins get 403.  # Arguments * `state` - Application state providing the OAuth service. * `auth_user` - Authenticated caller whose admin role is verified.  # Returns Provider configurations safe to expose to admins.  # Errors Returns [`AppError::Forbidden`] for non-admins and propagates service failures.
 pub async fn admin_list_providers(configuration: &configuration::Configuration, ) -> Result<Vec<models::OAuthProviderAdminDto>, Error<AdminListProvidersError>> {
 
     let uri_str = format!("{}/api/v1/admin/oauth/providers", configuration.base_path);
@@ -164,6 +166,7 @@ pub async fn admin_list_providers(configuration: &configuration::Configuration, 
     }
 }
 
+/// Requires authentication and admin privileges. The provider key comes from the path; omitted fields in the payload preserve their stored values. Validation errors yield 400 and non-admins 403.  # Arguments * `state` - Application state providing the OAuth service. * `auth_user` - Authenticated caller whose admin role is verified. * `provider_key` - Provider key from the path. * `payload` - Provider configuration; omitted fields are preserved.  # Returns The saved provider configuration with secrets redacted.  # Errors Returns [`AppError`] for validation failures, forbidden callers, or service errors.
 pub async fn admin_upsert_provider(configuration: &configuration::Configuration, provider_key: &str, o_auth_provider_upsert_request_dto: models::OAuthProviderUpsertRequestDto) -> Result<models::OAuthProviderAdminDto, Error<AdminUpsertProviderError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_provider_key = provider_key;
@@ -205,6 +208,7 @@ pub async fn admin_upsert_provider(configuration: &configuration::Configuration,
     }
 }
 
+/// Requires authentication. Returns the provider authorization URL that the client opens to complete linking; the account is bound via the state token.  # Arguments * `state` - Application state providing the OAuth service. * `auth_user` - Authenticated caller linking the identity. * `provider_key` - Provider key from the path.  # Returns The provider authorization URL.  # Errors Returns [`AppError`] for unknown providers or service failures.
 pub async fn authorize_link(configuration: &configuration::Configuration, provider_key: &str) -> Result<models::OAuthLinkStartResponseDto, Error<AuthorizeLinkError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_provider_key = provider_key;
@@ -244,6 +248,7 @@ pub async fn authorize_link(configuration: &configuration::Configuration, provid
     }
 }
 
+/// Unauthenticated. Generates a CSRF state value and sets it in a short-lived secure cookie before issuing a 303 redirect. An unknown or disabled provider yields 404.  # Arguments * `state` - Application state providing the OAuth service. * `provider_key` - Provider key from the path.  # Returns A 303 redirect response carrying the state cookie.  # Errors Returns [`AppError`] for unknown providers, service failures, or invalid header values.
 pub async fn authorize_login(configuration: &configuration::Configuration, provider_key: &str) -> Result<(), Error<AuthorizeLoginError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_provider_key = provider_key;
@@ -272,6 +277,7 @@ pub async fn authorize_login(configuration: &configuration::Configuration, provi
     }
 }
 
+/// Unauthenticated. The response is marked `Cache-Control: no-store` to avoid caching credentials. Invalid, expired, or reused codes yield 401.  # Arguments * `state` - Application state providing the OAuth service. * `payload` - Handoff code produced by the callback.  # Returns The exchanged session payload, uncached.  # Errors Returns [`AppError`] when the code is invalid, expired, or reused.
 pub async fn exchange_handoff(configuration: &configuration::Configuration, o_auth_exchange_request_dto: models::OAuthExchangeRequestDto) -> Result<models::OAuthExchangeResponseDto, Error<ExchangeHandoffError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_o_auth_exchange_request_dto = o_auth_exchange_request_dto;
@@ -312,6 +318,7 @@ pub async fn exchange_handoff(configuration: &configuration::Configuration, o_au
     }
 }
 
+/// Requires authentication.  # Arguments * `state` - Application state providing the OAuth service. * `auth_user` - Authenticated caller whose identities are listed.  # Returns The caller's linked OAuth identities.  # Errors Returns [`AppError`] when OAuth is unconfigured or the service query fails.
 pub async fn list_accounts(configuration: &configuration::Configuration, ) -> Result<Vec<models::OAuthIdentityDto>, Error<ListAccountsError>> {
 
     let uri_str = format!("{}/api/v1/auth/oauth/accounts", configuration.base_path);
@@ -349,6 +356,7 @@ pub async fn list_accounts(configuration: &configuration::Configuration, ) -> Re
     }
 }
 
+/// Unauthenticated. Returns 200 with enabled providers, or 503 when OAuth is not configured (from [`oauth_service`]).  # Arguments * `state` - Application state providing the OAuth service.  # Returns Enabled provider summaries.  # Errors Returns [`AppError::ServiceUnavailable`] when OAuth is unconfigured or propagates service lookup failures.
 pub async fn list_providers(configuration: &configuration::Configuration, ) -> Result<Vec<models::OAuthProviderSummaryDto>, Error<ListProvidersError>> {
 
     let uri_str = format!("{}/api/v1/auth/oauth/providers", configuration.base_path);
@@ -386,6 +394,7 @@ pub async fn list_providers(configuration: &configuration::Configuration, ) -> R
     }
 }
 
+/// Unauthenticated. Validates the state against the cookie, exchanges the code upstream, and redirects to the web BFF with a one-use exchange code or a stable error code. The state cookie is always cleared. Invalid state yields 400.  # Arguments * `state` - Application state providing the OAuth service. * `query` - Callback code/state/error parameters from the provider. * `headers` - Request headers used for the state cookie, user agent, and client IP.  # Returns A 303 redirect to the web BFF with the state cookie cleared.  # Errors Returns [`AppError`] for invalid state, upstream exchange failures, or invalid header values.
 pub async fn oauth_callback(configuration: &configuration::Configuration, code: Option<&str>, state: Option<&str>, error: Option<&str>) -> Result<(), Error<OauthCallbackError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_query_code = code;
@@ -425,6 +434,7 @@ pub async fn oauth_callback(configuration: &configuration::Configuration, code: 
     }
 }
 
+/// Requires authentication. Returns 204 on success, 404 when the identity is not linked, and 409 when removing it would leave the account without a usable sign-in method.  # Arguments * `state` - Application state providing the OAuth service. * `auth_user` - Authenticated caller unlinking the identity. * `identity_id` - Linked identity id from the path.  # Returns `204 No Content` after unlinking.  # Errors Returns [`AppError`] for not-found, last-sign-in-method conflicts, or service failures.
 pub async fn unlink_account(configuration: &configuration::Configuration, identity_id: &str) -> Result<(), Error<UnlinkAccountError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_identity_id = identity_id;

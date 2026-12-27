@@ -28,6 +28,9 @@ import com.squareup.moshi.JsonClass
  * @param importance 
  * @param name 
  * @param slug 
+ * @param createdAt 
+ * @param description 
+ * @param updatedAt 
  */
 
 
@@ -49,7 +52,16 @@ data class KnowledgeSkillNode (
     val name: kotlin.String,
 
     @Json(name = "slug")
-    val slug: kotlin.String
+    val slug: kotlin.String,
+
+    @Json(name = "created_at")
+    val createdAt: kotlin.String? = null,
+
+    @Json(name = "description")
+    val description: kotlin.String? = null,
+
+    @Json(name = "updated_at")
+    val updatedAt: kotlin.String? = null
 
 ) {
 

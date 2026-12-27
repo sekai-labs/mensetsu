@@ -35,18 +35,26 @@ namespace Mensetsu.Contracts.Model
         /// </summary>
         /// <param name="timestamp">timestamp</param>
         /// <param name="title">title</param>
+        /// <param name="completed">completed</param>
         /// <param name="content">content</param>
+        /// <param name="contentMarkdown">contentMarkdown</param>
+        /// <param name="estimatedMinutes">estimatedMinutes</param>
         /// <param name="focusArea">focusArea</param>
         /// <param name="id">id</param>
+        /// <param name="sessionId">sessionId</param>
         /// <param name="summary">summary</param>
         [JsonConstructor]
-        public LessonChapter(string timestamp, string title, Option<string?> content = default, Option<string?> focusArea = default, Option<string?> id = default, Option<string?> summary = default)
+        public LessonChapter(string timestamp, string title, Option<bool?> completed = default, Option<string?> content = default, Option<string?> contentMarkdown = default, Option<int?> estimatedMinutes = default, Option<string?> focusArea = default, Option<string?> id = default, Option<string?> sessionId = default, Option<string?> summary = default)
         {
             Timestamp = timestamp;
             Title = title;
+            CompletedOption = completed;
             ContentOption = content;
+            ContentMarkdownOption = contentMarkdown;
+            EstimatedMinutesOption = estimatedMinutes;
             FocusAreaOption = focusArea;
             IdOption = id;
+            SessionIdOption = sessionId;
             SummaryOption = summary;
             OnCreated();
         }
@@ -66,6 +74,19 @@ namespace Mensetsu.Contracts.Model
         public string Title { get; set; }
 
         /// <summary>
+        /// Used to track the state of Completed
+        /// </summary>
+        [JsonIgnore]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public Option<bool?> CompletedOption { get; private set; }
+
+        /// <summary>
+        /// Gets or Sets Completed
+        /// </summary>
+        [JsonPropertyName("completed")]
+        public bool? Completed { get { return this.CompletedOption; } set { this.CompletedOption = new(value); } }
+
+        /// <summary>
         /// Used to track the state of Content
         /// </summary>
         [JsonIgnore]
@@ -77,6 +98,32 @@ namespace Mensetsu.Contracts.Model
         /// </summary>
         [JsonPropertyName("content")]
         public string? Content { get { return this.ContentOption; } set { this.ContentOption = new(value); } }
+
+        /// <summary>
+        /// Used to track the state of ContentMarkdown
+        /// </summary>
+        [JsonIgnore]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public Option<string?> ContentMarkdownOption { get; private set; }
+
+        /// <summary>
+        /// Gets or Sets ContentMarkdown
+        /// </summary>
+        [JsonPropertyName("content_markdown")]
+        public string? ContentMarkdown { get { return this.ContentMarkdownOption; } set { this.ContentMarkdownOption = new(value); } }
+
+        /// <summary>
+        /// Used to track the state of EstimatedMinutes
+        /// </summary>
+        [JsonIgnore]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public Option<int?> EstimatedMinutesOption { get; private set; }
+
+        /// <summary>
+        /// Gets or Sets EstimatedMinutes
+        /// </summary>
+        [JsonPropertyName("estimated_minutes")]
+        public int? EstimatedMinutes { get { return this.EstimatedMinutesOption; } set { this.EstimatedMinutesOption = new(value); } }
 
         /// <summary>
         /// Used to track the state of FocusArea
@@ -105,6 +152,19 @@ namespace Mensetsu.Contracts.Model
         public string? Id { get { return this.IdOption; } set { this.IdOption = new(value); } }
 
         /// <summary>
+        /// Used to track the state of SessionId
+        /// </summary>
+        [JsonIgnore]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public Option<string?> SessionIdOption { get; private set; }
+
+        /// <summary>
+        /// Gets or Sets SessionId
+        /// </summary>
+        [JsonPropertyName("session_id")]
+        public string? SessionId { get { return this.SessionIdOption; } set { this.SessionIdOption = new(value); } }
+
+        /// <summary>
         /// Used to track the state of Summary
         /// </summary>
         [JsonIgnore]
@@ -127,9 +187,13 @@ namespace Mensetsu.Contracts.Model
             sb.Append("class LessonChapter {\n");
             sb.Append("  Timestamp: ").Append(Timestamp).Append("\n");
             sb.Append("  Title: ").Append(Title).Append("\n");
+            sb.Append("  Completed: ").Append(Completed).Append("\n");
             sb.Append("  Content: ").Append(Content).Append("\n");
+            sb.Append("  ContentMarkdown: ").Append(ContentMarkdown).Append("\n");
+            sb.Append("  EstimatedMinutes: ").Append(EstimatedMinutes).Append("\n");
             sb.Append("  FocusArea: ").Append(FocusArea).Append("\n");
             sb.Append("  Id: ").Append(Id).Append("\n");
+            sb.Append("  SessionId: ").Append(SessionId).Append("\n");
             sb.Append("  Summary: ").Append(Summary).Append("\n");
             sb.Append("}\n");
             return sb.ToString();
@@ -142,6 +206,12 @@ namespace Mensetsu.Contracts.Model
         /// <returns>Validation Result</returns>
         IEnumerable<ValidationResult> IValidatableObject.Validate(ValidationContext validationContext)
         {
+            // EstimatedMinutes (int) minimum
+            if (this.EstimatedMinutesOption.IsSet && this.EstimatedMinutesOption.Value < (int)0)
+            {
+                yield return new ValidationResult("Invalid value for EstimatedMinutes, must be a value greater than or equal to 0.", new [] { "EstimatedMinutes" });
+            }
+
             yield break;
         }
     }
@@ -170,9 +240,13 @@ namespace Mensetsu.Contracts.Model
 
             Option<string?> timestamp = default;
             Option<string?> title = default;
+            Option<bool?> completed = default;
             Option<string?> content = default;
+            Option<string?> contentMarkdown = default;
+            Option<int?> estimatedMinutes = default;
             Option<string?> focusArea = default;
             Option<string?> id = default;
+            Option<string?> sessionId = default;
             Option<string?> summary = default;
 
             while (utf8JsonReader.Read())
@@ -196,14 +270,26 @@ namespace Mensetsu.Contracts.Model
                         case "title":
                             title = new Option<string?>(utf8JsonReader.GetString()!);
                             break;
+                        case "completed":
+                            completed = new Option<bool?>(utf8JsonReader.TokenType == JsonTokenType.Null ? (bool?)null : utf8JsonReader.GetBoolean());
+                            break;
                         case "content":
                             content = new Option<string?>(utf8JsonReader.GetString());
+                            break;
+                        case "content_markdown":
+                            contentMarkdown = new Option<string?>(utf8JsonReader.GetString());
+                            break;
+                        case "estimated_minutes":
+                            estimatedMinutes = new Option<int?>(utf8JsonReader.TokenType == JsonTokenType.Null ? (int?)null : utf8JsonReader.GetInt32());
                             break;
                         case "focus_area":
                             focusArea = new Option<string?>(utf8JsonReader.GetString());
                             break;
                         case "id":
                             id = new Option<string?>(utf8JsonReader.GetString());
+                            break;
+                        case "session_id":
+                            sessionId = new Option<string?>(utf8JsonReader.GetString());
                             break;
                         case "summary":
                             summary = new Option<string?>(utf8JsonReader.GetString());
@@ -226,7 +312,7 @@ namespace Mensetsu.Contracts.Model
             if (title.IsSet && title.Value == null)
                 throw new ArgumentNullException(nameof(title), "Property is not nullable for class LessonChapter.");
 
-            return new LessonChapter(timestamp.Value!, title.Value!, content, focusArea, id, summary);
+            return new LessonChapter(timestamp.Value!, title.Value!, completed, content, contentMarkdown, estimatedMinutes, focusArea, id, sessionId, summary);
         }
 
         /// <summary>
@@ -263,11 +349,29 @@ namespace Mensetsu.Contracts.Model
 
             writer.WriteString("title", lessonChapter.Title);
 
+            if (lessonChapter.CompletedOption.IsSet)
+                if (lessonChapter.CompletedOption.Value != null)
+                    writer.WriteBoolean("completed", lessonChapter.CompletedOption.Value!.Value);
+                else
+                    writer.WriteNull("completed");
+
             if (lessonChapter.ContentOption.IsSet)
                 if (lessonChapter.ContentOption.Value != null)
                     writer.WriteString("content", lessonChapter.Content);
                 else
                     writer.WriteNull("content");
+
+            if (lessonChapter.ContentMarkdownOption.IsSet)
+                if (lessonChapter.ContentMarkdownOption.Value != null)
+                    writer.WriteString("content_markdown", lessonChapter.ContentMarkdown);
+                else
+                    writer.WriteNull("content_markdown");
+
+            if (lessonChapter.EstimatedMinutesOption.IsSet)
+                if (lessonChapter.EstimatedMinutesOption.Value != null)
+                    writer.WriteNumber("estimated_minutes", lessonChapter.EstimatedMinutesOption.Value!.Value);
+                else
+                    writer.WriteNull("estimated_minutes");
 
             if (lessonChapter.FocusAreaOption.IsSet)
                 if (lessonChapter.FocusAreaOption.Value != null)
@@ -280,6 +384,12 @@ namespace Mensetsu.Contracts.Model
                     writer.WriteString("id", lessonChapter.Id);
                 else
                     writer.WriteNull("id");
+
+            if (lessonChapter.SessionIdOption.IsSet)
+                if (lessonChapter.SessionIdOption.Value != null)
+                    writer.WriteString("session_id", lessonChapter.SessionId);
+                else
+                    writer.WriteNull("session_id");
 
             if (lessonChapter.SummaryOption.IsSet)
                 if (lessonChapter.SummaryOption.Value != null)

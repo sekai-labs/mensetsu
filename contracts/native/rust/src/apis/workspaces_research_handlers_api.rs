@@ -58,6 +58,7 @@ pub enum GetWorkspaceSourcesError {
 }
 
 
+/// Performs keyword retrieval over claims (up to 5) and sources (up to 3), and composes a cited answer. If nothing matches, returns a refusal explaining that no verified evidence exists rather than generating unsupported content.  # Arguments * `state` - Application state containing the database client. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path. * `payload` - Question to answer.  # Returns JSON with the query, answer, cited sources/claims, and an evidence-sufficiency flag.  # Errors Propagates ownership-check errors and database errors from loading claims or sources.
 pub async fn ask_workspace_knowledge_qa(configuration: &configuration::Configuration, id: &str, knowledge_qa_request_dto: models::KnowledgeQaRequestDto) -> Result<serde_json::Value, Error<AskWorkspaceKnowledgeQaError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -99,6 +100,7 @@ pub async fn ask_workspace_knowledge_qa(configuration: &configuration::Configura
     }
 }
 
+/// Search matches statement, claim type, or evidence snippet. The cursor is bound to the workspace scope and a fingerprint of the search term; ordering is descending `(created_at, id)`.  # Arguments * `state` - Application state providing the database and signing secret. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path. * `query` - Page size, optional cursor, and optional search term.  # Returns The claim page, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors, database errors, and ownership-check errors.
 pub async fn get_workspace_claims(configuration: &configuration::Configuration, id: &str, limit: Option<i32>, cursor: Option<&str>, q: Option<&str>) -> Result<models::ClaimPageResponseDto, Error<GetWorkspaceClaimsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -150,6 +152,7 @@ pub async fn get_workspace_claims(configuration: &configuration::Configuration, 
     }
 }
 
+/// Loads the stored dossier, fills `company_name` from the workspace when absent, removes the raw `sources`/`claims` arrays, and stamps the workspace id onto the response.  # Arguments * `state` - Application state containing the database client. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path.  # Returns The structured company dossier.  # Errors Returns `NotFound` when no dossier or company name exists, `Database` for malformed data or query failures, and ownership-check errors.
 pub async fn get_workspace_company(configuration: &configuration::Configuration, id: &str) -> Result<models::CompanyDossierResponseDto, Error<GetWorkspaceCompanyError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -189,6 +192,7 @@ pub async fn get_workspace_company(configuration: &configuration::Configuration,
     }
 }
 
+/// # Arguments * `state` - Application state containing the database client. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path. * `source_id` - Source id from the path.  # Returns The normalized source citation.  # Errors Returns `NotFound` when the source is absent, database errors for query or row-shape failures, and ownership-check errors.
 pub async fn get_workspace_source(configuration: &configuration::Configuration, id: &str, source_id: &str) -> Result<models::SourceCitationResponseDto, Error<GetWorkspaceSourceError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -229,6 +233,7 @@ pub async fn get_workspace_source(configuration: &configuration::Configuration, 
     }
 }
 
+/// Search matches title, URL, domain, or snippet. The cursor is bound to the workspace scope and a fingerprint of the search term; ordering is descending `(retrieved_at, id)`.  # Arguments * `state` - Application state providing the database and signing secret. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path. * `query` - Page size, optional cursor, and optional search term.  # Returns The source page, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors, database errors, and ownership-check errors.
 pub async fn get_workspace_sources(configuration: &configuration::Configuration, id: &str, limit: Option<i32>, cursor: Option<&str>, q: Option<&str>) -> Result<models::SourcePageResponseDto, Error<GetWorkspaceSourcesError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;

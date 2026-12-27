@@ -13,12 +13,20 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LessonChapter {
+    #[serde(rename = "completed", default, with = "::serde_with::rust::double_option", skip_serializing_if = "Option::is_none")]
+    pub completed: Option<Option<bool>>,
     #[serde(rename = "content", default, with = "::serde_with::rust::double_option", skip_serializing_if = "Option::is_none")]
     pub content: Option<Option<String>>,
+    #[serde(rename = "content_markdown", default, with = "::serde_with::rust::double_option", skip_serializing_if = "Option::is_none")]
+    pub content_markdown: Option<Option<String>>,
+    #[serde(rename = "estimated_minutes", default, with = "::serde_with::rust::double_option", skip_serializing_if = "Option::is_none")]
+    pub estimated_minutes: Option<Option<i32>>,
     #[serde(rename = "focus_area", default, with = "::serde_with::rust::double_option", skip_serializing_if = "Option::is_none")]
     pub focus_area: Option<Option<String>>,
     #[serde(rename = "id", default, with = "::serde_with::rust::double_option", skip_serializing_if = "Option::is_none")]
     pub id: Option<Option<String>>,
+    #[serde(rename = "session_id", default, with = "::serde_with::rust::double_option", skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<Option<String>>,
     #[serde(rename = "summary", default, with = "::serde_with::rust::double_option", skip_serializing_if = "Option::is_none")]
     pub summary: Option<Option<String>>,
     #[serde(rename = "timestamp")]
@@ -30,9 +38,13 @@ pub struct LessonChapter {
 impl LessonChapter {
     pub fn new(timestamp: String, title: String) -> LessonChapter {
         LessonChapter {
+            completed: None,
             content: None,
+            content_markdown: None,
+            estimated_minutes: None,
             focus_area: None,
             id: None,
+            session_id: None,
             summary: None,
             timestamp,
             title,

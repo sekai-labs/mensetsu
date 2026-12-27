@@ -35,10 +35,10 @@ namespace Mensetsu.Contracts.Api
         WorkspacesEventHandlersApiEvents Events { get; }
 
         /// <summary>
-        /// 
+        /// Streams workspace phase/progress changes to the client as server-sent events.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Authorizes ownership first, then polls the workspace row every 500 ms and emits a &#x60;progress&#x60; event whenever the phase or percentage changes. The stream ends after a &#x60;ready&#x60; or &#x60;failed&#x60; phase and sends keep-alive pings every 15 seconds while open.  # Arguments * &#x60;state&#x60; - Application state containing the SurrealDB client. * &#x60;auth_user&#x60; - Authenticated caller, used for the ownership check. * &#x60;id&#x60; - Workspace id from the path, optionally &#x60;workspace:&#x60;-prefixed.  # Returns An SSE response carrying progress events for the workspace.  # Errors Returns the error from the ownership check when the caller may not read this workspace.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -47,10 +47,10 @@ namespace Mensetsu.Contracts.Api
         Task<IWorkspaceEventsApiResponse> WorkspaceEventsAsync(string id, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Streams workspace phase/progress changes to the client as server-sent events.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Authorizes ownership first, then polls the workspace row every 500 ms and emits a &#x60;progress&#x60; event whenever the phase or percentage changes. The stream ends after a &#x60;ready&#x60; or &#x60;failed&#x60; phase and sends keep-alive pings every 15 seconds while open.  # Arguments * &#x60;state&#x60; - Application state containing the SurrealDB client. * &#x60;auth_user&#x60; - Authenticated caller, used for the ownership check. * &#x60;id&#x60; - Workspace id from the path, optionally &#x60;workspace:&#x60;-prefixed.  # Returns An SSE response carrying progress events for the workspace.  # Errors Returns the error from the ownership check when the caller may not read this workspace.
         /// </remarks>
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -209,7 +209,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorWorkspaceEvents(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id);
 
         /// <summary>
-        ///  
+        /// Streams workspace phase/progress changes to the client as server-sent events. Authorizes ownership first, then polls the workspace row every 500 ms and emits a &#x60;progress&#x60; event whenever the phase or percentage changes. The stream ends after a &#x60;ready&#x60; or &#x60;failed&#x60; phase and sends keep-alive pings every 15 seconds while open.  # Arguments * &#x60;state&#x60; - Application state containing the SurrealDB client. * &#x60;auth_user&#x60; - Authenticated caller, used for the ownership check. * &#x60;id&#x60; - Workspace id from the path, optionally &#x60;workspace:&#x60;-prefixed.  # Returns An SSE response carrying progress events for the workspace.  # Errors Returns the error from the ownership check when the caller may not read this workspace.
         /// </summary>
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -227,7 +227,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Streams workspace phase/progress changes to the client as server-sent events. Authorizes ownership first, then polls the workspace row every 500 ms and emits a &#x60;progress&#x60; event whenever the phase or percentage changes. The stream ends after a &#x60;ready&#x60; or &#x60;failed&#x60; phase and sends keep-alive pings every 15 seconds while open.  # Arguments * &#x60;state&#x60; - Application state containing the SurrealDB client. * &#x60;auth_user&#x60; - Authenticated caller, used for the ownership check. * &#x60;id&#x60; - Workspace id from the path, optionally &#x60;workspace:&#x60;-prefixed.  # Returns An SSE response carrying progress events for the workspace.  # Errors Returns the error from the ownership check when the caller may not read this workspace.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>

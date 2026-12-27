@@ -47,8 +47,8 @@ class MetricsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory
 
     /**
      * GET /api/v1/metrics/summary
-     * 
-     * 
+     * Returns token-usage totals for the caller and, for admins, platform-wide totals and service gauges.
+     * # Arguments * &#x60;state&#x60; - Application state providing the database, collector, and token-usage loader. * &#x60;auth_user&#x60; - Authenticated user whose role determines extra fields.  # Returns A summary with the user&#39;s token totals; &#x60;platform_token_totals&#x60; and &#x60;service_metrics&#x60; are populated only when the caller has the &#x60;admin&#x60; role.  # Errors Returns a database error when the role lookup or token-usage queries fail.
      * @return MetricsSummaryResponseDto
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -78,8 +78,8 @@ class MetricsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory
 
     /**
      * GET /api/v1/metrics/summary
-     * 
-     * 
+     * Returns token-usage totals for the caller and, for admins, platform-wide totals and service gauges.
+     * # Arguments * &#x60;state&#x60; - Application state providing the database, collector, and token-usage loader. * &#x60;auth_user&#x60; - Authenticated user whose role determines extra fields.  # Returns A summary with the user&#39;s token totals; &#x60;platform_token_totals&#x60; and &#x60;service_metrics&#x60; are populated only when the caller has the &#x60;admin&#x60; role.  # Errors Returns a database error when the role lookup or token-usage queries fail.
      * @return ApiResponse<MetricsSummaryResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -117,8 +117,8 @@ class MetricsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory
 
     /**
      * GET /metrics
-     * 
-     * 
+     * Serves Prometheus metrics after validating a dedicated bearer token.
+     * The endpoint is disabled (returning unauthorized) when no non-empty &#x60;prometheus_metrics_token&#x60; is configured. Comparison of the supplied token is constant-time.  # Arguments * &#x60;state&#x60; - Application state providing the collector and configured metrics token. * &#x60;headers&#x60; - Request headers expected to contain &#x60;Authorization: Bearer &lt;token&gt;&#x60;.  # Returns The exposition text with content type &#x60;text/plain; version&#x3D;0.0.4; charset&#x3D;utf-8&#x60;.  # Errors Returns &#x60;Unauthorized&#x60; when metrics are disabled, the header is missing/malformed, or the token does not match.
      * @return void
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -147,8 +147,8 @@ class MetricsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory
 
     /**
      * GET /metrics
-     * 
-     * 
+     * Serves Prometheus metrics after validating a dedicated bearer token.
+     * The endpoint is disabled (returning unauthorized) when no non-empty &#x60;prometheus_metrics_token&#x60; is configured. Comparison of the supplied token is constant-time.  # Arguments * &#x60;state&#x60; - Application state providing the collector and configured metrics token. * &#x60;headers&#x60; - Request headers expected to contain &#x60;Authorization: Bearer &lt;token&gt;&#x60;.  # Returns The exposition text with content type &#x60;text/plain; version&#x3D;0.0.4; charset&#x3D;utf-8&#x60;.  # Errors Returns &#x60;Unauthorized&#x60; when metrics are disabled, the header is missing/malformed, or the token does not match.
      * @return ApiResponse<Unit?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception

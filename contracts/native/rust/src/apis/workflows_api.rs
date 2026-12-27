@@ -24,6 +24,15 @@ pub enum CancelWorkflowRunError {
     UnknownValue(serde_json::Value),
 }
 
+/// struct for typed errors of method [`delete_workflow_run`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum DeleteWorkflowRunError {
+    Status404(),
+    Status502(),
+    UnknownValue(serde_json::Value),
+}
+
 /// struct for typed errors of method [`get_workflow_run`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -177,6 +186,7 @@ pub enum WorkflowRunEventsError {
 }
 
 
+/// Requires authentication and run ownership authorization. Idempotent: cancelling an already-cancelled run returns its current state. The returned run is verified to reference the authorized run.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path.  # Returns The run state after cancellation.  # Errors Returns [`AppError::NotFound`] when unauthorized/unknown (nothing is forwarded upstream) and [`AppError::ExternalService`] on contract mismatch.
 pub async fn cancel_workflow_run(configuration: &configuration::Configuration, run_id: &str) -> Result<models::WorkflowRun, Error<CancelWorkflowRunError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_run_id = run_id;
@@ -216,6 +226,35 @@ pub async fn cancel_workflow_run(configuration: &configuration::Configuration, r
     }
 }
 
+pub async fn delete_workflow_run(configuration: &configuration::Configuration, run_id: &str) -> Result<(), Error<DeleteWorkflowRunError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_run_id = run_id;
+
+    let uri_str = format!("{}/api/v1/workflows/runs/{run_id}", configuration.base_path, run_id=crate::apis::urlencode(p_path_run_id));
+    let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref token) = configuration.bearer_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+
+    let req = req_builder.build()?;
+    let resp = configuration.client.execute(req).await?;
+
+    let status = resp.status();
+
+    if !status.is_client_error() && !status.is_server_error() {
+        Ok(())
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<DeleteWorkflowRunError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(ResponseContent { status, content, entity }))
+    }
+}
+
+/// Requires authentication and run ownership authorization. The response is verified to reference the requested run before ids are normalised.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path.  # Returns The run snapshot.  # Errors Returns [`AppError::NotFound`] when unauthorized/unknown and [`AppError::ExternalService`] on contract mismatch.
 pub async fn get_workflow_run(configuration: &configuration::Configuration, run_id: &str) -> Result<models::WorkflowRun, Error<GetWorkflowRunError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_run_id = run_id;
@@ -255,6 +294,7 @@ pub async fn get_workflow_run(configuration: &configuration::Configuration, run_
     }
 }
 
+/// Requires authentication and run ownership authorization; the execution is verified to reference the authorized run.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path. * `execution_id` - Agent execution id from the path.  # Returns The agent execution details.  # Errors Returns [`AppError::NotFound`] when unauthorized/unknown and [`AppError::ExternalService`] if the execution references another run.
 pub async fn get_workflow_run_agent(configuration: &configuration::Configuration, run_id: &str, execution_id: &str) -> Result<models::AgentExecution, Error<GetWorkflowRunAgentError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_run_id = run_id;
@@ -295,6 +335,7 @@ pub async fn get_workflow_run_agent(configuration: &configuration::Configuration
     }
 }
 
+/// Requires authentication and run ownership authorization. Cursor and limit are validated (`1..=100`), and every artifact is verified to reference the run.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path. * `query` - Optional cursor and page size.  # Returns A page of artifacts.  # Errors Returns [`AppError::Validation`] for bad cursor/limit, [`AppError::NotFound`] when unauthorized/unknown, and [`AppError::ExternalService`] on run mismatch.
 pub async fn get_workflow_run_artifacts(configuration: &configuration::Configuration, run_id: &str, cursor: Option<&str>, limit: Option<i32>) -> Result<models::ArtifactsPageResponse, Error<GetWorkflowRunArtifactsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_run_id = run_id;
@@ -342,6 +383,7 @@ pub async fn get_workflow_run_artifacts(configuration: &configuration::Configura
     }
 }
 
+/// Requires authentication and run ownership authorization.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path.  # Returns The delegation graph for the run.  # Errors Returns [`AppError::NotFound`] when unauthorized/unknown and propagates gRPC errors.
 pub async fn get_workflow_run_delegation_graph(configuration: &configuration::Configuration, run_id: &str) -> Result<models::DelegationGraphResponse, Error<GetWorkflowRunDelegationGraphError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_run_id = run_id;
@@ -381,6 +423,7 @@ pub async fn get_workflow_run_delegation_graph(configuration: &configuration::Co
     }
 }
 
+/// Requires authentication and run ownership authorization. Cursor and limit are validated (`1..=100`), and every delegation is verified to reference the run.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path. * `query` - Optional cursor and page size.  # Returns A page of delegations.  # Errors Returns [`AppError::Validation`] for bad cursor/limit, [`AppError::NotFound`] when unauthorized/unknown, and [`AppError::ExternalService`] on run mismatch.
 pub async fn get_workflow_run_delegations(configuration: &configuration::Configuration, run_id: &str, cursor: Option<&str>, limit: Option<i32>) -> Result<models::DelegationsPageResponse, Error<GetWorkflowRunDelegationsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_run_id = run_id;
@@ -428,6 +471,7 @@ pub async fn get_workflow_run_delegations(configuration: &configuration::Configu
     }
 }
 
+/// Requires authentication and run ownership authorization. Defaults to `after_seq = 0` and `limit = 50`; each event is verified to reference the authorized run.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path. * `query` - Optional starting sequence and page size.  # Returns A page of historical events.  # Errors Returns [`AppError::NotFound`] when unauthorized/unknown and [`AppError::ExternalService`] if an event references another run.
 pub async fn get_workflow_run_events_history(configuration: &configuration::Configuration, run_id: &str, after_seq: Option<i64>, limit: Option<i32>) -> Result<models::EventsHistoryPageResponse, Error<GetWorkflowRunEventsHistoryError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_run_id = run_id;
@@ -475,6 +519,7 @@ pub async fn get_workflow_run_events_history(configuration: &configuration::Conf
     }
 }
 
+/// Requires authentication and run ownership authorization.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path.  # Returns The task graph for the run.  # Errors Returns [`AppError::NotFound`] when unauthorized/unknown and propagates gRPC errors.
 pub async fn get_workflow_run_graph(configuration: &configuration::Configuration, run_id: &str) -> Result<models::TaskGraphResponse, Error<GetWorkflowRunGraphError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_run_id = run_id;
@@ -514,6 +559,7 @@ pub async fn get_workflow_run_graph(configuration: &configuration::Configuration
     }
 }
 
+/// Requires authentication and run ownership authorization. Defaults to 100 entries; every returned log entry is checked to reference the authorized run.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path. * `query` - Cursor, limit, severity, task, and execution filters.  # Returns A page of logs.  # Errors Returns [`AppError::NotFound`] when unauthorized/unknown and [`AppError::ExternalService`] if an entry references another run.
 pub async fn get_workflow_run_logs(configuration: &configuration::Configuration, run_id: &str, cursor: Option<&str>, limit: Option<i32>, severity: Option<&str>, task_id: Option<&str>, execution_id: Option<&str>) -> Result<models::LogsPageResponse, Error<GetWorkflowRunLogsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_run_id = run_id;
@@ -573,6 +619,7 @@ pub async fn get_workflow_run_logs(configuration: &configuration::Configuration,
     }
 }
 
+/// Requires authentication and run ownership authorization; the task is verified to reference the authorized run.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path. * `task_id` - Task id from the path.  # Returns The task details.  # Errors Returns [`AppError::NotFound`] when unauthorized/unknown and [`AppError::ExternalService`] if the task references another run.
 pub async fn get_workflow_run_task(configuration: &configuration::Configuration, run_id: &str, task_id: &str) -> Result<models::WorkflowTask, Error<GetWorkflowRunTaskError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_run_id = run_id;
@@ -613,6 +660,7 @@ pub async fn get_workflow_run_task(configuration: &configuration::Configuration,
     }
 }
 
+/// Requires authentication and run ownership authorization. Defaults to offset 0 and limit 1000; the response is verified to reference the requested invocation.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path. * `tool_invocation_id` - Tool invocation id from the path. * `query` - Optional byte offset and chunk size.  # Returns The requested output chunk.  # Errors Returns [`AppError::NotFound`] when unauthorized/unknown and [`AppError::ExternalService`] if the response references another invocation.
 pub async fn get_workflow_run_tool_output(configuration: &configuration::Configuration, run_id: &str, tool_invocation_id: &str, offset: Option<i32>, limit: Option<i32>) -> Result<models::ToolOutputResponse, Error<GetWorkflowRunToolOutputError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_run_id = run_id;
@@ -661,6 +709,7 @@ pub async fn get_workflow_run_tool_output(configuration: &configuration::Configu
     }
 }
 
+/// Requires authentication and run ownership authorization. The agent is first fetched and verified, then the tool page is requested with a validated cursor and limit; any invocation referencing another execution is rejected as a contract mismatch.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path. * `execution_id` - Agent execution id from the path. * `query` - Optional cursor and page size.  # Returns A page of tool invocations for the execution.  # Errors Returns [`AppError::Validation`] for bad cursor/limit, [`AppError::NotFound`] when unauthorized/unknown, and [`AppError::ExternalService`] on run/execution mismatch.
 pub async fn list_workflow_run_agent_tools(configuration: &configuration::Configuration, run_id: &str, execution_id: &str, cursor: Option<&str>, limit: Option<i32>) -> Result<models::ToolInvocationsPageResponse, Error<ListWorkflowRunAgentToolsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_run_id = run_id;
@@ -709,6 +758,7 @@ pub async fn list_workflow_run_agent_tools(configuration: &configuration::Config
     }
 }
 
+/// Requires authentication and run ownership authorization. Cursor and limit are validated (`1..=100`), and each agent is verified to reference the authorized run.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path. * `query` - Optional cursor and page size.  # Returns A page of agent executions.  # Errors Returns [`AppError::Validation`] for bad cursor/limit, [`AppError::NotFound`] when unauthorized/unknown, and [`AppError::ExternalService`] on run mismatch.
 pub async fn list_workflow_run_agents(configuration: &configuration::Configuration, run_id: &str, cursor: Option<&str>, limit: Option<i32>) -> Result<models::AgentExecutionsPageResponse, Error<ListWorkflowRunAgentsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_run_id = run_id;
@@ -756,6 +806,7 @@ pub async fn list_workflow_run_agents(configuration: &configuration::Configurati
     }
 }
 
+/// Requires authentication. The run id page is resolved by the workflow service using the caller's id (enforcing ownership), then hydrated from intelligence; upstream runs outside the requested ids are dropped with a warning. A limit outside `1..=100` yields 400; a workspace the caller does not own yields 403/404.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller whose runs are listed. * `query` - Workspace/status/type filters plus limit and cursor.  # Returns A page of runs in the order returned by the workflow service, with the next cursor.  # Errors Returns [`AppError::Validation`] for an invalid limit and propagates service/gRPC errors.
 pub async fn list_workflow_runs(configuration: &configuration::Configuration, workspace_id: Option<&str>, status: Option<&str>, r#type: Option<models::WorkflowType>, limit: Option<i32>, cursor: Option<&str>) -> Result<models::RunsPageResponse, Error<ListWorkflowRunsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_query_workspace_id = workspace_id;
@@ -814,6 +865,7 @@ pub async fn list_workflow_runs(configuration: &configuration::Configuration, wo
     }
 }
 
+/// Requires authentication. Definitions are fetched from the intelligence service.  # Arguments * `state` - Application state providing the gRPC client. * `_auth_user` - Authenticated caller (authorization only).  # Returns All workflow definitions.  # Errors Propagates intelligence/gRPC failures as [`AppError`].
 pub async fn list_workflows(configuration: &configuration::Configuration, ) -> Result<Vec<models::WorkflowDefinition>, Error<ListWorkflowsError>> {
 
     let uri_str = format!("{}/api/v1/workflows", configuration.base_path);
@@ -851,6 +903,7 @@ pub async fn list_workflows(configuration: &configuration::Configuration, ) -> R
     }
 }
 
+/// Requires authentication and verifies workspace ownership before forwarding to the workflow service. An `Idempotency-Key` header is forwarded so retries dedupe; an unknown workflow id yields 400 and reused keys with different requests yield 409.  # Arguments * `state` - Application state providing the database and workflow service. * `auth_user` - Authenticated caller starting the run. * `headers` - Request headers, read for `Idempotency-Key`. * `payload` - Workflow and workspace identifiers.  # Returns `201 Created` with the newly created run.  # Errors Returns [`AppError`] for ownership/authorization failures, unknown workflows, idempotency conflicts, or intelligence errors.
 pub async fn trigger_workflow_run(configuration: &configuration::Configuration, trigger_workflow_run_request_dto: models::TriggerWorkflowRunRequestDto, idempotency_key: Option<&str>) -> Result<models::WorkflowRun, Error<TriggerWorkflowRunError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_trigger_workflow_run_request_dto = trigger_workflow_run_request_dto;
@@ -895,6 +948,7 @@ pub async fn trigger_workflow_run(configuration: &configuration::Configuration, 
     }
 }
 
+/// Requires authentication and run ownership authorization. Resumption starts after `after_seq`, falling back to the `Last-Event-ID` header and then 0. Frames carry the sequence as SSE `id`, the event type as `event`, and the event JSON as `data`, with a 15-second keep-alive.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `headers` - Request headers, read for `Last-Event-ID`. * `run_id` - Run id from the path. * `query` - Optional `after_seq` resume cursor.  # Returns An SSE stream of execution events.  # Errors Returns [`AppError::NotFound`] when unauthorized/unknown and propagates gRPC errors.
 pub async fn workflow_run_events(configuration: &configuration::Configuration, run_id: &str, after_seq: Option<i64>, last_event_id: Option<&str>) -> Result<(), Error<WorkflowRunEventsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_run_id = run_id;

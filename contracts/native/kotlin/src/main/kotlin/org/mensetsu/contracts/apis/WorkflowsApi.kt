@@ -62,8 +62,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * POST /api/v1/workflows/runs/{run_id}/cancel
-     * 
-     * 
+     * Requests cancellation of a run owned by the caller.
+     * Requires authentication and run ownership authorization. Idempotent: cancelling an already-cancelled run returns its current state. The returned run is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The run state after cancellation.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown (nothing is forwarded upstream) and [&#x60;AppError::ExternalService&#x60;] on contract mismatch.
      * @param runId 
      * @return WorkflowRun
      * @throws IllegalStateException If the request is not correctly configured
@@ -94,8 +94,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * POST /api/v1/workflows/runs/{run_id}/cancel
-     * 
-     * 
+     * Requests cancellation of a run owned by the caller.
+     * Requires authentication and run ownership authorization. Idempotent: cancelling an already-cancelled run returns its current state. The returned run is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The run state after cancellation.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown (nothing is forwarded upstream) and [&#x60;AppError::ExternalService&#x60;] on contract mismatch.
      * @param runId 
      * @return ApiResponse<WorkflowRun?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -134,9 +134,79 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
     }
 
     /**
+     * DELETE /api/v1/workflows/runs/{run_id}
+     * Permanently deletes a workflow run owned by the caller.
+     * 
+     * @param runId 
+     * @return void
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun deleteWorkflowRun(runId: kotlin.String) : Unit {
+        val localVarResponse = deleteWorkflowRunWithHttpInfo(runId = runId)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> Unit
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * DELETE /api/v1/workflows/runs/{run_id}
+     * Permanently deletes a workflow run owned by the caller.
+     * 
+     * @param runId 
+     * @return ApiResponse<Unit?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Throws(IllegalStateException::class, IOException::class)
+    fun deleteWorkflowRunWithHttpInfo(runId: kotlin.String) : ApiResponse<Unit?> {
+        val localVariableConfig = deleteWorkflowRunRequestConfig(runId = runId)
+
+        return request<Unit, Unit>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation deleteWorkflowRun
+     *
+     * @param runId 
+     * @return RequestConfig
+     */
+    fun deleteWorkflowRunRequestConfig(runId: kotlin.String) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        
+        return RequestConfig(
+            method = RequestMethod.DELETE,
+            path = "/api/v1/workflows/runs/{run_id}".replace("{"+"run_id"+"}", encodeURIComponent(runId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
      * GET /api/v1/workflows/runs/{run_id}
-     * 
-     * 
+     * Returns a snapshot of one workflow run owned by the caller.
+     * Requires authentication and run ownership authorization. The response is verified to reference the requested run before ids are normalised.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The run snapshot.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] on contract mismatch.
      * @param runId 
      * @return WorkflowRun
      * @throws IllegalStateException If the request is not correctly configured
@@ -167,8 +237,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}
-     * 
-     * 
+     * Returns a snapshot of one workflow run owned by the caller.
+     * Requires authentication and run ownership authorization. The response is verified to reference the requested run before ids are normalised.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The run snapshot.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] on contract mismatch.
      * @param runId 
      * @return ApiResponse<WorkflowRun?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -208,8 +278,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/agents/{execution_id}
-     * 
-     * 
+     * Returns details for one agent execution within a run owned by the caller.
+     * Requires authentication and run ownership authorization; the execution is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;execution_id&#x60; - Agent execution id from the path.  # Returns The agent execution details.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if the execution references another run.
      * @param runId 
      * @param executionId 
      * @return AgentExecution
@@ -241,8 +311,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/agents/{execution_id}
-     * 
-     * 
+     * Returns details for one agent execution within a run owned by the caller.
+     * Requires authentication and run ownership authorization; the execution is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;execution_id&#x60; - Agent execution id from the path.  # Returns The agent execution details.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if the execution references another run.
      * @param runId 
      * @param executionId 
      * @return ApiResponse<AgentExecution?>
@@ -284,8 +354,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/artifacts
-     * 
-     * 
+     * Lists a page of artifacts produced by a run owned by the caller.
+     * Requires authentication and run ownership authorization. Cursor and limit are validated (&#x60;1..&#x3D;100&#x60;), and every artifact is verified to reference the run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of artifacts.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run mismatch.
      * @param runId 
      * @param cursor  (optional)
      * @param limit  (optional)
@@ -318,8 +388,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/artifacts
-     * 
-     * 
+     * Lists a page of artifacts produced by a run owned by the caller.
+     * Requires authentication and run ownership authorization. Cursor and limit are validated (&#x60;1..&#x3D;100&#x60;), and every artifact is verified to reference the run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of artifacts.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run mismatch.
      * @param runId 
      * @param cursor  (optional)
      * @param limit  (optional)
@@ -371,8 +441,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/delegations/graph
-     * 
-     * 
+     * Returns the agent delegation graph for a run owned by the caller.
+     * Requires authentication and run ownership authorization.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The delegation graph for the run.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and propagates gRPC errors.
      * @param runId 
      * @return DelegationGraphResponse
      * @throws IllegalStateException If the request is not correctly configured
@@ -403,8 +473,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/delegations/graph
-     * 
-     * 
+     * Returns the agent delegation graph for a run owned by the caller.
+     * Requires authentication and run ownership authorization.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The delegation graph for the run.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and propagates gRPC errors.
      * @param runId 
      * @return ApiResponse<DelegationGraphResponse?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -444,8 +514,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/delegations
-     * 
-     * 
+     * Lists a page of delegations for a run owned by the caller.
+     * Requires authentication and run ownership authorization. Cursor and limit are validated (&#x60;1..&#x3D;100&#x60;), and every delegation is verified to reference the run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of delegations.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run mismatch.
      * @param runId 
      * @param cursor  (optional)
      * @param limit  (optional)
@@ -478,8 +548,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/delegations
-     * 
-     * 
+     * Lists a page of delegations for a run owned by the caller.
+     * Requires authentication and run ownership authorization. Cursor and limit are validated (&#x60;1..&#x3D;100&#x60;), and every delegation is verified to reference the run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of delegations.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run mismatch.
      * @param runId 
      * @param cursor  (optional)
      * @param limit  (optional)
@@ -531,8 +601,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/events/history
-     * 
-     * 
+     * Returns historical execution events for a run owned by the caller.
+     * Requires authentication and run ownership authorization. Defaults to &#x60;after_seq &#x3D; 0&#x60; and &#x60;limit &#x3D; 50&#x60;; each event is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional starting sequence and page size.  # Returns A page of historical events.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if an event references another run.
      * @param runId 
      * @param afterSeq  (optional)
      * @param limit  (optional)
@@ -565,8 +635,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/events/history
-     * 
-     * 
+     * Returns historical execution events for a run owned by the caller.
+     * Requires authentication and run ownership authorization. Defaults to &#x60;after_seq &#x3D; 0&#x60; and &#x60;limit &#x3D; 50&#x60;; each event is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional starting sequence and page size.  # Returns A page of historical events.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if an event references another run.
      * @param runId 
      * @param afterSeq  (optional)
      * @param limit  (optional)
@@ -618,8 +688,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/graph
-     * 
-     * 
+     * Returns the task dependency graph for a run owned by the caller.
+     * Requires authentication and run ownership authorization.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The task graph for the run.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and propagates gRPC errors.
      * @param runId 
      * @return TaskGraphResponse
      * @throws IllegalStateException If the request is not correctly configured
@@ -650,8 +720,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/graph
-     * 
-     * 
+     * Returns the task dependency graph for a run owned by the caller.
+     * Requires authentication and run ownership authorization.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The task graph for the run.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and propagates gRPC errors.
      * @param runId 
      * @return ApiResponse<TaskGraphResponse?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -691,8 +761,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/logs
-     * 
-     * 
+     * Returns a page of execution logs for a run owned by the caller.
+     * Requires authentication and run ownership authorization. Defaults to 100 entries; every returned log entry is checked to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Cursor, limit, severity, task, and execution filters.  # Returns A page of logs.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if an entry references another run.
      * @param runId 
      * @param cursor  (optional)
      * @param limit  (optional)
@@ -728,8 +798,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/logs
-     * 
-     * 
+     * Returns a page of execution logs for a run owned by the caller.
+     * Requires authentication and run ownership authorization. Defaults to 100 entries; every returned log entry is checked to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Cursor, limit, severity, task, and execution filters.  # Returns A page of logs.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if an entry references another run.
      * @param runId 
      * @param cursor  (optional)
      * @param limit  (optional)
@@ -796,8 +866,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/tasks/{task_id}
-     * 
-     * 
+     * Returns details for one task within a run owned by the caller.
+     * Requires authentication and run ownership authorization; the task is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;task_id&#x60; - Task id from the path.  # Returns The task details.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if the task references another run.
      * @param runId 
      * @param taskId 
      * @return WorkflowTask
@@ -829,8 +899,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/tasks/{task_id}
-     * 
-     * 
+     * Returns details for one task within a run owned by the caller.
+     * Requires authentication and run ownership authorization; the task is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;task_id&#x60; - Task id from the path.  # Returns The task details.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if the task references another run.
      * @param runId 
      * @param taskId 
      * @return ApiResponse<WorkflowTask?>
@@ -872,8 +942,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/tools/{tool_invocation_id}/output
-     * 
-     * 
+     * Returns a chunk of a tool invocation&#39;s output.
+     * Requires authentication and run ownership authorization. Defaults to offset 0 and limit 1000; the response is verified to reference the requested invocation.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;tool_invocation_id&#x60; - Tool invocation id from the path. * &#x60;query&#x60; - Optional byte offset and chunk size.  # Returns The requested output chunk.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if the response references another invocation.
      * @param runId 
      * @param toolInvocationId 
      * @param offset  (optional)
@@ -907,8 +977,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/tools/{tool_invocation_id}/output
-     * 
-     * 
+     * Returns a chunk of a tool invocation&#39;s output.
+     * Requires authentication and run ownership authorization. Defaults to offset 0 and limit 1000; the response is verified to reference the requested invocation.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;tool_invocation_id&#x60; - Tool invocation id from the path. * &#x60;query&#x60; - Optional byte offset and chunk size.  # Returns The requested output chunk.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if the response references another invocation.
      * @param runId 
      * @param toolInvocationId 
      * @param offset  (optional)
@@ -962,8 +1032,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/agents/{execution_id}/tools
-     * 
-     * 
+     * Lists tool invocations for one agent execution in a run owned by the caller.
+     * Requires authentication and run ownership authorization. The agent is first fetched and verified, then the tool page is requested with a validated cursor and limit; any invocation referencing another execution is rejected as a contract mismatch.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;execution_id&#x60; - Agent execution id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of tool invocations for the execution.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run/execution mismatch.
      * @param runId 
      * @param executionId 
      * @param cursor  (optional)
@@ -997,8 +1067,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/agents/{execution_id}/tools
-     * 
-     * 
+     * Lists tool invocations for one agent execution in a run owned by the caller.
+     * Requires authentication and run ownership authorization. The agent is first fetched and verified, then the tool page is requested with a validated cursor and limit; any invocation referencing another execution is rejected as a contract mismatch.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;execution_id&#x60; - Agent execution id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of tool invocations for the execution.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run/execution mismatch.
      * @param runId 
      * @param executionId 
      * @param cursor  (optional)
@@ -1052,8 +1122,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/agents
-     * 
-     * 
+     * Lists a page of agent executions for a run owned by the caller.
+     * Requires authentication and run ownership authorization. Cursor and limit are validated (&#x60;1..&#x3D;100&#x60;), and each agent is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of agent executions.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run mismatch.
      * @param runId 
      * @param cursor  (optional)
      * @param limit  (optional)
@@ -1086,8 +1156,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/agents
-     * 
-     * 
+     * Lists a page of agent executions for a run owned by the caller.
+     * Requires authentication and run ownership authorization. Cursor and limit are validated (&#x60;1..&#x3D;100&#x60;), and each agent is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of agent executions.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run mismatch.
      * @param runId 
      * @param cursor  (optional)
      * @param limit  (optional)
@@ -1139,8 +1209,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs
-     * 
-     * 
+     * Lists a page of the caller&#39;s workflow runs, optionally filtered by workspace, status, and run type.
+     * Requires authentication. The run id page is resolved by the workflow service using the caller&#39;s id (enforcing ownership), then hydrated from intelligence; upstream runs outside the requested ids are dropped with a warning. A limit outside &#x60;1..&#x3D;100&#x60; yields 400; a workspace the caller does not own yields 403/404.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller whose runs are listed. * &#x60;query&#x60; - Workspace/status/type filters plus limit and cursor.  # Returns A page of runs in the order returned by the workflow service, with the next cursor.  # Errors Returns [&#x60;AppError::Validation&#x60;] for an invalid limit and propagates service/gRPC errors.
      * @param workspaceId  (optional)
      * @param status  (optional)
      * @param type  (optional)
@@ -1175,8 +1245,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs
-     * 
-     * 
+     * Lists a page of the caller&#39;s workflow runs, optionally filtered by workspace, status, and run type.
+     * Requires authentication. The run id page is resolved by the workflow service using the caller&#39;s id (enforcing ownership), then hydrated from intelligence; upstream runs outside the requested ids are dropped with a warning. A limit outside &#x60;1..&#x3D;100&#x60; yields 400; a workspace the caller does not own yields 403/404.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller whose runs are listed. * &#x60;query&#x60; - Workspace/status/type filters plus limit and cursor.  # Returns A page of runs in the order returned by the workflow service, with the next cursor.  # Errors Returns [&#x60;AppError::Validation&#x60;] for an invalid limit and propagates service/gRPC errors.
      * @param workspaceId  (optional)
      * @param status  (optional)
      * @param type  (optional)
@@ -1241,8 +1311,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows
-     * 
-     * 
+     * Lists the workflow definitions available to the caller.
+     * Requires authentication. Definitions are fetched from the intelligence service.  # Arguments * &#x60;state&#x60; - Application state providing the gRPC client. * &#x60;_auth_user&#x60; - Authenticated caller (authorization only).  # Returns All workflow definitions.  # Errors Propagates intelligence/gRPC failures as [&#x60;AppError&#x60;].
      * @return kotlin.collections.List<WorkflowDefinition>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -1272,8 +1342,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows
-     * 
-     * 
+     * Lists the workflow definitions available to the caller.
+     * Requires authentication. Definitions are fetched from the intelligence service.  # Arguments * &#x60;state&#x60; - Application state providing the gRPC client. * &#x60;_auth_user&#x60; - Authenticated caller (authorization only).  # Returns All workflow definitions.  # Errors Propagates intelligence/gRPC failures as [&#x60;AppError&#x60;].
      * @return ApiResponse<kotlin.collections.List<WorkflowDefinition>?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -1311,8 +1381,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * POST /api/v1/workflows/runs
-     * 
-     * 
+     * Starts a new workflow run in a workspace owned by the caller.
+     * Requires authentication and verifies workspace ownership before forwarding to the workflow service. An &#x60;Idempotency-Key&#x60; header is forwarded so retries dedupe; an unknown workflow id yields 400 and reused keys with different requests yield 409.  # Arguments * &#x60;state&#x60; - Application state providing the database and workflow service. * &#x60;auth_user&#x60; - Authenticated caller starting the run. * &#x60;headers&#x60; - Request headers, read for &#x60;Idempotency-Key&#x60;. * &#x60;payload&#x60; - Workflow and workspace identifiers.  # Returns &#x60;201 Created&#x60; with the newly created run.  # Errors Returns [&#x60;AppError&#x60;] for ownership/authorization failures, unknown workflows, idempotency conflicts, or intelligence errors.
      * @param triggerWorkflowRunRequestDto 
      * @param idempotencyKey Forwarded to intelligence to dedupe retries (optional)
      * @return WorkflowRun
@@ -1344,8 +1414,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * POST /api/v1/workflows/runs
-     * 
-     * 
+     * Starts a new workflow run in a workspace owned by the caller.
+     * Requires authentication and verifies workspace ownership before forwarding to the workflow service. An &#x60;Idempotency-Key&#x60; header is forwarded so retries dedupe; an unknown workflow id yields 400 and reused keys with different requests yield 409.  # Arguments * &#x60;state&#x60; - Application state providing the database and workflow service. * &#x60;auth_user&#x60; - Authenticated caller starting the run. * &#x60;headers&#x60; - Request headers, read for &#x60;Idempotency-Key&#x60;. * &#x60;payload&#x60; - Workflow and workspace identifiers.  # Returns &#x60;201 Created&#x60; with the newly created run.  # Errors Returns [&#x60;AppError&#x60;] for ownership/authorization failures, unknown workflows, idempotency conflicts, or intelligence errors.
      * @param triggerWorkflowRunRequestDto 
      * @param idempotencyKey Forwarded to intelligence to dedupe retries (optional)
      * @return ApiResponse<WorkflowRun?>
@@ -1389,8 +1459,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/events
-     * 
-     * 
+     * Streams a run&#39;s execution events as server-sent events.
+     * Requires authentication and run ownership authorization. Resumption starts after &#x60;after_seq&#x60;, falling back to the &#x60;Last-Event-ID&#x60; header and then 0. Frames carry the sequence as SSE &#x60;id&#x60;, the event type as &#x60;event&#x60;, and the event JSON as &#x60;data&#x60;, with a 15-second keep-alive.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;headers&#x60; - Request headers, read for &#x60;Last-Event-ID&#x60;. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional &#x60;after_seq&#x60; resume cursor.  # Returns An SSE stream of execution events.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and propagates gRPC errors.
      * @param runId 
      * @param afterSeq  (optional)
      * @param lastEventID Resume cursor, used only when after_seq is absent (optional)
@@ -1422,8 +1492,8 @@ class WorkflowsApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
 
     /**
      * GET /api/v1/workflows/runs/{run_id}/events
-     * 
-     * 
+     * Streams a run&#39;s execution events as server-sent events.
+     * Requires authentication and run ownership authorization. Resumption starts after &#x60;after_seq&#x60;, falling back to the &#x60;Last-Event-ID&#x60; header and then 0. Frames carry the sequence as SSE &#x60;id&#x60;, the event type as &#x60;event&#x60;, and the event JSON as &#x60;data&#x60;, with a 15-second keep-alive.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;headers&#x60; - Request headers, read for &#x60;Last-Event-ID&#x60;. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional &#x60;after_seq&#x60; resume cursor.  # Returns An SSE stream of execution events.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and propagates gRPC errors.
      * @param runId 
      * @param afterSeq  (optional)
      * @param lastEventID Resume cursor, used only when after_seq is absent (optional)

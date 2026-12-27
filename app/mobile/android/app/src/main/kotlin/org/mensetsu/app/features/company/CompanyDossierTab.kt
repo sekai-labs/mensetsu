@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -15,14 +15,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.mensetsu.app.core.network.WorkspaceRolePayload
 import org.mensetsu.app.core.theme.NotebookCallout
 import org.mensetsu.app.core.theme.NotebookLabel
 import org.mensetsu.app.core.theme.NotebookRule
 import org.mensetsu.app.core.theme.NotebookSectionHeader
 import org.mensetsu.app.core.theme.NotebookStamp
 import org.mensetsu.app.core.theme.StatusTone
+import org.mensetsu.app.core.theme.StudioCard
+import org.mensetsu.app.core.theme.StudioPill
+import org.mensetsu.app.core.theme.StudioSectionHeader
 import org.mensetsu.app.core.theme.notebookRust
 import org.mensetsu.app.core.theme.notebookTeal
+import org.mensetsu.contracts.models.ClaimResponseDto
 import org.mensetsu.contracts.models.CompanyDossierResponseDto
 import org.mensetsu.contracts.models.DossierChapterResponseDto
 import org.mensetsu.contracts.models.SourceCitationResponseDto
@@ -38,7 +43,11 @@ fun CompanyDossierTab(
     onLoadMoreSources: () -> Unit,
     errorMessage: String? = null,
     sourcesError: String? = null,
-    onRetry: () -> Unit = {}
+    onRetry: () -> Unit = {},
+    role: WorkspaceRolePayload? = null,
+    claims: List<ClaimResponseDto> = emptyList(),
+    isImportingJd: Boolean = false,
+    onImportJdUrl: (String) -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -105,6 +114,14 @@ fun CompanyDossierTab(
                 modifier = Modifier.padding(vertical = 16.dp)
             )
         }
+
+        RoleAndClaimsSection(
+            role = role,
+            claims = claims,
+            isImportingJd = isImportingJd,
+            onImportJdUrl = onImportJdUrl
+        )
+        Spacer(modifier = Modifier.height(16.dp))
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val wide = maxWidth >= 720.dp
@@ -564,6 +581,84 @@ private fun SourceCitationRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoleAndClaimsSection(
+    role: WorkspaceRolePayload?,
+    claims: List<ClaimResponseDto>,
+    isImportingJd: Boolean,
+    onImportJdUrl: (String) -> Unit
+) {
+    var jdUrlInput by remember { mutableStateOf("") }
+
+    StudioSectionHeader(title = "Role & Job Description")
+    StudioCard {
+        role?.roleTitle?.takeIf { it.isNotBlank() }?.let { title ->
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Spacer(modifier = Modifier.height(4.dp))
+        }
+        val body = role?.summary?.takeIf { it.isNotBlank() } ?: role?.rawText?.takeIf { it.isNotBlank() }
+        if (body != null) {
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 6,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = jdUrlInput,
+                onValueChange = { jdUrlInput = it },
+                placeholder = { Text("Import JD from URL…") },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            FilledTonalButton(
+                onClick = {
+                    val trimmed = jdUrlInput.trim()
+                    if (trimmed.isNotEmpty()) {
+                        onImportJdUrl(trimmed)
+                        jdUrlInput = ""
+                    }
+                },
+                enabled = !isImportingJd && jdUrlInput.isNotBlank()
+            ) {
+                Text(if (isImportingJd) "Importing…" else "Import")
+            }
+        }
+    }
+
+    if (claims.isNotEmpty()) {
+        Spacer(modifier = Modifier.height(16.dp))
+        StudioSectionHeader(title = "Verified Claims", meta = "${claims.size} claims")
+        claims.take(15).forEach { claim ->
+            Spacer(modifier = Modifier.height(8.dp))
+            StudioCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    StudioPill(text = claim.claimType, tone = StatusTone.Neutral)
+                    Text(
+                        text = "${(claim.confidence * 100).roundToInt()}% confidence",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(claim.statement, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

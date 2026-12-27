@@ -27,6 +27,8 @@ pub struct TaskGraphNodeData {
     pub required: bool,
     #[serde(rename = "status")]
     pub status: models::TaskStatus,
+    #[serde(rename = "superseded_in_revision", default, with = "::serde_with::rust::double_option", skip_serializing_if = "Option::is_none")]
+    pub superseded_in_revision: Option<Option<i64>>,
     #[serde(rename = "task_type")]
     pub task_type: String,
 }
@@ -41,6 +43,7 @@ impl TaskGraphNodeData {
             group: None,
             required,
             status,
+            superseded_in_revision: None,
             task_type,
         }
     }

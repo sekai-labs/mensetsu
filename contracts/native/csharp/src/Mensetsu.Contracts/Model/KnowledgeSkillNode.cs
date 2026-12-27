@@ -39,8 +39,11 @@ namespace Mensetsu.Contracts.Model
         /// <param name="importance">importance</param>
         /// <param name="name">name</param>
         /// <param name="slug">slug</param>
+        /// <param name="createdAt">createdAt</param>
+        /// <param name="description">description</param>
+        /// <param name="updatedAt">updatedAt</param>
         [JsonConstructor]
-        public KnowledgeSkillNode(string candidateStatus, string category, string id, string importance, string name, string slug)
+        public KnowledgeSkillNode(string candidateStatus, string category, string id, string importance, string name, string slug, Option<string?> createdAt = default, Option<string?> description = default, Option<string?> updatedAt = default)
         {
             CandidateStatus = candidateStatus;
             Category = category;
@@ -48,6 +51,9 @@ namespace Mensetsu.Contracts.Model
             Importance = importance;
             Name = name;
             Slug = slug;
+            CreatedAtOption = createdAt;
+            DescriptionOption = description;
+            UpdatedAtOption = updatedAt;
             OnCreated();
         }
 
@@ -90,6 +96,45 @@ namespace Mensetsu.Contracts.Model
         public string Slug { get; set; }
 
         /// <summary>
+        /// Used to track the state of CreatedAt
+        /// </summary>
+        [JsonIgnore]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public Option<string?> CreatedAtOption { get; private set; }
+
+        /// <summary>
+        /// Gets or Sets CreatedAt
+        /// </summary>
+        [JsonPropertyName("created_at")]
+        public string? CreatedAt { get { return this.CreatedAtOption; } set { this.CreatedAtOption = new(value); } }
+
+        /// <summary>
+        /// Used to track the state of Description
+        /// </summary>
+        [JsonIgnore]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public Option<string?> DescriptionOption { get; private set; }
+
+        /// <summary>
+        /// Gets or Sets Description
+        /// </summary>
+        [JsonPropertyName("description")]
+        public string? Description { get { return this.DescriptionOption; } set { this.DescriptionOption = new(value); } }
+
+        /// <summary>
+        /// Used to track the state of UpdatedAt
+        /// </summary>
+        [JsonIgnore]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public Option<string?> UpdatedAtOption { get; private set; }
+
+        /// <summary>
+        /// Gets or Sets UpdatedAt
+        /// </summary>
+        [JsonPropertyName("updated_at")]
+        public string? UpdatedAt { get { return this.UpdatedAtOption; } set { this.UpdatedAtOption = new(value); } }
+
+        /// <summary>
         /// Returns the string presentation of the object
         /// </summary>
         /// <returns>String presentation of the object</returns>
@@ -103,6 +148,9 @@ namespace Mensetsu.Contracts.Model
             sb.Append("  Importance: ").Append(Importance).Append("\n");
             sb.Append("  Name: ").Append(Name).Append("\n");
             sb.Append("  Slug: ").Append(Slug).Append("\n");
+            sb.Append("  CreatedAt: ").Append(CreatedAt).Append("\n");
+            sb.Append("  Description: ").Append(Description).Append("\n");
+            sb.Append("  UpdatedAt: ").Append(UpdatedAt).Append("\n");
             sb.Append("}\n");
             return sb.ToString();
         }
@@ -146,6 +194,9 @@ namespace Mensetsu.Contracts.Model
             Option<string?> importance = default;
             Option<string?> name = default;
             Option<string?> slug = default;
+            Option<string?> createdAt = default;
+            Option<string?> description = default;
+            Option<string?> updatedAt = default;
 
             while (utf8JsonReader.Read())
             {
@@ -179,6 +230,15 @@ namespace Mensetsu.Contracts.Model
                             break;
                         case "slug":
                             slug = new Option<string?>(utf8JsonReader.GetString()!);
+                            break;
+                        case "created_at":
+                            createdAt = new Option<string?>(utf8JsonReader.GetString());
+                            break;
+                        case "description":
+                            description = new Option<string?>(utf8JsonReader.GetString());
+                            break;
+                        case "updated_at":
+                            updatedAt = new Option<string?>(utf8JsonReader.GetString());
                             break;
                         default:
                             break;
@@ -222,7 +282,7 @@ namespace Mensetsu.Contracts.Model
             if (slug.IsSet && slug.Value == null)
                 throw new ArgumentNullException(nameof(slug), "Property is not nullable for class KnowledgeSkillNode.");
 
-            return new KnowledgeSkillNode(candidateStatus.Value!, category.Value!, id.Value!, importance.Value!, name.Value!, slug.Value!);
+            return new KnowledgeSkillNode(candidateStatus.Value!, category.Value!, id.Value!, importance.Value!, name.Value!, slug.Value!, createdAt, description, updatedAt);
         }
 
         /// <summary>
@@ -278,6 +338,24 @@ namespace Mensetsu.Contracts.Model
             writer.WriteString("name", knowledgeSkillNode.Name);
 
             writer.WriteString("slug", knowledgeSkillNode.Slug);
+
+            if (knowledgeSkillNode.CreatedAtOption.IsSet)
+                if (knowledgeSkillNode.CreatedAtOption.Value != null)
+                    writer.WriteString("created_at", knowledgeSkillNode.CreatedAt);
+                else
+                    writer.WriteNull("created_at");
+
+            if (knowledgeSkillNode.DescriptionOption.IsSet)
+                if (knowledgeSkillNode.DescriptionOption.Value != null)
+                    writer.WriteString("description", knowledgeSkillNode.Description);
+                else
+                    writer.WriteNull("description");
+
+            if (knowledgeSkillNode.UpdatedAtOption.IsSet)
+                if (knowledgeSkillNode.UpdatedAtOption.Value != null)
+                    writer.WriteString("updated_at", knowledgeSkillNode.UpdatedAt);
+                else
+                    writer.WriteNull("updated_at");
         }
     }
 }

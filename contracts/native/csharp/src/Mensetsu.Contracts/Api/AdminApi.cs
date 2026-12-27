@@ -36,10 +36,10 @@ namespace Mensetsu.Contracts.Api
         AdminApiEvents Events { get; }
 
         /// <summary>
-        /// 
+        /// Returns all dynamic system configuration entries as a key/value object for administrators.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated user; must be an admin.  # Returns A JSON object mapping each &#x60;system_config&#x60; key to its stored value.  # Errors Returns &#x60;Forbidden&#x60; for non-admins and a database error when the config query fails.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -47,20 +47,20 @@ namespace Mensetsu.Contracts.Api
         Task<IGetAdminSettingsApiResponse> GetAdminSettingsAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns all dynamic system configuration entries as a key/value object for administrators.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated user; must be an admin.  # Returns A JSON object mapping each &#x60;system_config&#x60; key to its stored value.  # Errors Returns &#x60;Forbidden&#x60; for non-admins and a database error when the config query fails.
         /// </remarks>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetAdminSettingsApiResponse"/>?&gt;</returns>
         Task<IGetAdminSettingsApiResponse?> GetAdminSettingsOrDefaultAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns a workspace&#39;s pipeline logs in ascending time order with cursor pagination.
         /// </summary>
         /// <remarks>
-        /// 
+        /// The cursor is bound to the admin scope and a fingerprint of the workspace id. A one-row lookahead produces the next cursor, and helper &#x60;cursor_*&#x60; fields are stripped from the output.  # Arguments * &#x60;state&#x60; - Application state providing the database and JWT signing secret. * &#x60;auth_user&#x60; - Authenticated user; must be an admin. * &#x60;workspace_id&#x60; - Workspace whose logs are requested. * &#x60;query&#x60; - Page size and optional cursor.  # Returns The log page, optional next cursor, total count, and cleaned workspace id.  # Errors Returns &#x60;Forbidden&#x60; for non-admins, validation errors for bad limits/cursors, and database errors for failed queries or malformed rows.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="workspaceId"></param>
@@ -72,10 +72,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetPipelineLogsApiResponse> GetPipelineLogsAsync(string workspaceId, Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns a workspace&#39;s pipeline logs in ascending time order with cursor pagination.
         /// </summary>
         /// <remarks>
-        /// 
+        /// The cursor is bound to the admin scope and a fingerprint of the workspace id. A one-row lookahead produces the next cursor, and helper &#x60;cursor_*&#x60; fields are stripped from the output.  # Arguments * &#x60;state&#x60; - Application state providing the database and JWT signing secret. * &#x60;auth_user&#x60; - Authenticated user; must be an admin. * &#x60;workspace_id&#x60; - Workspace whose logs are requested. * &#x60;query&#x60; - Page size and optional cursor.  # Returns The log page, optional next cursor, total count, and cleaned workspace id.  # Errors Returns &#x60;Forbidden&#x60; for non-admins, validation errors for bad limits/cursors, and database errors for failed queries or malformed rows.
         /// </remarks>
         /// <param name="workspaceId"></param>
         /// <param name="limit"> (optional)</param>
@@ -86,10 +86,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetPipelineLogsApiResponse?> GetPipelineLogsOrDefaultAsync(string workspaceId, Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists configured platform LLM providers for administrators.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Encrypted keys are never returned; only a &#x60;has_key&#x60; flag indicates whether one is stored. When no providers are configured, a built-in default list (OpenAI, Anthropic, Gemini, OpenRouter, Ollama) is returned with keys disabled.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated user; must be an admin.  # Returns Provider descriptors safe for administrative display.  # Errors Returns &#x60;Forbidden&#x60; for non-admins and a database error when the provider query fails.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -97,10 +97,10 @@ namespace Mensetsu.Contracts.Api
         Task<IListAdminProvidersApiResponse> ListAdminProvidersAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists configured platform LLM providers for administrators.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Encrypted keys are never returned; only a &#x60;has_key&#x60; flag indicates whether one is stored. When no providers are configured, a built-in default list (OpenAI, Anthropic, Gemini, OpenRouter, Ollama) is returned with keys disabled.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated user; must be an admin.  # Returns Provider descriptors safe for administrative display.  # Errors Returns &#x60;Forbidden&#x60; for non-admins and a database error when the provider query fails.
         /// </remarks>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IListAdminProvidersApiResponse"/>?&gt;</returns>
@@ -113,6 +113,27 @@ namespace Mensetsu.Contracts.Api
         /// 
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IListAdminUsersApiResponse"/>&gt;</returns>
+        Task<IListAdminUsersApiResponse> ListAdminUsersAsync(System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <remarks>
+        /// 
+        /// </remarks>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IListAdminUsersApiResponse"/>?&gt;</returns>
+        Task<IListAdminUsersApiResponse?> ListAdminUsersOrDefaultAsync(System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Lists workspace pipelines for administrators with search and cursor pagination.
+        /// </summary>
+        /// <remarks>
+        /// Results are ordered by creation time descending. The cursor is bound to the admin scope and a fingerprint of the search term; a tampered or mismatched cursor is rejected. A one-row lookahead decides whether a next cursor is emitted, and matching execution records are joined by id.  # Arguments * &#x60;state&#x60; - Application state providing the database and JWT signing secret. * &#x60;auth_user&#x60; - Authenticated user; must be an admin. * &#x60;query&#x60; - Page size, optional cursor, and optional search text.  # Returns The pipeline page, optional next cursor, and total matching count.  # Errors Returns &#x60;Forbidden&#x60; for non-admins, validation errors for bad limits/q/cursors, and database errors when queries fail or rows are missing required fields.
+        /// </remarks>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="limit"> (optional)</param>
         /// <param name="cursor"> (optional)</param>
         /// <param name="q"> (optional)</param>
@@ -121,10 +142,10 @@ namespace Mensetsu.Contracts.Api
         Task<IListPipelinesApiResponse> ListPipelinesAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists workspace pipelines for administrators with search and cursor pagination.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Results are ordered by creation time descending. The cursor is bound to the admin scope and a fingerprint of the search term; a tampered or mismatched cursor is rejected. A one-row lookahead decides whether a next cursor is emitted, and matching execution records are joined by id.  # Arguments * &#x60;state&#x60; - Application state providing the database and JWT signing secret. * &#x60;auth_user&#x60; - Authenticated user; must be an admin. * &#x60;query&#x60; - Page size, optional cursor, and optional search text.  # Returns The pipeline page, optional next cursor, and total matching count.  # Errors Returns &#x60;Forbidden&#x60; for non-admins, validation errors for bad limits/q/cursors, and database errors when queries fail or rows are missing required fields.
         /// </remarks>
         /// <param name="limit"> (optional)</param>
         /// <param name="cursor"> (optional)</param>
@@ -134,10 +155,10 @@ namespace Mensetsu.Contracts.Api
         Task<IListPipelinesApiResponse?> ListPipelinesOrDefaultAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Upserts each key/value pair in the JSON payload into &#x60;system_config&#x60; for administrators.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Non-object payloads are accepted but perform no writes. Entries are written sequentially and marked non-secret with the acting admin as &#x60;updated_by&#x60;; the operation is not transactional.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated user; must be an admin and is recorded as the updater. * &#x60;payload&#x60; - JSON object of configuration keys to new values.  # Returns &#x60;200 OK&#x60; after processing all entries.  # Errors Returns &#x60;Forbidden&#x60; for non-admins and a database error for the first failed upsert, including the offending key.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="body"></param>
@@ -146,10 +167,10 @@ namespace Mensetsu.Contracts.Api
         Task<IUpdateAdminSettingsApiResponse> UpdateAdminSettingsAsync(Object? body = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Upserts each key/value pair in the JSON payload into &#x60;system_config&#x60; for administrators.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Non-object payloads are accepted but perform no writes. Entries are written sequentially and marked non-secret with the acting admin as &#x60;updated_by&#x60;; the operation is not transactional.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated user; must be an admin and is recorded as the updater. * &#x60;payload&#x60; - JSON object of configuration keys to new values.  # Returns &#x60;200 OK&#x60; after processing all entries.  # Errors Returns &#x60;Forbidden&#x60; for non-admins and a database error for the first failed upsert, including the offending key.
         /// </remarks>
         /// <param name="body"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -163,16 +184,41 @@ namespace Mensetsu.Contracts.Api
         /// 
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
-        /// <param name="upsertAdminProviderRequestDto"></param>
+        /// <param name="userId"></param>
+        /// <param name="updateAdminUserRequestDto"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns><see cref="Task"/>&lt;<see cref="IUpsertAdminProviderApiResponse"/>&gt;</returns>
-        Task<IUpsertAdminProviderApiResponse> UpsertAdminProviderAsync(UpsertAdminProviderRequestDto upsertAdminProviderRequestDto, System.Threading.CancellationToken cancellationToken = default);
+        /// <returns><see cref="Task"/>&lt;<see cref="IUpdateAdminUserApiResponse"/>&gt;</returns>
+        Task<IUpdateAdminUserApiResponse> UpdateAdminUserAsync(string userId, UpdateAdminUserRequestDto updateAdminUserRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// 
         /// </summary>
         /// <remarks>
         /// 
+        /// </remarks>
+        /// <param name="userId"></param>
+        /// <param name="updateAdminUserRequestDto"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IUpdateAdminUserApiResponse"/>?&gt;</returns>
+        Task<IUpdateAdminUserApiResponse?> UpdateAdminUserOrDefaultAsync(string userId, UpdateAdminUserRequestDto updateAdminUserRequestDto, System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Creates or updates a platform LLM provider for administrators.
+        /// </summary>
+        /// <remarks>
+        /// Fields absent from the payload inherit the existing record&#39;s values (or defaults). A supplied non-blank base URL is SSRF-validated, and a supplied non-blank API key is encrypted before storage; omitting the key preserves the existing one. The provider key is lowercased.  # Arguments * &#x60;state&#x60; - Application state providing the database, encryption service, and SSRF allowlist. * &#x60;auth_user&#x60; - Authenticated user; must be an admin. * &#x60;payload&#x60; - Provider key plus optional name, base URL, API key, enabled flag, and models.  # Returns &#x60;200 OK&#x60; after the upsert succeeds.  # Errors Returns &#x60;Forbidden&#x60; for non-admins, an SSRF/encryption error for unsafe inputs, and a database error when reading or writing the provider fails.
+        /// </remarks>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="upsertAdminProviderRequestDto"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IUpsertAdminProviderApiResponse"/>&gt;</returns>
+        Task<IUpsertAdminProviderApiResponse> UpsertAdminProviderAsync(UpsertAdminProviderRequestDto upsertAdminProviderRequestDto, System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Creates or updates a platform LLM provider for administrators.
+        /// </summary>
+        /// <remarks>
+        /// Fields absent from the payload inherit the existing record&#39;s values (or defaults). A supplied non-blank base URL is SSRF-validated, and a supplied non-blank API key is encrypted before storage; omitting the key preserves the existing one. The provider key is lowercased.  # Arguments * &#x60;state&#x60; - Application state providing the database, encryption service, and SSRF allowlist. * &#x60;auth_user&#x60; - Authenticated user; must be an admin. * &#x60;payload&#x60; - Provider key plus optional name, base URL, API key, enabled flag, and models.  # Returns &#x60;200 OK&#x60; after the upsert succeeds.  # Errors Returns &#x60;Forbidden&#x60; for non-admins, an SSRF/encryption error for unsafe inputs, and a database error when reading or writing the provider fails.
         /// </remarks>
         /// <param name="upsertAdminProviderRequestDto"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -235,6 +281,24 @@ namespace Mensetsu.Contracts.Api
     }
 
     /// <summary>
+    /// The <see cref="IListAdminUsersApiResponse"/>
+    /// </summary>
+    public interface IListAdminUsersApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<Mensetsu.Contracts.Model.AdminUserListResponseDto?>
+    {
+        /// <summary>
+        /// Returns true if the response is 200 Ok
+        /// </summary>
+        /// <returns></returns>
+        bool IsOk { get; }
+
+        /// <summary>
+        /// Returns true if the response is 403 Forbidden
+        /// </summary>
+        /// <returns></returns>
+        bool IsForbidden { get; }
+    }
+
+    /// <summary>
     /// The <see cref="IListPipelinesApiResponse"/>
     /// </summary>
     public interface IListPipelinesApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<Mensetsu.Contracts.Model.AdminPipelineListResponseDto?>
@@ -268,6 +332,36 @@ namespace Mensetsu.Contracts.Api
         /// </summary>
         /// <returns></returns>
         bool IsForbidden { get; }
+    }
+
+    /// <summary>
+    /// The <see cref="IUpdateAdminUserApiResponse"/>
+    /// </summary>
+    public interface IUpdateAdminUserApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<Mensetsu.Contracts.Model.AdminUserSummaryDto?>
+    {
+        /// <summary>
+        /// Returns true if the response is 200 Ok
+        /// </summary>
+        /// <returns></returns>
+        bool IsOk { get; }
+
+        /// <summary>
+        /// Returns true if the response is 400 BadRequest
+        /// </summary>
+        /// <returns></returns>
+        bool IsBadRequest { get; }
+
+        /// <summary>
+        /// Returns true if the response is 403 Forbidden
+        /// </summary>
+        /// <returns></returns>
+        bool IsForbidden { get; }
+
+        /// <summary>
+        /// Returns true if the response is 404 NotFound
+        /// </summary>
+        /// <returns></returns>
+        bool IsNotFound { get; }
     }
 
     /// <summary>
@@ -356,6 +450,26 @@ namespace Mensetsu.Contracts.Api
         /// <summary>
         /// The event raised after the server response
         /// </summary>
+        public event EventHandler<ApiResponseEventArgs>? OnListAdminUsers;
+
+        /// <summary>
+        /// The event raised after an error querying the server
+        /// </summary>
+        public event EventHandler<ExceptionEventArgs>? OnErrorListAdminUsers;
+
+        internal void ExecuteOnListAdminUsers(AdminApi.ListAdminUsersApiResponse apiResponse)
+        {
+            OnListAdminUsers?.Invoke(this, new ApiResponseEventArgs(apiResponse));
+        }
+
+        internal void ExecuteOnErrorListAdminUsers(Exception exception)
+        {
+            OnErrorListAdminUsers?.Invoke(this, new ExceptionEventArgs(exception));
+        }
+
+        /// <summary>
+        /// The event raised after the server response
+        /// </summary>
         public event EventHandler<ApiResponseEventArgs>? OnListPipelines;
 
         /// <summary>
@@ -391,6 +505,26 @@ namespace Mensetsu.Contracts.Api
         internal void ExecuteOnErrorUpdateAdminSettings(Exception exception)
         {
             OnErrorUpdateAdminSettings?.Invoke(this, new ExceptionEventArgs(exception));
+        }
+
+        /// <summary>
+        /// The event raised after the server response
+        /// </summary>
+        public event EventHandler<ApiResponseEventArgs>? OnUpdateAdminUser;
+
+        /// <summary>
+        /// The event raised after an error querying the server
+        /// </summary>
+        public event EventHandler<ExceptionEventArgs>? OnErrorUpdateAdminUser;
+
+        internal void ExecuteOnUpdateAdminUser(AdminApi.UpdateAdminUserApiResponse apiResponse)
+        {
+            OnUpdateAdminUser?.Invoke(this, new ApiResponseEventArgs(apiResponse));
+        }
+
+        internal void ExecuteOnErrorUpdateAdminUser(Exception exception)
+        {
+            OnErrorUpdateAdminUser?.Invoke(this, new ExceptionEventArgs(exception));
         }
 
         /// <summary>
@@ -504,7 +638,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorGetAdminSettings(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar);
 
         /// <summary>
-        ///  
+        /// Returns all dynamic system configuration entries as a key/value object for administrators. # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated user; must be an admin.  # Returns A JSON object mapping each &#x60;system_config&#x60; key to its stored value.  # Errors Returns &#x60;Forbidden&#x60; for non-admins and a database error when the config query fails.
         /// </summary>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IGetAdminSettingsApiResponse"/>&gt;</returns>
@@ -521,7 +655,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Returns all dynamic system configuration entries as a key/value object for administrators. # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated user; must be an admin.  # Returns A JSON object mapping each &#x60;system_config&#x60; key to its stored value.  # Errors Returns &#x60;Forbidden&#x60; for non-admins and a database error when the config query fails.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -776,7 +910,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorGetPipelineLogs(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string workspaceId, Option<int> limit, Option<string> cursor, Option<string> q);
 
         /// <summary>
-        ///  
+        /// Returns a workspace&#39;s pipeline logs in ascending time order with cursor pagination. The cursor is bound to the admin scope and a fingerprint of the workspace id. A one-row lookahead produces the next cursor, and helper &#x60;cursor_*&#x60; fields are stripped from the output.  # Arguments * &#x60;state&#x60; - Application state providing the database and JWT signing secret. * &#x60;auth_user&#x60; - Authenticated user; must be an admin. * &#x60;workspace_id&#x60; - Workspace whose logs are requested. * &#x60;query&#x60; - Page size and optional cursor.  # Returns The log page, optional next cursor, total count, and cleaned workspace id.  # Errors Returns &#x60;Forbidden&#x60; for non-admins, validation errors for bad limits/cursors, and database errors for failed queries or malformed rows.
         /// </summary>
         /// <param name="workspaceId"></param>
         /// <param name="limit"> (optional)</param>
@@ -797,7 +931,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Returns a workspace&#39;s pipeline logs in ascending time order with cursor pagination. The cursor is bound to the admin scope and a fingerprint of the workspace id. A one-row lookahead produces the next cursor, and helper &#x60;cursor_*&#x60; fields are stripped from the output.  # Arguments * &#x60;state&#x60; - Application state providing the database and JWT signing secret. * &#x60;auth_user&#x60; - Authenticated user; must be an admin. * &#x60;workspace_id&#x60; - Workspace whose logs are requested. * &#x60;query&#x60; - Page size and optional cursor.  # Returns The log page, optional next cursor, total count, and cleaned workspace id.  # Errors Returns &#x60;Forbidden&#x60; for non-admins, validation errors for bad limits/cursors, and database errors for failed queries or malformed rows.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="workspaceId"></param>
@@ -1037,7 +1171,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorListAdminProviders(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar);
 
         /// <summary>
-        ///  
+        /// Lists configured platform LLM providers for administrators. Encrypted keys are never returned; only a &#x60;has_key&#x60; flag indicates whether one is stored. When no providers are configured, a built-in default list (OpenAI, Anthropic, Gemini, OpenRouter, Ollama) is returned with keys disabled.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated user; must be an admin.  # Returns Provider descriptors safe for administrative display.  # Errors Returns &#x60;Forbidden&#x60; for non-admins and a database error when the provider query fails.
         /// </summary>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IListAdminProvidersApiResponse"/>&gt;</returns>
@@ -1054,7 +1188,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Lists configured platform LLM providers for administrators. Encrypted keys are never returned; only a &#x60;has_key&#x60; flag indicates whether one is stored. When no providers are configured, a built-in default list (OpenAI, Anthropic, Gemini, OpenRouter, Ollama) is returned with keys disabled.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated user; must be an admin.  # Returns Provider descriptors safe for administrative display.  # Errors Returns &#x60;Forbidden&#x60; for non-admins and a database error when the provider query fails.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -1229,6 +1363,241 @@ namespace Mensetsu.Contracts.Api
             partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
         }
 
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="apiResponseLocalVar"></param>
+        private void AfterListAdminUsersDefaultImplementation(IListAdminUsersApiResponse apiResponseLocalVar)
+        {
+            bool suppressDefaultLog = false;
+            AfterListAdminUsers(ref suppressDefaultLog, apiResponseLocalVar);
+            if (!suppressDefaultLog)
+                Logger.LogInformation("{0,-9} | {1} | {3}", (apiResponseLocalVar.DownloadedAt - apiResponseLocalVar.RequestedAt).TotalSeconds, apiResponseLocalVar.StatusCode, apiResponseLocalVar.Path);
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="suppressDefaultLog"></param>
+        /// <param name="apiResponseLocalVar"></param>
+        partial void AfterListAdminUsers(ref bool suppressDefaultLog, IListAdminUsersApiResponse apiResponseLocalVar);
+
+        /// <summary>
+        /// Logs exceptions that occur while retrieving the server response
+        /// </summary>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        private void OnErrorListAdminUsersDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar)
+        {
+            bool suppressDefaultLogLocalVar = false;
+            OnErrorListAdminUsers(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar);
+            if (!suppressDefaultLogLocalVar)
+                Logger.LogError(exceptionLocalVar, "An error occurred while sending the request to the server.");
+        }
+
+        /// <summary>
+        /// A partial method that gives developers a way to provide customized exception handling
+        /// </summary>
+        /// <param name="suppressDefaultLogLocalVar"></param>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        partial void OnErrorListAdminUsers(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar);
+
+        /// <summary>
+        ///  
+        /// </summary>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IListAdminUsersApiResponse"/>&gt;</returns>
+        public async Task<IListAdminUsersApiResponse?> ListAdminUsersOrDefaultAsync(System.Threading.CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                return await ListAdminUsersAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        ///  
+        /// </summary>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IListAdminUsersApiResponse"/>&gt;</returns>
+        public async Task<IListAdminUsersApiResponse> ListAdminUsersAsync(System.Threading.CancellationToken cancellationToken = default)
+        {
+            UriBuilder uriBuilderLocalVar = new UriBuilder();
+
+            try
+            {
+                using (HttpRequestMessage httpRequestMessageLocalVar = new HttpRequestMessage())
+                {
+                    uriBuilderLocalVar.Host = HttpClient.BaseAddress!.Host;
+                    uriBuilderLocalVar.Port = HttpClient.BaseAddress.Port;
+                    uriBuilderLocalVar.Scheme = HttpClient.BaseAddress.Scheme;
+                    uriBuilderLocalVar.Path = HttpClient.BaseAddress.AbsolutePath == "/"
+                        ? "/api/v1/admin/users"
+                        : string.Concat(HttpClient.BaseAddress.AbsolutePath, "/api/v1/admin/users");
+
+                    List<TokenBase> tokenBaseLocalVars = new List<TokenBase>();
+                    httpRequestMessageLocalVar.RequestUri = uriBuilderLocalVar.Uri;
+
+                    BearerToken bearerTokenLocalVar1 = (BearerToken) await BearerTokenProvider.GetAsync(cancellation: cancellationToken).ConfigureAwait(false);
+
+                    tokenBaseLocalVars.Add(bearerTokenLocalVar1);
+
+                    bearerTokenLocalVar1.UseInHeader(httpRequestMessageLocalVar, "");
+
+                    string[] acceptLocalVars = new string[] {
+                        "application/json"
+                    };
+
+                    string? acceptLocalVar = ClientUtils.SelectHeaderAccept(acceptLocalVars);
+
+                    if (acceptLocalVar != null)
+                        httpRequestMessageLocalVar.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(acceptLocalVar));
+
+                    httpRequestMessageLocalVar.Method = HttpMethod.Get;
+
+                    DateTime requestedAtLocalVar = DateTime.UtcNow;
+
+                    using (HttpResponseMessage httpResponseMessageLocalVar = await HttpClient.SendAsync(httpRequestMessageLocalVar, cancellationToken).ConfigureAwait(false))
+                    {
+                        ILogger<ListAdminUsersApiResponse> apiResponseLoggerLocalVar = LoggerFactory.CreateLogger<ListAdminUsersApiResponse>();
+                        ListAdminUsersApiResponse apiResponseLocalVar;
+
+                        switch ((int)httpResponseMessageLocalVar.StatusCode) {
+                            default: {
+                                string responseContentLocalVar = await httpResponseMessageLocalVar.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                                apiResponseLocalVar = new(apiResponseLoggerLocalVar, httpRequestMessageLocalVar, httpResponseMessageLocalVar, responseContentLocalVar, "/api/v1/admin/users", requestedAtLocalVar, _jsonSerializerOptions);
+
+                                break;
+                            }
+                        }
+
+                        AfterListAdminUsersDefaultImplementation(apiResponseLocalVar);
+
+                        Events.ExecuteOnListAdminUsers(apiResponseLocalVar);
+
+                        if (apiResponseLocalVar.StatusCode == (HttpStatusCode) 429)
+                            foreach(TokenBase tokenBaseLocalVar in tokenBaseLocalVars)
+                                tokenBaseLocalVar.BeginRateLimit();
+
+                        return apiResponseLocalVar;
+                    }
+                }
+            }
+            catch(Exception e)
+            {
+                OnErrorListAdminUsersDefaultImplementation(e, "/api/v1/admin/users", uriBuilderLocalVar.Path);
+                Events.ExecuteOnErrorListAdminUsers(e);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// The <see cref="ListAdminUsersApiResponse"/>
+        /// </summary>
+        public partial class ListAdminUsersApiResponse : Mensetsu.Contracts.Client.ApiResponse, IListAdminUsersApiResponse
+        {
+            /// <summary>
+            /// The logger
+            /// </summary>
+            public ILogger<ListAdminUsersApiResponse> Logger { get; }
+
+            /// <summary>
+            /// The <see cref="ListAdminUsersApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="rawContent"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public ListAdminUsersApiResponse(ILogger<ListAdminUsersApiResponse> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, string rawContent, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, rawContent, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            /// <summary>
+            /// The <see cref="ListAdminUsersApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="contentStream"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public ListAdminUsersApiResponse(ILogger<ListAdminUsersApiResponse> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, System.IO.Stream contentStream, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, contentStream, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            partial void OnCreated(global::System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage);
+
+            /// <summary>
+            /// Returns true if the response is 200 Ok
+            /// </summary>
+            /// <returns></returns>
+            public bool IsOk => 200 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 200 Ok
+            /// </summary>
+            /// <returns></returns>
+            public Mensetsu.Contracts.Model.AdminUserListResponseDto? Ok()
+            {
+                // This logic may be modified with the AsModel.mustache template
+                return IsOk
+                    ? System.Text.Json.JsonSerializer.Deserialize<Mensetsu.Contracts.Model.AdminUserListResponseDto>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 200 Ok and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryOk([NotNullWhen(true)]out Mensetsu.Contracts.Model.AdminUserListResponseDto? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = Ok();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)200);
+                }
+
+                return result != null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 403 Forbidden
+            /// </summary>
+            /// <returns></returns>
+            public bool IsForbidden => 403 == (int)StatusCode;
+
+            private void OnDeserializationErrorDefaultImplementation(Exception exception, HttpStatusCode httpStatusCode)
+            {
+                bool suppressDefaultLog = false;
+                OnDeserializationError(ref suppressDefaultLog, exception, httpStatusCode);
+                if (!suppressDefaultLog)
+                    Logger.LogError(exception, "An error occurred while deserializing the {code} response.", httpStatusCode);
+            }
+
+            partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
+        }
+
         partial void FormatListPipelines(ref Option<int> limit, ref Option<string> cursor, ref Option<string> q);
 
         /// <summary>
@@ -1301,7 +1670,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorListPipelines(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, Option<int> limit, Option<string> cursor, Option<string> q);
 
         /// <summary>
-        ///  
+        /// Lists workspace pipelines for administrators with search and cursor pagination. Results are ordered by creation time descending. The cursor is bound to the admin scope and a fingerprint of the search term; a tampered or mismatched cursor is rejected. A one-row lookahead decides whether a next cursor is emitted, and matching execution records are joined by id.  # Arguments * &#x60;state&#x60; - Application state providing the database and JWT signing secret. * &#x60;auth_user&#x60; - Authenticated user; must be an admin. * &#x60;query&#x60; - Page size, optional cursor, and optional search text.  # Returns The pipeline page, optional next cursor, and total matching count.  # Errors Returns &#x60;Forbidden&#x60; for non-admins, validation errors for bad limits/q/cursors, and database errors when queries fail or rows are missing required fields.
         /// </summary>
         /// <param name="limit"> (optional)</param>
         /// <param name="cursor"> (optional)</param>
@@ -1321,7 +1690,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Lists workspace pipelines for administrators with search and cursor pagination. Results are ordered by creation time descending. The cursor is bound to the admin scope and a fingerprint of the search term; a tampered or mismatched cursor is rejected. A one-row lookahead decides whether a next cursor is emitted, and matching execution records are joined by id.  # Arguments * &#x60;state&#x60; - Application state providing the database and JWT signing secret. * &#x60;auth_user&#x60; - Authenticated user; must be an admin. * &#x60;query&#x60; - Page size, optional cursor, and optional search text.  # Returns The pipeline page, optional next cursor, and total matching count.  # Errors Returns &#x60;Forbidden&#x60; for non-admins, validation errors for bad limits/q/cursors, and database errors when queries fail or rows are missing required fields.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="limit"> (optional)</param>
@@ -1565,7 +1934,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorUpdateAdminSettings(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, Object? body);
 
         /// <summary>
-        ///  
+        /// Upserts each key/value pair in the JSON payload into &#x60;system_config&#x60; for administrators. Non-object payloads are accepted but perform no writes. Entries are written sequentially and marked non-secret with the acting admin as &#x60;updated_by&#x60;; the operation is not transactional.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated user; must be an admin and is recorded as the updater. * &#x60;payload&#x60; - JSON object of configuration keys to new values.  # Returns &#x60;200 OK&#x60; after processing all entries.  # Errors Returns &#x60;Forbidden&#x60; for non-admins and a database error for the first failed upsert, including the offending key.
         /// </summary>
         /// <param name="body"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -1583,7 +1952,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Upserts each key/value pair in the JSON payload into &#x60;system_config&#x60; for administrators. Non-object payloads are accepted but perform no writes. Entries are written sequentially and marked non-secret with the acting admin as &#x60;updated_by&#x60;; the operation is not transactional.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated user; must be an admin and is recorded as the updater. * &#x60;payload&#x60; - JSON object of configuration keys to new values.  # Returns &#x60;200 OK&#x60; after processing all entries.  # Errors Returns &#x60;Forbidden&#x60; for non-admins and a database error for the first failed upsert, including the offending key.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="body"></param>
@@ -1733,6 +2102,300 @@ namespace Mensetsu.Contracts.Api
             partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
         }
 
+        partial void FormatUpdateAdminUser(ref string userId, UpdateAdminUserRequestDto updateAdminUserRequestDto);
+
+        /// <summary>
+        /// Validates the request parameters
+        /// </summary>
+        /// <param name="userId"></param>
+        /// <param name="updateAdminUserRequestDto"></param>
+        /// <returns></returns>
+        private void ValidateUpdateAdminUser(string userId, UpdateAdminUserRequestDto updateAdminUserRequestDto)
+        {
+            if (userId == null)
+                throw new ArgumentNullException(nameof(userId));
+
+            if (updateAdminUserRequestDto == null)
+                throw new ArgumentNullException(nameof(updateAdminUserRequestDto));
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="apiResponseLocalVar"></param>
+        /// <param name="userId"></param>
+        /// <param name="updateAdminUserRequestDto"></param>
+        private void AfterUpdateAdminUserDefaultImplementation(IUpdateAdminUserApiResponse apiResponseLocalVar, string userId, UpdateAdminUserRequestDto updateAdminUserRequestDto)
+        {
+            bool suppressDefaultLog = false;
+            AfterUpdateAdminUser(ref suppressDefaultLog, apiResponseLocalVar, userId, updateAdminUserRequestDto);
+            if (!suppressDefaultLog)
+                Logger.LogInformation("{0,-9} | {1} | {3}", (apiResponseLocalVar.DownloadedAt - apiResponseLocalVar.RequestedAt).TotalSeconds, apiResponseLocalVar.StatusCode, apiResponseLocalVar.Path);
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="suppressDefaultLog"></param>
+        /// <param name="apiResponseLocalVar"></param>
+        /// <param name="userId"></param>
+        /// <param name="updateAdminUserRequestDto"></param>
+        partial void AfterUpdateAdminUser(ref bool suppressDefaultLog, IUpdateAdminUserApiResponse apiResponseLocalVar, string userId, UpdateAdminUserRequestDto updateAdminUserRequestDto);
+
+        /// <summary>
+        /// Logs exceptions that occur while retrieving the server response
+        /// </summary>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        /// <param name="userId"></param>
+        /// <param name="updateAdminUserRequestDto"></param>
+        private void OnErrorUpdateAdminUserDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string userId, UpdateAdminUserRequestDto updateAdminUserRequestDto)
+        {
+            bool suppressDefaultLogLocalVar = false;
+            OnErrorUpdateAdminUser(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, userId, updateAdminUserRequestDto);
+            if (!suppressDefaultLogLocalVar)
+                Logger.LogError(exceptionLocalVar, "An error occurred while sending the request to the server.");
+        }
+
+        /// <summary>
+        /// A partial method that gives developers a way to provide customized exception handling
+        /// </summary>
+        /// <param name="suppressDefaultLogLocalVar"></param>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        /// <param name="userId"></param>
+        /// <param name="updateAdminUserRequestDto"></param>
+        partial void OnErrorUpdateAdminUser(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string userId, UpdateAdminUserRequestDto updateAdminUserRequestDto);
+
+        /// <summary>
+        ///  
+        /// </summary>
+        /// <param name="userId"></param>
+        /// <param name="updateAdminUserRequestDto"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IUpdateAdminUserApiResponse"/>&gt;</returns>
+        public async Task<IUpdateAdminUserApiResponse?> UpdateAdminUserOrDefaultAsync(string userId, UpdateAdminUserRequestDto updateAdminUserRequestDto, System.Threading.CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                return await UpdateAdminUserAsync(userId, updateAdminUserRequestDto, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        ///  
+        /// </summary>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="userId"></param>
+        /// <param name="updateAdminUserRequestDto"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IUpdateAdminUserApiResponse"/>&gt;</returns>
+        public async Task<IUpdateAdminUserApiResponse> UpdateAdminUserAsync(string userId, UpdateAdminUserRequestDto updateAdminUserRequestDto, System.Threading.CancellationToken cancellationToken = default)
+        {
+            UriBuilder uriBuilderLocalVar = new UriBuilder();
+
+            try
+            {
+                ValidateUpdateAdminUser(userId, updateAdminUserRequestDto);
+
+                FormatUpdateAdminUser(ref userId, updateAdminUserRequestDto);
+
+                using (HttpRequestMessage httpRequestMessageLocalVar = new HttpRequestMessage())
+                {
+                    uriBuilderLocalVar.Host = HttpClient.BaseAddress!.Host;
+                    uriBuilderLocalVar.Port = HttpClient.BaseAddress.Port;
+                    uriBuilderLocalVar.Scheme = HttpClient.BaseAddress.Scheme;
+                    uriBuilderLocalVar.Path = HttpClient.BaseAddress.AbsolutePath == "/"
+                        ? "/api/v1/admin/users/{user_id}"
+                        : string.Concat(HttpClient.BaseAddress.AbsolutePath, "/api/v1/admin/users/{user_id}");
+                    uriBuilderLocalVar.Path = uriBuilderLocalVar.Path.Replace("%7Buser_id%7D", Uri.EscapeDataString(userId.ToString()));
+
+                    httpRequestMessageLocalVar.Content = (updateAdminUserRequestDto as object) is System.IO.Stream stream
+                        ? httpRequestMessageLocalVar.Content = new StreamContent(stream)
+                        : httpRequestMessageLocalVar.Content = new StringContent(JsonSerializer.Serialize(updateAdminUserRequestDto, _jsonSerializerOptions));
+
+                    List<TokenBase> tokenBaseLocalVars = new List<TokenBase>();
+                    httpRequestMessageLocalVar.RequestUri = uriBuilderLocalVar.Uri;
+
+                    BearerToken bearerTokenLocalVar1 = (BearerToken) await BearerTokenProvider.GetAsync(cancellation: cancellationToken).ConfigureAwait(false);
+
+                    tokenBaseLocalVars.Add(bearerTokenLocalVar1);
+
+                    bearerTokenLocalVar1.UseInHeader(httpRequestMessageLocalVar, "");
+
+                    string[] contentTypes = new string[] {
+                        "application/json"
+                    };
+
+                    string? contentTypeLocalVar = ClientUtils.SelectHeaderContentType(contentTypes);
+
+                    if (contentTypeLocalVar != null && httpRequestMessageLocalVar.Content != null)
+                        httpRequestMessageLocalVar.Content.Headers.ContentType = new MediaTypeHeaderValue(contentTypeLocalVar);
+
+                    string[] acceptLocalVars = new string[] {
+                        "application/json"
+                    };
+
+                    string? acceptLocalVar = ClientUtils.SelectHeaderAccept(acceptLocalVars);
+
+                    if (acceptLocalVar != null)
+                        httpRequestMessageLocalVar.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(acceptLocalVar));
+
+                    httpRequestMessageLocalVar.Method = HttpMethod.Patch;
+
+                    DateTime requestedAtLocalVar = DateTime.UtcNow;
+
+                    using (HttpResponseMessage httpResponseMessageLocalVar = await HttpClient.SendAsync(httpRequestMessageLocalVar, cancellationToken).ConfigureAwait(false))
+                    {
+                        ILogger<UpdateAdminUserApiResponse> apiResponseLoggerLocalVar = LoggerFactory.CreateLogger<UpdateAdminUserApiResponse>();
+                        UpdateAdminUserApiResponse apiResponseLocalVar;
+
+                        switch ((int)httpResponseMessageLocalVar.StatusCode) {
+                            default: {
+                                string responseContentLocalVar = await httpResponseMessageLocalVar.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                                apiResponseLocalVar = new(apiResponseLoggerLocalVar, httpRequestMessageLocalVar, httpResponseMessageLocalVar, responseContentLocalVar, "/api/v1/admin/users/{user_id}", requestedAtLocalVar, _jsonSerializerOptions);
+
+                                break;
+                            }
+                        }
+
+                        AfterUpdateAdminUserDefaultImplementation(apiResponseLocalVar, userId, updateAdminUserRequestDto);
+
+                        Events.ExecuteOnUpdateAdminUser(apiResponseLocalVar);
+
+                        if (apiResponseLocalVar.StatusCode == (HttpStatusCode) 429)
+                            foreach(TokenBase tokenBaseLocalVar in tokenBaseLocalVars)
+                                tokenBaseLocalVar.BeginRateLimit();
+
+                        return apiResponseLocalVar;
+                    }
+                }
+            }
+            catch(Exception e)
+            {
+                OnErrorUpdateAdminUserDefaultImplementation(e, "/api/v1/admin/users/{user_id}", uriBuilderLocalVar.Path, userId, updateAdminUserRequestDto);
+                Events.ExecuteOnErrorUpdateAdminUser(e);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// The <see cref="UpdateAdminUserApiResponse"/>
+        /// </summary>
+        public partial class UpdateAdminUserApiResponse : Mensetsu.Contracts.Client.ApiResponse, IUpdateAdminUserApiResponse
+        {
+            /// <summary>
+            /// The logger
+            /// </summary>
+            public ILogger<UpdateAdminUserApiResponse> Logger { get; }
+
+            /// <summary>
+            /// The <see cref="UpdateAdminUserApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="rawContent"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public UpdateAdminUserApiResponse(ILogger<UpdateAdminUserApiResponse> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, string rawContent, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, rawContent, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            /// <summary>
+            /// The <see cref="UpdateAdminUserApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="contentStream"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public UpdateAdminUserApiResponse(ILogger<UpdateAdminUserApiResponse> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, System.IO.Stream contentStream, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, contentStream, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            partial void OnCreated(global::System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage);
+
+            /// <summary>
+            /// Returns true if the response is 200 Ok
+            /// </summary>
+            /// <returns></returns>
+            public bool IsOk => 200 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 200 Ok
+            /// </summary>
+            /// <returns></returns>
+            public Mensetsu.Contracts.Model.AdminUserSummaryDto? Ok()
+            {
+                // This logic may be modified with the AsModel.mustache template
+                return IsOk
+                    ? System.Text.Json.JsonSerializer.Deserialize<Mensetsu.Contracts.Model.AdminUserSummaryDto>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 200 Ok and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryOk([NotNullWhen(true)]out Mensetsu.Contracts.Model.AdminUserSummaryDto? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = Ok();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)200);
+                }
+
+                return result != null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 400 BadRequest
+            /// </summary>
+            /// <returns></returns>
+            public bool IsBadRequest => 400 == (int)StatusCode;
+
+            /// <summary>
+            /// Returns true if the response is 403 Forbidden
+            /// </summary>
+            /// <returns></returns>
+            public bool IsForbidden => 403 == (int)StatusCode;
+
+            /// <summary>
+            /// Returns true if the response is 404 NotFound
+            /// </summary>
+            /// <returns></returns>
+            public bool IsNotFound => 404 == (int)StatusCode;
+
+            private void OnDeserializationErrorDefaultImplementation(Exception exception, HttpStatusCode httpStatusCode)
+            {
+                bool suppressDefaultLog = false;
+                OnDeserializationError(ref suppressDefaultLog, exception, httpStatusCode);
+                if (!suppressDefaultLog)
+                    Logger.LogError(exception, "An error occurred while deserializing the {code} response.", httpStatusCode);
+            }
+
+            partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
+        }
+
         partial void FormatUpsertAdminProvider(UpsertAdminProviderRequestDto upsertAdminProviderRequestDto);
 
         /// <summary>
@@ -1793,7 +2456,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorUpsertAdminProvider(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, UpsertAdminProviderRequestDto upsertAdminProviderRequestDto);
 
         /// <summary>
-        ///  
+        /// Creates or updates a platform LLM provider for administrators. Fields absent from the payload inherit the existing record&#39;s values (or defaults). A supplied non-blank base URL is SSRF-validated, and a supplied non-blank API key is encrypted before storage; omitting the key preserves the existing one. The provider key is lowercased.  # Arguments * &#x60;state&#x60; - Application state providing the database, encryption service, and SSRF allowlist. * &#x60;auth_user&#x60; - Authenticated user; must be an admin. * &#x60;payload&#x60; - Provider key plus optional name, base URL, API key, enabled flag, and models.  # Returns &#x60;200 OK&#x60; after the upsert succeeds.  # Errors Returns &#x60;Forbidden&#x60; for non-admins, an SSRF/encryption error for unsafe inputs, and a database error when reading or writing the provider fails.
         /// </summary>
         /// <param name="upsertAdminProviderRequestDto"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -1811,7 +2474,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Creates or updates a platform LLM provider for administrators. Fields absent from the payload inherit the existing record&#39;s values (or defaults). A supplied non-blank base URL is SSRF-validated, and a supplied non-blank API key is encrypted before storage; omitting the key preserves the existing one. The provider key is lowercased.  # Arguments * &#x60;state&#x60; - Application state providing the database, encryption service, and SSRF allowlist. * &#x60;auth_user&#x60; - Authenticated user; must be an admin. * &#x60;payload&#x60; - Provider key plus optional name, base URL, API key, enabled flag, and models.  # Returns &#x60;200 OK&#x60; after the upsert succeeds.  # Errors Returns &#x60;Forbidden&#x60; for non-admins, an SSRF/encryption error for unsafe inputs, and a database error when reading or writing the provider fails.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="upsertAdminProviderRequestDto"></param>

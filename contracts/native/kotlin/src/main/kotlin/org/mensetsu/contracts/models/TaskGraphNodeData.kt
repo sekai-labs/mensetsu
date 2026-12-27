@@ -31,6 +31,7 @@ import com.squareup.moshi.JsonClass
  * @param taskType 
  * @param executionIds 
  * @param group 
+ * @param supersededInRevision 
  */
 
 
@@ -58,7 +59,10 @@ data class TaskGraphNodeData (
     val executionIds: kotlin.collections.List<kotlin.String>? = null,
 
     @Json(name = "group")
-    val group: kotlin.String? = null
+    val group: kotlin.String? = null,
+
+    @Json(name = "superseded_in_revision")
+    val supersededInRevision: kotlin.Long? = null
 
 ) {
 

@@ -36,10 +36,10 @@ namespace Mensetsu.Contracts.Api
         WorkflowsApiEvents Events { get; }
 
         /// <summary>
-        /// 
+        /// Requests cancellation of a run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization. Idempotent: cancelling an already-cancelled run returns its current state. The returned run is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The run state after cancellation.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown (nothing is forwarded upstream) and [&#x60;AppError::ExternalService&#x60;] on contract mismatch.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -48,10 +48,10 @@ namespace Mensetsu.Contracts.Api
         Task<ICancelWorkflowRunApiResponse> CancelWorkflowRunAsync(string runId, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Requests cancellation of a run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization. Idempotent: cancelling an already-cancelled run returns its current state. The returned run is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The run state after cancellation.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown (nothing is forwarded upstream) and [&#x60;AppError::ExternalService&#x60;] on contract mismatch.
         /// </remarks>
         /// <param name="runId"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -59,10 +59,33 @@ namespace Mensetsu.Contracts.Api
         Task<ICancelWorkflowRunApiResponse?> CancelWorkflowRunOrDefaultAsync(string runId, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Permanently deletes a workflow run owned by the caller.
         /// </summary>
         /// <remarks>
         /// 
+        /// </remarks>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="runId"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IDeleteWorkflowRunApiResponse"/>&gt;</returns>
+        Task<IDeleteWorkflowRunApiResponse> DeleteWorkflowRunAsync(string runId, System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Permanently deletes a workflow run owned by the caller.
+        /// </summary>
+        /// <remarks>
+        /// 
+        /// </remarks>
+        /// <param name="runId"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IDeleteWorkflowRunApiResponse"/>?&gt;</returns>
+        Task<IDeleteWorkflowRunApiResponse?> DeleteWorkflowRunOrDefaultAsync(string runId, System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Returns a snapshot of one workflow run owned by the caller.
+        /// </summary>
+        /// <remarks>
+        /// Requires authentication and run ownership authorization. The response is verified to reference the requested run before ids are normalised.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The run snapshot.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] on contract mismatch.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -71,10 +94,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkflowRunApiResponse> GetWorkflowRunAsync(string runId, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns a snapshot of one workflow run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization. The response is verified to reference the requested run before ids are normalised.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The run snapshot.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] on contract mismatch.
         /// </remarks>
         /// <param name="runId"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -82,10 +105,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkflowRunApiResponse?> GetWorkflowRunOrDefaultAsync(string runId, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns details for one agent execution within a run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization; the execution is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;execution_id&#x60; - Agent execution id from the path.  # Returns The agent execution details.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if the execution references another run.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -95,10 +118,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkflowRunAgentApiResponse> GetWorkflowRunAgentAsync(string runId, string executionId, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns details for one agent execution within a run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization; the execution is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;execution_id&#x60; - Agent execution id from the path.  # Returns The agent execution details.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if the execution references another run.
         /// </remarks>
         /// <param name="runId"></param>
         /// <param name="executionId"></param>
@@ -107,10 +130,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkflowRunAgentApiResponse?> GetWorkflowRunAgentOrDefaultAsync(string runId, string executionId, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists a page of artifacts produced by a run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization. Cursor and limit are validated (&#x60;1..&#x3D;100&#x60;), and every artifact is verified to reference the run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of artifacts.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run mismatch.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -121,10 +144,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkflowRunArtifactsApiResponse> GetWorkflowRunArtifactsAsync(string runId, Option<string> cursor = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists a page of artifacts produced by a run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization. Cursor and limit are validated (&#x60;1..&#x3D;100&#x60;), and every artifact is verified to reference the run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of artifacts.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run mismatch.
         /// </remarks>
         /// <param name="runId"></param>
         /// <param name="cursor"> (optional)</param>
@@ -134,10 +157,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkflowRunArtifactsApiResponse?> GetWorkflowRunArtifactsOrDefaultAsync(string runId, Option<string> cursor = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns the agent delegation graph for a run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The delegation graph for the run.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and propagates gRPC errors.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -146,10 +169,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkflowRunDelegationGraphApiResponse> GetWorkflowRunDelegationGraphAsync(string runId, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns the agent delegation graph for a run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The delegation graph for the run.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and propagates gRPC errors.
         /// </remarks>
         /// <param name="runId"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -157,10 +180,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkflowRunDelegationGraphApiResponse?> GetWorkflowRunDelegationGraphOrDefaultAsync(string runId, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists a page of delegations for a run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization. Cursor and limit are validated (&#x60;1..&#x3D;100&#x60;), and every delegation is verified to reference the run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of delegations.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run mismatch.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -171,10 +194,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkflowRunDelegationsApiResponse> GetWorkflowRunDelegationsAsync(string runId, Option<string> cursor = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists a page of delegations for a run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization. Cursor and limit are validated (&#x60;1..&#x3D;100&#x60;), and every delegation is verified to reference the run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of delegations.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run mismatch.
         /// </remarks>
         /// <param name="runId"></param>
         /// <param name="cursor"> (optional)</param>
@@ -184,10 +207,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkflowRunDelegationsApiResponse?> GetWorkflowRunDelegationsOrDefaultAsync(string runId, Option<string> cursor = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns historical execution events for a run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization. Defaults to &#x60;after_seq &#x3D; 0&#x60; and &#x60;limit &#x3D; 50&#x60;; each event is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional starting sequence and page size.  # Returns A page of historical events.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if an event references another run.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -198,10 +221,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkflowRunEventsHistoryApiResponse> GetWorkflowRunEventsHistoryAsync(string runId, Option<long> afterSeq = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns historical execution events for a run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization. Defaults to &#x60;after_seq &#x3D; 0&#x60; and &#x60;limit &#x3D; 50&#x60;; each event is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional starting sequence and page size.  # Returns A page of historical events.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if an event references another run.
         /// </remarks>
         /// <param name="runId"></param>
         /// <param name="afterSeq"> (optional)</param>
@@ -211,10 +234,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkflowRunEventsHistoryApiResponse?> GetWorkflowRunEventsHistoryOrDefaultAsync(string runId, Option<long> afterSeq = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns the task dependency graph for a run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The task graph for the run.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and propagates gRPC errors.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -223,10 +246,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkflowRunGraphApiResponse> GetWorkflowRunGraphAsync(string runId, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns the task dependency graph for a run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The task graph for the run.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and propagates gRPC errors.
         /// </remarks>
         /// <param name="runId"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -234,10 +257,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkflowRunGraphApiResponse?> GetWorkflowRunGraphOrDefaultAsync(string runId, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns a page of execution logs for a run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization. Defaults to 100 entries; every returned log entry is checked to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Cursor, limit, severity, task, and execution filters.  # Returns A page of logs.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if an entry references another run.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -251,10 +274,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkflowRunLogsApiResponse> GetWorkflowRunLogsAsync(string runId, Option<string> cursor = default, Option<int> limit = default, Option<string> severity = default, Option<string> taskId = default, Option<string> executionId = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns a page of execution logs for a run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization. Defaults to 100 entries; every returned log entry is checked to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Cursor, limit, severity, task, and execution filters.  # Returns A page of logs.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if an entry references another run.
         /// </remarks>
         /// <param name="runId"></param>
         /// <param name="cursor"> (optional)</param>
@@ -267,10 +290,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkflowRunLogsApiResponse?> GetWorkflowRunLogsOrDefaultAsync(string runId, Option<string> cursor = default, Option<int> limit = default, Option<string> severity = default, Option<string> taskId = default, Option<string> executionId = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns details for one task within a run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization; the task is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;task_id&#x60; - Task id from the path.  # Returns The task details.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if the task references another run.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -280,10 +303,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkflowRunTaskApiResponse> GetWorkflowRunTaskAsync(string runId, string taskId, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns details for one task within a run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization; the task is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;task_id&#x60; - Task id from the path.  # Returns The task details.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if the task references another run.
         /// </remarks>
         /// <param name="runId"></param>
         /// <param name="taskId"></param>
@@ -292,10 +315,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkflowRunTaskApiResponse?> GetWorkflowRunTaskOrDefaultAsync(string runId, string taskId, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns a chunk of a tool invocation&#39;s output.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization. Defaults to offset 0 and limit 1000; the response is verified to reference the requested invocation.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;tool_invocation_id&#x60; - Tool invocation id from the path. * &#x60;query&#x60; - Optional byte offset and chunk size.  # Returns The requested output chunk.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if the response references another invocation.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -307,10 +330,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkflowRunToolOutputApiResponse> GetWorkflowRunToolOutputAsync(string runId, string toolInvocationId, Option<int> offset = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns a chunk of a tool invocation&#39;s output.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization. Defaults to offset 0 and limit 1000; the response is verified to reference the requested invocation.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;tool_invocation_id&#x60; - Tool invocation id from the path. * &#x60;query&#x60; - Optional byte offset and chunk size.  # Returns The requested output chunk.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if the response references another invocation.
         /// </remarks>
         /// <param name="runId"></param>
         /// <param name="toolInvocationId"></param>
@@ -321,10 +344,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetWorkflowRunToolOutputApiResponse?> GetWorkflowRunToolOutputOrDefaultAsync(string runId, string toolInvocationId, Option<int> offset = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists tool invocations for one agent execution in a run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization. The agent is first fetched and verified, then the tool page is requested with a validated cursor and limit; any invocation referencing another execution is rejected as a contract mismatch.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;execution_id&#x60; - Agent execution id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of tool invocations for the execution.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run/execution mismatch.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -336,10 +359,10 @@ namespace Mensetsu.Contracts.Api
         Task<IListWorkflowRunAgentToolsApiResponse> ListWorkflowRunAgentToolsAsync(string runId, string executionId, Option<string> cursor = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists tool invocations for one agent execution in a run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization. The agent is first fetched and verified, then the tool page is requested with a validated cursor and limit; any invocation referencing another execution is rejected as a contract mismatch.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;execution_id&#x60; - Agent execution id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of tool invocations for the execution.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run/execution mismatch.
         /// </remarks>
         /// <param name="runId"></param>
         /// <param name="executionId"></param>
@@ -350,10 +373,10 @@ namespace Mensetsu.Contracts.Api
         Task<IListWorkflowRunAgentToolsApiResponse?> ListWorkflowRunAgentToolsOrDefaultAsync(string runId, string executionId, Option<string> cursor = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists a page of agent executions for a run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization. Cursor and limit are validated (&#x60;1..&#x3D;100&#x60;), and each agent is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of agent executions.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run mismatch.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -364,10 +387,10 @@ namespace Mensetsu.Contracts.Api
         Task<IListWorkflowRunAgentsApiResponse> ListWorkflowRunAgentsAsync(string runId, Option<string> cursor = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists a page of agent executions for a run owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization. Cursor and limit are validated (&#x60;1..&#x3D;100&#x60;), and each agent is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of agent executions.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run mismatch.
         /// </remarks>
         /// <param name="runId"></param>
         /// <param name="cursor"> (optional)</param>
@@ -377,10 +400,10 @@ namespace Mensetsu.Contracts.Api
         Task<IListWorkflowRunAgentsApiResponse?> ListWorkflowRunAgentsOrDefaultAsync(string runId, Option<string> cursor = default, Option<int> limit = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists a page of the caller&#39;s workflow runs, optionally filtered by workspace, status, and run type.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. The run id page is resolved by the workflow service using the caller&#39;s id (enforcing ownership), then hydrated from intelligence; upstream runs outside the requested ids are dropped with a warning. A limit outside &#x60;1..&#x3D;100&#x60; yields 400; a workspace the caller does not own yields 403/404.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller whose runs are listed. * &#x60;query&#x60; - Workspace/status/type filters plus limit and cursor.  # Returns A page of runs in the order returned by the workflow service, with the next cursor.  # Errors Returns [&#x60;AppError::Validation&#x60;] for an invalid limit and propagates service/gRPC errors.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="workspaceId"> (optional)</param>
@@ -393,10 +416,10 @@ namespace Mensetsu.Contracts.Api
         Task<IListWorkflowRunsApiResponse> ListWorkflowRunsAsync(Option<string> workspaceId = default, Option<string> status = default, Option<WorkflowType> type = default, Option<int> limit = default, Option<string> cursor = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists a page of the caller&#39;s workflow runs, optionally filtered by workspace, status, and run type.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. The run id page is resolved by the workflow service using the caller&#39;s id (enforcing ownership), then hydrated from intelligence; upstream runs outside the requested ids are dropped with a warning. A limit outside &#x60;1..&#x3D;100&#x60; yields 400; a workspace the caller does not own yields 403/404.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller whose runs are listed. * &#x60;query&#x60; - Workspace/status/type filters plus limit and cursor.  # Returns A page of runs in the order returned by the workflow service, with the next cursor.  # Errors Returns [&#x60;AppError::Validation&#x60;] for an invalid limit and propagates service/gRPC errors.
         /// </remarks>
         /// <param name="workspaceId"> (optional)</param>
         /// <param name="status"> (optional)</param>
@@ -408,10 +431,10 @@ namespace Mensetsu.Contracts.Api
         Task<IListWorkflowRunsApiResponse?> ListWorkflowRunsOrDefaultAsync(Option<string> workspaceId = default, Option<string> status = default, Option<WorkflowType> type = default, Option<int> limit = default, Option<string> cursor = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists the workflow definitions available to the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. Definitions are fetched from the intelligence service.  # Arguments * &#x60;state&#x60; - Application state providing the gRPC client. * &#x60;_auth_user&#x60; - Authenticated caller (authorization only).  # Returns All workflow definitions.  # Errors Propagates intelligence/gRPC failures as [&#x60;AppError&#x60;].
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -419,20 +442,20 @@ namespace Mensetsu.Contracts.Api
         Task<IListWorkflowsApiResponse> ListWorkflowsAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists the workflow definitions available to the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication. Definitions are fetched from the intelligence service.  # Arguments * &#x60;state&#x60; - Application state providing the gRPC client. * &#x60;_auth_user&#x60; - Authenticated caller (authorization only).  # Returns All workflow definitions.  # Errors Propagates intelligence/gRPC failures as [&#x60;AppError&#x60;].
         /// </remarks>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IListWorkflowsApiResponse"/>?&gt;</returns>
         Task<IListWorkflowsApiResponse?> ListWorkflowsOrDefaultAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Starts a new workflow run in a workspace owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and verifies workspace ownership before forwarding to the workflow service. An &#x60;Idempotency-Key&#x60; header is forwarded so retries dedupe; an unknown workflow id yields 400 and reused keys with different requests yield 409.  # Arguments * &#x60;state&#x60; - Application state providing the database and workflow service. * &#x60;auth_user&#x60; - Authenticated caller starting the run. * &#x60;headers&#x60; - Request headers, read for &#x60;Idempotency-Key&#x60;. * &#x60;payload&#x60; - Workflow and workspace identifiers.  # Returns &#x60;201 Created&#x60; with the newly created run.  # Errors Returns [&#x60;AppError&#x60;] for ownership/authorization failures, unknown workflows, idempotency conflicts, or intelligence errors.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="triggerWorkflowRunRequestDto"></param>
@@ -442,10 +465,10 @@ namespace Mensetsu.Contracts.Api
         Task<ITriggerWorkflowRunApiResponse> TriggerWorkflowRunAsync(TriggerWorkflowRunRequestDto triggerWorkflowRunRequestDto, Option<string?> idempotencyKey = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Starts a new workflow run in a workspace owned by the caller.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and verifies workspace ownership before forwarding to the workflow service. An &#x60;Idempotency-Key&#x60; header is forwarded so retries dedupe; an unknown workflow id yields 400 and reused keys with different requests yield 409.  # Arguments * &#x60;state&#x60; - Application state providing the database and workflow service. * &#x60;auth_user&#x60; - Authenticated caller starting the run. * &#x60;headers&#x60; - Request headers, read for &#x60;Idempotency-Key&#x60;. * &#x60;payload&#x60; - Workflow and workspace identifiers.  # Returns &#x60;201 Created&#x60; with the newly created run.  # Errors Returns [&#x60;AppError&#x60;] for ownership/authorization failures, unknown workflows, idempotency conflicts, or intelligence errors.
         /// </remarks>
         /// <param name="triggerWorkflowRunRequestDto"></param>
         /// <param name="idempotencyKey">Forwarded to intelligence to dedupe retries (optional)</param>
@@ -454,10 +477,10 @@ namespace Mensetsu.Contracts.Api
         Task<ITriggerWorkflowRunApiResponse?> TriggerWorkflowRunOrDefaultAsync(TriggerWorkflowRunRequestDto triggerWorkflowRunRequestDto, Option<string?> idempotencyKey = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Streams a run&#39;s execution events as server-sent events.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization. Resumption starts after &#x60;after_seq&#x60;, falling back to the &#x60;Last-Event-ID&#x60; header and then 0. Frames carry the sequence as SSE &#x60;id&#x60;, the event type as &#x60;event&#x60;, and the event JSON as &#x60;data&#x60;, with a 15-second keep-alive.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;headers&#x60; - Request headers, read for &#x60;Last-Event-ID&#x60;. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional &#x60;after_seq&#x60; resume cursor.  # Returns An SSE stream of execution events.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and propagates gRPC errors.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -468,10 +491,10 @@ namespace Mensetsu.Contracts.Api
         Task<IWorkflowRunEventsApiResponse> WorkflowRunEventsAsync(string runId, Option<long> afterSeq = default, Option<string?> lastEventID = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Streams a run&#39;s execution events as server-sent events.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires authentication and run ownership authorization. Resumption starts after &#x60;after_seq&#x60;, falling back to the &#x60;Last-Event-ID&#x60; header and then 0. Frames carry the sequence as SSE &#x60;id&#x60;, the event type as &#x60;event&#x60;, and the event JSON as &#x60;data&#x60;, with a 15-second keep-alive.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;headers&#x60; - Request headers, read for &#x60;Last-Event-ID&#x60;. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional &#x60;after_seq&#x60; resume cursor.  # Returns An SSE stream of execution events.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and propagates gRPC errors.
         /// </remarks>
         /// <param name="runId"></param>
         /// <param name="afterSeq"> (optional)</param>
@@ -485,6 +508,30 @@ namespace Mensetsu.Contracts.Api
     /// The <see cref="ICancelWorkflowRunApiResponse"/>
     /// </summary>
     public interface ICancelWorkflowRunApiResponse : Mensetsu.Contracts.Client.IApiResponse, IOk<Mensetsu.Contracts.Model.WorkflowRun?>
+    {
+        /// <summary>
+        /// Returns true if the response is 200 Ok
+        /// </summary>
+        /// <returns></returns>
+        bool IsOk { get; }
+
+        /// <summary>
+        /// Returns true if the response is 404 NotFound
+        /// </summary>
+        /// <returns></returns>
+        bool IsNotFound { get; }
+
+        /// <summary>
+        /// Returns true if the response is 502 BadGateway
+        /// </summary>
+        /// <returns></returns>
+        bool IsBadGateway { get; }
+    }
+
+    /// <summary>
+    /// The <see cref="IDeleteWorkflowRunApiResponse"/>
+    /// </summary>
+    public interface IDeleteWorkflowRunApiResponse : Mensetsu.Contracts.Client.IApiResponse
     {
         /// <summary>
         /// Returns true if the response is 200 Ok
@@ -965,6 +1012,26 @@ namespace Mensetsu.Contracts.Api
         /// <summary>
         /// The event raised after the server response
         /// </summary>
+        public event EventHandler<ApiResponseEventArgs>? OnDeleteWorkflowRun;
+
+        /// <summary>
+        /// The event raised after an error querying the server
+        /// </summary>
+        public event EventHandler<ExceptionEventArgs>? OnErrorDeleteWorkflowRun;
+
+        internal void ExecuteOnDeleteWorkflowRun(WorkflowsApi.DeleteWorkflowRunApiResponse apiResponse)
+        {
+            OnDeleteWorkflowRun?.Invoke(this, new ApiResponseEventArgs(apiResponse));
+        }
+
+        internal void ExecuteOnErrorDeleteWorkflowRun(Exception exception)
+        {
+            OnErrorDeleteWorkflowRun?.Invoke(this, new ExceptionEventArgs(exception));
+        }
+
+        /// <summary>
+        /// The event raised after the server response
+        /// </summary>
         public event EventHandler<ApiResponseEventArgs>? OnGetWorkflowRun;
 
         /// <summary>
@@ -1390,7 +1457,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorCancelWorkflowRun(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId);
 
         /// <summary>
-        ///  
+        /// Requests cancellation of a run owned by the caller. Requires authentication and run ownership authorization. Idempotent: cancelling an already-cancelled run returns its current state. The returned run is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The run state after cancellation.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown (nothing is forwarded upstream) and [&#x60;AppError::ExternalService&#x60;] on contract mismatch.
         /// </summary>
         /// <param name="runId"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -1408,7 +1475,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Requests cancellation of a run owned by the caller. Requires authentication and run ownership authorization. Idempotent: cancelling an already-cancelled run returns its current state. The returned run is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The run state after cancellation.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown (nothing is forwarded upstream) and [&#x60;AppError::ExternalService&#x60;] on contract mismatch.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -1595,6 +1662,230 @@ namespace Mensetsu.Contracts.Api
             partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
         }
 
+        partial void FormatDeleteWorkflowRun(ref string runId);
+
+        /// <summary>
+        /// Validates the request parameters
+        /// </summary>
+        /// <param name="runId"></param>
+        /// <returns></returns>
+        private void ValidateDeleteWorkflowRun(string runId)
+        {
+            if (runId == null)
+                throw new ArgumentNullException(nameof(runId));
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="apiResponseLocalVar"></param>
+        /// <param name="runId"></param>
+        private void AfterDeleteWorkflowRunDefaultImplementation(IDeleteWorkflowRunApiResponse apiResponseLocalVar, string runId)
+        {
+            bool suppressDefaultLog = false;
+            AfterDeleteWorkflowRun(ref suppressDefaultLog, apiResponseLocalVar, runId);
+            if (!suppressDefaultLog)
+                Logger.LogInformation("{0,-9} | {1} | {3}", (apiResponseLocalVar.DownloadedAt - apiResponseLocalVar.RequestedAt).TotalSeconds, apiResponseLocalVar.StatusCode, apiResponseLocalVar.Path);
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="suppressDefaultLog"></param>
+        /// <param name="apiResponseLocalVar"></param>
+        /// <param name="runId"></param>
+        partial void AfterDeleteWorkflowRun(ref bool suppressDefaultLog, IDeleteWorkflowRunApiResponse apiResponseLocalVar, string runId);
+
+        /// <summary>
+        /// Logs exceptions that occur while retrieving the server response
+        /// </summary>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        /// <param name="runId"></param>
+        private void OnErrorDeleteWorkflowRunDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId)
+        {
+            bool suppressDefaultLogLocalVar = false;
+            OnErrorDeleteWorkflowRun(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, runId);
+            if (!suppressDefaultLogLocalVar)
+                Logger.LogError(exceptionLocalVar, "An error occurred while sending the request to the server.");
+        }
+
+        /// <summary>
+        /// A partial method that gives developers a way to provide customized exception handling
+        /// </summary>
+        /// <param name="suppressDefaultLogLocalVar"></param>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        /// <param name="runId"></param>
+        partial void OnErrorDeleteWorkflowRun(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId);
+
+        /// <summary>
+        /// Permanently deletes a workflow run owned by the caller. 
+        /// </summary>
+        /// <param name="runId"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IDeleteWorkflowRunApiResponse"/>&gt;</returns>
+        public async Task<IDeleteWorkflowRunApiResponse?> DeleteWorkflowRunOrDefaultAsync(string runId, System.Threading.CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                return await DeleteWorkflowRunAsync(runId, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Permanently deletes a workflow run owned by the caller. 
+        /// </summary>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="runId"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IDeleteWorkflowRunApiResponse"/>&gt;</returns>
+        public async Task<IDeleteWorkflowRunApiResponse> DeleteWorkflowRunAsync(string runId, System.Threading.CancellationToken cancellationToken = default)
+        {
+            UriBuilder uriBuilderLocalVar = new UriBuilder();
+
+            try
+            {
+                ValidateDeleteWorkflowRun(runId);
+
+                FormatDeleteWorkflowRun(ref runId);
+
+                using (HttpRequestMessage httpRequestMessageLocalVar = new HttpRequestMessage())
+                {
+                    uriBuilderLocalVar.Host = HttpClient.BaseAddress!.Host;
+                    uriBuilderLocalVar.Port = HttpClient.BaseAddress.Port;
+                    uriBuilderLocalVar.Scheme = HttpClient.BaseAddress.Scheme;
+                    uriBuilderLocalVar.Path = HttpClient.BaseAddress.AbsolutePath == "/"
+                        ? "/api/v1/workflows/runs/{run_id}"
+                        : string.Concat(HttpClient.BaseAddress.AbsolutePath, "/api/v1/workflows/runs/{run_id}");
+                    uriBuilderLocalVar.Path = uriBuilderLocalVar.Path.Replace("%7Brun_id%7D", Uri.EscapeDataString(runId.ToString()));
+
+                    List<TokenBase> tokenBaseLocalVars = new List<TokenBase>();
+                    httpRequestMessageLocalVar.RequestUri = uriBuilderLocalVar.Uri;
+
+                    BearerToken bearerTokenLocalVar1 = (BearerToken) await BearerTokenProvider.GetAsync(cancellation: cancellationToken).ConfigureAwait(false);
+
+                    tokenBaseLocalVars.Add(bearerTokenLocalVar1);
+
+                    bearerTokenLocalVar1.UseInHeader(httpRequestMessageLocalVar, "");
+
+                    httpRequestMessageLocalVar.Method = HttpMethod.Delete;
+
+                    DateTime requestedAtLocalVar = DateTime.UtcNow;
+
+                    using (HttpResponseMessage httpResponseMessageLocalVar = await HttpClient.SendAsync(httpRequestMessageLocalVar, cancellationToken).ConfigureAwait(false))
+                    {
+                        ILogger<DeleteWorkflowRunApiResponse> apiResponseLoggerLocalVar = LoggerFactory.CreateLogger<DeleteWorkflowRunApiResponse>();
+                        DeleteWorkflowRunApiResponse apiResponseLocalVar;
+
+                        switch ((int)httpResponseMessageLocalVar.StatusCode) {
+                            default: {
+                                string responseContentLocalVar = await httpResponseMessageLocalVar.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                                apiResponseLocalVar = new(apiResponseLoggerLocalVar, httpRequestMessageLocalVar, httpResponseMessageLocalVar, responseContentLocalVar, "/api/v1/workflows/runs/{run_id}", requestedAtLocalVar, _jsonSerializerOptions);
+
+                                break;
+                            }
+                        }
+
+                        AfterDeleteWorkflowRunDefaultImplementation(apiResponseLocalVar, runId);
+
+                        Events.ExecuteOnDeleteWorkflowRun(apiResponseLocalVar);
+
+                        if (apiResponseLocalVar.StatusCode == (HttpStatusCode) 429)
+                            foreach(TokenBase tokenBaseLocalVar in tokenBaseLocalVars)
+                                tokenBaseLocalVar.BeginRateLimit();
+
+                        return apiResponseLocalVar;
+                    }
+                }
+            }
+            catch(Exception e)
+            {
+                OnErrorDeleteWorkflowRunDefaultImplementation(e, "/api/v1/workflows/runs/{run_id}", uriBuilderLocalVar.Path, runId);
+                Events.ExecuteOnErrorDeleteWorkflowRun(e);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// The <see cref="DeleteWorkflowRunApiResponse"/>
+        /// </summary>
+        public partial class DeleteWorkflowRunApiResponse : Mensetsu.Contracts.Client.ApiResponse, IDeleteWorkflowRunApiResponse
+        {
+            /// <summary>
+            /// The logger
+            /// </summary>
+            public ILogger<DeleteWorkflowRunApiResponse> Logger { get; }
+
+            /// <summary>
+            /// The <see cref="DeleteWorkflowRunApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="rawContent"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public DeleteWorkflowRunApiResponse(ILogger<DeleteWorkflowRunApiResponse> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, string rawContent, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, rawContent, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            /// <summary>
+            /// The <see cref="DeleteWorkflowRunApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="contentStream"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public DeleteWorkflowRunApiResponse(ILogger<DeleteWorkflowRunApiResponse> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, System.IO.Stream contentStream, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, contentStream, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            partial void OnCreated(global::System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage);
+
+            /// <summary>
+            /// Returns true if the response is 200 Ok
+            /// </summary>
+            /// <returns></returns>
+            public bool IsOk => 200 == (int)StatusCode;
+
+            /// <summary>
+            /// Returns true if the response is 404 NotFound
+            /// </summary>
+            /// <returns></returns>
+            public bool IsNotFound => 404 == (int)StatusCode;
+
+            /// <summary>
+            /// Returns true if the response is 502 BadGateway
+            /// </summary>
+            /// <returns></returns>
+            public bool IsBadGateway => 502 == (int)StatusCode;
+
+            private void OnDeserializationErrorDefaultImplementation(Exception exception, HttpStatusCode httpStatusCode)
+            {
+                bool suppressDefaultLog = false;
+                OnDeserializationError(ref suppressDefaultLog, exception, httpStatusCode);
+                if (!suppressDefaultLog)
+                    Logger.LogError(exception, "An error occurred while deserializing the {code} response.", httpStatusCode);
+            }
+
+            partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
+        }
+
         partial void FormatGetWorkflowRun(ref string runId);
 
         /// <summary>
@@ -1655,7 +1946,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorGetWorkflowRun(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId);
 
         /// <summary>
-        ///  
+        /// Returns a snapshot of one workflow run owned by the caller. Requires authentication and run ownership authorization. The response is verified to reference the requested run before ids are normalised.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The run snapshot.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] on contract mismatch.
         /// </summary>
         /// <param name="runId"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -1673,7 +1964,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Returns a snapshot of one workflow run owned by the caller. Requires authentication and run ownership authorization. The response is verified to reference the requested run before ids are normalised.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The run snapshot.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] on contract mismatch.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -1928,7 +2219,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorGetWorkflowRunAgent(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId, string executionId);
 
         /// <summary>
-        ///  
+        /// Returns details for one agent execution within a run owned by the caller. Requires authentication and run ownership authorization; the execution is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;execution_id&#x60; - Agent execution id from the path.  # Returns The agent execution details.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if the execution references another run.
         /// </summary>
         /// <param name="runId"></param>
         /// <param name="executionId"></param>
@@ -1947,7 +2238,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Returns details for one agent execution within a run owned by the caller. Requires authentication and run ownership authorization; the execution is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;execution_id&#x60; - Agent execution id from the path.  # Returns The agent execution details.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if the execution references another run.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -2208,7 +2499,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorGetWorkflowRunArtifacts(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId, Option<string> cursor, Option<int> limit);
 
         /// <summary>
-        ///  
+        /// Lists a page of artifacts produced by a run owned by the caller. Requires authentication and run ownership authorization. Cursor and limit are validated (&#x60;1..&#x3D;100&#x60;), and every artifact is verified to reference the run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of artifacts.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run mismatch.
         /// </summary>
         /// <param name="runId"></param>
         /// <param name="cursor"> (optional)</param>
@@ -2228,7 +2519,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Lists a page of artifacts produced by a run owned by the caller. Requires authentication and run ownership authorization. Cursor and limit are validated (&#x60;1..&#x3D;100&#x60;), and every artifact is verified to reference the run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of artifacts.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run mismatch.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -2487,7 +2778,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorGetWorkflowRunDelegationGraph(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId);
 
         /// <summary>
-        ///  
+        /// Returns the agent delegation graph for a run owned by the caller. Requires authentication and run ownership authorization.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The delegation graph for the run.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and propagates gRPC errors.
         /// </summary>
         /// <param name="runId"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -2505,7 +2796,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Returns the agent delegation graph for a run owned by the caller. Requires authentication and run ownership authorization.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The delegation graph for the run.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and propagates gRPC errors.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -2764,7 +3055,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorGetWorkflowRunDelegations(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId, Option<string> cursor, Option<int> limit);
 
         /// <summary>
-        ///  
+        /// Lists a page of delegations for a run owned by the caller. Requires authentication and run ownership authorization. Cursor and limit are validated (&#x60;1..&#x3D;100&#x60;), and every delegation is verified to reference the run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of delegations.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run mismatch.
         /// </summary>
         /// <param name="runId"></param>
         /// <param name="cursor"> (optional)</param>
@@ -2784,7 +3075,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Lists a page of delegations for a run owned by the caller. Requires authentication and run ownership authorization. Cursor and limit are validated (&#x60;1..&#x3D;100&#x60;), and every delegation is verified to reference the run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of delegations.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run mismatch.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -3051,7 +3342,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorGetWorkflowRunEventsHistory(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId, Option<long> afterSeq, Option<int> limit);
 
         /// <summary>
-        ///  
+        /// Returns historical execution events for a run owned by the caller. Requires authentication and run ownership authorization. Defaults to &#x60;after_seq &#x3D; 0&#x60; and &#x60;limit &#x3D; 50&#x60;; each event is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional starting sequence and page size.  # Returns A page of historical events.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if an event references another run.
         /// </summary>
         /// <param name="runId"></param>
         /// <param name="afterSeq"> (optional)</param>
@@ -3071,7 +3362,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Returns historical execution events for a run owned by the caller. Requires authentication and run ownership authorization. Defaults to &#x60;after_seq &#x3D; 0&#x60; and &#x60;limit &#x3D; 50&#x60;; each event is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional starting sequence and page size.  # Returns A page of historical events.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if an event references another run.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -3330,7 +3621,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorGetWorkflowRunGraph(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId);
 
         /// <summary>
-        ///  
+        /// Returns the task dependency graph for a run owned by the caller. Requires authentication and run ownership authorization.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The task graph for the run.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and propagates gRPC errors.
         /// </summary>
         /// <param name="runId"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -3348,7 +3639,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Returns the task dependency graph for a run owned by the caller. Requires authentication and run ownership authorization.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path.  # Returns The task graph for the run.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and propagates gRPC errors.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -3631,7 +3922,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorGetWorkflowRunLogs(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId, Option<string> cursor, Option<int> limit, Option<string> severity, Option<string> taskId, Option<string> executionId);
 
         /// <summary>
-        ///  
+        /// Returns a page of execution logs for a run owned by the caller. Requires authentication and run ownership authorization. Defaults to 100 entries; every returned log entry is checked to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Cursor, limit, severity, task, and execution filters.  # Returns A page of logs.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if an entry references another run.
         /// </summary>
         /// <param name="runId"></param>
         /// <param name="cursor"> (optional)</param>
@@ -3654,7 +3945,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Returns a page of execution logs for a run owned by the caller. Requires authentication and run ownership authorization. Defaults to 100 entries; every returned log entry is checked to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Cursor, limit, severity, task, and execution filters.  # Returns A page of logs.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if an entry references another run.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -3933,7 +4224,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorGetWorkflowRunTask(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId, string taskId);
 
         /// <summary>
-        ///  
+        /// Returns details for one task within a run owned by the caller. Requires authentication and run ownership authorization; the task is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;task_id&#x60; - Task id from the path.  # Returns The task details.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if the task references another run.
         /// </summary>
         /// <param name="runId"></param>
         /// <param name="taskId"></param>
@@ -3952,7 +4243,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Returns details for one task within a run owned by the caller. Requires authentication and run ownership authorization; the task is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;task_id&#x60; - Task id from the path.  # Returns The task details.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if the task references another run.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -4217,7 +4508,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorGetWorkflowRunToolOutput(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId, string toolInvocationId, Option<int> offset, Option<int> limit);
 
         /// <summary>
-        ///  
+        /// Returns a chunk of a tool invocation&#39;s output. Requires authentication and run ownership authorization. Defaults to offset 0 and limit 1000; the response is verified to reference the requested invocation.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;tool_invocation_id&#x60; - Tool invocation id from the path. * &#x60;query&#x60; - Optional byte offset and chunk size.  # Returns The requested output chunk.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if the response references another invocation.
         /// </summary>
         /// <param name="runId"></param>
         /// <param name="toolInvocationId"></param>
@@ -4238,7 +4529,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Returns a chunk of a tool invocation&#39;s output. Requires authentication and run ownership authorization. Defaults to offset 0 and limit 1000; the response is verified to reference the requested invocation.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;tool_invocation_id&#x60; - Tool invocation id from the path. * &#x60;query&#x60; - Optional byte offset and chunk size.  # Returns The requested output chunk.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and [&#x60;AppError::ExternalService&#x60;] if the response references another invocation.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -4519,7 +4810,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorListWorkflowRunAgentTools(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId, string executionId, Option<string> cursor, Option<int> limit);
 
         /// <summary>
-        ///  
+        /// Lists tool invocations for one agent execution in a run owned by the caller. Requires authentication and run ownership authorization. The agent is first fetched and verified, then the tool page is requested with a validated cursor and limit; any invocation referencing another execution is rejected as a contract mismatch.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;execution_id&#x60; - Agent execution id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of tool invocations for the execution.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run/execution mismatch.
         /// </summary>
         /// <param name="runId"></param>
         /// <param name="executionId"></param>
@@ -4540,7 +4831,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Lists tool invocations for one agent execution in a run owned by the caller. Requires authentication and run ownership authorization. The agent is first fetched and verified, then the tool page is requested with a validated cursor and limit; any invocation referencing another execution is rejected as a contract mismatch.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;execution_id&#x60; - Agent execution id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of tool invocations for the execution.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run/execution mismatch.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -4813,7 +5104,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorListWorkflowRunAgents(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId, Option<string> cursor, Option<int> limit);
 
         /// <summary>
-        ///  
+        /// Lists a page of agent executions for a run owned by the caller. Requires authentication and run ownership authorization. Cursor and limit are validated (&#x60;1..&#x3D;100&#x60;), and each agent is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of agent executions.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run mismatch.
         /// </summary>
         /// <param name="runId"></param>
         /// <param name="cursor"> (optional)</param>
@@ -4833,7 +5124,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Lists a page of agent executions for a run owned by the caller. Requires authentication and run ownership authorization. Cursor and limit are validated (&#x60;1..&#x3D;100&#x60;), and each agent is verified to reference the authorized run.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional cursor and page size.  # Returns A page of agent executions.  # Errors Returns [&#x60;AppError::Validation&#x60;] for bad cursor/limit, [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown, and [&#x60;AppError::ExternalService&#x60;] on run mismatch.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>
@@ -5116,7 +5407,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorListWorkflowRuns(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, Option<string> workspaceId, Option<string> status, Option<WorkflowType> type, Option<int> limit, Option<string> cursor);
 
         /// <summary>
-        ///  
+        /// Lists a page of the caller&#39;s workflow runs, optionally filtered by workspace, status, and run type. Requires authentication. The run id page is resolved by the workflow service using the caller&#39;s id (enforcing ownership), then hydrated from intelligence; upstream runs outside the requested ids are dropped with a warning. A limit outside &#x60;1..&#x3D;100&#x60; yields 400; a workspace the caller does not own yields 403/404.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller whose runs are listed. * &#x60;query&#x60; - Workspace/status/type filters plus limit and cursor.  # Returns A page of runs in the order returned by the workflow service, with the next cursor.  # Errors Returns [&#x60;AppError::Validation&#x60;] for an invalid limit and propagates service/gRPC errors.
         /// </summary>
         /// <param name="workspaceId"> (optional)</param>
         /// <param name="status"> (optional)</param>
@@ -5138,7 +5429,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Lists a page of the caller&#39;s workflow runs, optionally filtered by workspace, status, and run type. Requires authentication. The run id page is resolved by the workflow service using the caller&#39;s id (enforcing ownership), then hydrated from intelligence; upstream runs outside the requested ids are dropped with a warning. A limit outside &#x60;1..&#x3D;100&#x60; yields 400; a workspace the caller does not own yields 403/404.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller whose runs are listed. * &#x60;query&#x60; - Workspace/status/type filters plus limit and cursor.  # Returns A page of runs in the order returned by the workflow service, with the next cursor.  # Errors Returns [&#x60;AppError::Validation&#x60;] for an invalid limit and propagates service/gRPC errors.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="workspaceId"> (optional)</param>
@@ -5408,7 +5699,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorListWorkflows(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar);
 
         /// <summary>
-        ///  
+        /// Lists the workflow definitions available to the caller. Requires authentication. Definitions are fetched from the intelligence service.  # Arguments * &#x60;state&#x60; - Application state providing the gRPC client. * &#x60;_auth_user&#x60; - Authenticated caller (authorization only).  # Returns All workflow definitions.  # Errors Propagates intelligence/gRPC failures as [&#x60;AppError&#x60;].
         /// </summary>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IListWorkflowsApiResponse"/>&gt;</returns>
@@ -5425,7 +5716,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Lists the workflow definitions available to the caller. Requires authentication. Definitions are fetched from the intelligence service.  # Arguments * &#x60;state&#x60; - Application state providing the gRPC client. * &#x60;_auth_user&#x60; - Authenticated caller (authorization only).  # Returns All workflow definitions.  # Errors Propagates intelligence/gRPC failures as [&#x60;AppError&#x60;].
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -5670,7 +5961,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorTriggerWorkflowRun(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, TriggerWorkflowRunRequestDto triggerWorkflowRunRequestDto, Option<string?> idempotencyKey);
 
         /// <summary>
-        ///  
+        /// Starts a new workflow run in a workspace owned by the caller. Requires authentication and verifies workspace ownership before forwarding to the workflow service. An &#x60;Idempotency-Key&#x60; header is forwarded so retries dedupe; an unknown workflow id yields 400 and reused keys with different requests yield 409.  # Arguments * &#x60;state&#x60; - Application state providing the database and workflow service. * &#x60;auth_user&#x60; - Authenticated caller starting the run. * &#x60;headers&#x60; - Request headers, read for &#x60;Idempotency-Key&#x60;. * &#x60;payload&#x60; - Workflow and workspace identifiers.  # Returns &#x60;201 Created&#x60; with the newly created run.  # Errors Returns [&#x60;AppError&#x60;] for ownership/authorization failures, unknown workflows, idempotency conflicts, or intelligence errors.
         /// </summary>
         /// <param name="triggerWorkflowRunRequestDto"></param>
         /// <param name="idempotencyKey">Forwarded to intelligence to dedupe retries (optional)</param>
@@ -5689,7 +5980,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Starts a new workflow run in a workspace owned by the caller. Requires authentication and verifies workspace ownership before forwarding to the workflow service. An &#x60;Idempotency-Key&#x60; header is forwarded so retries dedupe; an unknown workflow id yields 400 and reused keys with different requests yield 409.  # Arguments * &#x60;state&#x60; - Application state providing the database and workflow service. * &#x60;auth_user&#x60; - Authenticated caller starting the run. * &#x60;headers&#x60; - Request headers, read for &#x60;Idempotency-Key&#x60;. * &#x60;payload&#x60; - Workflow and workspace identifiers.  # Returns &#x60;201 Created&#x60; with the newly created run.  # Errors Returns [&#x60;AppError&#x60;] for ownership/authorization failures, unknown workflows, idempotency conflicts, or intelligence errors.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="triggerWorkflowRunRequestDto"></param>
@@ -5996,7 +6287,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorWorkflowRunEvents(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string runId, Option<long> afterSeq, Option<string?> lastEventID);
 
         /// <summary>
-        ///  
+        /// Streams a run&#39;s execution events as server-sent events. Requires authentication and run ownership authorization. Resumption starts after &#x60;after_seq&#x60;, falling back to the &#x60;Last-Event-ID&#x60; header and then 0. Frames carry the sequence as SSE &#x60;id&#x60;, the event type as &#x60;event&#x60;, and the event JSON as &#x60;data&#x60;, with a 15-second keep-alive.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;headers&#x60; - Request headers, read for &#x60;Last-Event-ID&#x60;. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional &#x60;after_seq&#x60; resume cursor.  # Returns An SSE stream of execution events.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and propagates gRPC errors.
         /// </summary>
         /// <param name="runId"></param>
         /// <param name="afterSeq"> (optional)</param>
@@ -6016,7 +6307,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Streams a run&#39;s execution events as server-sent events. Requires authentication and run ownership authorization. Resumption starts after &#x60;after_seq&#x60;, falling back to the &#x60;Last-Event-ID&#x60; header and then 0. Frames carry the sequence as SSE &#x60;id&#x60;, the event type as &#x60;event&#x60;, and the event JSON as &#x60;data&#x60;, with a 15-second keep-alive.  # Arguments * &#x60;state&#x60; - Application state providing the workflow service and gRPC client. * &#x60;auth_user&#x60; - Authenticated caller. * &#x60;headers&#x60; - Request headers, read for &#x60;Last-Event-ID&#x60;. * &#x60;run_id&#x60; - Run id from the path. * &#x60;query&#x60; - Optional &#x60;after_seq&#x60; resume cursor.  # Returns An SSE stream of execution events.  # Errors Returns [&#x60;AppError::NotFound&#x60;] when unauthorized/unknown and propagates gRPC errors.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="runId"></param>

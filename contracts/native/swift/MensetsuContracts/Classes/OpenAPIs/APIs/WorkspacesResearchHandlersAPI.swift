@@ -13,7 +13,8 @@ import AnyCodable
 open class WorkspacesResearchHandlersAPI {
 
     /**
-
+     Answers a natural-language question from the workspace's stored claims and sources only.
+     
      - parameter id: (path)  
      - parameter knowledgeQaRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
@@ -32,7 +33,9 @@ open class WorkspacesResearchHandlersAPI {
     }
 
     /**
+     Answers a natural-language question from the workspace's stored claims and sources only.
      - POST /api/v1/workspaces/{id}/qa
+     - Performs keyword retrieval over claims (up to 5) and sources (up to 3), and composes a cited answer. If nothing matches, returns a refusal explaining that no verified evidence exists rather than generating unsupported content.  # Arguments * `state` - Application state containing the database client. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path. * `payload` - Question to answer.  # Returns JSON with the query, answer, cited sources/claims, and an evidence-sufficiency flag.  # Errors Propagates ownership-check errors and database errors from loading claims or sources.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -62,7 +65,8 @@ open class WorkspacesResearchHandlersAPI {
     }
 
     /**
-
+     Lists the workspace's research claims newest-first with search and cursor pagination.
+     
      - parameter id: (path)  
      - parameter limit: (query)  (optional)
      - parameter cursor: (query)  (optional)
@@ -83,7 +87,9 @@ open class WorkspacesResearchHandlersAPI {
     }
 
     /**
+     Lists the workspace's research claims newest-first with search and cursor pagination.
      - GET /api/v1/workspaces/{id}/claims
+     - Search matches statement, claim type, or evidence snippet. The cursor is bound to the workspace scope and a fingerprint of the search term; ordering is descending `(created_at, id)`.  # Arguments * `state` - Application state providing the database and signing secret. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path. * `query` - Page size, optional cursor, and optional search term.  # Returns The claim page, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors, database errors, and ownership-check errors.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -120,7 +126,8 @@ open class WorkspacesResearchHandlersAPI {
     }
 
     /**
-
+     Returns the company research dossier for the workspace.
+     
      - parameter id: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -138,7 +145,9 @@ open class WorkspacesResearchHandlersAPI {
     }
 
     /**
+     Returns the company research dossier for the workspace.
      - GET /api/v1/workspaces/{id}/company
+     - Loads the stored dossier, fills `company_name` from the workspace when absent, removes the raw `sources`/`claims` arrays, and stamps the workspace id onto the response.  # Arguments * `state` - Application state containing the database client. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path.  # Returns The structured company dossier.  # Errors Returns `NotFound` when no dossier or company name exists, `Database` for malformed data or query failures, and ownership-check errors.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -167,7 +176,8 @@ open class WorkspacesResearchHandlersAPI {
     }
 
     /**
-
+     Returns a single research source belonging to the workspace.
+     
      - parameter id: (path)  
      - parameter sourceId: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
@@ -186,7 +196,9 @@ open class WorkspacesResearchHandlersAPI {
     }
 
     /**
+     Returns a single research source belonging to the workspace.
      - GET /api/v1/workspaces/{id}/sources/{source_id}
+     - # Arguments * `state` - Application state containing the database client. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path. * `source_id` - Source id from the path.  # Returns The normalized source citation.  # Errors Returns `NotFound` when the source is absent, database errors for query or row-shape failures, and ownership-check errors.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -219,7 +231,8 @@ open class WorkspacesResearchHandlersAPI {
     }
 
     /**
-
+     Lists the workspace's research source citations newest-first with search and cursor pagination.
+     
      - parameter id: (path)  
      - parameter limit: (query)  (optional)
      - parameter cursor: (query)  (optional)
@@ -240,7 +253,9 @@ open class WorkspacesResearchHandlersAPI {
     }
 
     /**
+     Lists the workspace's research source citations newest-first with search and cursor pagination.
      - GET /api/v1/workspaces/{id}/sources
+     - Search matches title, URL, domain, or snippet. The cursor is bound to the workspace scope and a fingerprint of the search term; ordering is descending `(retrieved_at, id)`.  # Arguments * `state` - Application state providing the database and signing secret. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path. * `query` - Page size, optional cursor, and optional search term.  # Returns The source page, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors, database errors, and ownership-check errors.
      - Bearer Token:
        - type: http
        - name: bearerAuth

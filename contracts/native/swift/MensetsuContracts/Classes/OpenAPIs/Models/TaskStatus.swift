@@ -16,6 +16,7 @@ public enum TaskStatus: String, Codable, CaseIterable {
     case running = "running"
     case completed = "completed"
     case failed = "failed"
+    case timeout = "timeout"
     case retrying = "retrying"
     case blocked = "blocked"
     case cancelled = "cancelled"

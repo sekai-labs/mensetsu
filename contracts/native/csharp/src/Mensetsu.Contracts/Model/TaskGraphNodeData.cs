@@ -41,8 +41,9 @@ namespace Mensetsu.Contracts.Model
         /// <param name="taskType">taskType</param>
         /// <param name="executionIds">executionIds</param>
         /// <param name="group">group</param>
+        /// <param name="supersededInRevision">supersededInRevision</param>
         [JsonConstructor]
-        public TaskGraphNodeData(long addedInRevision, string assignedAgent, long attempt, bool required, TaskStatus status, string taskType, Option<List<string>?> executionIds = default, Option<string?> group = default)
+        public TaskGraphNodeData(long addedInRevision, string assignedAgent, long attempt, bool required, TaskStatus status, string taskType, Option<List<string>?> executionIds = default, Option<string?> group = default, Option<long?> supersededInRevision = default)
         {
             AddedInRevision = addedInRevision;
             AssignedAgent = assignedAgent;
@@ -52,6 +53,7 @@ namespace Mensetsu.Contracts.Model
             TaskType = taskType;
             ExecutionIdsOption = executionIds;
             GroupOption = group;
+            SupersededInRevisionOption = supersededInRevision;
             OnCreated();
         }
 
@@ -120,6 +122,19 @@ namespace Mensetsu.Contracts.Model
         public string? Group { get { return this.GroupOption; } set { this.GroupOption = new(value); } }
 
         /// <summary>
+        /// Used to track the state of SupersededInRevision
+        /// </summary>
+        [JsonIgnore]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public Option<long?> SupersededInRevisionOption { get; private set; }
+
+        /// <summary>
+        /// Gets or Sets SupersededInRevision
+        /// </summary>
+        [JsonPropertyName("superseded_in_revision")]
+        public long? SupersededInRevision { get { return this.SupersededInRevisionOption; } set { this.SupersededInRevisionOption = new(value); } }
+
+        /// <summary>
         /// Returns the string presentation of the object
         /// </summary>
         /// <returns>String presentation of the object</returns>
@@ -135,6 +150,7 @@ namespace Mensetsu.Contracts.Model
             sb.Append("  TaskType: ").Append(TaskType).Append("\n");
             sb.Append("  ExecutionIds: ").Append(ExecutionIds).Append("\n");
             sb.Append("  Group: ").Append(Group).Append("\n");
+            sb.Append("  SupersededInRevision: ").Append(SupersededInRevision).Append("\n");
             sb.Append("}\n");
             return sb.ToString();
         }
@@ -180,6 +196,7 @@ namespace Mensetsu.Contracts.Model
             Option<string?> taskType = default;
             Option<List<string>?> executionIds = default;
             Option<string?> group = default;
+            Option<long?> supersededInRevision = default;
 
             while (utf8JsonReader.Read())
             {
@@ -221,6 +238,9 @@ namespace Mensetsu.Contracts.Model
                             break;
                         case "group":
                             group = new Option<string?>(utf8JsonReader.GetString()!);
+                            break;
+                        case "superseded_in_revision":
+                            supersededInRevision = new Option<long?>(utf8JsonReader.TokenType == JsonTokenType.Null ? (long?)null : utf8JsonReader.GetInt64());
                             break;
                         default:
                             break;
@@ -270,7 +290,7 @@ namespace Mensetsu.Contracts.Model
             if (group.IsSet && group.Value == null)
                 throw new ArgumentNullException(nameof(group), "Property is not nullable for class TaskGraphNodeData.");
 
-            return new TaskGraphNodeData(addedInRevision.Value!.Value!, assignedAgent.Value!, attempt.Value!.Value!, required.Value!.Value!, status.Value!.Value!, taskType.Value!, executionIds, group);
+            return new TaskGraphNodeData(addedInRevision.Value!.Value!, assignedAgent.Value!, attempt.Value!.Value!, required.Value!.Value!, status.Value!.Value!, taskType.Value!, executionIds, group, supersededInRevision);
         }
 
         /// <summary>
@@ -329,6 +349,12 @@ namespace Mensetsu.Contracts.Model
             }
             if (taskGraphNodeData.GroupOption.IsSet)
                 writer.WriteString("group", taskGraphNodeData.Group);
+
+            if (taskGraphNodeData.SupersededInRevisionOption.IsSet)
+                if (taskGraphNodeData.SupersededInRevisionOption.Value != null)
+                    writer.WriteNumber("superseded_in_revision", taskGraphNodeData.SupersededInRevisionOption.Value!.Value);
+                else
+                    writer.WriteNull("superseded_in_revision");
         }
     }
 }

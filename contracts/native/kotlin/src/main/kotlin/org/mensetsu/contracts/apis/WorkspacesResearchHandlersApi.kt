@@ -51,8 +51,8 @@ class WorkspacesResearchHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * POST /api/v1/workspaces/{id}/qa
-     * 
-     * 
+     * Answers a natural-language question from the workspace&#39;s stored claims and sources only.
+     * Performs keyword retrieval over claims (up to 5) and sources (up to 3), and composes a cited answer. If nothing matches, returns a refusal explaining that no verified evidence exists rather than generating unsupported content.  # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;payload&#x60; - Question to answer.  # Returns JSON with the query, answer, cited sources/claims, and an evidence-sufficiency flag.  # Errors Propagates ownership-check errors and database errors from loading claims or sources.
      * @param id 
      * @param knowledgeQaRequestDto 
      * @return kotlin.Any
@@ -84,8 +84,8 @@ class WorkspacesResearchHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * POST /api/v1/workspaces/{id}/qa
-     * 
-     * 
+     * Answers a natural-language question from the workspace&#39;s stored claims and sources only.
+     * Performs keyword retrieval over claims (up to 5) and sources (up to 3), and composes a cited answer. If nothing matches, returns a refusal explaining that no verified evidence exists rather than generating unsupported content.  # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;payload&#x60; - Question to answer.  # Returns JSON with the query, answer, cited sources/claims, and an evidence-sufficiency flag.  # Errors Propagates ownership-check errors and database errors from loading claims or sources.
      * @param id 
      * @param knowledgeQaRequestDto 
      * @return ApiResponse<kotlin.Any?>
@@ -128,8 +128,8 @@ class WorkspacesResearchHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * GET /api/v1/workspaces/{id}/claims
-     * 
-     * 
+     * Lists the workspace&#39;s research claims newest-first with search and cursor pagination.
+     * Search matches statement, claim type, or evidence snippet. The cursor is bound to the workspace scope and a fingerprint of the search term; ordering is descending &#x60;(created_at, id)&#x60;.  # Arguments * &#x60;state&#x60; - Application state providing the database and signing secret. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;query&#x60; - Page size, optional cursor, and optional search term.  # Returns The claim page, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors, database errors, and ownership-check errors.
      * @param id 
      * @param limit  (optional)
      * @param cursor  (optional)
@@ -163,8 +163,8 @@ class WorkspacesResearchHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * GET /api/v1/workspaces/{id}/claims
-     * 
-     * 
+     * Lists the workspace&#39;s research claims newest-first with search and cursor pagination.
+     * Search matches statement, claim type, or evidence snippet. The cursor is bound to the workspace scope and a fingerprint of the search term; ordering is descending &#x60;(created_at, id)&#x60;.  # Arguments * &#x60;state&#x60; - Application state providing the database and signing secret. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;query&#x60; - Page size, optional cursor, and optional search term.  # Returns The claim page, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors, database errors, and ownership-check errors.
      * @param id 
      * @param limit  (optional)
      * @param cursor  (optional)
@@ -221,8 +221,8 @@ class WorkspacesResearchHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * GET /api/v1/workspaces/{id}/company
-     * 
-     * 
+     * Returns the company research dossier for the workspace.
+     * Loads the stored dossier, fills &#x60;company_name&#x60; from the workspace when absent, removes the raw &#x60;sources&#x60;/&#x60;claims&#x60; arrays, and stamps the workspace id onto the response.  # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path.  # Returns The structured company dossier.  # Errors Returns &#x60;NotFound&#x60; when no dossier or company name exists, &#x60;Database&#x60; for malformed data or query failures, and ownership-check errors.
      * @param id 
      * @return CompanyDossierResponseDto
      * @throws IllegalStateException If the request is not correctly configured
@@ -253,8 +253,8 @@ class WorkspacesResearchHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * GET /api/v1/workspaces/{id}/company
-     * 
-     * 
+     * Returns the company research dossier for the workspace.
+     * Loads the stored dossier, fills &#x60;company_name&#x60; from the workspace when absent, removes the raw &#x60;sources&#x60;/&#x60;claims&#x60; arrays, and stamps the workspace id onto the response.  # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path.  # Returns The structured company dossier.  # Errors Returns &#x60;NotFound&#x60; when no dossier or company name exists, &#x60;Database&#x60; for malformed data or query failures, and ownership-check errors.
      * @param id 
      * @return ApiResponse<CompanyDossierResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -294,8 +294,8 @@ class WorkspacesResearchHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * GET /api/v1/workspaces/{id}/sources/{source_id}
-     * 
-     * 
+     * Returns a single research source belonging to the workspace.
+     * # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;source_id&#x60; - Source id from the path.  # Returns The normalized source citation.  # Errors Returns &#x60;NotFound&#x60; when the source is absent, database errors for query or row-shape failures, and ownership-check errors.
      * @param id 
      * @param sourceId 
      * @return SourceCitationResponseDto
@@ -327,8 +327,8 @@ class WorkspacesResearchHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * GET /api/v1/workspaces/{id}/sources/{source_id}
-     * 
-     * 
+     * Returns a single research source belonging to the workspace.
+     * # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;source_id&#x60; - Source id from the path.  # Returns The normalized source citation.  # Errors Returns &#x60;NotFound&#x60; when the source is absent, database errors for query or row-shape failures, and ownership-check errors.
      * @param id 
      * @param sourceId 
      * @return ApiResponse<SourceCitationResponseDto?>
@@ -370,8 +370,8 @@ class WorkspacesResearchHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * GET /api/v1/workspaces/{id}/sources
-     * 
-     * 
+     * Lists the workspace&#39;s research source citations newest-first with search and cursor pagination.
+     * Search matches title, URL, domain, or snippet. The cursor is bound to the workspace scope and a fingerprint of the search term; ordering is descending &#x60;(retrieved_at, id)&#x60;.  # Arguments * &#x60;state&#x60; - Application state providing the database and signing secret. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;query&#x60; - Page size, optional cursor, and optional search term.  # Returns The source page, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors, database errors, and ownership-check errors.
      * @param id 
      * @param limit  (optional)
      * @param cursor  (optional)
@@ -405,8 +405,8 @@ class WorkspacesResearchHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * GET /api/v1/workspaces/{id}/sources
-     * 
-     * 
+     * Lists the workspace&#39;s research source citations newest-first with search and cursor pagination.
+     * Search matches title, URL, domain, or snippet. The cursor is bound to the workspace scope and a fingerprint of the search term; ordering is descending &#x60;(retrieved_at, id)&#x60;.  # Arguments * &#x60;state&#x60; - Application state providing the database and signing secret. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;query&#x60; - Page size, optional cursor, and optional search term.  # Returns The source page, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors, database errors, and ownership-check errors.
      * @param id 
      * @param limit  (optional)
      * @param cursor  (optional)

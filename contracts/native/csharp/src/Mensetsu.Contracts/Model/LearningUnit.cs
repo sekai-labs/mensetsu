@@ -44,11 +44,15 @@ namespace Mensetsu.Contracts.Model
         /// <param name="workspaceId">workspaceId</param>
         /// <param name="chapters">chapters</param>
         /// <param name="completed">completed</param>
+        /// <param name="deepenedAt">deepenedAt</param>
+        /// <param name="depthTier">depthTier</param>
         /// <param name="diagram">diagram</param>
+        /// <param name="lessonNotes">lessonNotes</param>
+        /// <param name="videoResources">videoResources</param>
         /// <param name="videoTitle">videoTitle</param>
         /// <param name="videoUrl">videoUrl</param>
         [JsonConstructor]
-        public LearningUnit(string contentMarkdown, DateTime createdAt, int estimatedMinutes, string id, List<string> prerequisites, string skill, string summary, string title, string workspaceId, Option<List<LessonChapter>?> chapters = default, Option<bool?> completed = default, Option<VisualDiagram?> diagram = default, Option<string?> videoTitle = default, Option<string?> videoUrl = default)
+        public LearningUnit(string contentMarkdown, DateTime createdAt, int estimatedMinutes, string id, List<string> prerequisites, string skill, string summary, string title, string workspaceId, Option<List<LessonChapter>?> chapters = default, Option<bool?> completed = default, Option<DateTime?> deepenedAt = default, Option<string?> depthTier = default, Option<VisualDiagram?> diagram = default, Option<string?> lessonNotes = default, Option<List<Object>?> videoResources = default, Option<string?> videoTitle = default, Option<string?> videoUrl = default)
         {
             ContentMarkdown = contentMarkdown;
             CreatedAt = createdAt;
@@ -61,7 +65,11 @@ namespace Mensetsu.Contracts.Model
             WorkspaceId = workspaceId;
             ChaptersOption = chapters;
             CompletedOption = completed;
+            DeepenedAtOption = deepenedAt;
+            DepthTierOption = depthTier;
             DiagramOption = diagram;
+            LessonNotesOption = lessonNotes;
+            VideoResourcesOption = videoResources;
             VideoTitleOption = videoTitle;
             VideoUrlOption = videoUrl;
             OnCreated();
@@ -150,6 +158,32 @@ namespace Mensetsu.Contracts.Model
         public bool? Completed { get { return this.CompletedOption; } set { this.CompletedOption = new(value); } }
 
         /// <summary>
+        /// Used to track the state of DeepenedAt
+        /// </summary>
+        [JsonIgnore]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public Option<DateTime?> DeepenedAtOption { get; private set; }
+
+        /// <summary>
+        /// Gets or Sets DeepenedAt
+        /// </summary>
+        [JsonPropertyName("deepened_at")]
+        public DateTime? DeepenedAt { get { return this.DeepenedAtOption; } set { this.DeepenedAtOption = new(value); } }
+
+        /// <summary>
+        /// Used to track the state of DepthTier
+        /// </summary>
+        [JsonIgnore]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public Option<string?> DepthTierOption { get; private set; }
+
+        /// <summary>
+        /// Gets or Sets DepthTier
+        /// </summary>
+        [JsonPropertyName("depth_tier")]
+        public string? DepthTier { get { return this.DepthTierOption; } set { this.DepthTierOption = new(value); } }
+
+        /// <summary>
         /// Used to track the state of Diagram
         /// </summary>
         [JsonIgnore]
@@ -161,6 +195,32 @@ namespace Mensetsu.Contracts.Model
         /// </summary>
         [JsonPropertyName("diagram")]
         public VisualDiagram? Diagram { get { return this.DiagramOption; } set { this.DiagramOption = new(value); } }
+
+        /// <summary>
+        /// Used to track the state of LessonNotes
+        /// </summary>
+        [JsonIgnore]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public Option<string?> LessonNotesOption { get; private set; }
+
+        /// <summary>
+        /// Gets or Sets LessonNotes
+        /// </summary>
+        [JsonPropertyName("lesson_notes")]
+        public string? LessonNotes { get { return this.LessonNotesOption; } set { this.LessonNotesOption = new(value); } }
+
+        /// <summary>
+        /// Used to track the state of VideoResources
+        /// </summary>
+        [JsonIgnore]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public Option<List<Object>?> VideoResourcesOption { get; private set; }
+
+        /// <summary>
+        /// Gets or Sets VideoResources
+        /// </summary>
+        [JsonPropertyName("video_resources")]
+        public List<Object>? VideoResources { get { return this.VideoResourcesOption; } set { this.VideoResourcesOption = new(value); } }
 
         /// <summary>
         /// Used to track the state of VideoTitle
@@ -207,7 +267,11 @@ namespace Mensetsu.Contracts.Model
             sb.Append("  WorkspaceId: ").Append(WorkspaceId).Append("\n");
             sb.Append("  Chapters: ").Append(Chapters).Append("\n");
             sb.Append("  Completed: ").Append(Completed).Append("\n");
+            sb.Append("  DeepenedAt: ").Append(DeepenedAt).Append("\n");
+            sb.Append("  DepthTier: ").Append(DepthTier).Append("\n");
             sb.Append("  Diagram: ").Append(Diagram).Append("\n");
+            sb.Append("  LessonNotes: ").Append(LessonNotes).Append("\n");
+            sb.Append("  VideoResources: ").Append(VideoResources).Append("\n");
             sb.Append("  VideoTitle: ").Append(VideoTitle).Append("\n");
             sb.Append("  VideoUrl: ").Append(VideoUrl).Append("\n");
             sb.Append("}\n");
@@ -242,6 +306,11 @@ namespace Mensetsu.Contracts.Model
         public static string CreatedAtFormat { get; set; } = "yyyy'-'MM'-'dd'T'HH':'mm':'ss'.'fffffffK";
 
         /// <summary>
+        /// The format to use to serialize DeepenedAt
+        /// </summary>
+        public static string DeepenedAtFormat { get; set; } = "yyyy'-'MM'-'dd'T'HH':'mm':'ss'.'fffffffK";
+
+        /// <summary>
         /// Deserializes json to <see cref="LearningUnit" />
         /// </summary>
         /// <param name="utf8JsonReader"></param>
@@ -269,7 +338,11 @@ namespace Mensetsu.Contracts.Model
             Option<string?> workspaceId = default;
             Option<List<LessonChapter>?> chapters = default;
             Option<bool?> completed = default;
+            Option<DateTime?> deepenedAt = default;
+            Option<string?> depthTier = default;
             Option<VisualDiagram?> diagram = default;
+            Option<string?> lessonNotes = default;
+            Option<List<Object>?> videoResources = default;
             Option<string?> videoTitle = default;
             Option<string?> videoUrl = default;
 
@@ -321,8 +394,20 @@ namespace Mensetsu.Contracts.Model
                         case "completed":
                             completed = new Option<bool?>(utf8JsonReader.TokenType == JsonTokenType.Null ? (bool?)null : utf8JsonReader.GetBoolean());
                             break;
+                        case "deepened_at":
+                            deepenedAt = new Option<DateTime?>(JsonSerializer.Deserialize<DateTime?>(ref utf8JsonReader, jsonSerializerOptions));
+                            break;
+                        case "depth_tier":
+                            depthTier = new Option<string?>(utf8JsonReader.GetString());
+                            break;
                         case "diagram":
                             diagram = new Option<VisualDiagram?>(JsonSerializer.Deserialize<VisualDiagram>(ref utf8JsonReader, jsonSerializerOptions));
+                            break;
+                        case "lesson_notes":
+                            lessonNotes = new Option<string?>(utf8JsonReader.GetString());
+                            break;
+                        case "video_resources":
+                            videoResources = new Option<List<Object>?>(JsonSerializer.Deserialize<List<Object>>(ref utf8JsonReader, jsonSerializerOptions));
                             break;
                         case "video_title":
                             videoTitle = new Option<string?>(utf8JsonReader.GetString());
@@ -393,7 +478,7 @@ namespace Mensetsu.Contracts.Model
             if (completed.IsSet && completed.Value == null)
                 throw new ArgumentNullException(nameof(completed), "Property is not nullable for class LearningUnit.");
 
-            return new LearningUnit(contentMarkdown.Value!, createdAt.Value!.Value!, estimatedMinutes.Value!.Value!, id.Value!, prerequisites.Value!, skill.Value!, summary.Value!, title.Value!, workspaceId.Value!, chapters, completed, diagram, videoTitle, videoUrl);
+            return new LearningUnit(contentMarkdown.Value!, createdAt.Value!.Value!, estimatedMinutes.Value!.Value!, id.Value!, prerequisites.Value!, skill.Value!, summary.Value!, title.Value!, workspaceId.Value!, chapters, completed, deepenedAt, depthTier, diagram, lessonNotes, videoResources, videoTitle, videoUrl);
         }
 
         /// <summary>
@@ -470,6 +555,18 @@ namespace Mensetsu.Contracts.Model
             if (learningUnit.CompletedOption.IsSet)
                 writer.WriteBoolean("completed", learningUnit.CompletedOption.Value!.Value);
 
+            if (learningUnit.DeepenedAtOption.IsSet)
+                if (learningUnit.DeepenedAtOption.Value != null)
+                    writer.WriteString("deepened_at", learningUnit.DeepenedAtOption.Value!.Value.ToString(DeepenedAtFormat));
+                else
+                    writer.WriteNull("deepened_at");
+
+            if (learningUnit.DepthTierOption.IsSet)
+                if (learningUnit.DepthTierOption.Value != null)
+                    writer.WriteString("depth_tier", learningUnit.DepthTier);
+                else
+                    writer.WriteNull("depth_tier");
+
             if (learningUnit.DiagramOption.IsSet)
                 if (learningUnit.DiagramOption.Value != null)
                 {
@@ -478,6 +575,20 @@ namespace Mensetsu.Contracts.Model
                 }
                 else
                     writer.WriteNull("diagram");
+            if (learningUnit.LessonNotesOption.IsSet)
+                if (learningUnit.LessonNotesOption.Value != null)
+                    writer.WriteString("lesson_notes", learningUnit.LessonNotes);
+                else
+                    writer.WriteNull("lesson_notes");
+
+            if (learningUnit.VideoResourcesOption.IsSet)
+                if (learningUnit.VideoResourcesOption.Value != null)
+                {
+                    writer.WritePropertyName("video_resources");
+                    JsonSerializer.Serialize(writer, learningUnit.VideoResources, jsonSerializerOptions);
+                }
+                else
+                    writer.WriteNull("video_resources");
             if (learningUnit.VideoTitleOption.IsSet)
                 if (learningUnit.VideoTitleOption.Value != null)
                     writer.WriteString("video_title", learningUnit.VideoTitle);

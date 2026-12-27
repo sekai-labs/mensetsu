@@ -13,7 +13,8 @@ import AnyCodable
 open class AdminAPI {
 
     /**
-
+     Returns all dynamic system configuration entries as a key/value object for administrators.
+     
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
@@ -30,7 +31,9 @@ open class AdminAPI {
     }
 
     /**
+     Returns all dynamic system configuration entries as a key/value object for administrators.
      - GET /api/v1/admin/settings
+     - # Arguments * `state` - Application state providing the database client. * `auth_user` - Authenticated user; must be an admin.  # Returns A JSON object mapping each `system_config` key to its stored value.  # Errors Returns `Forbidden` for non-admins and a database error when the config query fails.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -55,7 +58,8 @@ open class AdminAPI {
     }
 
     /**
-
+     Returns a workspace's pipeline logs in ascending time order with cursor pagination.
+     
      - parameter workspaceId: (path)  
      - parameter limit: (query)  (optional)
      - parameter cursor: (query)  (optional)
@@ -76,7 +80,9 @@ open class AdminAPI {
     }
 
     /**
+     Returns a workspace's pipeline logs in ascending time order with cursor pagination.
      - GET /api/v1/admin/pipelines/{workspace_id}/logs
+     - The cursor is bound to the admin scope and a fingerprint of the workspace id. A one-row lookahead produces the next cursor, and helper `cursor_*` fields are stripped from the output.  # Arguments * `state` - Application state providing the database and JWT signing secret. * `auth_user` - Authenticated user; must be an admin. * `workspace_id` - Workspace whose logs are requested. * `query` - Page size and optional cursor.  # Returns The log page, optional next cursor, total count, and cleaned workspace id.  # Errors Returns `Forbidden` for non-admins, validation errors for bad limits/cursors, and database errors for failed queries or malformed rows.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -113,7 +119,8 @@ open class AdminAPI {
     }
 
     /**
-
+     Lists configured platform LLM providers for administrators.
+     
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
@@ -130,7 +137,9 @@ open class AdminAPI {
     }
 
     /**
+     Lists configured platform LLM providers for administrators.
      - GET /api/v1/admin/providers
+     - Encrypted keys are never returned; only a `has_key` flag indicates whether one is stored. When no providers are configured, a built-in default list (OpenAI, Anthropic, Gemini, OpenRouter, Ollama) is returned with keys disabled.  # Arguments * `state` - Application state providing the database client. * `auth_user` - Authenticated user; must be an admin.  # Returns Provider descriptors safe for administrative display.  # Errors Returns `Forbidden` for non-admins and a database error when the provider query fails.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -156,6 +165,49 @@ open class AdminAPI {
 
     /**
 
+     - parameter apiResponseQueue: The queue on which api response is dispatched.
+     - parameter completion: completion handler to receive the data and the error objects
+     */
+    @discardableResult
+    open class func listAdminUsers(apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: AdminUserListResponseDto?, _ error: Error?) -> Void)) -> RequestTask {
+        return listAdminUsersWithRequestBuilder().execute(apiResponseQueue) { result in
+            switch result {
+            case let .success(response):
+                completion(response.body, nil)
+            case let .failure(error):
+                completion(nil, error)
+            }
+        }
+    }
+
+    /**
+     - GET /api/v1/admin/users
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - returns: RequestBuilder<AdminUserListResponseDto> 
+     */
+    open class func listAdminUsersWithRequestBuilder() -> RequestBuilder<AdminUserListResponseDto> {
+        let localVariablePath = "/api/v1/admin/users"
+        let localVariableURLString = MensetsuContractsAPI.basePath + localVariablePath
+        let localVariableParameters: [String: Any]? = nil
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: Any?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<AdminUserListResponseDto>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
+    }
+
+    /**
+     Lists workspace pipelines for administrators with search and cursor pagination.
+     
      - parameter limit: (query)  (optional)
      - parameter cursor: (query)  (optional)
      - parameter q: (query)  (optional)
@@ -175,7 +227,9 @@ open class AdminAPI {
     }
 
     /**
+     Lists workspace pipelines for administrators with search and cursor pagination.
      - GET /api/v1/admin/pipelines
+     - Results are ordered by creation time descending. The cursor is bound to the admin scope and a fingerprint of the search term; a tampered or mismatched cursor is rejected. A one-row lookahead decides whether a next cursor is emitted, and matching execution records are joined by id.  # Arguments * `state` - Application state providing the database and JWT signing secret. * `auth_user` - Authenticated user; must be an admin. * `query` - Page size, optional cursor, and optional search text.  # Returns The pipeline page, optional next cursor, and total matching count.  # Errors Returns `Forbidden` for non-admins, validation errors for bad limits/q/cursors, and database errors when queries fail or rows are missing required fields.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -208,7 +262,8 @@ open class AdminAPI {
     }
 
     /**
-
+     Upserts each key/value pair in the JSON payload into `system_config` for administrators.
+     
      - parameter body: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -226,7 +281,9 @@ open class AdminAPI {
     }
 
     /**
+     Upserts each key/value pair in the JSON payload into `system_config` for administrators.
      - PUT /api/v1/admin/settings
+     - Non-object payloads are accepted but perform no writes. Entries are written sequentially and marked non-secret with the acting admin as `updated_by`; the operation is not transactional.  # Arguments * `state` - Application state providing the database client. * `auth_user` - Authenticated user; must be an admin and is recorded as the updater. * `payload` - JSON object of configuration keys to new values.  # Returns `200 OK` after processing all entries.  # Errors Returns `Forbidden` for non-admins and a database error for the first failed upsert, including the offending key.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -253,6 +310,56 @@ open class AdminAPI {
 
     /**
 
+     - parameter userId: (path)  
+     - parameter updateAdminUserRequestDto: (body)  
+     - parameter apiResponseQueue: The queue on which api response is dispatched.
+     - parameter completion: completion handler to receive the data and the error objects
+     */
+    @discardableResult
+    open class func updateAdminUser(userId: String, updateAdminUserRequestDto: UpdateAdminUserRequestDto, apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: AdminUserSummaryDto?, _ error: Error?) -> Void)) -> RequestTask {
+        return updateAdminUserWithRequestBuilder(userId: userId, updateAdminUserRequestDto: updateAdminUserRequestDto).execute(apiResponseQueue) { result in
+            switch result {
+            case let .success(response):
+                completion(response.body, nil)
+            case let .failure(error):
+                completion(nil, error)
+            }
+        }
+    }
+
+    /**
+     - PATCH /api/v1/admin/users/{user_id}
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter userId: (path)  
+     - parameter updateAdminUserRequestDto: (body)  
+     - returns: RequestBuilder<AdminUserSummaryDto> 
+     */
+    open class func updateAdminUserWithRequestBuilder(userId: String, updateAdminUserRequestDto: UpdateAdminUserRequestDto) -> RequestBuilder<AdminUserSummaryDto> {
+        var localVariablePath = "/api/v1/admin/users/{user_id}"
+        let userIdPreEscape = "\(APIHelper.mapValueToPathItem(userId))"
+        let userIdPostEscape = userIdPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{user_id}", with: userIdPostEscape, options: .literal, range: nil)
+        let localVariableURLString = MensetsuContractsAPI.basePath + localVariablePath
+        let localVariableParameters = JSONEncodingHelper.encodingParameters(forEncodableObject: updateAdminUserRequestDto)
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: Any?] = [
+            "Content-Type": "application/json",
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<AdminUserSummaryDto>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "PATCH", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
+    }
+
+    /**
+     Creates or updates a platform LLM provider for administrators.
+     
      - parameter upsertAdminProviderRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -270,7 +377,9 @@ open class AdminAPI {
     }
 
     /**
+     Creates or updates a platform LLM provider for administrators.
      - POST /api/v1/admin/providers
+     - Fields absent from the payload inherit the existing record's values (or defaults). A supplied non-blank base URL is SSRF-validated, and a supplied non-blank API key is encrypted before storage; omitting the key preserves the existing one. The provider key is lowercased.  # Arguments * `state` - Application state providing the database, encryption service, and SSRF allowlist. * `auth_user` - Authenticated user; must be an admin. * `payload` - Provider key plus optional name, base URL, API key, enabled flag, and models.  # Returns `200 OK` after the upsert succeeds.  # Errors Returns `Forbidden` for non-admins, an SSRF/encryption error for unsafe inputs, and a database error when reading or writing the provider fails.
      - Bearer Token:
        - type: http
        - name: bearerAuth

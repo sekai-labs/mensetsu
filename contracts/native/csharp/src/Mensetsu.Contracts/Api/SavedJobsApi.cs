@@ -36,10 +36,10 @@ namespace Mensetsu.Contracts.Api
         SavedJobsApiEvents Events { get; }
 
         /// <summary>
-        /// 
+        /// &#x60;POST /api/v1/saved-jobs/{id}/approve&#x60; — approves a saved job so an application can be prepared from it.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Idempotent: approving an already approved job returns it unchanged.  # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — saved-job record ID.  # Returns &#x60;200 OK&#x60; with the approved saved job.  # Errors Returns &#x60;404&#x60; when the job is missing or not owned, and &#x60;409&#x60; when it is dismissed or the state changes concurrently.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -48,10 +48,10 @@ namespace Mensetsu.Contracts.Api
         Task<IApproveSavedJobApiResponse> ApproveSavedJobAsync(string id, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// &#x60;POST /api/v1/saved-jobs/{id}/approve&#x60; — approves a saved job so an application can be prepared from it.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Idempotent: approving an already approved job returns it unchanged.  # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — saved-job record ID.  # Returns &#x60;200 OK&#x60; with the approved saved job.  # Errors Returns &#x60;404&#x60; when the job is missing or not owned, and &#x60;409&#x60; when it is dismissed or the state changes concurrently.
         /// </remarks>
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -59,10 +59,10 @@ namespace Mensetsu.Contracts.Api
         Task<IApproveSavedJobApiResponse?> ApproveSavedJobOrDefaultAsync(string id, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// &#x60;POST /api/v1/saved-jobs&#x60; — saves a job posting, or merges it into an existing saved job with the same canonical URL.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Validates the source URL against LinkedIn/TopCV, canonicalizes it, validates all optional fields, and either creates a new &#x60;awaiting_approval&#x60; row or delegates to [&#x60;merge_existing_saved_job&#x60;].  # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner of the saved job. * &#x60;Json(p)&#x60; — source URL plus optional job facts and contact/application URLs.  # Returns &#x60;201 Created&#x60; with the new saved job, or &#x60;200 OK&#x60; with the merged existing saved job.  # Errors Returns &#x60;400&#x60; for an invalid URL, email, or oversized field, and &#x60;409&#x60; when the duplicate merge conflicts with a terminal application or a write loses a race.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="createSavedJobRequestDto"></param>
@@ -71,10 +71,10 @@ namespace Mensetsu.Contracts.Api
         Task<ICreateSavedJobApiResponse> CreateSavedJobAsync(CreateSavedJobRequestDto createSavedJobRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// &#x60;POST /api/v1/saved-jobs&#x60; — saves a job posting, or merges it into an existing saved job with the same canonical URL.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Validates the source URL against LinkedIn/TopCV, canonicalizes it, validates all optional fields, and either creates a new &#x60;awaiting_approval&#x60; row or delegates to [&#x60;merge_existing_saved_job&#x60;].  # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner of the saved job. * &#x60;Json(p)&#x60; — source URL plus optional job facts and contact/application URLs.  # Returns &#x60;201 Created&#x60; with the new saved job, or &#x60;200 OK&#x60; with the merged existing saved job.  # Errors Returns &#x60;400&#x60; for an invalid URL, email, or oversized field, and &#x60;409&#x60; when the duplicate merge conflicts with a terminal application or a write loses a race.
         /// </remarks>
         /// <param name="createSavedJobRequestDto"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -82,10 +82,10 @@ namespace Mensetsu.Contracts.Api
         Task<ICreateSavedJobApiResponse?> CreateSavedJobOrDefaultAsync(CreateSavedJobRequestDto createSavedJobRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// &#x60;POST /api/v1/saved-jobs/{id}/dismiss&#x60; — dismisses a saved job that has no application.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Dismissal is rejected when any application (linked by ID or matching canonical URL) exists for the job. Repeating dismissal on an already dismissed job returns it unchanged.  # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — saved-job record ID.  # Returns &#x60;200 OK&#x60; with the dismissed saved job.  # Errors Returns &#x60;404&#x60; when the job is missing or not owned, and &#x60;409&#x60; when an application exists or the state changes concurrently.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -94,10 +94,10 @@ namespace Mensetsu.Contracts.Api
         Task<IDismissSavedJobApiResponse> DismissSavedJobAsync(string id, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// &#x60;POST /api/v1/saved-jobs/{id}/dismiss&#x60; — dismisses a saved job that has no application.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Dismissal is rejected when any application (linked by ID or matching canonical URL) exists for the job. Repeating dismissal on an already dismissed job returns it unchanged.  # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — saved-job record ID.  # Returns &#x60;200 OK&#x60; with the dismissed saved job.  # Errors Returns &#x60;404&#x60; when the job is missing or not owned, and &#x60;409&#x60; when an application exists or the state changes concurrently.
         /// </remarks>
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -105,10 +105,10 @@ namespace Mensetsu.Contracts.Api
         Task<IDismissSavedJobApiResponse?> DismissSavedJobOrDefaultAsync(string id, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// &#x60;GET /api/v1/saved-jobs&#x60; — lists the authenticated user&#39;s non-dismissed saved jobs with cursor pagination and optional text search.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;State(s)&#x60; — application state with DB and JWT configuration. * &#x60;a&#x60; — authenticated user; results are scoped to them. * &#x60;Query(q)&#x60; — &#x60;limit&#x60;, opaque &#x60;cursor&#x60;, and free-text &#x60;q&#x60;.  # Returns A page of saved-job DTOs (with linked application lifecycle fields) in descending creation order, the next cursor when more rows exist, and the total non-dismissed count.  # Errors Returns &#x60;400&#x60; for an invalid limit, filter, or cursor, and database errors when the page or count query fails.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="limit"> (optional)</param>
@@ -119,10 +119,10 @@ namespace Mensetsu.Contracts.Api
         Task<IListSavedJobsApiResponse> ListSavedJobsAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// &#x60;GET /api/v1/saved-jobs&#x60; — lists the authenticated user&#39;s non-dismissed saved jobs with cursor pagination and optional text search.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;State(s)&#x60; — application state with DB and JWT configuration. * &#x60;a&#x60; — authenticated user; results are scoped to them. * &#x60;Query(q)&#x60; — &#x60;limit&#x60;, opaque &#x60;cursor&#x60;, and free-text &#x60;q&#x60;.  # Returns A page of saved-job DTOs (with linked application lifecycle fields) in descending creation order, the next cursor when more rows exist, and the total non-dismissed count.  # Errors Returns &#x60;400&#x60; for an invalid limit, filter, or cursor, and database errors when the page or count query fails.
         /// </remarks>
         /// <param name="limit"> (optional)</param>
         /// <param name="cursor"> (optional)</param>
@@ -132,10 +132,10 @@ namespace Mensetsu.Contracts.Api
         Task<IListSavedJobsApiResponse?> ListSavedJobsOrDefaultAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// &#x60;POST /api/v1/saved-jobs/{id}/prepare&#x60; — turns an approved saved job into a prepared job application.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires role title, company name, and job description on the saved job, resolves the contact email, validates the resume upload, and then either reuses/re-prepares an existing application for the same job or creates and links a new one. Retries with identical inputs are idempotent.  # Arguments * &#x60;State(s)&#x60; — application state with DB, identity, and config services. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — saved-job record ID. * &#x60;Json(p)&#x60; — resume upload, application method, and optional contact email.  # Returns &#x60;200 OK&#x60; with the linked or newly created application DTO.  # Errors Returns &#x60;404&#x60; when the job is missing or not owned, &#x60;400&#x60; for invalid IDs/emails/URLs, and &#x60;409&#x60; when the job is not approved, lacks required details, conflicts with an existing linked application, or a write loses a race.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -145,10 +145,10 @@ namespace Mensetsu.Contracts.Api
         Task<IPrepareSavedJobApiResponse> PrepareSavedJobAsync(string id, PrepareSavedJobRequestDto prepareSavedJobRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// &#x60;POST /api/v1/saved-jobs/{id}/prepare&#x60; — turns an approved saved job into a prepared job application.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Requires role title, company name, and job description on the saved job, resolves the contact email, validates the resume upload, and then either reuses/re-prepares an existing application for the same job or creates and links a new one. Retries with identical inputs are idempotent.  # Arguments * &#x60;State(s)&#x60; — application state with DB, identity, and config services. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — saved-job record ID. * &#x60;Json(p)&#x60; — resume upload, application method, and optional contact email.  # Returns &#x60;200 OK&#x60; with the linked or newly created application DTO.  # Errors Returns &#x60;404&#x60; when the job is missing or not owned, &#x60;400&#x60; for invalid IDs/emails/URLs, and &#x60;409&#x60; when the job is not approved, lacks required details, conflicts with an existing linked application, or a write loses a race.
         /// </remarks>
         /// <param name="id"></param>
         /// <param name="prepareSavedJobRequestDto"></param>
@@ -496,7 +496,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorApproveSavedJob(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id);
 
         /// <summary>
-        ///  
+        /// &#x60;POST /api/v1/saved-jobs/{id}/approve&#x60; — approves a saved job so an application can be prepared from it. Idempotent: approving an already approved job returns it unchanged.  # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — saved-job record ID.  # Returns &#x60;200 OK&#x60; with the approved saved job.  # Errors Returns &#x60;404&#x60; when the job is missing or not owned, and &#x60;409&#x60; when it is dismissed or the state changes concurrently.
         /// </summary>
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -514,7 +514,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// &#x60;POST /api/v1/saved-jobs/{id}/approve&#x60; — approves a saved job so an application can be prepared from it. Idempotent: approving an already approved job returns it unchanged.  # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — saved-job record ID.  # Returns &#x60;200 OK&#x60; with the approved saved job.  # Errors Returns &#x60;404&#x60; when the job is missing or not owned, and &#x60;409&#x60; when it is dismissed or the state changes concurrently.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -761,7 +761,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorCreateSavedJob(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, CreateSavedJobRequestDto createSavedJobRequestDto);
 
         /// <summary>
-        ///  
+        /// &#x60;POST /api/v1/saved-jobs&#x60; — saves a job posting, or merges it into an existing saved job with the same canonical URL. Validates the source URL against LinkedIn/TopCV, canonicalizes it, validates all optional fields, and either creates a new &#x60;awaiting_approval&#x60; row or delegates to [&#x60;merge_existing_saved_job&#x60;].  # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner of the saved job. * &#x60;Json(p)&#x60; — source URL plus optional job facts and contact/application URLs.  # Returns &#x60;201 Created&#x60; with the new saved job, or &#x60;200 OK&#x60; with the merged existing saved job.  # Errors Returns &#x60;400&#x60; for an invalid URL, email, or oversized field, and &#x60;409&#x60; when the duplicate merge conflicts with a terminal application or a write loses a race.
         /// </summary>
         /// <param name="createSavedJobRequestDto"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -779,7 +779,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// &#x60;POST /api/v1/saved-jobs&#x60; — saves a job posting, or merges it into an existing saved job with the same canonical URL. Validates the source URL against LinkedIn/TopCV, canonicalizes it, validates all optional fields, and either creates a new &#x60;awaiting_approval&#x60; row or delegates to [&#x60;merge_existing_saved_job&#x60;].  # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner of the saved job. * &#x60;Json(p)&#x60; — source URL plus optional job facts and contact/application URLs.  # Returns &#x60;201 Created&#x60; with the new saved job, or &#x60;200 OK&#x60; with the merged existing saved job.  # Errors Returns &#x60;400&#x60; for an invalid URL, email, or oversized field, and &#x60;409&#x60; when the duplicate merge conflicts with a terminal application or a write loses a race.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="createSavedJobRequestDto"></param>
@@ -1076,7 +1076,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorDismissSavedJob(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id);
 
         /// <summary>
-        ///  
+        /// &#x60;POST /api/v1/saved-jobs/{id}/dismiss&#x60; — dismisses a saved job that has no application. Dismissal is rejected when any application (linked by ID or matching canonical URL) exists for the job. Repeating dismissal on an already dismissed job returns it unchanged.  # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — saved-job record ID.  # Returns &#x60;200 OK&#x60; with the dismissed saved job.  # Errors Returns &#x60;404&#x60; when the job is missing or not owned, and &#x60;409&#x60; when an application exists or the state changes concurrently.
         /// </summary>
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -1094,7 +1094,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// &#x60;POST /api/v1/saved-jobs/{id}/dismiss&#x60; — dismisses a saved job that has no application. Dismissal is rejected when any application (linked by ID or matching canonical URL) exists for the job. Repeating dismissal on an already dismissed job returns it unchanged.  # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — saved-job record ID.  # Returns &#x60;200 OK&#x60; with the dismissed saved job.  # Errors Returns &#x60;404&#x60; when the job is missing or not owned, and &#x60;409&#x60; when an application exists or the state changes concurrently.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -1353,7 +1353,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorListSavedJobs(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, Option<int> limit, Option<string> cursor, Option<string> q);
 
         /// <summary>
-        ///  
+        /// &#x60;GET /api/v1/saved-jobs&#x60; — lists the authenticated user&#39;s non-dismissed saved jobs with cursor pagination and optional text search. # Arguments * &#x60;State(s)&#x60; — application state with DB and JWT configuration. * &#x60;a&#x60; — authenticated user; results are scoped to them. * &#x60;Query(q)&#x60; — &#x60;limit&#x60;, opaque &#x60;cursor&#x60;, and free-text &#x60;q&#x60;.  # Returns A page of saved-job DTOs (with linked application lifecycle fields) in descending creation order, the next cursor when more rows exist, and the total non-dismissed count.  # Errors Returns &#x60;400&#x60; for an invalid limit, filter, or cursor, and database errors when the page or count query fails.
         /// </summary>
         /// <param name="limit"> (optional)</param>
         /// <param name="cursor"> (optional)</param>
@@ -1373,7 +1373,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// &#x60;GET /api/v1/saved-jobs&#x60; — lists the authenticated user&#39;s non-dismissed saved jobs with cursor pagination and optional text search. # Arguments * &#x60;State(s)&#x60; — application state with DB and JWT configuration. * &#x60;a&#x60; — authenticated user; results are scoped to them. * &#x60;Query(q)&#x60; — &#x60;limit&#x60;, opaque &#x60;cursor&#x60;, and free-text &#x60;q&#x60;.  # Returns A page of saved-job DTOs (with linked application lifecycle fields) in descending creation order, the next cursor when more rows exist, and the total non-dismissed count.  # Errors Returns &#x60;400&#x60; for an invalid limit, filter, or cursor, and database errors when the page or count query fails.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="limit"> (optional)</param>
@@ -1636,7 +1636,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorPrepareSavedJob(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id, PrepareSavedJobRequestDto prepareSavedJobRequestDto);
 
         /// <summary>
-        ///  
+        /// &#x60;POST /api/v1/saved-jobs/{id}/prepare&#x60; — turns an approved saved job into a prepared job application. Requires role title, company name, and job description on the saved job, resolves the contact email, validates the resume upload, and then either reuses/re-prepares an existing application for the same job or creates and links a new one. Retries with identical inputs are idempotent.  # Arguments * &#x60;State(s)&#x60; — application state with DB, identity, and config services. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — saved-job record ID. * &#x60;Json(p)&#x60; — resume upload, application method, and optional contact email.  # Returns &#x60;200 OK&#x60; with the linked or newly created application DTO.  # Errors Returns &#x60;404&#x60; when the job is missing or not owned, &#x60;400&#x60; for invalid IDs/emails/URLs, and &#x60;409&#x60; when the job is not approved, lacks required details, conflicts with an existing linked application, or a write loses a race.
         /// </summary>
         /// <param name="id"></param>
         /// <param name="prepareSavedJobRequestDto"></param>
@@ -1655,7 +1655,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// &#x60;POST /api/v1/saved-jobs/{id}/prepare&#x60; — turns an approved saved job into a prepared job application. Requires role title, company name, and job description on the saved job, resolves the contact email, validates the resume upload, and then either reuses/re-prepares an existing application for the same job or creates and links a new one. Retries with identical inputs are idempotent.  # Arguments * &#x60;State(s)&#x60; — application state with DB, identity, and config services. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — saved-job record ID. * &#x60;Json(p)&#x60; — resume upload, application method, and optional contact email.  # Returns &#x60;200 OK&#x60; with the linked or newly created application DTO.  # Errors Returns &#x60;404&#x60; when the job is missing or not owned, &#x60;400&#x60; for invalid IDs/emails/URLs, and &#x60;409&#x60; when the job is not approved, lacks required details, conflicts with an existing linked application, or a write loses a race.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>

@@ -13,7 +13,8 @@ import AnyCodable
 open class ResumeUploadsAPI {
 
     /**
-
+     Finalizes a staged resume upload after validating the stored object.
+     
      - parameter uploadId: (path) Upload ID 
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -31,7 +32,9 @@ open class ResumeUploadsAPI {
     }
 
     /**
+     Finalizes a staged resume upload after validating the stored object.
      - POST /api/v1/resume-uploads/{upload_id}/complete
+     - Requires authentication and ownership. Verifies the staging object's size and content type, copies it to the final key, re-checks the final size/content type and `%PDF` magic bytes (deleting the final object on any failure), then CAS-updates the record from `pending` to `completed`. Already-completed uploads return success idempotently; concurrent completion conflicts yield 409. 400 for validation failures, 403 for non-owners, 404 for unknown ids, and 502 for storage failures.  # Arguments * `state` - Application state providing storage and the database. * `auth_user` - Authenticated caller completing the upload. * `raw_upload_id` - Upload id from the path.  # Returns The upload id and its `completed` status.  # Errors Returns [`AppError`] for not-found, forbidden, conflict, validation, storage, or database failures as described above.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -60,7 +63,8 @@ open class ResumeUploadsAPI {
     }
 
     /**
-
+     Initiates a resumable resume upload by presigning a staging PUT URL.
+     
      - parameter createResumeUploadRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -78,7 +82,9 @@ open class ResumeUploadsAPI {
     }
 
     /**
+     Initiates a resumable resume upload by presigning a staging PUT URL.
      - POST /api/v1/resume-uploads
+     - Requires authentication. Enforces a 1 byte–5 MiB size and `application/pdf` content type, validates/sanitizes the filename, and records a `pending` upload with a staging key. The presigned URL expires after five minutes. 400 for invalid payloads, 401 from the auth extractor, 502 on storage failures.  # Arguments * `state` - Application state providing storage and the database. * `auth_user` - Authenticated caller owning the upload. * `payload` - Filename, declared size, and content type.  # Returns `201 Created` with the upload id, presigned upload URL, and expiry.  # Errors Returns [`AppError::Validation`] for size/content-type/filename violations, [`AppError::ExternalService`] for presign failures, and [`AppError::Database`] when recording the upload fails.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -104,7 +110,8 @@ open class ResumeUploadsAPI {
     }
 
     /**
-
+     Deletes a completed resume upload and its stored object.
+     
      - parameter uploadId: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -122,7 +129,9 @@ open class ResumeUploadsAPI {
     }
 
     /**
+     Deletes a completed resume upload and its stored object.
      - DELETE /api/v1/resume-uploads/{upload_id}
+     - Requires authentication and ownership. A transaction marks the record `deleting` after rejecting records referenced by a resume or job application (409). The object is then deleted from storage; on storage failure the record is restored to `completed`. Finally the metadata row is removed. Malformed ids yield 404.  # Arguments * `state` - Application state providing the database and storage. * `auth_user` - Authenticated caller deleting the upload. * `raw_upload_id` - Upload id from the path.  # Returns `204 No Content` after the object and metadata are removed.  # Errors Returns [`AppError::NotFound`] for unknown/malformed ids, [`AppError::Conflict`] when referenced or the object key is unavailable, and [`AppError::Database`] on query failures.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -151,7 +160,8 @@ open class ResumeUploadsAPI {
     }
 
     /**
-
+     Streams a completed resume PDF to its owner.
+     
      - parameter uploadId: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -169,7 +179,9 @@ open class ResumeUploadsAPI {
     }
 
     /**
+     Streams a completed resume PDF to its owner.
      - GET /api/v1/resume-uploads/{upload_id}/download
+     - Requires authentication; the query is scoped to the caller's user id and completed records only, so other users' uploads appear as 404. Only final object keys are served. The response is `application/pdf` with an attachment filename and `no-store`.  # Arguments * `state` - Application state providing the database and storage. * `auth_user` - Authenticated caller requesting the download. * `raw_upload_id` - Upload id from the path.  # Returns A streaming PDF response.  # Errors Returns [`AppError::NotFound`] for unknown/malformed/foreign ids, [`AppError::Conflict`] when the object key is missing or not final, and storage or response-building errors.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -198,7 +210,8 @@ open class ResumeUploadsAPI {
     }
 
     /**
-
+     Lists the caller's completed resume uploads with cursor pagination.
+     
      - parameter limit: (query)  (optional)
      - parameter cursor: (query)  (optional)
      - parameter q: (query)  (optional)
@@ -218,7 +231,9 @@ open class ResumeUploadsAPI {
     }
 
     /**
+     Lists the caller's completed resume uploads with cursor pagination.
      - GET /api/v1/resume-uploads
+     - Requires authentication. Supports a case-insensitive filename search and a signed cursor bound to the user scope and search fingerprint; an invalid or mismatched cursor yields 400. Returns newest-first results plus the total matching count.  # Arguments * `state` - Application state providing the database and cursor signing secret. * `auth_user` - Authenticated caller whose uploads are listed. * `query` - Page limit, cursor, and optional search term.  # Returns A page of completed uploads with the next cursor and total count.  # Errors Returns [`AppError::Validation`] for invalid pagination/cursors and [`AppError::Database`] on query failures.
      - Bearer Token:
        - type: http
        - name: bearerAuth

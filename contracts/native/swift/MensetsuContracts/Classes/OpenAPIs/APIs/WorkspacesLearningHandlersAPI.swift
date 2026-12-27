@@ -13,7 +13,62 @@ import AnyCodable
 open class WorkspacesLearningHandlersAPI {
 
     /**
+     Expands a single learning unit on-demand with deeper sessions and RAG evidence.
+     
+     - parameter id: (path)  
+     - parameter lessonId: (path)  
+     - parameter apiResponseQueue: The queue on which api response is dispatched.
+     - parameter completion: completion handler to receive the data and the error objects
+     */
+    @discardableResult
+    open class func deepenWorkspaceLearningUnit(id: String, lessonId: String, apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: AnyCodable?, _ error: Error?) -> Void)) -> RequestTask {
+        return deepenWorkspaceLearningUnitWithRequestBuilder(id: id, lessonId: lessonId).execute(apiResponseQueue) { result in
+            switch result {
+            case let .success(response):
+                completion(response.body, nil)
+            case let .failure(error):
+                completion(nil, error)
+            }
+        }
+    }
 
+    /**
+     Expands a single learning unit on-demand with deeper sessions and RAG evidence.
+     - POST /api/v1/workspaces/{id}/learning/{lesson_id}/deepen
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter id: (path)  
+     - parameter lessonId: (path)  
+     - returns: RequestBuilder<AnyCodable> 
+     */
+    open class func deepenWorkspaceLearningUnitWithRequestBuilder(id: String, lessonId: String) -> RequestBuilder<AnyCodable> {
+        var localVariablePath = "/api/v1/workspaces/{id}/learning/{lesson_id}/deepen"
+        let idPreEscape = "\(APIHelper.mapValueToPathItem(id))"
+        let idPostEscape = idPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{id}", with: idPostEscape, options: .literal, range: nil)
+        let lessonIdPreEscape = "\(APIHelper.mapValueToPathItem(lessonId))"
+        let lessonIdPostEscape = lessonIdPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{lesson_id}", with: lessonIdPostEscape, options: .literal, range: nil)
+        let localVariableURLString = MensetsuContractsAPI.basePath + localVariablePath
+        let localVariableParameters: [String: Any]? = nil
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: Any?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<AnyCodable>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "POST", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
+    }
+
+    /**
+     Returns the workspace knowledge graph, paginating skills (nodes) and skill relations (edges) independently by record id.
+     
      - parameter id: (path)  
      - parameter limit: (query)  (optional)
      - parameter nodesCursor: (query)  (optional)
@@ -36,7 +91,9 @@ open class WorkspacesLearningHandlersAPI {
     }
 
     /**
+     Returns the workspace knowledge graph, paginating skills (nodes) and skill relations (edges) independently by record id.
      - GET /api/v1/workspaces/{id}/knowledge
+     - Each stream uses a cursor bound to the workspace scope and a fixed filter fingerprint, an ascending id order, and one-row lookahead to decide completion. Clients track `nodes_done`/`edges_done`; supplying a cursor together with its \"done\" flag is rejected.  # Arguments * `state` - Application state providing the database and signing secret. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path. * `query` - Page size, independent node/edge cursors, and completion flags.  # Returns A page of nodes and edges with next cursors and per-stream completion flags.  # Errors Returns validation errors for out-of-range limits, cursors supplied with a completed stream, or invalid/mismatched cursors; database errors for failed queries or malformed rows; and ownership-check errors.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -77,7 +134,8 @@ open class WorkspacesLearningHandlersAPI {
     }
 
     /**
-
+     Lists the workspace's learning units in creation order with search and cursor pagination.
+     
      - parameter id: (path)  
      - parameter limit: (query)  (optional)
      - parameter cursor: (query)  (optional)
@@ -98,7 +156,9 @@ open class WorkspacesLearningHandlersAPI {
     }
 
     /**
+     Lists the workspace's learning units in creation order with search and cursor pagination.
      - GET /api/v1/workspaces/{id}/learning
+     - Search matches the lowercased title or skill. The cursor is bound to the workspace scope and a fingerprint of the search term; a one-row lookahead and a total-count query accompany the page.  # Arguments * `state` - Application state providing the database and signing secret. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path. * `query` - Page size, optional cursor, and optional search term.  # Returns The learning-unit page, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors, database errors, and ownership-check errors.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -135,7 +195,67 @@ open class WorkspacesLearningHandlersAPI {
     }
 
     /**
+     Returns a single `learning_session` (or legacy chapter fallback) with prev/next navigation ids.
+     
+     - parameter id: (path)  
+     - parameter lessonId: (path)  
+     - parameter sessionId: (path)  
+     - parameter apiResponseQueue: The queue on which api response is dispatched.
+     - parameter completion: completion handler to receive the data and the error objects
+     */
+    @discardableResult
+    open class func getWorkspaceLearningSession(id: String, lessonId: String, sessionId: String, apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: AnyCodable?, _ error: Error?) -> Void)) -> RequestTask {
+        return getWorkspaceLearningSessionWithRequestBuilder(id: id, lessonId: lessonId, sessionId: sessionId).execute(apiResponseQueue) { result in
+            switch result {
+            case let .success(response):
+                completion(response.body, nil)
+            case let .failure(error):
+                completion(nil, error)
+            }
+        }
+    }
 
+    /**
+     Returns a single `learning_session` (or legacy chapter fallback) with prev/next navigation ids.
+     - GET /api/v1/workspaces/{id}/learning/{lesson_id}/sessions/{session_id}
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter id: (path)  
+     - parameter lessonId: (path)  
+     - parameter sessionId: (path)  
+     - returns: RequestBuilder<AnyCodable> 
+     */
+    open class func getWorkspaceLearningSessionWithRequestBuilder(id: String, lessonId: String, sessionId: String) -> RequestBuilder<AnyCodable> {
+        var localVariablePath = "/api/v1/workspaces/{id}/learning/{lesson_id}/sessions/{session_id}"
+        let idPreEscape = "\(APIHelper.mapValueToPathItem(id))"
+        let idPostEscape = idPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{id}", with: idPostEscape, options: .literal, range: nil)
+        let lessonIdPreEscape = "\(APIHelper.mapValueToPathItem(lessonId))"
+        let lessonIdPostEscape = lessonIdPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{lesson_id}", with: lessonIdPostEscape, options: .literal, range: nil)
+        let sessionIdPreEscape = "\(APIHelper.mapValueToPathItem(sessionId))"
+        let sessionIdPostEscape = sessionIdPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{session_id}", with: sessionIdPostEscape, options: .literal, range: nil)
+        let localVariableURLString = MensetsuContractsAPI.basePath + localVariablePath
+        let localVariableParameters: [String: Any]? = nil
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: Any?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<AnyCodable>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
+    }
+
+    /**
+     Counts the workspace's learning units in total and how many are completed.
+     
      - parameter id: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -153,7 +273,9 @@ open class WorkspacesLearningHandlersAPI {
     }
 
     /**
+     Counts the workspace's learning units in total and how many are completed.
      - GET /api/v1/workspaces/{id}/learning/stats
+     - # Arguments * `state` - Application state containing the database client. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path.  # Returns Totals in `total` and `completed` fields.  # Errors Returns database errors for failed aggregation or malformed rows, and ownership-check errors.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -182,7 +304,8 @@ open class WorkspacesLearningHandlersAPI {
     }
 
     /**
-
+     Returns one learning unit belonging to the workspace.
+     
      - parameter id: (path)  
      - parameter lessonId: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
@@ -201,7 +324,9 @@ open class WorkspacesLearningHandlersAPI {
     }
 
     /**
+     Returns one learning unit belonging to the workspace.
      - GET /api/v1/workspaces/{id}/learning/{lesson_id}
+     - # Arguments * `state` - Application state containing the database client. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path. * `lesson_id` - Learning-unit id from the path.  # Returns The normalized learning unit.  # Errors Returns `NotFound` when the unit is absent from the workspace, `Database` for malformed rows or query failures, and ownership-check errors.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -234,7 +359,8 @@ open class WorkspacesLearningHandlersAPI {
     }
 
     /**
-
+     Returns the workspace's match analysis, or an empty zero-match analysis when none exists.
+     
      - parameter id: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -252,7 +378,9 @@ open class WorkspacesLearningHandlersAPI {
     }
 
     /**
+     Returns the workspace's match analysis, or an empty zero-match analysis when none exists.
      - GET /api/v1/workspaces/{id}/match
+     - Record id fields are normalized before returning so stored references serialize as plain ids.  # Arguments * `state` - Application state containing the database client. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path.  # Returns JSON containing the match ratios, strengths, gaps, risks, and wording improvements.  # Errors Propagates ownership-check errors and database errors from the match-analysis query.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -281,7 +409,8 @@ open class WorkspacesLearningHandlersAPI {
     }
 
     /**
-
+     Returns a single interview question belonging to the workspace.
+     
      - parameter id: (path)  
      - parameter questionId: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
@@ -300,7 +429,9 @@ open class WorkspacesLearningHandlersAPI {
     }
 
     /**
+     Returns a single interview question belonging to the workspace.
      - GET /api/v1/workspaces/{id}/questions/{question_id}
+     - # Arguments * `state` - Application state containing the database client. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path. * `question_id` - Interview-question id from the path.  # Returns The normalized interview question.  # Errors Returns `NotFound` when the question is absent, `Database` for malformed rows or query failures, and ownership-check errors.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -333,7 +464,8 @@ open class WorkspacesLearningHandlersAPI {
     }
 
     /**
-
+     Counts the workspace's interview questions in total and grouped by category and difficulty.
+     
      - parameter id: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -351,7 +483,9 @@ open class WorkspacesLearningHandlersAPI {
     }
 
     /**
+     Counts the workspace's interview questions in total and grouped by category and difficulty.
      - GET /api/v1/workspaces/{id}/questions/stats
+     - # Arguments * `state` - Application state containing the database client. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path.  # Returns Total counts plus maps keyed by category and difficulty.  # Errors Returns database errors for failed aggregation or malformed rows (missing category, difficulty, or count), and ownership-check errors.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -380,7 +514,8 @@ open class WorkspacesLearningHandlersAPI {
     }
 
     /**
-
+     Lists the workspace's interview questions newest-first with search and cursor pagination.
+     
      - parameter id: (path)  
      - parameter limit: (query)  (optional)
      - parameter cursor: (query)  (optional)
@@ -401,7 +536,9 @@ open class WorkspacesLearningHandlersAPI {
     }
 
     /**
+     Lists the workspace's interview questions newest-first with search and cursor pagination.
      - GET /api/v1/workspaces/{id}/questions
+     - Search matches the lowercased question text or category. The cursor is bound to the workspace scope and a fingerprint of the search term, with descending `(created_at, id)` ordering.  # Arguments * `state` - Application state providing the database and signing secret. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path. * `query` - Page size, optional cursor, and optional search term.  # Returns The question page, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors, database errors, and ownership-check errors.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -435,5 +572,208 @@ open class WorkspacesLearningHandlersAPI {
         let localVariableRequestBuilder: RequestBuilder<InterviewQuestionPageResponseDto>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
 
         return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
+    }
+
+    /**
+     Fetches available models for a configured LLM provider from the backend.
+     
+     - parameter providerKey: (path)  
+     - parameter apiResponseQueue: The queue on which api response is dispatched.
+     - parameter completion: completion handler to receive the data and the error objects
+     */
+    @discardableResult
+    open class func listTutorProviderModels(providerKey: String, apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: AnyCodable?, _ error: Error?) -> Void)) -> RequestTask {
+        return listTutorProviderModelsWithRequestBuilder(providerKey: providerKey).execute(apiResponseQueue) { result in
+            switch result {
+            case let .success(response):
+                completion(response.body, nil)
+            case let .failure(error):
+                completion(nil, error)
+            }
+        }
+    }
+
+    /**
+     Fetches available models for a configured LLM provider from the backend.
+     - GET /api/v1/llm/providers/{provider_key}/models
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter providerKey: (path)  
+     - returns: RequestBuilder<AnyCodable> 
+     */
+    open class func listTutorProviderModelsWithRequestBuilder(providerKey: String) -> RequestBuilder<AnyCodable> {
+        var localVariablePath = "/api/v1/llm/providers/{provider_key}/models"
+        let providerKeyPreEscape = "\(APIHelper.mapValueToPathItem(providerKey))"
+        let providerKeyPostEscape = providerKeyPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{provider_key}", with: providerKeyPostEscape, options: .literal, range: nil)
+        let localVariableURLString = MensetsuContractsAPI.basePath + localVariablePath
+        let localVariableParameters: [String: Any]? = nil
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: Any?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<AnyCodable>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
+    }
+
+    /**
+     Lists configured LLM providers for Tutor/Study Chat using backend credentials.
+     
+     - parameter apiResponseQueue: The queue on which api response is dispatched.
+     - parameter completion: completion handler to receive the data and the error objects
+     */
+    @discardableResult
+    open class func listTutorProviders(apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: AnyCodable?, _ error: Error?) -> Void)) -> RequestTask {
+        return listTutorProvidersWithRequestBuilder().execute(apiResponseQueue) { result in
+            switch result {
+            case let .success(response):
+                completion(response.body, nil)
+            case let .failure(error):
+                completion(nil, error)
+            }
+        }
+    }
+
+    /**
+     Lists configured LLM providers for Tutor/Study Chat using backend credentials.
+     - GET /api/v1/llm/providers
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - returns: RequestBuilder<AnyCodable> 
+     */
+    open class func listTutorProvidersWithRequestBuilder() -> RequestBuilder<AnyCodable> {
+        let localVariablePath = "/api/v1/llm/providers"
+        let localVariableURLString = MensetsuContractsAPI.basePath + localVariablePath
+        let localVariableParameters: [String: Any]? = nil
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: Any?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<AnyCodable>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
+    }
+
+    /**
+     Toggles a `learning_session` record's `completed` flag within the workspace.
+     
+     - parameter id: (path)  
+     - parameter lessonId: (path)  
+     - parameter sessionId: (path)  
+     - parameter apiResponseQueue: The queue on which api response is dispatched.
+     - parameter completion: completion handler to receive the data and the error objects
+     */
+    @discardableResult
+    open class func toggleLearningSessionCompleted(id: String, lessonId: String, sessionId: String, apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: AnyCodable?, _ error: Error?) -> Void)) -> RequestTask {
+        return toggleLearningSessionCompletedWithRequestBuilder(id: id, lessonId: lessonId, sessionId: sessionId).execute(apiResponseQueue) { result in
+            switch result {
+            case let .success(response):
+                completion(response.body, nil)
+            case let .failure(error):
+                completion(nil, error)
+            }
+        }
+    }
+
+    /**
+     Toggles a `learning_session` record's `completed` flag within the workspace.
+     - PUT /api/v1/workspaces/{id}/learning/{lesson_id}/sessions/{session_id}/toggle
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter id: (path)  
+     - parameter lessonId: (path)  
+     - parameter sessionId: (path)  
+     - returns: RequestBuilder<AnyCodable> 
+     */
+    open class func toggleLearningSessionCompletedWithRequestBuilder(id: String, lessonId: String, sessionId: String) -> RequestBuilder<AnyCodable> {
+        var localVariablePath = "/api/v1/workspaces/{id}/learning/{lesson_id}/sessions/{session_id}/toggle"
+        let idPreEscape = "\(APIHelper.mapValueToPathItem(id))"
+        let idPostEscape = idPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{id}", with: idPostEscape, options: .literal, range: nil)
+        let lessonIdPreEscape = "\(APIHelper.mapValueToPathItem(lessonId))"
+        let lessonIdPostEscape = lessonIdPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{lesson_id}", with: lessonIdPostEscape, options: .literal, range: nil)
+        let sessionIdPreEscape = "\(APIHelper.mapValueToPathItem(sessionId))"
+        let sessionIdPostEscape = sessionIdPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{session_id}", with: sessionIdPostEscape, options: .literal, range: nil)
+        let localVariableURLString = MensetsuContractsAPI.basePath + localVariablePath
+        let localVariableParameters: [String: Any]? = nil
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: Any?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<AnyCodable>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "PUT", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
+    }
+
+    /**
+     Answers a candidate's study question grounded in the active lesson or workspace RAG context.
+     
+     - parameter id: (path)  
+     - parameter workspaceChatRequestDto: (body)  
+     - parameter apiResponseQueue: The queue on which api response is dispatched.
+     - parameter completion: completion handler to receive the data and the error objects
+     */
+    @discardableResult
+    open class func workspaceTutorChat(id: String, workspaceChatRequestDto: WorkspaceChatRequestDto, apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: AnyCodable?, _ error: Error?) -> Void)) -> RequestTask {
+        return workspaceTutorChatWithRequestBuilder(id: id, workspaceChatRequestDto: workspaceChatRequestDto).execute(apiResponseQueue) { result in
+            switch result {
+            case let .success(response):
+                completion(response.body, nil)
+            case let .failure(error):
+                completion(nil, error)
+            }
+        }
+    }
+
+    /**
+     Answers a candidate's study question grounded in the active lesson or workspace RAG context.
+     - POST /api/v1/workspaces/{id}/chat
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter id: (path)  
+     - parameter workspaceChatRequestDto: (body)  
+     - returns: RequestBuilder<AnyCodable> 
+     */
+    open class func workspaceTutorChatWithRequestBuilder(id: String, workspaceChatRequestDto: WorkspaceChatRequestDto) -> RequestBuilder<AnyCodable> {
+        var localVariablePath = "/api/v1/workspaces/{id}/chat"
+        let idPreEscape = "\(APIHelper.mapValueToPathItem(id))"
+        let idPostEscape = idPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{id}", with: idPostEscape, options: .literal, range: nil)
+        let localVariableURLString = MensetsuContractsAPI.basePath + localVariablePath
+        let localVariableParameters = JSONEncodingHelper.encodingParameters(forEncodableObject: workspaceChatRequestDto)
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: Any?] = [
+            "Content-Type": "application/json",
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<AnyCodable>.Type = MensetsuContractsAPI.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "POST", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
     }
 }

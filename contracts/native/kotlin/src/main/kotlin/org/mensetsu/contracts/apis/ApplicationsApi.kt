@@ -53,8 +53,8 @@ class ApplicationsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
 
     /**
      * POST /api/v1/applications/{id}/approve
-     * 
-     * 
+     * &#x60;POST /api/v1/applications/{id}/approve&#x60; — approves a prepared application pinned to a revision.
+     * # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — &#x60;revision&#x60; the caller reviewed; must match the stored revision.  # Returns &#x60;200 OK&#x60; with the approved application.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user, &#x60;409&#x60; when the revision is stale, the resume is unavailable, or the status is not &#x60;prepared&#x60;.
      * @param id 
      * @param approveApplicationRequestDto 
      * @return JobApplicationResponseDto
@@ -86,8 +86,8 @@ class ApplicationsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
 
     /**
      * POST /api/v1/applications/{id}/approve
-     * 
-     * 
+     * &#x60;POST /api/v1/applications/{id}/approve&#x60; — approves a prepared application pinned to a revision.
+     * # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — &#x60;revision&#x60; the caller reviewed; must match the stored revision.  # Returns &#x60;200 OK&#x60; with the approved application.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user, &#x60;409&#x60; when the revision is stale, the resume is unavailable, or the status is not &#x60;prepared&#x60;.
      * @param id 
      * @param approveApplicationRequestDto 
      * @return ApiResponse<JobApplicationResponseDto?>
@@ -130,8 +130,8 @@ class ApplicationsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
 
     /**
      * POST /api/v1/applications/{id}/block
-     * 
-     * 
+     * &#x60;POST /api/v1/applications/{id}/block&#x60; — moves a prepared or approved application to &#x60;needs_review&#x60; with a reason code.
+     * # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — &#x60;reason_code&#x60; describing why automation was blocked.  # Returns &#x60;200 OK&#x60; with the application in &#x60;needs_review&#x60;.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user and &#x60;409&#x60; when its status is not &#x60;prepared&#x60;/&#x60;approved&#x60; or the write loses a race.
      * @param id 
      * @param blockApplicationRequestDto 
      * @return JobApplicationResponseDto
@@ -163,8 +163,8 @@ class ApplicationsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
 
     /**
      * POST /api/v1/applications/{id}/block
-     * 
-     * 
+     * &#x60;POST /api/v1/applications/{id}/block&#x60; — moves a prepared or approved application to &#x60;needs_review&#x60; with a reason code.
+     * # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — &#x60;reason_code&#x60; describing why automation was blocked.  # Returns &#x60;200 OK&#x60; with the application in &#x60;needs_review&#x60;.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user and &#x60;409&#x60; when its status is not &#x60;prepared&#x60;/&#x60;approved&#x60; or the write loses a race.
      * @param id 
      * @param blockApplicationRequestDto 
      * @return ApiResponse<JobApplicationResponseDto?>
@@ -207,8 +207,8 @@ class ApplicationsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
 
     /**
      * GET /api/v1/applications/{id}
-     * 
-     * 
+     * Fetches one application owned by the authenticated user.
+     * # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated user; access is restricted to their applications. * &#x60;Path(id)&#x60; — application record ID from the URL.  # Returns &#x60;200 OK&#x60; with the application DTO.  # Errors Returns &#x60;400&#x60; for a malformed ID, &#x60;404&#x60; when the application is absent or owned by someone else, and database errors on query failure.
      * @param id 
      * @return JobApplicationResponseDto
      * @throws IllegalStateException If the request is not correctly configured
@@ -239,8 +239,8 @@ class ApplicationsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
 
     /**
      * GET /api/v1/applications/{id}
-     * 
-     * 
+     * Fetches one application owned by the authenticated user.
+     * # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated user; access is restricted to their applications. * &#x60;Path(id)&#x60; — application record ID from the URL.  # Returns &#x60;200 OK&#x60; with the application DTO.  # Errors Returns &#x60;400&#x60; for a malformed ID, &#x60;404&#x60; when the application is absent or owned by someone else, and database errors on query failure.
      * @param id 
      * @return ApiResponse<JobApplicationResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -280,8 +280,8 @@ class ApplicationsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
 
     /**
      * GET /api/v1/applications
-     * 
-     * 
+     * Lists the authenticated user&#39;s job applications with cursor pagination, optional text search, and an exact canonical-URL filter.
+     * # Arguments * &#x60;state&#x60; — application state with the DB client and JWT secret. * &#x60;auth&#x60; — authenticated user; results are always scoped to this user. * &#x60;query&#x60; — &#x60;limit&#x60;, opaque &#x60;cursor&#x60;, free-text &#x60;q&#x60;, and optional &#x60;canonical_url&#x60;.  # Returns A page of application DTOs in descending creation order, the next cursor when more rows exist, and the total matching count.  # Errors Returns &#x60;400&#x60; validation errors for an invalid limit, filter, or cursor, and database errors when the page or count query fails.
      * @param limit  (optional)
      * @param cursor  (optional)
      * @param q  (optional)
@@ -315,8 +315,8 @@ class ApplicationsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
 
     /**
      * GET /api/v1/applications
-     * 
-     * 
+     * Lists the authenticated user&#39;s job applications with cursor pagination, optional text search, and an exact canonical-URL filter.
+     * # Arguments * &#x60;state&#x60; — application state with the DB client and JWT secret. * &#x60;auth&#x60; — authenticated user; results are always scoped to this user. * &#x60;query&#x60; — &#x60;limit&#x60;, opaque &#x60;cursor&#x60;, free-text &#x60;q&#x60;, and optional &#x60;canonical_url&#x60;.  # Returns A page of application DTOs in descending creation order, the next cursor when more rows exist, and the total matching count.  # Errors Returns &#x60;400&#x60; validation errors for an invalid limit, filter, or cursor, and database errors when the page or count query fails.
      * @param limit  (optional)
      * @param cursor  (optional)
      * @param q  (optional)
@@ -376,8 +376,8 @@ class ApplicationsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
 
     /**
      * POST /api/v1/applications
-     * 
-     * 
+     * &#x60;POST /api/v1/applications&#x60; — prepares a new application for the authenticated user.
+     * # Arguments * &#x60;State(s)&#x60; — application state with DB and identity services. * &#x60;a&#x60; — authenticated user; the application is owned by them. * &#x60;Json(p)&#x60; — job details, resume upload, and application method/email.  # Returns &#x60;201 Created&#x60; with the new application, or &#x60;200 OK&#x60; when an identical application already exists for the same canonical URL.  # Errors Returns &#x60;400&#x60; for invalid URL/text/email/upload input and &#x60;409&#x60; when a duplicate exists with different details or a guarded write loses a race.
      * @param prepareApplicationRequestDto 
      * @return JobApplicationResponseDto
      * @throws IllegalStateException If the request is not correctly configured
@@ -408,8 +408,8 @@ class ApplicationsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
 
     /**
      * POST /api/v1/applications
-     * 
-     * 
+     * &#x60;POST /api/v1/applications&#x60; — prepares a new application for the authenticated user.
+     * # Arguments * &#x60;State(s)&#x60; — application state with DB and identity services. * &#x60;a&#x60; — authenticated user; the application is owned by them. * &#x60;Json(p)&#x60; — job details, resume upload, and application method/email.  # Returns &#x60;201 Created&#x60; with the new application, or &#x60;200 OK&#x60; when an identical application already exists for the same canonical URL.  # Errors Returns &#x60;400&#x60; for invalid URL/text/email/upload input and &#x60;409&#x60; when a duplicate exists with different details or a guarded write loses a race.
      * @param prepareApplicationRequestDto 
      * @return ApiResponse<JobApplicationResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -450,8 +450,8 @@ class ApplicationsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
 
     /**
      * POST /api/v1/applications/{id}/reconcile
-     * 
-     * 
+     * &#x60;POST /api/v1/applications/{id}/reconcile&#x60; — resolves an application whose submission outcome was uncertain.
+     * When &#x60;submitted&#x60; is true, an &#x60;unknown&#x60; application is promoted to &#x60;submitted&#x60; (creating or recovering its workspace); an already submitted one only has its dispatch state verified. When false, an &#x60;unknown&#x60; application returns to &#x60;needs_review&#x60;.  # Arguments * &#x60;State(s)&#x60; — application state with DB and workspace services. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — whether the submission is now confirmed.  # Returns &#x60;200 OK&#x60; with the reconciled application.  # Errors Returns &#x60;404&#x60; when not found or not owned and &#x60;409&#x60; when the status does not permit reconciliation or a guarded write races.
      * @param id 
      * @param reconcileApplicationRequestDto 
      * @return JobApplicationResponseDto
@@ -483,8 +483,8 @@ class ApplicationsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
 
     /**
      * POST /api/v1/applications/{id}/reconcile
-     * 
-     * 
+     * &#x60;POST /api/v1/applications/{id}/reconcile&#x60; — resolves an application whose submission outcome was uncertain.
+     * When &#x60;submitted&#x60; is true, an &#x60;unknown&#x60; application is promoted to &#x60;submitted&#x60; (creating or recovering its workspace); an already submitted one only has its dispatch state verified. When false, an &#x60;unknown&#x60; application returns to &#x60;needs_review&#x60;.  # Arguments * &#x60;State(s)&#x60; — application state with DB and workspace services. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — whether the submission is now confirmed.  # Returns &#x60;200 OK&#x60; with the reconciled application.  # Errors Returns &#x60;404&#x60; when not found or not owned and &#x60;409&#x60; when the status does not permit reconciliation or a guarded write races.
      * @param id 
      * @param reconcileApplicationRequestDto 
      * @return ApiResponse<JobApplicationResponseDto?>
@@ -527,8 +527,8 @@ class ApplicationsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
 
     /**
      * POST /api/v1/applications/{id}/result
-     * 
-     * 
+     * &#x60;POST /api/v1/applications/{id}/result&#x60; — records the automation outcome for a submitting application and creates the workspace on confirmed submission.
+     * Confirmed marks the application submitted (requiring a valid confirmation URL for web applications); uncertain marks it &#x60;unknown&#x60;; not submitted returns it to &#x60;needs_review&#x60;. Repeating &#x60;confirmed&#x60; on an already submitted application verifies and repairs dispatch state.  # Arguments * &#x60;State(s)&#x60; — application state with DB and workspace services. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — outcome and optional confirmation URL.  # Returns &#x60;200 OK&#x60; with the application in its resulting status.  # Errors Returns &#x60;404&#x60; when not found or not owned, and &#x60;409&#x60; when the status does not permit recording, the confirmation URL is invalid, a submitted outcome cannot change, or a guarded write races.
      * @param id 
      * @param resultApplicationRequestDto 
      * @return JobApplicationResponseDto
@@ -560,8 +560,8 @@ class ApplicationsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
 
     /**
      * POST /api/v1/applications/{id}/result
-     * 
-     * 
+     * &#x60;POST /api/v1/applications/{id}/result&#x60; — records the automation outcome for a submitting application and creates the workspace on confirmed submission.
+     * Confirmed marks the application submitted (requiring a valid confirmation URL for web applications); uncertain marks it &#x60;unknown&#x60;; not submitted returns it to &#x60;needs_review&#x60;. Repeating &#x60;confirmed&#x60; on an already submitted application verifies and repairs dispatch state.  # Arguments * &#x60;State(s)&#x60; — application state with DB and workspace services. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — outcome and optional confirmation URL.  # Returns &#x60;200 OK&#x60; with the application in its resulting status.  # Errors Returns &#x60;404&#x60; when not found or not owned, and &#x60;409&#x60; when the status does not permit recording, the confirmation URL is invalid, a submitted outcome cannot change, or a guarded write races.
      * @param id 
      * @param resultApplicationRequestDto 
      * @return ApiResponse<JobApplicationResponseDto?>
@@ -604,8 +604,8 @@ class ApplicationsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
 
     /**
      * PUT /api/v1/applications/{id}/prepare
-     * 
-     * 
+     * &#x60;PUT /api/v1/applications/{id}/prepare&#x60; — re-prepares an application currently needing review.
+     * # Arguments * &#x60;State(s)&#x60; — application state with DB and identity services. * &#x60;a&#x60; — authenticated user; only their application can be updated. * &#x60;Path(id)&#x60; — application record ID from the URL. * &#x60;Json(p)&#x60; — replacement job details, resume upload, and method/email.  # Returns &#x60;200 OK&#x60; with the re-prepared application.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user, &#x60;409&#x60; when its status is not &#x60;needs_review&#x60; or a write conflicts, and &#x60;400&#x60; for invalid input.
      * @param id 
      * @param prepareApplicationRequestDto 
      * @return JobApplicationResponseDto
@@ -637,8 +637,8 @@ class ApplicationsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
 
     /**
      * PUT /api/v1/applications/{id}/prepare
-     * 
-     * 
+     * &#x60;PUT /api/v1/applications/{id}/prepare&#x60; — re-prepares an application currently needing review.
+     * # Arguments * &#x60;State(s)&#x60; — application state with DB and identity services. * &#x60;a&#x60; — authenticated user; only their application can be updated. * &#x60;Path(id)&#x60; — application record ID from the URL. * &#x60;Json(p)&#x60; — replacement job details, resume upload, and method/email.  # Returns &#x60;200 OK&#x60; with the re-prepared application.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user, &#x60;409&#x60; when its status is not &#x60;needs_review&#x60; or a write conflicts, and &#x60;400&#x60; for invalid input.
      * @param id 
      * @param prepareApplicationRequestDto 
      * @return ApiResponse<JobApplicationResponseDto?>
@@ -681,8 +681,8 @@ class ApplicationsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
 
     /**
      * POST /api/v1/applications/{id}/start
-     * 
-     * 
+     * &#x60;POST /api/v1/applications/{id}/start&#x60; — marks an approved application as submitting.
+     * # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID.  # Returns &#x60;200 OK&#x60; with the application in &#x60;submitting&#x60; status.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user, &#x60;409&#x60; when the resume is unavailable or the status is not &#x60;approved&#x60;.
      * @param id 
      * @return JobApplicationResponseDto
      * @throws IllegalStateException If the request is not correctly configured
@@ -713,8 +713,8 @@ class ApplicationsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
 
     /**
      * POST /api/v1/applications/{id}/start
-     * 
-     * 
+     * &#x60;POST /api/v1/applications/{id}/start&#x60; — marks an approved application as submitting.
+     * # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID.  # Returns &#x60;200 OK&#x60; with the application in &#x60;submitting&#x60; status.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user, &#x60;409&#x60; when the resume is unavailable or the status is not &#x60;approved&#x60;.
      * @param id 
      * @return ApiResponse<JobApplicationResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured

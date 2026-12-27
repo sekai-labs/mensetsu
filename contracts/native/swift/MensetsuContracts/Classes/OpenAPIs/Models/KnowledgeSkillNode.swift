@@ -14,27 +14,36 @@ public struct KnowledgeSkillNode: Codable, JSONEncodable, Hashable {
 
     public var candidateStatus: String
     public var category: String
+    public var createdAt: String?
+    public var description: String?
     public var id: String
     public var importance: String
     public var name: String
     public var slug: String
+    public var updatedAt: String?
 
-    public init(candidateStatus: String, category: String, id: String, importance: String, name: String, slug: String) {
+    public init(candidateStatus: String, category: String, createdAt: String? = nil, description: String? = nil, id: String, importance: String, name: String, slug: String, updatedAt: String? = nil) {
         self.candidateStatus = candidateStatus
         self.category = category
+        self.createdAt = createdAt
+        self.description = description
         self.id = id
         self.importance = importance
         self.name = name
         self.slug = slug
+        self.updatedAt = updatedAt
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case candidateStatus = "candidate_status"
         case category
+        case createdAt = "created_at"
+        case description
         case id
         case importance
         case name
         case slug
+        case updatedAt = "updated_at"
     }
 
     // Encodable protocol methods
@@ -43,10 +52,13 @@ public struct KnowledgeSkillNode: Codable, JSONEncodable, Hashable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(candidateStatus, forKey: .candidateStatus)
         try container.encode(category, forKey: .category)
+        try container.encodeIfPresent(createdAt, forKey: .createdAt)
+        try container.encodeIfPresent(description, forKey: .description)
         try container.encode(id, forKey: .id)
         try container.encode(importance, forKey: .importance)
         try container.encode(name, forKey: .name)
         try container.encode(slug, forKey: .slug)
+        try container.encodeIfPresent(updatedAt, forKey: .updatedAt)
     }
 }
 

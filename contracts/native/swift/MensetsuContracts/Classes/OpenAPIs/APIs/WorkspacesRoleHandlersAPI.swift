@@ -13,7 +13,8 @@ import AnyCodable
 open class WorkspacesRoleHandlersAPI {
 
     /**
-
+     Returns the workspace's job-description role details, falling back to workspace fields.
+     
      - parameter id: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -31,7 +32,9 @@ open class WorkspacesRoleHandlersAPI {
     }
 
     /**
+     Returns the workspace's job-description role details, falling back to workspace fields.
      - GET /api/v1/workspaces/{id}/role
+     - # Arguments * `state` - Application state containing the database client. * `auth_user` - Authenticated caller used for the ownership check. * `id` - Workspace id from the path.  # Returns JSON with the role title, company, summary, raw text, requirements, and responsibilities; empty lists and strings are returned when no job description exists.  # Errors Propagates ownership-check errors and database errors from loading the job description or workspace.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -60,7 +63,8 @@ open class WorkspacesRoleHandlersAPI {
     }
 
     /**
-
+     Records a placeholder job description for a role imported from an external URL.
+     
      - parameter id: (path)  
      - parameter importJdUrlRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
@@ -79,7 +83,9 @@ open class WorkspacesRoleHandlersAPI {
     }
 
     /**
+     Records a placeholder job description for a role imported from an external URL.
      - POST /api/v1/workspaces/{id}/import-jd
+     - The row is written with a provisional title and `raw_text` marker so a later extraction step can fill in the details; it is not fetched here. If `custom_title` is absent, \"Imported Role\" is used.  # Arguments * `state` - Application state containing the database client. * `auth_user` - Authenticated caller used for the ownership check. * `id` - Workspace id from the path. * `payload` - Source URL and optional title override.  # Returns JSON confirming the import with the workspace id, `imported` status, and source URL.  # Errors Propagates ownership-check errors and returns a database error when the placeholder record cannot be written.
      - Bearer Token:
        - type: http
        - name: bearerAuth

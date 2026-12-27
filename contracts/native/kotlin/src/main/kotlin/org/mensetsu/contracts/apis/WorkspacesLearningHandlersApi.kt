@@ -26,6 +26,7 @@ import org.mensetsu.contracts.models.LearningStatsDto
 import org.mensetsu.contracts.models.LearningUnit
 import org.mensetsu.contracts.models.LearningUnitPageResponseDto
 import org.mensetsu.contracts.models.QuestionStatsDto
+import org.mensetsu.contracts.models.WorkspaceChatRequestDto
 
 import com.squareup.moshi.Json
 
@@ -52,9 +53,85 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
     }
 
     /**
+     * POST /api/v1/workspaces/{id}/learning/{lesson_id}/deepen
+     * Expands a single learning unit on-demand with deeper sessions and RAG evidence.
+     * 
+     * @param id 
+     * @param lessonId 
+     * @return kotlin.Any
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun deepenWorkspaceLearningUnit(id: kotlin.String, lessonId: kotlin.String) : kotlin.Any {
+        val localVarResponse = deepenWorkspaceLearningUnitWithHttpInfo(id = id, lessonId = lessonId)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as kotlin.Any
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * POST /api/v1/workspaces/{id}/learning/{lesson_id}/deepen
+     * Expands a single learning unit on-demand with deeper sessions and RAG evidence.
+     * 
+     * @param id 
+     * @param lessonId 
+     * @return ApiResponse<kotlin.Any?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun deepenWorkspaceLearningUnitWithHttpInfo(id: kotlin.String, lessonId: kotlin.String) : ApiResponse<kotlin.Any?> {
+        val localVariableConfig = deepenWorkspaceLearningUnitRequestConfig(id = id, lessonId = lessonId)
+
+        return request<Unit, kotlin.Any>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation deepenWorkspaceLearningUnit
+     *
+     * @param id 
+     * @param lessonId 
+     * @return RequestConfig
+     */
+    fun deepenWorkspaceLearningUnitRequestConfig(id: kotlin.String, lessonId: kotlin.String) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.POST,
+            path = "/api/v1/workspaces/{id}/learning/{lesson_id}/deepen".replace("{"+"id"+"}", encodeURIComponent(id.toString())).replace("{"+"lesson_id"+"}", encodeURIComponent(lessonId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
      * GET /api/v1/workspaces/{id}/knowledge
-     * 
-     * 
+     * Returns the workspace knowledge graph, paginating skills (nodes) and skill relations (edges) independently by record id.
+     * Each stream uses a cursor bound to the workspace scope and a fixed filter fingerprint, an ascending id order, and one-row lookahead to decide completion. Clients track &#x60;nodes_done&#x60;/&#x60;edges_done&#x60;; supplying a cursor together with its \&quot;done\&quot; flag is rejected.  # Arguments * &#x60;state&#x60; - Application state providing the database and signing secret. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;query&#x60; - Page size, independent node/edge cursors, and completion flags.  # Returns A page of nodes and edges with next cursors and per-stream completion flags.  # Errors Returns validation errors for out-of-range limits, cursors supplied with a completed stream, or invalid/mismatched cursors; database errors for failed queries or malformed rows; and ownership-check errors.
      * @param id 
      * @param limit  (optional)
      * @param nodesCursor  (optional)
@@ -90,8 +167,8 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * GET /api/v1/workspaces/{id}/knowledge
-     * 
-     * 
+     * Returns the workspace knowledge graph, paginating skills (nodes) and skill relations (edges) independently by record id.
+     * Each stream uses a cursor bound to the workspace scope and a fixed filter fingerprint, an ascending id order, and one-row lookahead to decide completion. Clients track &#x60;nodes_done&#x60;/&#x60;edges_done&#x60;; supplying a cursor together with its \&quot;done\&quot; flag is rejected.  # Arguments * &#x60;state&#x60; - Application state providing the database and signing secret. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;query&#x60; - Page size, independent node/edge cursors, and completion flags.  # Returns A page of nodes and edges with next cursors and per-stream completion flags.  # Errors Returns validation errors for out-of-range limits, cursors supplied with a completed stream, or invalid/mismatched cursors; database errors for failed queries or malformed rows; and ownership-check errors.
      * @param id 
      * @param limit  (optional)
      * @param nodesCursor  (optional)
@@ -158,8 +235,8 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * GET /api/v1/workspaces/{id}/learning
-     * 
-     * 
+     * Lists the workspace&#39;s learning units in creation order with search and cursor pagination.
+     * Search matches the lowercased title or skill. The cursor is bound to the workspace scope and a fingerprint of the search term; a one-row lookahead and a total-count query accompany the page.  # Arguments * &#x60;state&#x60; - Application state providing the database and signing secret. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;query&#x60; - Page size, optional cursor, and optional search term.  # Returns The learning-unit page, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors, database errors, and ownership-check errors.
      * @param id 
      * @param limit  (optional)
      * @param cursor  (optional)
@@ -193,8 +270,8 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * GET /api/v1/workspaces/{id}/learning
-     * 
-     * 
+     * Lists the workspace&#39;s learning units in creation order with search and cursor pagination.
+     * Search matches the lowercased title or skill. The cursor is bound to the workspace scope and a fingerprint of the search term; a one-row lookahead and a total-count query accompany the page.  # Arguments * &#x60;state&#x60; - Application state providing the database and signing secret. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;query&#x60; - Page size, optional cursor, and optional search term.  # Returns The learning-unit page, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors, database errors, and ownership-check errors.
      * @param id 
      * @param limit  (optional)
      * @param cursor  (optional)
@@ -250,9 +327,88 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
     }
 
     /**
+     * GET /api/v1/workspaces/{id}/learning/{lesson_id}/sessions/{session_id}
+     * Returns a single &#x60;learning_session&#x60; (or legacy chapter fallback) with prev/next navigation ids.
+     * 
+     * @param id 
+     * @param lessonId 
+     * @param sessionId 
+     * @return kotlin.Any
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun getWorkspaceLearningSession(id: kotlin.String, lessonId: kotlin.String, sessionId: kotlin.String) : kotlin.Any {
+        val localVarResponse = getWorkspaceLearningSessionWithHttpInfo(id = id, lessonId = lessonId, sessionId = sessionId)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as kotlin.Any
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /api/v1/workspaces/{id}/learning/{lesson_id}/sessions/{session_id}
+     * Returns a single &#x60;learning_session&#x60; (or legacy chapter fallback) with prev/next navigation ids.
+     * 
+     * @param id 
+     * @param lessonId 
+     * @param sessionId 
+     * @return ApiResponse<kotlin.Any?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun getWorkspaceLearningSessionWithHttpInfo(id: kotlin.String, lessonId: kotlin.String, sessionId: kotlin.String) : ApiResponse<kotlin.Any?> {
+        val localVariableConfig = getWorkspaceLearningSessionRequestConfig(id = id, lessonId = lessonId, sessionId = sessionId)
+
+        return request<Unit, kotlin.Any>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation getWorkspaceLearningSession
+     *
+     * @param id 
+     * @param lessonId 
+     * @param sessionId 
+     * @return RequestConfig
+     */
+    fun getWorkspaceLearningSessionRequestConfig(id: kotlin.String, lessonId: kotlin.String, sessionId: kotlin.String) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/api/v1/workspaces/{id}/learning/{lesson_id}/sessions/{session_id}".replace("{"+"id"+"}", encodeURIComponent(id.toString())).replace("{"+"lesson_id"+"}", encodeURIComponent(lessonId.toString())).replace("{"+"session_id"+"}", encodeURIComponent(sessionId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
      * GET /api/v1/workspaces/{id}/learning/stats
-     * 
-     * 
+     * Counts the workspace&#39;s learning units in total and how many are completed.
+     * # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path.  # Returns Totals in &#x60;total&#x60; and &#x60;completed&#x60; fields.  # Errors Returns database errors for failed aggregation or malformed rows, and ownership-check errors.
      * @param id 
      * @return LearningStatsDto
      * @throws IllegalStateException If the request is not correctly configured
@@ -283,8 +439,8 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * GET /api/v1/workspaces/{id}/learning/stats
-     * 
-     * 
+     * Counts the workspace&#39;s learning units in total and how many are completed.
+     * # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path.  # Returns Totals in &#x60;total&#x60; and &#x60;completed&#x60; fields.  # Errors Returns database errors for failed aggregation or malformed rows, and ownership-check errors.
      * @param id 
      * @return ApiResponse<LearningStatsDto?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -324,8 +480,8 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * GET /api/v1/workspaces/{id}/learning/{lesson_id}
-     * 
-     * 
+     * Returns one learning unit belonging to the workspace.
+     * # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;lesson_id&#x60; - Learning-unit id from the path.  # Returns The normalized learning unit.  # Errors Returns &#x60;NotFound&#x60; when the unit is absent from the workspace, &#x60;Database&#x60; for malformed rows or query failures, and ownership-check errors.
      * @param id 
      * @param lessonId 
      * @return LearningUnit
@@ -357,8 +513,8 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * GET /api/v1/workspaces/{id}/learning/{lesson_id}
-     * 
-     * 
+     * Returns one learning unit belonging to the workspace.
+     * # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;lesson_id&#x60; - Learning-unit id from the path.  # Returns The normalized learning unit.  # Errors Returns &#x60;NotFound&#x60; when the unit is absent from the workspace, &#x60;Database&#x60; for malformed rows or query failures, and ownership-check errors.
      * @param id 
      * @param lessonId 
      * @return ApiResponse<LearningUnit?>
@@ -400,8 +556,8 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * GET /api/v1/workspaces/{id}/match
-     * 
-     * 
+     * Returns the workspace&#39;s match analysis, or an empty zero-match analysis when none exists.
+     * Record id fields are normalized before returning so stored references serialize as plain ids.  # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path.  # Returns JSON containing the match ratios, strengths, gaps, risks, and wording improvements.  # Errors Propagates ownership-check errors and database errors from the match-analysis query.
      * @param id 
      * @return kotlin.Any
      * @throws IllegalStateException If the request is not correctly configured
@@ -432,8 +588,8 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * GET /api/v1/workspaces/{id}/match
-     * 
-     * 
+     * Returns the workspace&#39;s match analysis, or an empty zero-match analysis when none exists.
+     * Record id fields are normalized before returning so stored references serialize as plain ids.  # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path.  # Returns JSON containing the match ratios, strengths, gaps, risks, and wording improvements.  # Errors Propagates ownership-check errors and database errors from the match-analysis query.
      * @param id 
      * @return ApiResponse<kotlin.Any?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -473,8 +629,8 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * GET /api/v1/workspaces/{id}/questions/{question_id}
-     * 
-     * 
+     * Returns a single interview question belonging to the workspace.
+     * # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;question_id&#x60; - Interview-question id from the path.  # Returns The normalized interview question.  # Errors Returns &#x60;NotFound&#x60; when the question is absent, &#x60;Database&#x60; for malformed rows or query failures, and ownership-check errors.
      * @param id 
      * @param questionId 
      * @return InterviewQuestion
@@ -506,8 +662,8 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * GET /api/v1/workspaces/{id}/questions/{question_id}
-     * 
-     * 
+     * Returns a single interview question belonging to the workspace.
+     * # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;question_id&#x60; - Interview-question id from the path.  # Returns The normalized interview question.  # Errors Returns &#x60;NotFound&#x60; when the question is absent, &#x60;Database&#x60; for malformed rows or query failures, and ownership-check errors.
      * @param id 
      * @param questionId 
      * @return ApiResponse<InterviewQuestion?>
@@ -549,8 +705,8 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * GET /api/v1/workspaces/{id}/questions/stats
-     * 
-     * 
+     * Counts the workspace&#39;s interview questions in total and grouped by category and difficulty.
+     * # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path.  # Returns Total counts plus maps keyed by category and difficulty.  # Errors Returns database errors for failed aggregation or malformed rows (missing category, difficulty, or count), and ownership-check errors.
      * @param id 
      * @return QuestionStatsDto
      * @throws IllegalStateException If the request is not correctly configured
@@ -581,8 +737,8 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * GET /api/v1/workspaces/{id}/questions/stats
-     * 
-     * 
+     * Counts the workspace&#39;s interview questions in total and grouped by category and difficulty.
+     * # Arguments * &#x60;state&#x60; - Application state containing the database client. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path.  # Returns Total counts plus maps keyed by category and difficulty.  # Errors Returns database errors for failed aggregation or malformed rows (missing category, difficulty, or count), and ownership-check errors.
      * @param id 
      * @return ApiResponse<QuestionStatsDto?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -622,8 +778,8 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * GET /api/v1/workspaces/{id}/questions
-     * 
-     * 
+     * Lists the workspace&#39;s interview questions newest-first with search and cursor pagination.
+     * Search matches the lowercased question text or category. The cursor is bound to the workspace scope and a fingerprint of the search term, with descending &#x60;(created_at, id)&#x60; ordering.  # Arguments * &#x60;state&#x60; - Application state providing the database and signing secret. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;query&#x60; - Page size, optional cursor, and optional search term.  # Returns The question page, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors, database errors, and ownership-check errors.
      * @param id 
      * @param limit  (optional)
      * @param cursor  (optional)
@@ -657,8 +813,8 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
 
     /**
      * GET /api/v1/workspaces/{id}/questions
-     * 
-     * 
+     * Lists the workspace&#39;s interview questions newest-first with search and cursor pagination.
+     * Search matches the lowercased question text or category. The cursor is bound to the workspace scope and a fingerprint of the search term, with descending &#x60;(created_at, id)&#x60; ordering.  # Arguments * &#x60;state&#x60; - Application state providing the database and signing secret. * &#x60;auth_user&#x60; - Caller used for the ownership check. * &#x60;id&#x60; - Workspace id from the path. * &#x60;query&#x60; - Page size, optional cursor, and optional search term.  # Returns The question page, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors, database errors, and ownership-check errors.
      * @param id 
      * @param limit  (optional)
      * @param cursor  (optional)
@@ -706,6 +862,305 @@ class WorkspacesLearningHandlersApi(basePath: kotlin.String = defaultBasePath, c
         return RequestConfig(
             method = RequestMethod.GET,
             path = "/api/v1/workspaces/{id}/questions".replace("{"+"id"+"}", encodeURIComponent(id.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /api/v1/llm/providers/{provider_key}/models
+     * Fetches available models for a configured LLM provider from the backend.
+     * 
+     * @param providerKey 
+     * @return kotlin.Any
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun listTutorProviderModels(providerKey: kotlin.String) : kotlin.Any {
+        val localVarResponse = listTutorProviderModelsWithHttpInfo(providerKey = providerKey)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as kotlin.Any
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /api/v1/llm/providers/{provider_key}/models
+     * Fetches available models for a configured LLM provider from the backend.
+     * 
+     * @param providerKey 
+     * @return ApiResponse<kotlin.Any?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun listTutorProviderModelsWithHttpInfo(providerKey: kotlin.String) : ApiResponse<kotlin.Any?> {
+        val localVariableConfig = listTutorProviderModelsRequestConfig(providerKey = providerKey)
+
+        return request<Unit, kotlin.Any>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation listTutorProviderModels
+     *
+     * @param providerKey 
+     * @return RequestConfig
+     */
+    fun listTutorProviderModelsRequestConfig(providerKey: kotlin.String) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/api/v1/llm/providers/{provider_key}/models".replace("{"+"provider_key"+"}", encodeURIComponent(providerKey.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /api/v1/llm/providers
+     * Lists configured LLM providers for Tutor/Study Chat using backend credentials.
+     * 
+     * @return kotlin.Any
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun listTutorProviders() : kotlin.Any {
+        val localVarResponse = listTutorProvidersWithHttpInfo()
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as kotlin.Any
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /api/v1/llm/providers
+     * Lists configured LLM providers for Tutor/Study Chat using backend credentials.
+     * 
+     * @return ApiResponse<kotlin.Any?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun listTutorProvidersWithHttpInfo() : ApiResponse<kotlin.Any?> {
+        val localVariableConfig = listTutorProvidersRequestConfig()
+
+        return request<Unit, kotlin.Any>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation listTutorProviders
+     *
+     * @return RequestConfig
+     */
+    fun listTutorProvidersRequestConfig() : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/api/v1/llm/providers",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * PUT /api/v1/workspaces/{id}/learning/{lesson_id}/sessions/{session_id}/toggle
+     * Toggles a &#x60;learning_session&#x60; record&#39;s &#x60;completed&#x60; flag within the workspace.
+     * 
+     * @param id 
+     * @param lessonId 
+     * @param sessionId 
+     * @return kotlin.Any
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun toggleLearningSessionCompleted(id: kotlin.String, lessonId: kotlin.String, sessionId: kotlin.String) : kotlin.Any {
+        val localVarResponse = toggleLearningSessionCompletedWithHttpInfo(id = id, lessonId = lessonId, sessionId = sessionId)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as kotlin.Any
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * PUT /api/v1/workspaces/{id}/learning/{lesson_id}/sessions/{session_id}/toggle
+     * Toggles a &#x60;learning_session&#x60; record&#39;s &#x60;completed&#x60; flag within the workspace.
+     * 
+     * @param id 
+     * @param lessonId 
+     * @param sessionId 
+     * @return ApiResponse<kotlin.Any?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun toggleLearningSessionCompletedWithHttpInfo(id: kotlin.String, lessonId: kotlin.String, sessionId: kotlin.String) : ApiResponse<kotlin.Any?> {
+        val localVariableConfig = toggleLearningSessionCompletedRequestConfig(id = id, lessonId = lessonId, sessionId = sessionId)
+
+        return request<Unit, kotlin.Any>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation toggleLearningSessionCompleted
+     *
+     * @param id 
+     * @param lessonId 
+     * @param sessionId 
+     * @return RequestConfig
+     */
+    fun toggleLearningSessionCompletedRequestConfig(id: kotlin.String, lessonId: kotlin.String, sessionId: kotlin.String) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.PUT,
+            path = "/api/v1/workspaces/{id}/learning/{lesson_id}/sessions/{session_id}/toggle".replace("{"+"id"+"}", encodeURIComponent(id.toString())).replace("{"+"lesson_id"+"}", encodeURIComponent(lessonId.toString())).replace("{"+"session_id"+"}", encodeURIComponent(sessionId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * POST /api/v1/workspaces/{id}/chat
+     * Answers a candidate&#39;s study question grounded in the active lesson or workspace RAG context.
+     * 
+     * @param id 
+     * @param workspaceChatRequestDto 
+     * @return kotlin.Any
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun workspaceTutorChat(id: kotlin.String, workspaceChatRequestDto: WorkspaceChatRequestDto) : kotlin.Any {
+        val localVarResponse = workspaceTutorChatWithHttpInfo(id = id, workspaceChatRequestDto = workspaceChatRequestDto)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as kotlin.Any
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * POST /api/v1/workspaces/{id}/chat
+     * Answers a candidate&#39;s study question grounded in the active lesson or workspace RAG context.
+     * 
+     * @param id 
+     * @param workspaceChatRequestDto 
+     * @return ApiResponse<kotlin.Any?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun workspaceTutorChatWithHttpInfo(id: kotlin.String, workspaceChatRequestDto: WorkspaceChatRequestDto) : ApiResponse<kotlin.Any?> {
+        val localVariableConfig = workspaceTutorChatRequestConfig(id = id, workspaceChatRequestDto = workspaceChatRequestDto)
+
+        return request<WorkspaceChatRequestDto, kotlin.Any>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation workspaceTutorChat
+     *
+     * @param id 
+     * @param workspaceChatRequestDto 
+     * @return RequestConfig
+     */
+    fun workspaceTutorChatRequestConfig(id: kotlin.String, workspaceChatRequestDto: WorkspaceChatRequestDto) : RequestConfig<WorkspaceChatRequestDto> {
+        val localVariableBody = workspaceChatRequestDto
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.POST,
+            path = "/api/v1/workspaces/{id}/chat".replace("{"+"id"+"}", encodeURIComponent(id.toString())),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

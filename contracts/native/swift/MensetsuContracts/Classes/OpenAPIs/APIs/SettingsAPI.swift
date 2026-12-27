@@ -13,7 +13,8 @@ import AnyCodable
 open class SettingsAPI {
 
     /**
-
+     Deletes the authenticated user's configuration for one LLM provider.
+     
      - parameter provider: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -31,7 +32,9 @@ open class SettingsAPI {
     }
 
     /**
+     Deletes the authenticated user's configuration for one LLM provider.
      - DELETE /api/v1/settings/llm/{provider}
+     - Requires authentication. Idempotent: deleting a missing row still succeeds. The provider path segment is case-normalised before deletion.  # Arguments * `state` - Application state providing the database client. * `auth_user` - Authenticated caller whose config is deleted. * `provider` - Provider identifier from the URL path.  # Returns `200 OK` once the delete statement executes.  # Errors Returns [`AppError::Database`] when the delete query fails.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -60,7 +63,8 @@ open class SettingsAPI {
     }
 
     /**
-
+     Deletes the caller's BYOK override for one provider, reverting to admin configuration.
+     
      - parameter providerKey: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -78,7 +82,9 @@ open class SettingsAPI {
     }
 
     /**
+     Deletes the caller's BYOK override for one provider, reverting to admin configuration.
      - DELETE /api/v1/settings/llm/providers/{provider_key}
+     - Requires authentication. Idempotent; the provider path segment is lower-cased and combined with the user id to form the record id.  # Arguments * `state` - Application state providing the database client. * `auth_user` - Authenticated caller whose override is removed. * `provider_key` - Provider identifier from the URL path.  # Returns `200 OK` once the delete statement executes.  # Errors Returns [`AppError::Database`] when the delete query fails.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -107,7 +113,8 @@ open class SettingsAPI {
     }
 
     /**
-
+     Discovers available models for a provider by querying its `/models` endpoint.
+     
      - parameter discoverModelsRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -125,7 +132,9 @@ open class SettingsAPI {
     }
 
     /**
+     Discovers available models for a provider by querying its `/models` endpoint.
      - POST /api/v1/settings/llm/models
+     - Requires authentication. The base URL is taken from the payload or a provider default, passed through [`resolve_public_model_url`], and contacted with redirects disabled, no proxy, a five-second timeout, and DNS pinned to the verified addresses. A caller-supplied API key is sent as a bearer token. On a failed or non-success response, a static per-provider fallback list is returned instead of an error.  # Arguments * `state` - Application state (unused by this handler). * `auth_user` - Authenticated caller (authorization only). * `payload` - Provider key, optional base URL override, and optional API key.  # Returns The provider's JSON model listing, or a `{ \"data\": [...] }` fallback document.  # Errors Returns [`AppError::Forbidden`] for SSRF-rejected URLs and [`AppError::Internal`] when the HTTP client cannot be built.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -151,7 +160,8 @@ open class SettingsAPI {
     }
 
     /**
-
+     Returns the authenticated user's stored candidate profile.
+     
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
@@ -168,7 +178,9 @@ open class SettingsAPI {
     }
 
     /**
+     Returns the authenticated user's stored candidate profile.
      - GET /api/v1/candidate-profile
+     - Requires authentication. When no profile row exists yet, an empty profile is returned rather than a 404. 401 comes from the auth extractor.  # Arguments * `state` - Application state providing the database client. * `auth_user` - Authenticated caller whose profile row is read.  # Returns The stored profile, or an all-empty [`CandidateProfileDto`] when none exists.  # Errors Returns [`AppError::Database`] when the query fails or the stored row is malformed.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -193,7 +205,8 @@ open class SettingsAPI {
     }
 
     /**
-
+     Merges enabled system providers and the caller's BYOK overrides into one list.
+     
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
@@ -210,7 +223,9 @@ open class SettingsAPI {
     }
 
     /**
+     Merges enabled system providers and the caller's BYOK overrides into one list.
      - GET /api/v1/settings/llm/providers
+     - Requires authentication. For each enabled system provider the active key source is reported as `user`, `system`, or `none`, based on which encrypted key exists. Known default providers missing from the system list are appended with source `none` so the UI can always render the standard providers.  # Arguments * `state` - Application state providing the database client. * `auth_user` - Authenticated caller whose overrides are merged.  # Returns A [`ProviderStatusItemDto`] per system provider followed by any missing defaults.  # Errors Returns [`AppError::Database`] when either provider query fails.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -235,7 +250,8 @@ open class SettingsAPI {
     }
 
     /**
-
+     Lists the caller's LLM provider configuration, including shared and inherited entries.
+     
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
@@ -252,7 +268,9 @@ open class SettingsAPI {
     }
 
     /**
+     Lists the caller's LLM provider configuration, including shared and inherited entries.
      - GET /api/v1/settings/llm
+     - Requires authentication. For each known provider the user's own config wins; otherwise an admin-shared config is reported as inherited. Admin users see every stored config as their own; non-admins additionally read `is_shared = true` rows. Keys are decrypted only to compute masked display values.  # Arguments * `state` - Application state providing identity, database, and encryption services. * `auth_user` - Authenticated caller whose configuration is listed.  # Returns One [`LlmConfigItemDto`] per known provider, always in the fixed provider order.  # Errors Propagates identity lookup and database query failures.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -277,7 +295,8 @@ open class SettingsAPI {
     }
 
     /**
-
+     Returns the authenticated user's profile (id, email, name, role).
+     
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
@@ -294,7 +313,9 @@ open class SettingsAPI {
     }
 
     /**
+     Returns the authenticated user's profile (id, email, name, role).
      - GET /api/v1/settings/profile
+     - Requires authentication via [`AuthenticatedUser`]; the user is loaded from the identity service by the authenticated id. 401 is produced by the extractor when the request is unauthenticated.  # Arguments * `state` - Application state providing the identity service. * `auth_user` - Authenticated caller whose profile is returned.  # Returns The caller's profile as [`UserProfileResponseDto`].  # Errors Propagates identity lookup failures (e.g. user not found, database errors).
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -319,7 +340,8 @@ open class SettingsAPI {
     }
 
     /**
-
+     Returns the caller's per-slot model routing matrix.
+     
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
@@ -336,7 +358,9 @@ open class SettingsAPI {
     }
 
     /**
+     Returns the caller's per-slot model routing matrix.
      - GET /api/v1/settings/llm/routing
+     - Requires authentication. A missing record or unparsable slots value degrades to an empty map rather than an error.  # Arguments * `state` - Application state providing the database client. * `auth_user` - Authenticated caller whose routing is read.  # Returns The stored slot-to-configuration mapping, or an empty map when none is stored.  # Errors Returns [`AppError::Database`] when the routing query fails.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -361,7 +385,8 @@ open class SettingsAPI {
     }
 
     /**
-
+     Validates and upserts the authenticated user's candidate profile.
+     
      - parameter updateCandidateProfileRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -379,7 +404,9 @@ open class SettingsAPI {
     }
 
     /**
+     Validates and upserts the authenticated user's candidate profile.
      - PUT /api/v1/candidate-profile
+     - Requires authentication. The record id is derived deterministically from the user id, so repeated calls overwrite the same profile. 400 is returned for invalid payloads and 401 from the auth extractor.  # Arguments * `state` - Application state providing the database client. * `auth_user` - Authenticated caller whose profile is written. * `payload` - Candidate profile update to validate and persist.  # Returns The persisted profile as returned by the upsert (`RETURN AFTER`).  # Errors Returns [`AppError::Validation`] for constraint violations and [`AppError::Database`] when the upsert fails or returns a missing/malformed row.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -405,7 +432,8 @@ open class SettingsAPI {
     }
 
     /**
-
+     Replaces the caller's per-slot model routing matrix.
+     
      - parameter updateUserRoutingRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -423,7 +451,9 @@ open class SettingsAPI {
     }
 
     /**
+     Replaces the caller's per-slot model routing matrix.
      - PUT /api/v1/settings/llm/routing
+     - Requires authentication. The whole slot map is serialised and upserted under the user's routing record, overwriting any previous matrix.  # Arguments * `state` - Application state providing the database client. * `auth_user` - Authenticated caller whose routing is written. * `payload` - Complete slot-to-configuration mapping to persist.  # Returns `200 OK` once the upsert executes.  # Errors Returns [`AppError::Validation`] if the slots cannot be serialised and [`AppError::Database`] when the upsert query fails.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -449,7 +479,8 @@ open class SettingsAPI {
     }
 
     /**
-
+     Creates or updates one LLM provider configuration for the authenticated user.
+     
      - parameter upsertLlmConfigRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -467,7 +498,9 @@ open class SettingsAPI {
     }
 
     /**
+     Creates or updates one LLM provider configuration for the authenticated user.
      - PUT /api/v1/settings/llm
+     - Requires authentication. The provider name is case-normalised and must be one of the supported providers. Omitted or blank API keys preserve the stored secret; omitted optional fields fall back to existing values. Only admins may mark a configuration shared; non-admins always store `is_shared = false`. 400 is returned for unsupported providers and 403 for non-admins attempting to share.  # Arguments * `state` - Application state providing identity, database, and encryption services. * `auth_user` - Authenticated caller owning the configuration. * `payload` - Provider configuration to upsert.  # Returns The resulting configuration with masked key metadata.  # Errors Returns [`AppError::Validation`] for unsupported providers and [`AppError::Database`] when the read or upsert query fails.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -493,7 +526,8 @@ open class SettingsAPI {
     }
 
     /**
-
+     Creates or updates the caller's BYOK credentials for one provider.
+     
      - parameter upsertUserProviderRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -511,7 +545,9 @@ open class SettingsAPI {
     }
 
     /**
+     Creates or updates the caller's BYOK credentials for one provider.
      - PUT /api/v1/settings/llm/providers
+     - Requires authentication. The provider key is lower-cased and the record id is derived from the user id and provider key. A supplied base URL is validated against SSRF protections before being stored; blank base URLs clear the override while an omitted one preserves the existing value. Key handling follows [`resolve_user_provider_key`].  # Arguments * `state` - Application state providing the database, encryption, and SSRF config. * `auth_user` - Authenticated caller owning the override. * `payload` - Provider key, optional API key, and optional base URL.  # Returns `200 OK` once the override is persisted.  # Errors Returns [`AppError`] for SSRF/URL validation failures, encryption failures, or database errors from the read/upsert queries.
      - Bearer Token:
        - type: http
        - name: bearerAuth

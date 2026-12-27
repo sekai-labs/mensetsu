@@ -4,6 +4,9 @@ import android.content.ContentResolver
 import android.database.Cursor
 import android.net.Uri
 import android.provider.OpenableColumns
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.Interceptor
@@ -13,11 +16,16 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
+import okhttp3.Response
 import okhttp3.logging.HttpLoggingInterceptor
+import okhttp3.sse.EventSource
+import okhttp3.sse.EventSourceListener
+import okhttp3.sse.EventSources
 import okio.BufferedSink
 import okio.source
 import org.mensetsu.app.core.storage.TokenStorage
 import org.mensetsu.contracts.infrastructure.ClientException
+import org.mensetsu.contracts.infrastructure.Serializer
 import org.mensetsu.contracts.infrastructure.ServerException
 import org.mensetsu.contracts.apis.AuthApi
 import org.mensetsu.contracts.apis.ResumeUploadsApi
@@ -26,9 +34,11 @@ import org.mensetsu.contracts.apis.TokenUsageApi
 import org.mensetsu.contracts.apis.WorkspacesApi
 import org.mensetsu.contracts.apis.WorkspacesLearningHandlersApi
 import org.mensetsu.contracts.apis.WorkspacesResearchHandlersApi
+import org.mensetsu.contracts.apis.WorkspacesRoleHandlersApi
 import org.mensetsu.contracts.models.RefreshTokenRequestDto
 import org.mensetsu.contracts.models.CreateResumeUploadRequestDto
 import org.mensetsu.contracts.models.CreateWorkspaceRequestDto
+import org.mensetsu.contracts.models.WorkspaceProgressEventDto
 import org.mensetsu.contracts.models.WorkspaceResponseDto
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -379,7 +389,50 @@ class NetworkManager(private val tokenStorage: TokenStorage) {
         ResumeUploadsApi(basePath = getBaseUrl(), client = okHttpClient)
     fun getResearchHandlersApi(): WorkspacesResearchHandlersApi =
         WorkspacesResearchHandlersApi(basePath = getBaseUrl(), client = okHttpClient)
+    fun getRoleHandlersApi(): WorkspacesRoleHandlersApi =
+        WorkspacesRoleHandlersApi(basePath = getBaseUrl(), client = okHttpClient)
     fun getSettingsApi(): SettingsApi = SettingsApi(basePath = getBaseUrl(), client = okHttpClient)
     fun getTokenUsageApi(): TokenUsageApi =
         TokenUsageApi(basePath = getBaseUrl(), client = okHttpClient)
+
+    fun observeWorkspaceEvents(workspaceId: String): Flow<WorkspaceProgressEventDto> = callbackFlow {
+        val base = getBaseUrl().trimEnd('/')
+        val encodedId = java.net.URLEncoder.encode(workspaceId, Charsets.UTF_8.name())
+        val request = Request.Builder()
+            .url("$base/api/v1/workspaces/$encodedId/events")
+            .header("Accept", "text/event-stream")
+            .build()
+        val adapter = Serializer.moshi.adapter(WorkspaceProgressEventDto::class.java)
+        val sseClient = okHttpClient.newBuilder()
+            .readTimeout(0, TimeUnit.MILLISECONDS)
+            .build()
+        val source = EventSources.createFactory(sseClient).newEventSource(
+            request,
+            object : EventSourceListener() {
+                override fun onEvent(
+                    eventSource: EventSource,
+                    id: String?,
+                    type: String?,
+                    data: String
+                ) {
+                    runCatching { adapter.fromJson(data) }
+                        .getOrNull()
+                        ?.let { trySend(it) }
+                }
+
+                override fun onFailure(
+                    eventSource: EventSource,
+                    t: Throwable?,
+                    response: Response?
+                ) {
+                    close(t)
+                }
+
+                override fun onClosed(eventSource: EventSource) {
+                    close()
+                }
+            }
+        )
+        awaitClose { source.cancel() }
+    }
 }

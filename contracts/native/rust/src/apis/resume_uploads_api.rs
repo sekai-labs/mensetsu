@@ -66,6 +66,7 @@ pub enum ListResumeUploadsError {
 }
 
 
+/// Requires authentication and ownership. Verifies the staging object's size and content type, copies it to the final key, re-checks the final size/content type and `%PDF` magic bytes (deleting the final object on any failure), then CAS-updates the record from `pending` to `completed`. Already-completed uploads return success idempotently; concurrent completion conflicts yield 409. 400 for validation failures, 403 for non-owners, 404 for unknown ids, and 502 for storage failures.  # Arguments * `state` - Application state providing storage and the database. * `auth_user` - Authenticated caller completing the upload. * `raw_upload_id` - Upload id from the path.  # Returns The upload id and its `completed` status.  # Errors Returns [`AppError`] for not-found, forbidden, conflict, validation, storage, or database failures as described above.
 pub async fn complete_resume_upload(configuration: &configuration::Configuration, upload_id: &str) -> Result<models::CompleteResumeUploadResponseDto, Error<CompleteResumeUploadError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_upload_id = upload_id;
@@ -105,6 +106,7 @@ pub async fn complete_resume_upload(configuration: &configuration::Configuration
     }
 }
 
+/// Requires authentication. Enforces a 1 byte–5 MiB size and `application/pdf` content type, validates/sanitizes the filename, and records a `pending` upload with a staging key. The presigned URL expires after five minutes. 400 for invalid payloads, 401 from the auth extractor, 502 on storage failures.  # Arguments * `state` - Application state providing storage and the database. * `auth_user` - Authenticated caller owning the upload. * `payload` - Filename, declared size, and content type.  # Returns `201 Created` with the upload id, presigned upload URL, and expiry.  # Errors Returns [`AppError::Validation`] for size/content-type/filename violations, [`AppError::ExternalService`] for presign failures, and [`AppError::Database`] when recording the upload fails.
 pub async fn create_resume_upload(configuration: &configuration::Configuration, create_resume_upload_request_dto: models::CreateResumeUploadRequestDto) -> Result<models::CreateResumeUploadResponseDto, Error<CreateResumeUploadError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_create_resume_upload_request_dto = create_resume_upload_request_dto;
@@ -145,6 +147,7 @@ pub async fn create_resume_upload(configuration: &configuration::Configuration, 
     }
 }
 
+/// Requires authentication and ownership. A transaction marks the record `deleting` after rejecting records referenced by a resume or job application (409). The object is then deleted from storage; on storage failure the record is restored to `completed`. Finally the metadata row is removed. Malformed ids yield 404.  # Arguments * `state` - Application state providing the database and storage. * `auth_user` - Authenticated caller deleting the upload. * `raw_upload_id` - Upload id from the path.  # Returns `204 No Content` after the object and metadata are removed.  # Errors Returns [`AppError::NotFound`] for unknown/malformed ids, [`AppError::Conflict`] when referenced or the object key is unavailable, and [`AppError::Database`] on query failures.
 pub async fn delete_resume_upload(configuration: &configuration::Configuration, upload_id: &str) -> Result<(), Error<DeleteResumeUploadError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_upload_id = upload_id;
@@ -173,6 +176,7 @@ pub async fn delete_resume_upload(configuration: &configuration::Configuration, 
     }
 }
 
+/// Requires authentication; the query is scoped to the caller's user id and completed records only, so other users' uploads appear as 404. Only final object keys are served. The response is `application/pdf` with an attachment filename and `no-store`.  # Arguments * `state` - Application state providing the database and storage. * `auth_user` - Authenticated caller requesting the download. * `raw_upload_id` - Upload id from the path.  # Returns A streaming PDF response.  # Errors Returns [`AppError::NotFound`] for unknown/malformed/foreign ids, [`AppError::Conflict`] when the object key is missing or not final, and storage or response-building errors.
 pub async fn download_resume_upload(configuration: &configuration::Configuration, upload_id: &str) -> Result<(), Error<DownloadResumeUploadError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_upload_id = upload_id;
@@ -201,6 +205,7 @@ pub async fn download_resume_upload(configuration: &configuration::Configuration
     }
 }
 
+/// Requires authentication. Supports a case-insensitive filename search and a signed cursor bound to the user scope and search fingerprint; an invalid or mismatched cursor yields 400. Returns newest-first results plus the total matching count.  # Arguments * `state` - Application state providing the database and cursor signing secret. * `auth_user` - Authenticated caller whose uploads are listed. * `query` - Page limit, cursor, and optional search term.  # Returns A page of completed uploads with the next cursor and total count.  # Errors Returns [`AppError::Validation`] for invalid pagination/cursors and [`AppError::Database`] on query failures.
 pub async fn list_resume_uploads(configuration: &configuration::Configuration, limit: Option<i32>, cursor: Option<&str>, q: Option<&str>) -> Result<models::ResumeUploadPageResponseDto, Error<ListResumeUploadsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_query_limit = limit;

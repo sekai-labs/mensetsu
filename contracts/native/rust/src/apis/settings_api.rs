@@ -108,6 +108,7 @@ pub enum UpsertUserProviderError {
 }
 
 
+/// Requires authentication. Idempotent: deleting a missing row still succeeds. The provider path segment is case-normalised before deletion.  # Arguments * `state` - Application state providing the database client. * `auth_user` - Authenticated caller whose config is deleted. * `provider` - Provider identifier from the URL path.  # Returns `200 OK` once the delete statement executes.  # Errors Returns [`AppError::Database`] when the delete query fails.
 pub async fn delete_llm_setting(configuration: &configuration::Configuration, provider: &str) -> Result<(), Error<DeleteLlmSettingError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_provider = provider;
@@ -136,6 +137,7 @@ pub async fn delete_llm_setting(configuration: &configuration::Configuration, pr
     }
 }
 
+/// Requires authentication. Idempotent; the provider path segment is lower-cased and combined with the user id to form the record id.  # Arguments * `state` - Application state providing the database client. * `auth_user` - Authenticated caller whose override is removed. * `provider_key` - Provider identifier from the URL path.  # Returns `200 OK` once the delete statement executes.  # Errors Returns [`AppError::Database`] when the delete query fails.
 pub async fn delete_user_provider(configuration: &configuration::Configuration, provider_key: &str) -> Result<(), Error<DeleteUserProviderError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_provider_key = provider_key;
@@ -164,6 +166,7 @@ pub async fn delete_user_provider(configuration: &configuration::Configuration, 
     }
 }
 
+/// Requires authentication. The base URL is taken from the payload or a provider default, passed through [`resolve_public_model_url`], and contacted with redirects disabled, no proxy, a five-second timeout, and DNS pinned to the verified addresses. A caller-supplied API key is sent as a bearer token. On a failed or non-success response, a static per-provider fallback list is returned instead of an error.  # Arguments * `state` - Application state (unused by this handler). * `auth_user` - Authenticated caller (authorization only). * `payload` - Provider key, optional base URL override, and optional API key.  # Returns The provider's JSON model listing, or a `{ \"data\": [...] }` fallback document.  # Errors Returns [`AppError::Forbidden`] for SSRF-rejected URLs and [`AppError::Internal`] when the HTTP client cannot be built.
 pub async fn discover_models(configuration: &configuration::Configuration, discover_models_request_dto: models::DiscoverModelsRequestDto) -> Result<serde_json::Value, Error<DiscoverModelsError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_discover_models_request_dto = discover_models_request_dto;
@@ -204,6 +207,7 @@ pub async fn discover_models(configuration: &configuration::Configuration, disco
     }
 }
 
+/// Requires authentication. When no profile row exists yet, an empty profile is returned rather than a 404. 401 comes from the auth extractor.  # Arguments * `state` - Application state providing the database client. * `auth_user` - Authenticated caller whose profile row is read.  # Returns The stored profile, or an all-empty [`CandidateProfileDto`] when none exists.  # Errors Returns [`AppError::Database`] when the query fails or the stored row is malformed.
 pub async fn get_candidate_profile(configuration: &configuration::Configuration, ) -> Result<models::CandidateProfileDto, Error<GetCandidateProfileError>> {
 
     let uri_str = format!("{}/api/v1/candidate-profile", configuration.base_path);
@@ -241,6 +245,7 @@ pub async fn get_candidate_profile(configuration: &configuration::Configuration,
     }
 }
 
+/// Requires authentication. For each enabled system provider the active key source is reported as `user`, `system`, or `none`, based on which encrypted key exists. Known default providers missing from the system list are appended with source `none` so the UI can always render the standard providers.  # Arguments * `state` - Application state providing the database client. * `auth_user` - Authenticated caller whose overrides are merged.  # Returns A [`ProviderStatusItemDto`] per system provider followed by any missing defaults.  # Errors Returns [`AppError::Database`] when either provider query fails.
 pub async fn get_combined_providers(configuration: &configuration::Configuration, ) -> Result<Vec<models::ProviderStatusItemDto>, Error<GetCombinedProvidersError>> {
 
     let uri_str = format!("{}/api/v1/settings/llm/providers", configuration.base_path);
@@ -278,6 +283,7 @@ pub async fn get_combined_providers(configuration: &configuration::Configuration
     }
 }
 
+/// Requires authentication. For each known provider the user's own config wins; otherwise an admin-shared config is reported as inherited. Admin users see every stored config as their own; non-admins additionally read `is_shared = true` rows. Keys are decrypted only to compute masked display values.  # Arguments * `state` - Application state providing identity, database, and encryption services. * `auth_user` - Authenticated caller whose configuration is listed.  # Returns One [`LlmConfigItemDto`] per known provider, always in the fixed provider order.  # Errors Propagates identity lookup and database query failures.
 pub async fn get_llm_settings(configuration: &configuration::Configuration, ) -> Result<Vec<models::LlmConfigItemDto>, Error<GetLlmSettingsError>> {
 
     let uri_str = format!("{}/api/v1/settings/llm", configuration.base_path);
@@ -315,6 +321,7 @@ pub async fn get_llm_settings(configuration: &configuration::Configuration, ) ->
     }
 }
 
+/// Requires authentication via [`AuthenticatedUser`]; the user is loaded from the identity service by the authenticated id. 401 is produced by the extractor when the request is unauthenticated.  # Arguments * `state` - Application state providing the identity service. * `auth_user` - Authenticated caller whose profile is returned.  # Returns The caller's profile as [`UserProfileResponseDto`].  # Errors Propagates identity lookup failures (e.g. user not found, database errors).
 pub async fn get_profile(configuration: &configuration::Configuration, ) -> Result<models::UserProfileResponseDto, Error<GetProfileError>> {
 
     let uri_str = format!("{}/api/v1/settings/profile", configuration.base_path);
@@ -352,6 +359,7 @@ pub async fn get_profile(configuration: &configuration::Configuration, ) -> Resu
     }
 }
 
+/// Requires authentication. A missing record or unparsable slots value degrades to an empty map rather than an error.  # Arguments * `state` - Application state providing the database client. * `auth_user` - Authenticated caller whose routing is read.  # Returns The stored slot-to-configuration mapping, or an empty map when none is stored.  # Errors Returns [`AppError::Database`] when the routing query fails.
 pub async fn get_user_routing(configuration: &configuration::Configuration, ) -> Result<models::UserRoutingResponseDto, Error<GetUserRoutingError>> {
 
     let uri_str = format!("{}/api/v1/settings/llm/routing", configuration.base_path);
@@ -389,6 +397,7 @@ pub async fn get_user_routing(configuration: &configuration::Configuration, ) ->
     }
 }
 
+/// Requires authentication. The record id is derived deterministically from the user id, so repeated calls overwrite the same profile. 400 is returned for invalid payloads and 401 from the auth extractor.  # Arguments * `state` - Application state providing the database client. * `auth_user` - Authenticated caller whose profile is written. * `payload` - Candidate profile update to validate and persist.  # Returns The persisted profile as returned by the upsert (`RETURN AFTER`).  # Errors Returns [`AppError::Validation`] for constraint violations and [`AppError::Database`] when the upsert fails or returns a missing/malformed row.
 pub async fn update_candidate_profile(configuration: &configuration::Configuration, update_candidate_profile_request_dto: models::UpdateCandidateProfileRequestDto) -> Result<models::CandidateProfileDto, Error<UpdateCandidateProfileError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_update_candidate_profile_request_dto = update_candidate_profile_request_dto;
@@ -429,6 +438,7 @@ pub async fn update_candidate_profile(configuration: &configuration::Configurati
     }
 }
 
+/// Requires authentication. The whole slot map is serialised and upserted under the user's routing record, overwriting any previous matrix.  # Arguments * `state` - Application state providing the database client. * `auth_user` - Authenticated caller whose routing is written. * `payload` - Complete slot-to-configuration mapping to persist.  # Returns `200 OK` once the upsert executes.  # Errors Returns [`AppError::Validation`] if the slots cannot be serialised and [`AppError::Database`] when the upsert query fails.
 pub async fn update_user_routing(configuration: &configuration::Configuration, update_user_routing_request_dto: models::UpdateUserRoutingRequestDto) -> Result<(), Error<UpdateUserRoutingError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_update_user_routing_request_dto = update_user_routing_request_dto;
@@ -458,6 +468,7 @@ pub async fn update_user_routing(configuration: &configuration::Configuration, u
     }
 }
 
+/// Requires authentication. The provider name is case-normalised and must be one of the supported providers. Omitted or blank API keys preserve the stored secret; omitted optional fields fall back to existing values. Only admins may mark a configuration shared; non-admins always store `is_shared = false`. 400 is returned for unsupported providers and 403 for non-admins attempting to share.  # Arguments * `state` - Application state providing identity, database, and encryption services. * `auth_user` - Authenticated caller owning the configuration. * `payload` - Provider configuration to upsert.  # Returns The resulting configuration with masked key metadata.  # Errors Returns [`AppError::Validation`] for unsupported providers and [`AppError::Database`] when the read or upsert query fails.
 pub async fn upsert_llm_setting(configuration: &configuration::Configuration, upsert_llm_config_request_dto: models::UpsertLlmConfigRequestDto) -> Result<models::LlmConfigItemDto, Error<UpsertLlmSettingError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_upsert_llm_config_request_dto = upsert_llm_config_request_dto;
@@ -498,6 +509,7 @@ pub async fn upsert_llm_setting(configuration: &configuration::Configuration, up
     }
 }
 
+/// Requires authentication. The provider key is lower-cased and the record id is derived from the user id and provider key. A supplied base URL is validated against SSRF protections before being stored; blank base URLs clear the override while an omitted one preserves the existing value. Key handling follows [`resolve_user_provider_key`].  # Arguments * `state` - Application state providing the database, encryption, and SSRF config. * `auth_user` - Authenticated caller owning the override. * `payload` - Provider key, optional API key, and optional base URL.  # Returns `200 OK` once the override is persisted.  # Errors Returns [`AppError`] for SSRF/URL validation failures, encryption failures, or database errors from the read/upsert queries.
 pub async fn upsert_user_provider(configuration: &configuration::Configuration, upsert_user_provider_request_dto: models::UpsertUserProviderRequestDto) -> Result<(), Error<UpsertUserProviderError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_upsert_user_provider_request_dto = upsert_user_provider_request_dto;

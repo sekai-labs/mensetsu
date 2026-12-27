@@ -119,6 +119,8 @@ namespace Mensetsu.Contracts.Client
                 return ApplicationSiteValueConverter.ToJsonValue(applicationSite);
             if (obj is ApplicationStatus applicationStatus)
                 return ApplicationStatusValueConverter.ToJsonValue(applicationStatus);
+            if (obj is ArtifactReviewStatus artifactReviewStatus)
+                return ArtifactReviewStatusValueConverter.ToJsonValue(artifactReviewStatus);
             if (obj is ArtifactType artifactType)
                 return ArtifactTypeValueConverter.ToJsonValue(artifactType);
             if (obj is BlockReasonCode blockReasonCode)

@@ -24,6 +24,8 @@ pub enum TaskStatus {
     Completed,
     #[serde(rename = "failed")]
     Failed,
+    #[serde(rename = "timeout")]
+    Timeout,
     #[serde(rename = "retrying")]
     Retrying,
     #[serde(rename = "blocked")]
@@ -43,6 +45,7 @@ impl std::fmt::Display for TaskStatus {
             Self::Running => write!(f, "running"),
             Self::Completed => write!(f, "completed"),
             Self::Failed => write!(f, "failed"),
+            Self::Timeout => write!(f, "timeout"),
             Self::Retrying => write!(f, "retrying"),
             Self::Blocked => write!(f, "blocked"),
             Self::Cancelled => write!(f, "cancelled"),

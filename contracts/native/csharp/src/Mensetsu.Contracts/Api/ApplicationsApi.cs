@@ -36,10 +36,10 @@ namespace Mensetsu.Contracts.Api
         ApplicationsApiEvents Events { get; }
 
         /// <summary>
-        /// 
+        /// &#x60;POST /api/v1/applications/{id}/approve&#x60; — approves a prepared application pinned to a revision.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — &#x60;revision&#x60; the caller reviewed; must match the stored revision.  # Returns &#x60;200 OK&#x60; with the approved application.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user, &#x60;409&#x60; when the revision is stale, the resume is unavailable, or the status is not &#x60;prepared&#x60;.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -49,10 +49,10 @@ namespace Mensetsu.Contracts.Api
         Task<IApproveApplicationApiResponse> ApproveApplicationAsync(string id, ApproveApplicationRequestDto approveApplicationRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// &#x60;POST /api/v1/applications/{id}/approve&#x60; — approves a prepared application pinned to a revision.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — &#x60;revision&#x60; the caller reviewed; must match the stored revision.  # Returns &#x60;200 OK&#x60; with the approved application.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user, &#x60;409&#x60; when the revision is stale, the resume is unavailable, or the status is not &#x60;prepared&#x60;.
         /// </remarks>
         /// <param name="id"></param>
         /// <param name="approveApplicationRequestDto"></param>
@@ -61,10 +61,10 @@ namespace Mensetsu.Contracts.Api
         Task<IApproveApplicationApiResponse?> ApproveApplicationOrDefaultAsync(string id, ApproveApplicationRequestDto approveApplicationRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// &#x60;POST /api/v1/applications/{id}/block&#x60; — moves a prepared or approved application to &#x60;needs_review&#x60; with a reason code.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — &#x60;reason_code&#x60; describing why automation was blocked.  # Returns &#x60;200 OK&#x60; with the application in &#x60;needs_review&#x60;.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user and &#x60;409&#x60; when its status is not &#x60;prepared&#x60;/&#x60;approved&#x60; or the write loses a race.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -74,10 +74,10 @@ namespace Mensetsu.Contracts.Api
         Task<IBlockApplicationApiResponse> BlockApplicationAsync(string id, BlockApplicationRequestDto blockApplicationRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// &#x60;POST /api/v1/applications/{id}/block&#x60; — moves a prepared or approved application to &#x60;needs_review&#x60; with a reason code.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — &#x60;reason_code&#x60; describing why automation was blocked.  # Returns &#x60;200 OK&#x60; with the application in &#x60;needs_review&#x60;.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user and &#x60;409&#x60; when its status is not &#x60;prepared&#x60;/&#x60;approved&#x60; or the write loses a race.
         /// </remarks>
         /// <param name="id"></param>
         /// <param name="blockApplicationRequestDto"></param>
@@ -86,10 +86,10 @@ namespace Mensetsu.Contracts.Api
         Task<IBlockApplicationApiResponse?> BlockApplicationOrDefaultAsync(string id, BlockApplicationRequestDto blockApplicationRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Fetches one application owned by the authenticated user.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated user; access is restricted to their applications. * &#x60;Path(id)&#x60; — application record ID from the URL.  # Returns &#x60;200 OK&#x60; with the application DTO.  # Errors Returns &#x60;400&#x60; for a malformed ID, &#x60;404&#x60; when the application is absent or owned by someone else, and database errors on query failure.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -98,10 +98,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetApplicationApiResponse> GetApplicationAsync(string id, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Fetches one application owned by the authenticated user.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated user; access is restricted to their applications. * &#x60;Path(id)&#x60; — application record ID from the URL.  # Returns &#x60;200 OK&#x60; with the application DTO.  # Errors Returns &#x60;400&#x60; for a malformed ID, &#x60;404&#x60; when the application is absent or owned by someone else, and database errors on query failure.
         /// </remarks>
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -109,10 +109,10 @@ namespace Mensetsu.Contracts.Api
         Task<IGetApplicationApiResponse?> GetApplicationOrDefaultAsync(string id, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists the authenticated user&#39;s job applications with cursor pagination, optional text search, and an exact canonical-URL filter.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;state&#x60; — application state with the DB client and JWT secret. * &#x60;auth&#x60; — authenticated user; results are always scoped to this user. * &#x60;query&#x60; — &#x60;limit&#x60;, opaque &#x60;cursor&#x60;, free-text &#x60;q&#x60;, and optional &#x60;canonical_url&#x60;.  # Returns A page of application DTOs in descending creation order, the next cursor when more rows exist, and the total matching count.  # Errors Returns &#x60;400&#x60; validation errors for an invalid limit, filter, or cursor, and database errors when the page or count query fails.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="limit"> (optional)</param>
@@ -124,10 +124,10 @@ namespace Mensetsu.Contracts.Api
         Task<IListApplicationsApiResponse> ListApplicationsAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, Option<string> canonicalUrl = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Lists the authenticated user&#39;s job applications with cursor pagination, optional text search, and an exact canonical-URL filter.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;state&#x60; — application state with the DB client and JWT secret. * &#x60;auth&#x60; — authenticated user; results are always scoped to this user. * &#x60;query&#x60; — &#x60;limit&#x60;, opaque &#x60;cursor&#x60;, free-text &#x60;q&#x60;, and optional &#x60;canonical_url&#x60;.  # Returns A page of application DTOs in descending creation order, the next cursor when more rows exist, and the total matching count.  # Errors Returns &#x60;400&#x60; validation errors for an invalid limit, filter, or cursor, and database errors when the page or count query fails.
         /// </remarks>
         /// <param name="limit"> (optional)</param>
         /// <param name="cursor"> (optional)</param>
@@ -138,10 +138,10 @@ namespace Mensetsu.Contracts.Api
         Task<IListApplicationsApiResponse?> ListApplicationsOrDefaultAsync(Option<int> limit = default, Option<string> cursor = default, Option<string> q = default, Option<string> canonicalUrl = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// &#x60;POST /api/v1/applications&#x60; — prepares a new application for the authenticated user.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;State(s)&#x60; — application state with DB and identity services. * &#x60;a&#x60; — authenticated user; the application is owned by them. * &#x60;Json(p)&#x60; — job details, resume upload, and application method/email.  # Returns &#x60;201 Created&#x60; with the new application, or &#x60;200 OK&#x60; when an identical application already exists for the same canonical URL.  # Errors Returns &#x60;400&#x60; for invalid URL/text/email/upload input and &#x60;409&#x60; when a duplicate exists with different details or a guarded write loses a race.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="prepareApplicationRequestDto"></param>
@@ -150,10 +150,10 @@ namespace Mensetsu.Contracts.Api
         Task<IPrepareApplicationApiResponse> PrepareApplicationAsync(PrepareApplicationRequestDto prepareApplicationRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// &#x60;POST /api/v1/applications&#x60; — prepares a new application for the authenticated user.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;State(s)&#x60; — application state with DB and identity services. * &#x60;a&#x60; — authenticated user; the application is owned by them. * &#x60;Json(p)&#x60; — job details, resume upload, and application method/email.  # Returns &#x60;201 Created&#x60; with the new application, or &#x60;200 OK&#x60; when an identical application already exists for the same canonical URL.  # Errors Returns &#x60;400&#x60; for invalid URL/text/email/upload input and &#x60;409&#x60; when a duplicate exists with different details or a guarded write loses a race.
         /// </remarks>
         /// <param name="prepareApplicationRequestDto"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -161,10 +161,10 @@ namespace Mensetsu.Contracts.Api
         Task<IPrepareApplicationApiResponse?> PrepareApplicationOrDefaultAsync(PrepareApplicationRequestDto prepareApplicationRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// &#x60;POST /api/v1/applications/{id}/reconcile&#x60; — resolves an application whose submission outcome was uncertain.
         /// </summary>
         /// <remarks>
-        /// 
+        /// When &#x60;submitted&#x60; is true, an &#x60;unknown&#x60; application is promoted to &#x60;submitted&#x60; (creating or recovering its workspace); an already submitted one only has its dispatch state verified. When false, an &#x60;unknown&#x60; application returns to &#x60;needs_review&#x60;.  # Arguments * &#x60;State(s)&#x60; — application state with DB and workspace services. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — whether the submission is now confirmed.  # Returns &#x60;200 OK&#x60; with the reconciled application.  # Errors Returns &#x60;404&#x60; when not found or not owned and &#x60;409&#x60; when the status does not permit reconciliation or a guarded write races.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -174,10 +174,10 @@ namespace Mensetsu.Contracts.Api
         Task<IReconcileApplicationApiResponse> ReconcileApplicationAsync(string id, ReconcileApplicationRequestDto reconcileApplicationRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// &#x60;POST /api/v1/applications/{id}/reconcile&#x60; — resolves an application whose submission outcome was uncertain.
         /// </summary>
         /// <remarks>
-        /// 
+        /// When &#x60;submitted&#x60; is true, an &#x60;unknown&#x60; application is promoted to &#x60;submitted&#x60; (creating or recovering its workspace); an already submitted one only has its dispatch state verified. When false, an &#x60;unknown&#x60; application returns to &#x60;needs_review&#x60;.  # Arguments * &#x60;State(s)&#x60; — application state with DB and workspace services. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — whether the submission is now confirmed.  # Returns &#x60;200 OK&#x60; with the reconciled application.  # Errors Returns &#x60;404&#x60; when not found or not owned and &#x60;409&#x60; when the status does not permit reconciliation or a guarded write races.
         /// </remarks>
         /// <param name="id"></param>
         /// <param name="reconcileApplicationRequestDto"></param>
@@ -186,10 +186,10 @@ namespace Mensetsu.Contracts.Api
         Task<IReconcileApplicationApiResponse?> ReconcileApplicationOrDefaultAsync(string id, ReconcileApplicationRequestDto reconcileApplicationRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// &#x60;POST /api/v1/applications/{id}/result&#x60; — records the automation outcome for a submitting application and creates the workspace on confirmed submission.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Confirmed marks the application submitted (requiring a valid confirmation URL for web applications); uncertain marks it &#x60;unknown&#x60;; not submitted returns it to &#x60;needs_review&#x60;. Repeating &#x60;confirmed&#x60; on an already submitted application verifies and repairs dispatch state.  # Arguments * &#x60;State(s)&#x60; — application state with DB and workspace services. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — outcome and optional confirmation URL.  # Returns &#x60;200 OK&#x60; with the application in its resulting status.  # Errors Returns &#x60;404&#x60; when not found or not owned, and &#x60;409&#x60; when the status does not permit recording, the confirmation URL is invalid, a submitted outcome cannot change, or a guarded write races.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -199,10 +199,10 @@ namespace Mensetsu.Contracts.Api
         Task<IRecordResultApiResponse> RecordResultAsync(string id, ResultApplicationRequestDto resultApplicationRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// &#x60;POST /api/v1/applications/{id}/result&#x60; — records the automation outcome for a submitting application and creates the workspace on confirmed submission.
         /// </summary>
         /// <remarks>
-        /// 
+        /// Confirmed marks the application submitted (requiring a valid confirmation URL for web applications); uncertain marks it &#x60;unknown&#x60;; not submitted returns it to &#x60;needs_review&#x60;. Repeating &#x60;confirmed&#x60; on an already submitted application verifies and repairs dispatch state.  # Arguments * &#x60;State(s)&#x60; — application state with DB and workspace services. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — outcome and optional confirmation URL.  # Returns &#x60;200 OK&#x60; with the application in its resulting status.  # Errors Returns &#x60;404&#x60; when not found or not owned, and &#x60;409&#x60; when the status does not permit recording, the confirmation URL is invalid, a submitted outcome cannot change, or a guarded write races.
         /// </remarks>
         /// <param name="id"></param>
         /// <param name="resultApplicationRequestDto"></param>
@@ -211,10 +211,10 @@ namespace Mensetsu.Contracts.Api
         Task<IRecordResultApiResponse?> RecordResultOrDefaultAsync(string id, ResultApplicationRequestDto resultApplicationRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// &#x60;PUT /api/v1/applications/{id}/prepare&#x60; — re-prepares an application currently needing review.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;State(s)&#x60; — application state with DB and identity services. * &#x60;a&#x60; — authenticated user; only their application can be updated. * &#x60;Path(id)&#x60; — application record ID from the URL. * &#x60;Json(p)&#x60; — replacement job details, resume upload, and method/email.  # Returns &#x60;200 OK&#x60; with the re-prepared application.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user, &#x60;409&#x60; when its status is not &#x60;needs_review&#x60; or a write conflicts, and &#x60;400&#x60; for invalid input.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -224,10 +224,10 @@ namespace Mensetsu.Contracts.Api
         Task<IReprepareApplicationApiResponse> ReprepareApplicationAsync(string id, PrepareApplicationRequestDto prepareApplicationRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// &#x60;PUT /api/v1/applications/{id}/prepare&#x60; — re-prepares an application currently needing review.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;State(s)&#x60; — application state with DB and identity services. * &#x60;a&#x60; — authenticated user; only their application can be updated. * &#x60;Path(id)&#x60; — application record ID from the URL. * &#x60;Json(p)&#x60; — replacement job details, resume upload, and method/email.  # Returns &#x60;200 OK&#x60; with the re-prepared application.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user, &#x60;409&#x60; when its status is not &#x60;needs_review&#x60; or a write conflicts, and &#x60;400&#x60; for invalid input.
         /// </remarks>
         /// <param name="id"></param>
         /// <param name="prepareApplicationRequestDto"></param>
@@ -236,10 +236,10 @@ namespace Mensetsu.Contracts.Api
         Task<IReprepareApplicationApiResponse?> ReprepareApplicationOrDefaultAsync(string id, PrepareApplicationRequestDto prepareApplicationRequestDto, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// &#x60;POST /api/v1/applications/{id}/start&#x60; — marks an approved application as submitting.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID.  # Returns &#x60;200 OK&#x60; with the application in &#x60;submitting&#x60; status.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user, &#x60;409&#x60; when the resume is unavailable or the status is not &#x60;approved&#x60;.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -248,10 +248,10 @@ namespace Mensetsu.Contracts.Api
         Task<IStartApplicationApiResponse> StartApplicationAsync(string id, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// &#x60;POST /api/v1/applications/{id}/start&#x60; — marks an approved application as submitting.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID.  # Returns &#x60;200 OK&#x60; with the application in &#x60;submitting&#x60; status.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user, &#x60;409&#x60; when the resume is unavailable or the status is not &#x60;approved&#x60;.
         /// </remarks>
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -722,7 +722,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorApproveApplication(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id, ApproveApplicationRequestDto approveApplicationRequestDto);
 
         /// <summary>
-        ///  
+        /// &#x60;POST /api/v1/applications/{id}/approve&#x60; — approves a prepared application pinned to a revision. # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — &#x60;revision&#x60; the caller reviewed; must match the stored revision.  # Returns &#x60;200 OK&#x60; with the approved application.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user, &#x60;409&#x60; when the revision is stale, the resume is unavailable, or the status is not &#x60;prepared&#x60;.
         /// </summary>
         /// <param name="id"></param>
         /// <param name="approveApplicationRequestDto"></param>
@@ -741,7 +741,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// &#x60;POST /api/v1/applications/{id}/approve&#x60; — approves a prepared application pinned to a revision. # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — &#x60;revision&#x60; the caller reviewed; must match the stored revision.  # Returns &#x60;200 OK&#x60; with the approved application.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user, &#x60;409&#x60; when the revision is stale, the resume is unavailable, or the status is not &#x60;prepared&#x60;.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -1004,7 +1004,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorBlockApplication(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id, BlockApplicationRequestDto blockApplicationRequestDto);
 
         /// <summary>
-        ///  
+        /// &#x60;POST /api/v1/applications/{id}/block&#x60; — moves a prepared or approved application to &#x60;needs_review&#x60; with a reason code. # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — &#x60;reason_code&#x60; describing why automation was blocked.  # Returns &#x60;200 OK&#x60; with the application in &#x60;needs_review&#x60;.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user and &#x60;409&#x60; when its status is not &#x60;prepared&#x60;/&#x60;approved&#x60; or the write loses a race.
         /// </summary>
         /// <param name="id"></param>
         /// <param name="blockApplicationRequestDto"></param>
@@ -1023,7 +1023,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// &#x60;POST /api/v1/applications/{id}/block&#x60; — moves a prepared or approved application to &#x60;needs_review&#x60; with a reason code. # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — &#x60;reason_code&#x60; describing why automation was blocked.  # Returns &#x60;200 OK&#x60; with the application in &#x60;needs_review&#x60;.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user and &#x60;409&#x60; when its status is not &#x60;prepared&#x60;/&#x60;approved&#x60; or the write loses a race.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -1278,7 +1278,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorGetApplication(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id);
 
         /// <summary>
-        ///  
+        /// Fetches one application owned by the authenticated user. # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated user; access is restricted to their applications. * &#x60;Path(id)&#x60; — application record ID from the URL.  # Returns &#x60;200 OK&#x60; with the application DTO.  # Errors Returns &#x60;400&#x60; for a malformed ID, &#x60;404&#x60; when the application is absent or owned by someone else, and database errors on query failure.
         /// </summary>
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -1296,7 +1296,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Fetches one application owned by the authenticated user. # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated user; access is restricted to their applications. * &#x60;Path(id)&#x60; — application record ID from the URL.  # Returns &#x60;200 OK&#x60; with the application DTO.  # Errors Returns &#x60;400&#x60; for a malformed ID, &#x60;404&#x60; when the application is absent or owned by someone else, and database errors on query failure.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -1557,7 +1557,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorListApplications(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, Option<int> limit, Option<string> cursor, Option<string> q, Option<string> canonicalUrl);
 
         /// <summary>
-        ///  
+        /// Lists the authenticated user&#39;s job applications with cursor pagination, optional text search, and an exact canonical-URL filter. # Arguments * &#x60;state&#x60; — application state with the DB client and JWT secret. * &#x60;auth&#x60; — authenticated user; results are always scoped to this user. * &#x60;query&#x60; — &#x60;limit&#x60;, opaque &#x60;cursor&#x60;, free-text &#x60;q&#x60;, and optional &#x60;canonical_url&#x60;.  # Returns A page of application DTOs in descending creation order, the next cursor when more rows exist, and the total matching count.  # Errors Returns &#x60;400&#x60; validation errors for an invalid limit, filter, or cursor, and database errors when the page or count query fails.
         /// </summary>
         /// <param name="limit"> (optional)</param>
         /// <param name="cursor"> (optional)</param>
@@ -1578,7 +1578,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Lists the authenticated user&#39;s job applications with cursor pagination, optional text search, and an exact canonical-URL filter. # Arguments * &#x60;state&#x60; — application state with the DB client and JWT secret. * &#x60;auth&#x60; — authenticated user; results are always scoped to this user. * &#x60;query&#x60; — &#x60;limit&#x60;, opaque &#x60;cursor&#x60;, free-text &#x60;q&#x60;, and optional &#x60;canonical_url&#x60;.  # Returns A page of application DTOs in descending creation order, the next cursor when more rows exist, and the total matching count.  # Errors Returns &#x60;400&#x60; validation errors for an invalid limit, filter, or cursor, and database errors when the page or count query fails.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="limit"> (optional)</param>
@@ -1837,7 +1837,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorPrepareApplication(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, PrepareApplicationRequestDto prepareApplicationRequestDto);
 
         /// <summary>
-        ///  
+        /// &#x60;POST /api/v1/applications&#x60; — prepares a new application for the authenticated user. # Arguments * &#x60;State(s)&#x60; — application state with DB and identity services. * &#x60;a&#x60; — authenticated user; the application is owned by them. * &#x60;Json(p)&#x60; — job details, resume upload, and application method/email.  # Returns &#x60;201 Created&#x60; with the new application, or &#x60;200 OK&#x60; when an identical application already exists for the same canonical URL.  # Errors Returns &#x60;400&#x60; for invalid URL/text/email/upload input and &#x60;409&#x60; when a duplicate exists with different details or a guarded write loses a race.
         /// </summary>
         /// <param name="prepareApplicationRequestDto"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -1855,7 +1855,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// &#x60;POST /api/v1/applications&#x60; — prepares a new application for the authenticated user. # Arguments * &#x60;State(s)&#x60; — application state with DB and identity services. * &#x60;a&#x60; — authenticated user; the application is owned by them. * &#x60;Json(p)&#x60; — job details, resume upload, and application method/email.  # Returns &#x60;201 Created&#x60; with the new application, or &#x60;200 OK&#x60; when an identical application already exists for the same canonical URL.  # Errors Returns &#x60;400&#x60; for invalid URL/text/email/upload input and &#x60;409&#x60; when a duplicate exists with different details or a guarded write loses a race.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="prepareApplicationRequestDto"></param>
@@ -2122,7 +2122,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorReconcileApplication(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id, ReconcileApplicationRequestDto reconcileApplicationRequestDto);
 
         /// <summary>
-        ///  
+        /// &#x60;POST /api/v1/applications/{id}/reconcile&#x60; — resolves an application whose submission outcome was uncertain. When &#x60;submitted&#x60; is true, an &#x60;unknown&#x60; application is promoted to &#x60;submitted&#x60; (creating or recovering its workspace); an already submitted one only has its dispatch state verified. When false, an &#x60;unknown&#x60; application returns to &#x60;needs_review&#x60;.  # Arguments * &#x60;State(s)&#x60; — application state with DB and workspace services. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — whether the submission is now confirmed.  # Returns &#x60;200 OK&#x60; with the reconciled application.  # Errors Returns &#x60;404&#x60; when not found or not owned and &#x60;409&#x60; when the status does not permit reconciliation or a guarded write races.
         /// </summary>
         /// <param name="id"></param>
         /// <param name="reconcileApplicationRequestDto"></param>
@@ -2141,7 +2141,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// &#x60;POST /api/v1/applications/{id}/reconcile&#x60; — resolves an application whose submission outcome was uncertain. When &#x60;submitted&#x60; is true, an &#x60;unknown&#x60; application is promoted to &#x60;submitted&#x60; (creating or recovering its workspace); an already submitted one only has its dispatch state verified. When false, an &#x60;unknown&#x60; application returns to &#x60;needs_review&#x60;.  # Arguments * &#x60;State(s)&#x60; — application state with DB and workspace services. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — whether the submission is now confirmed.  # Returns &#x60;200 OK&#x60; with the reconciled application.  # Errors Returns &#x60;404&#x60; when not found or not owned and &#x60;409&#x60; when the status does not permit reconciliation or a guarded write races.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -2404,7 +2404,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorRecordResult(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id, ResultApplicationRequestDto resultApplicationRequestDto);
 
         /// <summary>
-        ///  
+        /// &#x60;POST /api/v1/applications/{id}/result&#x60; — records the automation outcome for a submitting application and creates the workspace on confirmed submission. Confirmed marks the application submitted (requiring a valid confirmation URL for web applications); uncertain marks it &#x60;unknown&#x60;; not submitted returns it to &#x60;needs_review&#x60;. Repeating &#x60;confirmed&#x60; on an already submitted application verifies and repairs dispatch state.  # Arguments * &#x60;State(s)&#x60; — application state with DB and workspace services. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — outcome and optional confirmation URL.  # Returns &#x60;200 OK&#x60; with the application in its resulting status.  # Errors Returns &#x60;404&#x60; when not found or not owned, and &#x60;409&#x60; when the status does not permit recording, the confirmation URL is invalid, a submitted outcome cannot change, or a guarded write races.
         /// </summary>
         /// <param name="id"></param>
         /// <param name="resultApplicationRequestDto"></param>
@@ -2423,7 +2423,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// &#x60;POST /api/v1/applications/{id}/result&#x60; — records the automation outcome for a submitting application and creates the workspace on confirmed submission. Confirmed marks the application submitted (requiring a valid confirmation URL for web applications); uncertain marks it &#x60;unknown&#x60;; not submitted returns it to &#x60;needs_review&#x60;. Repeating &#x60;confirmed&#x60; on an already submitted application verifies and repairs dispatch state.  # Arguments * &#x60;State(s)&#x60; — application state with DB and workspace services. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID. * &#x60;Json(p)&#x60; — outcome and optional confirmation URL.  # Returns &#x60;200 OK&#x60; with the application in its resulting status.  # Errors Returns &#x60;404&#x60; when not found or not owned, and &#x60;409&#x60; when the status does not permit recording, the confirmation URL is invalid, a submitted outcome cannot change, or a guarded write races.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -2686,7 +2686,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorReprepareApplication(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id, PrepareApplicationRequestDto prepareApplicationRequestDto);
 
         /// <summary>
-        ///  
+        /// &#x60;PUT /api/v1/applications/{id}/prepare&#x60; — re-prepares an application currently needing review. # Arguments * &#x60;State(s)&#x60; — application state with DB and identity services. * &#x60;a&#x60; — authenticated user; only their application can be updated. * &#x60;Path(id)&#x60; — application record ID from the URL. * &#x60;Json(p)&#x60; — replacement job details, resume upload, and method/email.  # Returns &#x60;200 OK&#x60; with the re-prepared application.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user, &#x60;409&#x60; when its status is not &#x60;needs_review&#x60; or a write conflicts, and &#x60;400&#x60; for invalid input.
         /// </summary>
         /// <param name="id"></param>
         /// <param name="prepareApplicationRequestDto"></param>
@@ -2705,7 +2705,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// &#x60;PUT /api/v1/applications/{id}/prepare&#x60; — re-prepares an application currently needing review. # Arguments * &#x60;State(s)&#x60; — application state with DB and identity services. * &#x60;a&#x60; — authenticated user; only their application can be updated. * &#x60;Path(id)&#x60; — application record ID from the URL. * &#x60;Json(p)&#x60; — replacement job details, resume upload, and method/email.  # Returns &#x60;200 OK&#x60; with the re-prepared application.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user, &#x60;409&#x60; when its status is not &#x60;needs_review&#x60; or a write conflicts, and &#x60;400&#x60; for invalid input.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
@@ -2954,7 +2954,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorStartApplication(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string id);
 
         /// <summary>
-        ///  
+        /// &#x60;POST /api/v1/applications/{id}/start&#x60; — marks an approved application as submitting. # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID.  # Returns &#x60;200 OK&#x60; with the application in &#x60;submitting&#x60; status.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user, &#x60;409&#x60; when the resume is unavailable or the status is not &#x60;approved&#x60;.
         /// </summary>
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -2972,7 +2972,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// &#x60;POST /api/v1/applications/{id}/start&#x60; — marks an approved application as submitting. # Arguments * &#x60;State(s)&#x60; — application state with the DB client. * &#x60;a&#x60; — authenticated owner. * &#x60;Path(id)&#x60; — application record ID.  # Returns &#x60;200 OK&#x60; with the application in &#x60;submitting&#x60; status.  # Errors Returns &#x60;404&#x60; when the application is missing or not owned by the user, &#x60;409&#x60; when the resume is unavailable or the status is not &#x60;approved&#x60;.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>

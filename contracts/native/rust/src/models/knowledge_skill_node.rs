@@ -17,6 +17,10 @@ pub struct KnowledgeSkillNode {
     pub candidate_status: String,
     #[serde(rename = "category")]
     pub category: String,
+    #[serde(rename = "created_at", default, with = "::serde_with::rust::double_option", skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<Option<String>>,
+    #[serde(rename = "description", default, with = "::serde_with::rust::double_option", skip_serializing_if = "Option::is_none")]
+    pub description: Option<Option<String>>,
     #[serde(rename = "id")]
     pub id: String,
     #[serde(rename = "importance")]
@@ -25,6 +29,8 @@ pub struct KnowledgeSkillNode {
     pub name: String,
     #[serde(rename = "slug")]
     pub slug: String,
+    #[serde(rename = "updated_at", default, with = "::serde_with::rust::double_option", skip_serializing_if = "Option::is_none")]
+    pub updated_at: Option<Option<String>>,
 }
 
 impl KnowledgeSkillNode {
@@ -32,10 +38,13 @@ impl KnowledgeSkillNode {
         KnowledgeSkillNode {
             candidate_status,
             category,
+            created_at: None,
+            description: None,
             id,
             importance,
             name,
             slug,
+            updated_at: None,
         }
     }
 }

@@ -13,19 +13,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val Paper = Color(0xFFF6F8FB)
+val Paper = Color(0xFFF7F6F2)
 val PaperRaised = Color(0xFFFFFFFF)
-val PaperRecessed = Color(0xFFF2F6FC)
-val Rule = Color(0xFFE2E8F0)
+val PaperRecessed = Color(0xFFEFEDE7)
+val StudioActive = Color(0xFFE8EEFD)
+val Rule = Color(0xFFE2E0D8)
+val RuleStrong = Color(0xFFCECCC2)
 
-val Ink = Color(0xFF0F172A)
-val InkMuted = Color(0xFF64748B)
+val Ink = Color(0xFF111318)
+val InkSecondary = Color(0xFF3F4451)
+val InkMuted = Color(0xFF646A78)
 
-val FieldTeal = Color(0xFF2563EB)
-val FieldTealDeep = Color(0xFF1D4ED8)
-val FieldTealSoft = Color(0xFFEFF6FF)
+val FieldTeal = Color(0xFF1D4ED8)
+val FieldTealDeep = Color(0xFF1E40AF)
+val FieldTealSoft = Color(0xFFE8EEFD)
 
-val FieldRust = Color(0xFFDC2626)
+val StudioGreen = Color(0xFF15803D)
+val StudioGreenDeep = Color(0xFF14532D)
+val StudioGreenSoft = Color(0xFFDCFCE7)
+
+val FieldRust = Color(0xFFC70018)
 val FieldRustDeep = Color(0xFF991B1B)
 val FieldRustSoft = Color(0xFFFEF2F2)
 
@@ -33,22 +40,29 @@ val FieldAmber = Color(0xFFB45309)
 val FieldAmberDeep = Color(0xFF78350F)
 val FieldAmberSoft = Color(0xFFFFFBEB)
 
-val NightPaper = Color(0xFF0F172A)
-val NightPaperRaised = Color(0xFF1E293B)
-val NightPaperRecessed = Color(0xFF334155)
-val NightRule = Color(0xFF475569)
+val NightPaper = Color(0xFF0F141E)
+val NightPaperRaised = Color(0xFF161D2B)
+val NightPaperRecessed = Color(0xFF1E2738)
+val NightStudioActive = Color(0xFF1B2B4B)
+val NightRule = Color(0xFF253045)
+val NightRuleStrong = Color(0xFF32415E)
 
-val NightInk = Color(0xFFF8FAFC)
+val NightInk = Color(0xFFF1F5F9)
+val NightInkSecondary = Color(0xFFCBD5E1)
 val NightInkMuted = Color(0xFF94A3B8)
 
-val NightTeal = Color(0xFF60A5FA)
-val NightTealSoft = Color(0xFF1E3A8A)
+val NightTeal = Color(0xFF3B82F6)
+val NightTealSoft = Color(0xFF1B2B4B)
 
-val NightRust = Color(0xFFF87171)
-val NightRustSoft = Color(0xFF7F1D1D)
+val NightGreen = Color(0xFF3FC07A)
+val NightGreenDeep = Color(0xFF8CE5B2)
+val NightGreenSoft = Color(0xFF172A1D)
+
+val NightRust = Color(0xFFFF6568)
+val NightRustSoft = Color(0xFF3D181C)
 
 val NightAmber = Color(0xFFFBBF24)
-val NightAmberSoft = Color(0xFF78350F)
+val NightAmberSoft = Color(0xFF38280B)
 
 val PrimaryIndigo = FieldTeal
 val PrimaryLightIndigo = FieldTealSoft

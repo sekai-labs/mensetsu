@@ -36,10 +36,10 @@ namespace Mensetsu.Contracts.Api
         MetricsApiEvents Events { get; }
 
         /// <summary>
-        /// 
+        /// Returns token-usage totals for the caller and, for admins, platform-wide totals and service gauges.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;state&#x60; - Application state providing the database, collector, and token-usage loader. * &#x60;auth_user&#x60; - Authenticated user whose role determines extra fields.  # Returns A summary with the user&#39;s token totals; &#x60;platform_token_totals&#x60; and &#x60;service_metrics&#x60; are populated only when the caller has the &#x60;admin&#x60; role.  # Errors Returns a database error when the role lookup or token-usage queries fail.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -47,20 +47,20 @@ namespace Mensetsu.Contracts.Api
         Task<IMetricsSummaryApiResponse> MetricsSummaryAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Returns token-usage totals for the caller and, for admins, platform-wide totals and service gauges.
         /// </summary>
         /// <remarks>
-        /// 
+        /// # Arguments * &#x60;state&#x60; - Application state providing the database, collector, and token-usage loader. * &#x60;auth_user&#x60; - Authenticated user whose role determines extra fields.  # Returns A summary with the user&#39;s token totals; &#x60;platform_token_totals&#x60; and &#x60;service_metrics&#x60; are populated only when the caller has the &#x60;admin&#x60; role.  # Errors Returns a database error when the role lookup or token-usage queries fail.
         /// </remarks>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IMetricsSummaryApiResponse"/>?&gt;</returns>
         Task<IMetricsSummaryApiResponse?> MetricsSummaryOrDefaultAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Serves Prometheus metrics after validating a dedicated bearer token.
         /// </summary>
         /// <remarks>
-        /// 
+        /// The endpoint is disabled (returning unauthorized) when no non-empty &#x60;prometheus_metrics_token&#x60; is configured. Comparison of the supplied token is constant-time.  # Arguments * &#x60;state&#x60; - Application state providing the collector and configured metrics token. * &#x60;headers&#x60; - Request headers expected to contain &#x60;Authorization: Bearer &lt;token&gt;&#x60;.  # Returns The exposition text with content type &#x60;text/plain; version&#x3D;0.0.4; charset&#x3D;utf-8&#x60;.  # Errors Returns &#x60;Unauthorized&#x60; when metrics are disabled, the header is missing/malformed, or the token does not match.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -68,10 +68,10 @@ namespace Mensetsu.Contracts.Api
         Task<IPrometheusMetricsApiResponse> PrometheusMetricsAsync(System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 
+        /// Serves Prometheus metrics after validating a dedicated bearer token.
         /// </summary>
         /// <remarks>
-        /// 
+        /// The endpoint is disabled (returning unauthorized) when no non-empty &#x60;prometheus_metrics_token&#x60; is configured. Comparison of the supplied token is constant-time.  # Arguments * &#x60;state&#x60; - Application state providing the collector and configured metrics token. * &#x60;headers&#x60; - Request headers expected to contain &#x60;Authorization: Bearer &lt;token&gt;&#x60;.  # Returns The exposition text with content type &#x60;text/plain; version&#x3D;0.0.4; charset&#x3D;utf-8&#x60;.  # Errors Returns &#x60;Unauthorized&#x60; when metrics are disabled, the header is missing/malformed, or the token does not match.
         /// </remarks>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IPrometheusMetricsApiResponse"/>?&gt;</returns>
@@ -250,7 +250,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorMetricsSummary(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar);
 
         /// <summary>
-        ///  
+        /// Returns token-usage totals for the caller and, for admins, platform-wide totals and service gauges. # Arguments * &#x60;state&#x60; - Application state providing the database, collector, and token-usage loader. * &#x60;auth_user&#x60; - Authenticated user whose role determines extra fields.  # Returns A summary with the user&#39;s token totals; &#x60;platform_token_totals&#x60; and &#x60;service_metrics&#x60; are populated only when the caller has the &#x60;admin&#x60; role.  # Errors Returns a database error when the role lookup or token-usage queries fail.
         /// </summary>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IMetricsSummaryApiResponse"/>&gt;</returns>
@@ -267,7 +267,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Returns token-usage totals for the caller and, for admins, platform-wide totals and service gauges. # Arguments * &#x60;state&#x60; - Application state providing the database, collector, and token-usage loader. * &#x60;auth_user&#x60; - Authenticated user whose role determines extra fields.  # Returns A summary with the user&#39;s token totals; &#x60;platform_token_totals&#x60; and &#x60;service_metrics&#x60; are populated only when the caller has the &#x60;admin&#x60; role.  # Errors Returns a database error when the role lookup or token-usage queries fail.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
@@ -485,7 +485,7 @@ namespace Mensetsu.Contracts.Api
         partial void OnErrorPrometheusMetrics(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar);
 
         /// <summary>
-        ///  
+        /// Serves Prometheus metrics after validating a dedicated bearer token. The endpoint is disabled (returning unauthorized) when no non-empty &#x60;prometheus_metrics_token&#x60; is configured. Comparison of the supplied token is constant-time.  # Arguments * &#x60;state&#x60; - Application state providing the collector and configured metrics token. * &#x60;headers&#x60; - Request headers expected to contain &#x60;Authorization: Bearer &lt;token&gt;&#x60;.  # Returns The exposition text with content type &#x60;text/plain; version&#x3D;0.0.4; charset&#x3D;utf-8&#x60;.  # Errors Returns &#x60;Unauthorized&#x60; when metrics are disabled, the header is missing/malformed, or the token does not match.
         /// </summary>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IPrometheusMetricsApiResponse"/>&gt;</returns>
@@ -502,7 +502,7 @@ namespace Mensetsu.Contracts.Api
         }
 
         /// <summary>
-        ///  
+        /// Serves Prometheus metrics after validating a dedicated bearer token. The endpoint is disabled (returning unauthorized) when no non-empty &#x60;prometheus_metrics_token&#x60; is configured. Comparison of the supplied token is constant-time.  # Arguments * &#x60;state&#x60; - Application state providing the collector and configured metrics token. * &#x60;headers&#x60; - Request headers expected to contain &#x60;Authorization: Bearer &lt;token&gt;&#x60;.  # Returns The exposition text with content type &#x60;text/plain; version&#x3D;0.0.4; charset&#x3D;utf-8&#x60;.  # Errors Returns &#x60;Unauthorized&#x60; when metrics are disabled, the header is missing/malformed, or the token does not match.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>

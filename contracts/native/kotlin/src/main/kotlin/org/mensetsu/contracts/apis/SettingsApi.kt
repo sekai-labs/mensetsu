@@ -56,8 +56,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * DELETE /api/v1/settings/llm/{provider}
-     * 
-     * 
+     * Deletes the authenticated user&#39;s configuration for one LLM provider.
+     * Requires authentication. Idempotent: deleting a missing row still succeeds. The provider path segment is case-normalised before deletion.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose config is deleted. * &#x60;provider&#x60; - Provider identifier from the URL path.  # Returns &#x60;200 OK&#x60; once the delete statement executes.  # Errors Returns [&#x60;AppError::Database&#x60;] when the delete query fails.
      * @param provider 
      * @return void
      * @throws IllegalStateException If the request is not correctly configured
@@ -87,8 +87,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * DELETE /api/v1/settings/llm/{provider}
-     * 
-     * 
+     * Deletes the authenticated user&#39;s configuration for one LLM provider.
+     * Requires authentication. Idempotent: deleting a missing row still succeeds. The provider path segment is case-normalised before deletion.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose config is deleted. * &#x60;provider&#x60; - Provider identifier from the URL path.  # Returns &#x60;200 OK&#x60; once the delete statement executes.  # Errors Returns [&#x60;AppError::Database&#x60;] when the delete query fails.
      * @param provider 
      * @return ApiResponse<Unit?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -126,8 +126,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * DELETE /api/v1/settings/llm/providers/{provider_key}
-     * 
-     * 
+     * Deletes the caller&#39;s BYOK override for one provider, reverting to admin configuration.
+     * Requires authentication. Idempotent; the provider path segment is lower-cased and combined with the user id to form the record id.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose override is removed. * &#x60;provider_key&#x60; - Provider identifier from the URL path.  # Returns &#x60;200 OK&#x60; once the delete statement executes.  # Errors Returns [&#x60;AppError::Database&#x60;] when the delete query fails.
      * @param providerKey 
      * @return void
      * @throws IllegalStateException If the request is not correctly configured
@@ -157,8 +157,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * DELETE /api/v1/settings/llm/providers/{provider_key}
-     * 
-     * 
+     * Deletes the caller&#39;s BYOK override for one provider, reverting to admin configuration.
+     * Requires authentication. Idempotent; the provider path segment is lower-cased and combined with the user id to form the record id.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose override is removed. * &#x60;provider_key&#x60; - Provider identifier from the URL path.  # Returns &#x60;200 OK&#x60; once the delete statement executes.  # Errors Returns [&#x60;AppError::Database&#x60;] when the delete query fails.
      * @param providerKey 
      * @return ApiResponse<Unit?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -196,8 +196,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * POST /api/v1/settings/llm/models
-     * 
-     * 
+     * Discovers available models for a provider by querying its &#x60;/models&#x60; endpoint.
+     * Requires authentication. The base URL is taken from the payload or a provider default, passed through [&#x60;resolve_public_model_url&#x60;], and contacted with redirects disabled, no proxy, a five-second timeout, and DNS pinned to the verified addresses. A caller-supplied API key is sent as a bearer token. On a failed or non-success response, a static per-provider fallback list is returned instead of an error.  # Arguments * &#x60;state&#x60; - Application state (unused by this handler). * &#x60;auth_user&#x60; - Authenticated caller (authorization only). * &#x60;payload&#x60; - Provider key, optional base URL override, and optional API key.  # Returns The provider&#39;s JSON model listing, or a &#x60;{ \&quot;data\&quot;: [...] }&#x60; fallback document.  # Errors Returns [&#x60;AppError::Forbidden&#x60;] for SSRF-rejected URLs and [&#x60;AppError::Internal&#x60;] when the HTTP client cannot be built.
      * @param discoverModelsRequestDto 
      * @return kotlin.Any
      * @throws IllegalStateException If the request is not correctly configured
@@ -228,8 +228,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * POST /api/v1/settings/llm/models
-     * 
-     * 
+     * Discovers available models for a provider by querying its &#x60;/models&#x60; endpoint.
+     * Requires authentication. The base URL is taken from the payload or a provider default, passed through [&#x60;resolve_public_model_url&#x60;], and contacted with redirects disabled, no proxy, a five-second timeout, and DNS pinned to the verified addresses. A caller-supplied API key is sent as a bearer token. On a failed or non-success response, a static per-provider fallback list is returned instead of an error.  # Arguments * &#x60;state&#x60; - Application state (unused by this handler). * &#x60;auth_user&#x60; - Authenticated caller (authorization only). * &#x60;payload&#x60; - Provider key, optional base URL override, and optional API key.  # Returns The provider&#39;s JSON model listing, or a &#x60;{ \&quot;data\&quot;: [...] }&#x60; fallback document.  # Errors Returns [&#x60;AppError::Forbidden&#x60;] for SSRF-rejected URLs and [&#x60;AppError::Internal&#x60;] when the HTTP client cannot be built.
      * @param discoverModelsRequestDto 
      * @return ApiResponse<kotlin.Any?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -270,8 +270,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * GET /api/v1/candidate-profile
-     * 
-     * 
+     * Returns the authenticated user&#39;s stored candidate profile.
+     * Requires authentication. When no profile row exists yet, an empty profile is returned rather than a 404. 401 comes from the auth extractor.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose profile row is read.  # Returns The stored profile, or an all-empty [&#x60;CandidateProfileDto&#x60;] when none exists.  # Errors Returns [&#x60;AppError::Database&#x60;] when the query fails or the stored row is malformed.
      * @return CandidateProfileDto
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -301,8 +301,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * GET /api/v1/candidate-profile
-     * 
-     * 
+     * Returns the authenticated user&#39;s stored candidate profile.
+     * Requires authentication. When no profile row exists yet, an empty profile is returned rather than a 404. 401 comes from the auth extractor.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose profile row is read.  # Returns The stored profile, or an all-empty [&#x60;CandidateProfileDto&#x60;] when none exists.  # Errors Returns [&#x60;AppError::Database&#x60;] when the query fails or the stored row is malformed.
      * @return ApiResponse<CandidateProfileDto?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -340,8 +340,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * GET /api/v1/settings/llm/providers
-     * 
-     * 
+     * Merges enabled system providers and the caller&#39;s BYOK overrides into one list.
+     * Requires authentication. For each enabled system provider the active key source is reported as &#x60;user&#x60;, &#x60;system&#x60;, or &#x60;none&#x60;, based on which encrypted key exists. Known default providers missing from the system list are appended with source &#x60;none&#x60; so the UI can always render the standard providers.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose overrides are merged.  # Returns A [&#x60;ProviderStatusItemDto&#x60;] per system provider followed by any missing defaults.  # Errors Returns [&#x60;AppError::Database&#x60;] when either provider query fails.
      * @return kotlin.collections.List<ProviderStatusItemDto>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -371,8 +371,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * GET /api/v1/settings/llm/providers
-     * 
-     * 
+     * Merges enabled system providers and the caller&#39;s BYOK overrides into one list.
+     * Requires authentication. For each enabled system provider the active key source is reported as &#x60;user&#x60;, &#x60;system&#x60;, or &#x60;none&#x60;, based on which encrypted key exists. Known default providers missing from the system list are appended with source &#x60;none&#x60; so the UI can always render the standard providers.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose overrides are merged.  # Returns A [&#x60;ProviderStatusItemDto&#x60;] per system provider followed by any missing defaults.  # Errors Returns [&#x60;AppError::Database&#x60;] when either provider query fails.
      * @return ApiResponse<kotlin.collections.List<ProviderStatusItemDto>?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -410,8 +410,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * GET /api/v1/settings/llm
-     * 
-     * 
+     * Lists the caller&#39;s LLM provider configuration, including shared and inherited entries.
+     * Requires authentication. For each known provider the user&#39;s own config wins; otherwise an admin-shared config is reported as inherited. Admin users see every stored config as their own; non-admins additionally read &#x60;is_shared &#x3D; true&#x60; rows. Keys are decrypted only to compute masked display values.  # Arguments * &#x60;state&#x60; - Application state providing identity, database, and encryption services. * &#x60;auth_user&#x60; - Authenticated caller whose configuration is listed.  # Returns One [&#x60;LlmConfigItemDto&#x60;] per known provider, always in the fixed provider order.  # Errors Propagates identity lookup and database query failures.
      * @return kotlin.collections.List<LlmConfigItemDto>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -441,8 +441,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * GET /api/v1/settings/llm
-     * 
-     * 
+     * Lists the caller&#39;s LLM provider configuration, including shared and inherited entries.
+     * Requires authentication. For each known provider the user&#39;s own config wins; otherwise an admin-shared config is reported as inherited. Admin users see every stored config as their own; non-admins additionally read &#x60;is_shared &#x3D; true&#x60; rows. Keys are decrypted only to compute masked display values.  # Arguments * &#x60;state&#x60; - Application state providing identity, database, and encryption services. * &#x60;auth_user&#x60; - Authenticated caller whose configuration is listed.  # Returns One [&#x60;LlmConfigItemDto&#x60;] per known provider, always in the fixed provider order.  # Errors Propagates identity lookup and database query failures.
      * @return ApiResponse<kotlin.collections.List<LlmConfigItemDto>?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -480,8 +480,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * GET /api/v1/settings/profile
-     * 
-     * 
+     * Returns the authenticated user&#39;s profile (id, email, name, role).
+     * Requires authentication via [&#x60;AuthenticatedUser&#x60;]; the user is loaded from the identity service by the authenticated id. 401 is produced by the extractor when the request is unauthenticated.  # Arguments * &#x60;state&#x60; - Application state providing the identity service. * &#x60;auth_user&#x60; - Authenticated caller whose profile is returned.  # Returns The caller&#39;s profile as [&#x60;UserProfileResponseDto&#x60;].  # Errors Propagates identity lookup failures (e.g. user not found, database errors).
      * @return UserProfileResponseDto
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -511,8 +511,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * GET /api/v1/settings/profile
-     * 
-     * 
+     * Returns the authenticated user&#39;s profile (id, email, name, role).
+     * Requires authentication via [&#x60;AuthenticatedUser&#x60;]; the user is loaded from the identity service by the authenticated id. 401 is produced by the extractor when the request is unauthenticated.  # Arguments * &#x60;state&#x60; - Application state providing the identity service. * &#x60;auth_user&#x60; - Authenticated caller whose profile is returned.  # Returns The caller&#39;s profile as [&#x60;UserProfileResponseDto&#x60;].  # Errors Propagates identity lookup failures (e.g. user not found, database errors).
      * @return ApiResponse<UserProfileResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -550,8 +550,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * GET /api/v1/settings/llm/routing
-     * 
-     * 
+     * Returns the caller&#39;s per-slot model routing matrix.
+     * Requires authentication. A missing record or unparsable slots value degrades to an empty map rather than an error.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose routing is read.  # Returns The stored slot-to-configuration mapping, or an empty map when none is stored.  # Errors Returns [&#x60;AppError::Database&#x60;] when the routing query fails.
      * @return UserRoutingResponseDto
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -581,8 +581,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * GET /api/v1/settings/llm/routing
-     * 
-     * 
+     * Returns the caller&#39;s per-slot model routing matrix.
+     * Requires authentication. A missing record or unparsable slots value degrades to an empty map rather than an error.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose routing is read.  # Returns The stored slot-to-configuration mapping, or an empty map when none is stored.  # Errors Returns [&#x60;AppError::Database&#x60;] when the routing query fails.
      * @return ApiResponse<UserRoutingResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -620,8 +620,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * PUT /api/v1/candidate-profile
-     * 
-     * 
+     * Validates and upserts the authenticated user&#39;s candidate profile.
+     * Requires authentication. The record id is derived deterministically from the user id, so repeated calls overwrite the same profile. 400 is returned for invalid payloads and 401 from the auth extractor.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose profile is written. * &#x60;payload&#x60; - Candidate profile update to validate and persist.  # Returns The persisted profile as returned by the upsert (&#x60;RETURN AFTER&#x60;).  # Errors Returns [&#x60;AppError::Validation&#x60;] for constraint violations and [&#x60;AppError::Database&#x60;] when the upsert fails or returns a missing/malformed row.
      * @param updateCandidateProfileRequestDto 
      * @return CandidateProfileDto
      * @throws IllegalStateException If the request is not correctly configured
@@ -652,8 +652,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * PUT /api/v1/candidate-profile
-     * 
-     * 
+     * Validates and upserts the authenticated user&#39;s candidate profile.
+     * Requires authentication. The record id is derived deterministically from the user id, so repeated calls overwrite the same profile. 400 is returned for invalid payloads and 401 from the auth extractor.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose profile is written. * &#x60;payload&#x60; - Candidate profile update to validate and persist.  # Returns The persisted profile as returned by the upsert (&#x60;RETURN AFTER&#x60;).  # Errors Returns [&#x60;AppError::Validation&#x60;] for constraint violations and [&#x60;AppError::Database&#x60;] when the upsert fails or returns a missing/malformed row.
      * @param updateCandidateProfileRequestDto 
      * @return ApiResponse<CandidateProfileDto?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -694,8 +694,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * PUT /api/v1/settings/llm/routing
-     * 
-     * 
+     * Replaces the caller&#39;s per-slot model routing matrix.
+     * Requires authentication. The whole slot map is serialised and upserted under the user&#39;s routing record, overwriting any previous matrix.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose routing is written. * &#x60;payload&#x60; - Complete slot-to-configuration mapping to persist.  # Returns &#x60;200 OK&#x60; once the upsert executes.  # Errors Returns [&#x60;AppError::Validation&#x60;] if the slots cannot be serialised and [&#x60;AppError::Database&#x60;] when the upsert query fails.
      * @param updateUserRoutingRequestDto 
      * @return void
      * @throws IllegalStateException If the request is not correctly configured
@@ -725,8 +725,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * PUT /api/v1/settings/llm/routing
-     * 
-     * 
+     * Replaces the caller&#39;s per-slot model routing matrix.
+     * Requires authentication. The whole slot map is serialised and upserted under the user&#39;s routing record, overwriting any previous matrix.  # Arguments * &#x60;state&#x60; - Application state providing the database client. * &#x60;auth_user&#x60; - Authenticated caller whose routing is written. * &#x60;payload&#x60; - Complete slot-to-configuration mapping to persist.  # Returns &#x60;200 OK&#x60; once the upsert executes.  # Errors Returns [&#x60;AppError::Validation&#x60;] if the slots cannot be serialised and [&#x60;AppError::Database&#x60;] when the upsert query fails.
      * @param updateUserRoutingRequestDto 
      * @return ApiResponse<Unit?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -765,8 +765,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * PUT /api/v1/settings/llm
-     * 
-     * 
+     * Creates or updates one LLM provider configuration for the authenticated user.
+     * Requires authentication. The provider name is case-normalised and must be one of the supported providers. Omitted or blank API keys preserve the stored secret; omitted optional fields fall back to existing values. Only admins may mark a configuration shared; non-admins always store &#x60;is_shared &#x3D; false&#x60;. 400 is returned for unsupported providers and 403 for non-admins attempting to share.  # Arguments * &#x60;state&#x60; - Application state providing identity, database, and encryption services. * &#x60;auth_user&#x60; - Authenticated caller owning the configuration. * &#x60;payload&#x60; - Provider configuration to upsert.  # Returns The resulting configuration with masked key metadata.  # Errors Returns [&#x60;AppError::Validation&#x60;] for unsupported providers and [&#x60;AppError::Database&#x60;] when the read or upsert query fails.
      * @param upsertLlmConfigRequestDto 
      * @return LlmConfigItemDto
      * @throws IllegalStateException If the request is not correctly configured
@@ -797,8 +797,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * PUT /api/v1/settings/llm
-     * 
-     * 
+     * Creates or updates one LLM provider configuration for the authenticated user.
+     * Requires authentication. The provider name is case-normalised and must be one of the supported providers. Omitted or blank API keys preserve the stored secret; omitted optional fields fall back to existing values. Only admins may mark a configuration shared; non-admins always store &#x60;is_shared &#x3D; false&#x60;. 400 is returned for unsupported providers and 403 for non-admins attempting to share.  # Arguments * &#x60;state&#x60; - Application state providing identity, database, and encryption services. * &#x60;auth_user&#x60; - Authenticated caller owning the configuration. * &#x60;payload&#x60; - Provider configuration to upsert.  # Returns The resulting configuration with masked key metadata.  # Errors Returns [&#x60;AppError::Validation&#x60;] for unsupported providers and [&#x60;AppError::Database&#x60;] when the read or upsert query fails.
      * @param upsertLlmConfigRequestDto 
      * @return ApiResponse<LlmConfigItemDto?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -839,8 +839,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * PUT /api/v1/settings/llm/providers
-     * 
-     * 
+     * Creates or updates the caller&#39;s BYOK credentials for one provider.
+     * Requires authentication. The provider key is lower-cased and the record id is derived from the user id and provider key. A supplied base URL is validated against SSRF protections before being stored; blank base URLs clear the override while an omitted one preserves the existing value. Key handling follows [&#x60;resolve_user_provider_key&#x60;].  # Arguments * &#x60;state&#x60; - Application state providing the database, encryption, and SSRF config. * &#x60;auth_user&#x60; - Authenticated caller owning the override. * &#x60;payload&#x60; - Provider key, optional API key, and optional base URL.  # Returns &#x60;200 OK&#x60; once the override is persisted.  # Errors Returns [&#x60;AppError&#x60;] for SSRF/URL validation failures, encryption failures, or database errors from the read/upsert queries.
      * @param upsertUserProviderRequestDto 
      * @return void
      * @throws IllegalStateException If the request is not correctly configured
@@ -870,8 +870,8 @@ class SettingsApi(basePath: kotlin.String = defaultBasePath, client: Call.Factor
 
     /**
      * PUT /api/v1/settings/llm/providers
-     * 
-     * 
+     * Creates or updates the caller&#39;s BYOK credentials for one provider.
+     * Requires authentication. The provider key is lower-cased and the record id is derived from the user id and provider key. A supplied base URL is validated against SSRF protections before being stored; blank base URLs clear the override while an omitted one preserves the existing value. Key handling follows [&#x60;resolve_user_provider_key&#x60;].  # Arguments * &#x60;state&#x60; - Application state providing the database, encryption, and SSRF config. * &#x60;auth_user&#x60; - Authenticated caller owning the override. * &#x60;payload&#x60; - Provider key, optional API key, and optional base URL.  # Returns &#x60;200 OK&#x60; once the override is persisted.  # Errors Returns [&#x60;AppError&#x60;] for SSRF/URL validation failures, encryption failures, or database errors from the read/upsert queries.
      * @param upsertUserProviderRequestDto 
      * @return ApiResponse<Unit?>
      * @throws IllegalStateException If the request is not correctly configured

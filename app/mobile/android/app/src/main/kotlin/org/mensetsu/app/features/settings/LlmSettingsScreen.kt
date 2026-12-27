@@ -35,9 +35,11 @@ import org.mensetsu.app.core.network.NetworkManager
 import org.mensetsu.app.core.tags.AppTestTags
 import org.mensetsu.app.core.theme.*
 import org.mensetsu.contracts.models.LlmConfigItemDto
+import org.mensetsu.contracts.models.ModelRoutingConfigDto
 import org.mensetsu.contracts.models.TokenUsageCursorDto
 import org.mensetsu.contracts.models.TokenUsageResponseDto
 import org.mensetsu.contracts.models.TokenUsageRowDto
+import org.mensetsu.contracts.models.UpdateCandidateProfileRequestDto
 import org.mensetsu.contracts.models.UpsertLlmConfigRequestDto
 import java.text.NumberFormat
 
@@ -67,6 +69,13 @@ fun LlmSettingsScreen(
     var isLoadingOlder by remember { mutableStateOf(false) }
     var olderErrorMessage by remember { mutableStateOf<String?>(null) }
     var nextCursor by remember { mutableStateOf<TokenUsageCursorDto?>(null) }
+
+    var targetRole by remember { mutableStateOf("") }
+    var profileLocation by remember { mutableStateOf("") }
+    var linkedinUrl by remember { mutableStateOf("") }
+    var githubUrl by remember { mutableStateOf("") }
+    var isSavingProfile by remember { mutableStateOf(false) }
+    var routingSlots by remember { mutableStateOf<Map<String, ModelRoutingConfigDto>>(emptyMap()) }
 
     val coroutineScope = rememberCoroutineScope()
 
@@ -154,6 +163,19 @@ fun LlmSettingsScreen(
         if (selectedTab == 1 && tokenUsageResponse == null && !isTokenLoading) {
             loadTokenUsage()
         }
+        if (selectedTab == 2) {
+            withContext(Dispatchers.IO) {
+                runCatching { networkManager.getSettingsApi().getCandidateProfile() }
+                    .onSuccess { p ->
+                        targetRole = p.targetRole.orEmpty()
+                        profileLocation = p.location.orEmpty()
+                        linkedinUrl = p.linkedinUrl.orEmpty()
+                        githubUrl = p.githubUrl.orEmpty()
+                    }
+                runCatching { networkManager.getSettingsApi().getUserRouting() }
+                    .onSuccess { r -> routingSlots = r.slots }
+            }
+        }
     }
 
     Scaffold(
@@ -216,6 +238,16 @@ fun LlmSettingsScreen(
                         Text(
                             text = "Token Usage",
                             fontWeight = if (selectedTab == 1) FontWeight.SemiBold else FontWeight.Normal
+                        )
+                    }
+                )
+                Tab(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    text = {
+                        Text(
+                            text = "Profile",
+                            fontWeight = if (selectedTab == 2) FontWeight.SemiBold else FontWeight.Normal
                         )
                     }
                 )
@@ -396,7 +428,7 @@ fun LlmSettingsScreen(
                         }
                     }
                 }
-            } else {
+            } else if (selectedTab == 1) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
@@ -609,6 +641,116 @@ fun LlmSettingsScreen(
                                         }
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+            } else if (selectedTab == 2) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item {
+                        StudioSectionHeader(title = "Candidate Profile")
+                        StudioCard {
+                            OutlinedTextField(
+                                value = targetRole,
+                                onValueChange = { targetRole = it },
+                                label = { Text("Target role") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = profileLocation,
+                                onValueChange = { profileLocation = it },
+                                label = { Text("Location") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = linkedinUrl,
+                                onValueChange = { linkedinUrl = it },
+                                label = { Text("LinkedIn URL") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = githubUrl,
+                                onValueChange = { githubUrl = it },
+                                label = { Text("GitHub URL") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Button(
+                                onClick = {
+                                    if (isSavingProfile) return@Button
+                                    isSavingProfile = true
+                                    coroutineScope.launch {
+                                        runCatching {
+                                            withContext(Dispatchers.IO) {
+                                                networkManager.getSettingsApi().updateCandidateProfile(
+                                                    UpdateCandidateProfileRequestDto(
+                                                        excludedKeywords = emptyList(),
+                                                        requiredKeywords = emptyList(),
+                                                        targetLocations = emptyList(),
+                                                        targetRole = targetRole.trim().ifEmpty { null },
+                                                        location = profileLocation.trim().ifEmpty { null },
+                                                        linkedinUrl = linkedinUrl.trim().ifEmpty { null },
+                                                        githubUrl = githubUrl.trim().ifEmpty { null }
+                                                    )
+                                                )
+                                            }
+                                        }
+                                        isSavingProfile = false
+                                    }
+                                },
+                                enabled = !isSavingProfile,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (isSavingProfile) "Saving…" else "Save Profile")
+                            }
+                        }
+                    }
+
+                    item {
+                        StudioSectionHeader(
+                            title = "Model Routing",
+                            meta = "${routingSlots.size} slots"
+                        )
+                    }
+
+                    if (routingSlots.isEmpty()) {
+                        item {
+                            StudioCard {
+                                Text(
+                                    text = "Using default provider routing.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    } else {
+                        items(routingSlots.entries.sortedBy { it.key }) { (slot, cfg) ->
+                            StudioCard {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(slot, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                    StudioPill(text = cfg.primary.providerKey, tone = StatusTone.Ready)
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = cfg.primary.model,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }

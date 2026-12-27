@@ -13,7 +13,8 @@ import AnyCodable
 open class AuthAPI {
 
     /**
-
+     Verifies the current TOTP code and disables 2FA for the authenticated user.
+     
      - parameter verifyTotpRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -31,7 +32,9 @@ open class AuthAPI {
     }
 
     /**
+     Verifies the current TOTP code and disables 2FA for the authenticated user.
      - POST /api/v1/auth/2fa/disable
+     - # Arguments * `state` - Application state providing the identity service. * `auth_user` - Authenticated user disabling 2FA. * `payload` - TOTP code proving possession of the second factor.  # Returns JSON of the updated user with 2FA disabled.  # Errors Propagates an invalid-code error or identity-service failures.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -57,7 +60,8 @@ open class AuthAPI {
     }
 
     /**
-
+     Authenticates with email and password, optionally returning a 2FA challenge.
+     
      - parameter loginRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -75,7 +79,9 @@ open class AuthAPI {
     }
 
     /**
+     Authenticates with email and password, optionally returning a 2FA challenge.
      - POST /api/v1/auth/login
+     - When the identity service reports `requires_2fa`, the response contains the challenge and no cookies; otherwise auth cookies are attached to the `200 OK` response.  # Arguments * `state` - Application state providing the identity service and cookie TTL configuration. * `headers` - Request headers used to capture `User-Agent` and forwarded IP. * `payload` - Login credentials.  # Returns A `200 OK` login response, with cookies only when authentication completed without 2FA.  # Errors Propagates authentication failures such as invalid credentials or a suspended account.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -101,7 +107,8 @@ open class AuthAPI {
     }
 
     /**
-
+     Completes login by validating a TOTP code for a user that required 2FA.
+     
      - parameter login2faRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -119,7 +126,9 @@ open class AuthAPI {
     }
 
     /**
+     Completes login by validating a TOTP code for a user that required 2FA.
      - POST /api/v1/auth/login-2fa
+     - On success issues access/refresh cookies just like a normal login.  # Arguments * `state` - Application state providing the identity service and cookie TTL configuration. * `headers` - Request headers used to capture `User-Agent` and forwarded IP. * `payload` - Challenge token and TOTP code.  # Returns A `200 OK` auth response with auth cookies attached.  # Errors Propagates invalid/expired 2FA code or session errors.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -145,7 +154,8 @@ open class AuthAPI {
     }
 
     /**
-
+     Ends the caller's current session and clears auth cookies.
+     
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
@@ -162,7 +172,9 @@ open class AuthAPI {
     }
 
     /**
+     Ends the caller's current session and clears auth cookies.
      - POST /api/v1/auth/logout
+     - # Arguments * `state` - Application state providing the identity service. * `auth_user` - Authenticated user/session to log out.  # Returns A `200 OK` message response with both auth cookies expired.  # Errors Propagates identity-service errors when the session cannot be invalidated.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -187,7 +199,8 @@ open class AuthAPI {
     }
 
     /**
-
+     Revokes every session belonging to the authenticated user and clears auth cookies.
+     
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
@@ -204,7 +217,9 @@ open class AuthAPI {
     }
 
     /**
+     Revokes every session belonging to the authenticated user and clears auth cookies.
      - POST /api/v1/auth/logout-all
+     - # Arguments * `state` - Application state providing the identity service. * `auth_user` - User whose sessions should all be invalidated.  # Returns A `200 OK` message response with both auth cookies expired.  # Errors Propagates identity-service errors when sessions cannot be revoked.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -229,7 +244,8 @@ open class AuthAPI {
     }
 
     /**
-
+     Returns the authenticated user's profile wrapped in a `user` object.
+     
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
@@ -246,7 +262,9 @@ open class AuthAPI {
     }
 
     /**
+     Returns the authenticated user's profile wrapped in a `user` object.
      - GET /api/v1/auth/me
+     - # Arguments * `state` - Application state providing the identity service. * `auth_user` - Authenticated user whose profile is requested.  # Returns JSON of the form `{\"user\": {...}}` containing the current profile.  # Errors Propagates identity-service lookup errors, including user-not-found.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -271,7 +289,8 @@ open class AuthAPI {
     }
 
     /**
-
+     Rotates tokens using a refresh token from the JSON body or the refresh cookie.
+     
      - parameter refreshTokenRequestDto: (body)  (optional)
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -289,7 +308,9 @@ open class AuthAPI {
     }
 
     /**
+     Rotates tokens using a refresh token from the JSON body or the refresh cookie.
      - POST /api/v1/auth/refresh
+     - # Arguments * `state` - Application state providing the identity service and cookie TTL configuration. * `headers` - Request headers that may carry the refresh cookie. * `body` - Optional JSON body carrying an explicit refresh token; takes precedence over cookie.  # Returns A `200 OK` token response with the rotated access/refresh cookies set.  # Errors Returns `Unauthorized` when no refresh token is supplied, and propagates invalid or expired token errors from the identity service.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -315,7 +336,8 @@ open class AuthAPI {
     }
 
     /**
-
+     Registers a new account and starts an authenticated session.
+     
      - parameter registerRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -333,7 +355,9 @@ open class AuthAPI {
     }
 
     /**
+     Registers a new account and starts an authenticated session.
      - POST /api/v1/auth/register
+     - Captures the user agent and client IP for the session audit trail, delegates registration to the identity service, and sets auth cookies on the `201 Created` response.  # Arguments * `state` - Application state providing the identity service and cookie TTL configuration. * `headers` - Request headers used to capture `User-Agent` and forwarded IP. * `payload` - Registration details to validate and persist.  # Returns A `201 Created` JSON auth response with access/refresh cookies attached.  # Errors Propagates registration failures such as validation errors or an already-registered email.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -359,7 +383,8 @@ open class AuthAPI {
     }
 
     /**
-
+     Begins TOTP enrollment for the authenticated user, returning the secret and provisioning URI.
+     
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
@@ -376,7 +401,9 @@ open class AuthAPI {
     }
 
     /**
+     Begins TOTP enrollment for the authenticated user, returning the secret and provisioning URI.
      - POST /api/v1/auth/2fa/setup
+     - # Arguments * `state` - Application state providing the identity service. * `auth_user` - Authenticated user enrolling in 2FA.  # Returns JSON with the TOTP setup data (including the QR/provisioning information).  # Errors Propagates identity-service errors, such as the user not being found.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -401,7 +428,8 @@ open class AuthAPI {
     }
 
     /**
-
+     Verifies a TOTP code and activates 2FA for the authenticated user.
+     
      - parameter verifyTotpRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -419,7 +447,9 @@ open class AuthAPI {
     }
 
     /**
+     Verifies a TOTP code and activates 2FA for the authenticated user.
      - POST /api/v1/auth/2fa/verify
+     - # Arguments * `state` - Application state providing the identity service. * `auth_user` - Authenticated user completing enrollment. * `payload` - TOTP code to validate.  # Returns JSON of the updated user with 2FA enabled.  # Errors Propagates an invalid-code error or identity-service failures.
      - Bearer Token:
        - type: http
        - name: bearerAuth

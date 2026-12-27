@@ -53,7 +53,16 @@ pub enum ToggleLearningUnitCompletedError {
     UnknownValue(serde_json::Value),
 }
 
+/// struct for typed errors of method [`update_workspace_objective`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum UpdateWorkspaceObjectiveError {
+    Status404(),
+    UnknownValue(serde_json::Value),
+}
 
+
+/// When `resume_upload_id` is supplied it must be a UUID owned by the caller with `completed` status, and it cannot be combined with `resume_text`. Workspace, resume, and job-description writes are committed in one transaction; transient write conflicts are retried up to three times, and the upload is guarded by a compare-and-swap on `updated_at`. A failed workflow start marks the workspace `failed` rather than failing the request.  # Arguments * `state` - Application state providing services, database, and gRPC client. * `auth_user` - Owner of the new workspace. * `payload` - Validated workspace creation input.  # Returns `201 Created` with the workspace response reflecting its initial pipeline state.  # Errors Returns `Validation` for bad upload ids or conflicting resume inputs, `Forbidden` for an upload not owned by the caller, `Conflict` for non-completed or concurrently modified uploads, and database errors for failed transactions.
 pub async fn create_workspace(configuration: &configuration::Configuration, create_workspace_request_dto: models::CreateWorkspaceRequestDto) -> Result<models::WorkspaceResponseDto, Error<CreateWorkspaceError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_body_create_workspace_request_dto = create_workspace_request_dto;
@@ -94,6 +103,7 @@ pub async fn create_workspace(configuration: &configuration::Configuration, crea
     }
 }
 
+/// # Arguments * `state` - Application state providing the workspace service. * `auth_user` - Owner expected to match the workspace. * `id` - Workspace id, optionally `workspace:`-prefixed.  # Returns JSON with the workspace's current pipeline details.  # Errors Returns `NotFound` (or authorization errors) from the workspace service when the workspace is missing or not owned by the caller.
 pub async fn get_workspace(configuration: &configuration::Configuration, id: &str) -> Result<models::WorkspaceResponseDto, Error<GetWorkspaceError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -133,6 +143,7 @@ pub async fn get_workspace(configuration: &configuration::Configuration, id: &st
     }
 }
 
+/// # Arguments * `state` - Application state providing the workspace service. * `auth_user` - User whose workspace stats are computed.  # Returns JSON workspace statistics for that user.  # Errors Propagates workspace-service query errors.
 pub async fn get_workspace_stats(configuration: &configuration::Configuration, ) -> Result<models::WorkspaceStatsDto, Error<GetWorkspaceStatsError>> {
 
     let uri_str = format!("{}/api/v1/workspaces/stats", configuration.base_path);
@@ -170,6 +181,7 @@ pub async fn get_workspace_stats(configuration: &configuration::Configuration, )
     }
 }
 
+/// The cursor is bound to the user's scope and a fingerprint of the search term and status, and is re-encoded from the last returned row when more results exist. Ordering and the exact page semantics are delegated to the workspace service.  # Arguments * `state` - Application state providing the workspace service and signing secret. * `auth_user` - Owner whose workspaces are listed. * `query` - Page size, optional cursor, search text, and optional status filter.  # Returns A page of workspace responses, optional next cursor, and total matching count.  # Errors Returns validation errors for bad limits/q/cursors and propagates workspace-service errors.
 pub async fn list_workspaces(configuration: &configuration::Configuration, limit: Option<i32>, cursor: Option<&str>, q: Option<&str>, status: Option<models::WorkspaceStatus>) -> Result<models::WorkspacePageResponseDto, Error<ListWorkspacesError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_query_limit = limit;
@@ -224,6 +236,7 @@ pub async fn list_workspaces(configuration: &configuration::Configuration, limit
     }
 }
 
+/// Reads the current value, flips it, and applies a conditional update scoped to the workspace.  # Arguments * `state` - Application state containing the database client. * `auth_user` - Caller used for the ownership check. * `id` - Workspace id from the path. * `lesson_id` - Learning-unit id from the path.  # Returns JSON with the lesson id and its new `completed` value.  # Errors Returns `NotFound` when the unit is missing before or after the update, and database errors for read/update failures; also propagates ownership-check errors.
 pub async fn toggle_learning_unit_completed(configuration: &configuration::Configuration, id: &str, lesson_id: &str) -> Result<serde_json::Value, Error<ToggleLearningUnitCompletedError>> {
     // add a prefix to parameters to efficiently prevent name collisions
     let p_path_id = id;
@@ -260,6 +273,48 @@ pub async fn toggle_learning_unit_completed(configuration: &configuration::Confi
     } else {
         let content = resp.text().await?;
         let entity: Option<ToggleLearningUnitCompletedError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(ResponseContent { status, content, entity }))
+    }
+}
+
+/// The ownership check runs first. If a latest run exists, a resume-plan request is sent; failures there are logged and do not fail the HTTP request.  # Arguments * `state` - Application state providing the workspace service, database, and gRPC client. * `auth_user` - Owner expected to match the workspace. * `id` - Workspace id, optionally `workspace:`-prefixed. * `payload` - New objective prompt.  # Returns JSON confirming the workspace id, new objective, and `updated` status.  # Errors Returns ownership/not-found errors before any write, and a database error if the objective update fails.
+pub async fn update_workspace_objective(configuration: &configuration::Configuration, id: &str, patch_workspace_objective_dto: models::PatchWorkspaceObjectiveDto) -> Result<serde_json::Value, Error<UpdateWorkspaceObjectiveError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+    let p_body_patch_workspace_objective_dto = patch_workspace_objective_dto;
+
+    let uri_str = format!("{}/api/v1/workspaces/{id}/objective", configuration.base_path, id=crate::apis::urlencode(p_path_id));
+    let mut req_builder = configuration.client.request(reqwest::Method::PATCH, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref token) = configuration.bearer_access_token {
+        req_builder = req_builder.bearer_auth(token.to_owned());
+    };
+    req_builder = req_builder.json(&p_body_patch_workspace_objective_dto);
+
+    let req = req_builder.build()?;
+    let resp = configuration.client.execute(req).await?;
+
+    let status = resp.status();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = resp.text().await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(Error::from),
+            ContentType::Text => return Err(Error::from(serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `serde_json::Value`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::from(serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `serde_json::Value`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<UpdateWorkspaceObjectiveError> = serde_json::from_str(&content).ok();
         Err(Error::ResponseError(ResponseContent { status, content, entity }))
     }
 }

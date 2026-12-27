@@ -13,7 +13,8 @@ import AnyCodable
 open class ApplicationsAPI {
 
     /**
-
+     `POST /api/v1/applications/{id}/approve` — approves a prepared application pinned to a revision.
+     
      - parameter id: (path)  
      - parameter approveApplicationRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
@@ -32,7 +33,9 @@ open class ApplicationsAPI {
     }
 
     /**
+     `POST /api/v1/applications/{id}/approve` — approves a prepared application pinned to a revision.
      - POST /api/v1/applications/{id}/approve
+     - # Arguments * `State(s)` — application state with the DB client. * `a` — authenticated owner. * `Path(id)` — application record ID. * `Json(p)` — `revision` the caller reviewed; must match the stored revision.  # Returns `200 OK` with the approved application.  # Errors Returns `404` when the application is missing or not owned by the user, `409` when the revision is stale, the resume is unavailable, or the status is not `prepared`.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -62,7 +65,8 @@ open class ApplicationsAPI {
     }
 
     /**
-
+     `POST /api/v1/applications/{id}/block` — moves a prepared or approved application to `needs_review` with a reason code.
+     
      - parameter id: (path)  
      - parameter blockApplicationRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
@@ -81,7 +85,9 @@ open class ApplicationsAPI {
     }
 
     /**
+     `POST /api/v1/applications/{id}/block` — moves a prepared or approved application to `needs_review` with a reason code.
      - POST /api/v1/applications/{id}/block
+     - # Arguments * `State(s)` — application state with the DB client. * `a` — authenticated owner. * `Path(id)` — application record ID. * `Json(p)` — `reason_code` describing why automation was blocked.  # Returns `200 OK` with the application in `needs_review`.  # Errors Returns `404` when the application is missing or not owned by the user and `409` when its status is not `prepared`/`approved` or the write loses a race.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -111,7 +117,8 @@ open class ApplicationsAPI {
     }
 
     /**
-
+     Fetches one application owned by the authenticated user.
+     
      - parameter id: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -129,7 +136,9 @@ open class ApplicationsAPI {
     }
 
     /**
+     Fetches one application owned by the authenticated user.
      - GET /api/v1/applications/{id}
+     - # Arguments * `State(s)` — application state with the DB client. * `a` — authenticated user; access is restricted to their applications. * `Path(id)` — application record ID from the URL.  # Returns `200 OK` with the application DTO.  # Errors Returns `400` for a malformed ID, `404` when the application is absent or owned by someone else, and database errors on query failure.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -158,7 +167,8 @@ open class ApplicationsAPI {
     }
 
     /**
-
+     Lists the authenticated user's job applications with cursor pagination, optional text search, and an exact canonical-URL filter.
+     
      - parameter limit: (query)  (optional)
      - parameter cursor: (query)  (optional)
      - parameter q: (query)  (optional)
@@ -179,7 +189,9 @@ open class ApplicationsAPI {
     }
 
     /**
+     Lists the authenticated user's job applications with cursor pagination, optional text search, and an exact canonical-URL filter.
      - GET /api/v1/applications
+     - # Arguments * `state` — application state with the DB client and JWT secret. * `auth` — authenticated user; results are always scoped to this user. * `query` — `limit`, opaque `cursor`, free-text `q`, and optional `canonical_url`.  # Returns A page of application DTOs in descending creation order, the next cursor when more rows exist, and the total matching count.  # Errors Returns `400` validation errors for an invalid limit, filter, or cursor, and database errors when the page or count query fails.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -214,7 +226,8 @@ open class ApplicationsAPI {
     }
 
     /**
-
+     `POST /api/v1/applications` — prepares a new application for the authenticated user.
+     
      - parameter prepareApplicationRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -232,7 +245,9 @@ open class ApplicationsAPI {
     }
 
     /**
+     `POST /api/v1/applications` — prepares a new application for the authenticated user.
      - POST /api/v1/applications
+     - # Arguments * `State(s)` — application state with DB and identity services. * `a` — authenticated user; the application is owned by them. * `Json(p)` — job details, resume upload, and application method/email.  # Returns `201 Created` with the new application, or `200 OK` when an identical application already exists for the same canonical URL.  # Errors Returns `400` for invalid URL/text/email/upload input and `409` when a duplicate exists with different details or a guarded write loses a race.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -258,7 +273,8 @@ open class ApplicationsAPI {
     }
 
     /**
-
+     `POST /api/v1/applications/{id}/reconcile` — resolves an application whose submission outcome was uncertain.
+     
      - parameter id: (path)  
      - parameter reconcileApplicationRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
@@ -277,7 +293,9 @@ open class ApplicationsAPI {
     }
 
     /**
+     `POST /api/v1/applications/{id}/reconcile` — resolves an application whose submission outcome was uncertain.
      - POST /api/v1/applications/{id}/reconcile
+     - When `submitted` is true, an `unknown` application is promoted to `submitted` (creating or recovering its workspace); an already submitted one only has its dispatch state verified. When false, an `unknown` application returns to `needs_review`.  # Arguments * `State(s)` — application state with DB and workspace services. * `a` — authenticated owner. * `Path(id)` — application record ID. * `Json(p)` — whether the submission is now confirmed.  # Returns `200 OK` with the reconciled application.  # Errors Returns `404` when not found or not owned and `409` when the status does not permit reconciliation or a guarded write races.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -307,7 +325,8 @@ open class ApplicationsAPI {
     }
 
     /**
-
+     `POST /api/v1/applications/{id}/result` — records the automation outcome for a submitting application and creates the workspace on confirmed submission.
+     
      - parameter id: (path)  
      - parameter resultApplicationRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
@@ -326,7 +345,9 @@ open class ApplicationsAPI {
     }
 
     /**
+     `POST /api/v1/applications/{id}/result` — records the automation outcome for a submitting application and creates the workspace on confirmed submission.
      - POST /api/v1/applications/{id}/result
+     - Confirmed marks the application submitted (requiring a valid confirmation URL for web applications); uncertain marks it `unknown`; not submitted returns it to `needs_review`. Repeating `confirmed` on an already submitted application verifies and repairs dispatch state.  # Arguments * `State(s)` — application state with DB and workspace services. * `a` — authenticated owner. * `Path(id)` — application record ID. * `Json(p)` — outcome and optional confirmation URL.  # Returns `200 OK` with the application in its resulting status.  # Errors Returns `404` when not found or not owned, and `409` when the status does not permit recording, the confirmation URL is invalid, a submitted outcome cannot change, or a guarded write races.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -356,7 +377,8 @@ open class ApplicationsAPI {
     }
 
     /**
-
+     `PUT /api/v1/applications/{id}/prepare` — re-prepares an application currently needing review.
+     
      - parameter id: (path)  
      - parameter prepareApplicationRequestDto: (body)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
@@ -375,7 +397,9 @@ open class ApplicationsAPI {
     }
 
     /**
+     `PUT /api/v1/applications/{id}/prepare` — re-prepares an application currently needing review.
      - PUT /api/v1/applications/{id}/prepare
+     - # Arguments * `State(s)` — application state with DB and identity services. * `a` — authenticated user; only their application can be updated. * `Path(id)` — application record ID from the URL. * `Json(p)` — replacement job details, resume upload, and method/email.  # Returns `200 OK` with the re-prepared application.  # Errors Returns `404` when the application is missing or not owned by the user, `409` when its status is not `needs_review` or a write conflicts, and `400` for invalid input.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -405,7 +429,8 @@ open class ApplicationsAPI {
     }
 
     /**
-
+     `POST /api/v1/applications/{id}/start` — marks an approved application as submitting.
+     
      - parameter id: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -423,7 +448,9 @@ open class ApplicationsAPI {
     }
 
     /**
+     `POST /api/v1/applications/{id}/start` — marks an approved application as submitting.
      - POST /api/v1/applications/{id}/start
+     - # Arguments * `State(s)` — application state with the DB client. * `a` — authenticated owner. * `Path(id)` — application record ID.  # Returns `200 OK` with the application in `submitting` status.  # Errors Returns `404` when the application is missing or not owned by the user, `409` when the resume is unavailable or the status is not `approved`.
      - Bearer Token:
        - type: http
        - name: bearerAuth

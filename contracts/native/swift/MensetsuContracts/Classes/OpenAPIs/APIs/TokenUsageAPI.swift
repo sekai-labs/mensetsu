@@ -13,7 +13,8 @@ import AnyCodable
 open class TokenUsageAPI {
 
     /**
-
+     Returns per-day token usage across all users over the last 30 days.
+     
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
@@ -30,7 +31,9 @@ open class TokenUsageAPI {
     }
 
     /**
+     Returns per-day token usage across all users over the last 30 days.
      - GET /api/v1/admin/analytics/tokens/daily
+     - Requires authentication and re-checks the admin role from the database, returning 403 for non-admins.  # Arguments * `state` - Application state providing the database. * `auth_user` - Authenticated caller whose admin role is verified.  # Returns Daily usage items plus platform-wide period totals.  # Errors Returns [`AppError::Forbidden`] for non-admins and [`AppError::Database`] on failures.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -55,7 +58,8 @@ open class TokenUsageAPI {
     }
 
     /**
-
+     Returns paginated token-usage records across all users.
+     
      - parameter beforeTimestamp: (query)  (optional)
      - parameter beforeEventId: (query)  (optional)
      - parameter limit: (query)  (optional)
@@ -88,7 +92,9 @@ open class TokenUsageAPI {
     }
 
     /**
+     Returns paginated token-usage records across all users.
      - GET /api/v1/admin/usage/tokens
+     - Requires authentication and re-checks the admin role from the database, returning 403 for non-admins. Filter aliases and dates are resolved like the user endpoint, with an optional `user_id` filter; totals cover the platform scope.  # Arguments * `state` - Application state providing the database. * `auth_user` - Authenticated caller whose admin role is verified. * `query` - Pagination, search, and filter parameters.  # Returns A page of usage rows with platform-wide totals and the next cursor.  # Errors Returns [`AppError::Forbidden`] for non-admins, [`AppError::Validation`] for bad cursors/dates, and [`AppError::Database`] on query failures.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -147,7 +153,8 @@ open class TokenUsageAPI {
     }
 
     /**
-
+     Returns per-day token usage for the authenticated user over the last 30 days.
+     
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
@@ -164,7 +171,9 @@ open class TokenUsageAPI {
     }
 
     /**
+     Returns per-day token usage for the authenticated user over the last 30 days.
      - GET /api/v1/analytics/tokens/daily
+     - Requires authentication. Items are ordered chronologically and include aggregate totals over the period.  # Arguments * `state` - Application state providing the database. * `auth_user` - Authenticated caller whose daily usage is returned.  # Returns Daily usage items plus period totals.  # Errors Returns [`AppError::Database`] on query failures or malformed aggregate rows.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -189,7 +198,8 @@ open class TokenUsageAPI {
     }
 
     /**
-
+     Returns paginated token-usage records for the authenticated user.
+     
      - parameter beforeTimestamp: (query)  (optional)
      - parameter beforeEventId: (query)  (optional)
      - parameter limit: (query)  (optional)
@@ -222,7 +232,9 @@ open class TokenUsageAPI {
     }
 
     /**
+     Returns paginated token-usage records for the authenticated user.
      - GET /api/v1/usage/tokens
+     - Requires authentication. Filter aliases (`q`/`search`, `provider`/`model_provider`, `agent`/`agent_id`, and the date aliases) are resolved, dates normalized, and the limit clamped to `1..=100` (default 25). Results are ordered newest-first with a keyset cursor; totals cover the whole user scope independently of page and cursor.  # Arguments * `state` - Application state providing the database. * `auth_user` - Authenticated caller whose usage is returned. * `query` - Pagination, search, and filter parameters.  # Returns A page of usage rows with scope-wide totals and the next cursor.  # Errors Returns [`AppError::Validation`] for malformed cursors/dates and [`AppError::Database`] on query failures.
      - Bearer Token:
        - type: http
        - name: bearerAuth

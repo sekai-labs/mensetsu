@@ -13,7 +13,8 @@ import AnyCodable
 open class WorkflowsAPI {
 
     /**
-
+     Requests cancellation of a run owned by the caller.
+     
      - parameter runId: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -31,7 +32,9 @@ open class WorkflowsAPI {
     }
 
     /**
+     Requests cancellation of a run owned by the caller.
      - POST /api/v1/workflows/runs/{run_id}/cancel
+     - Requires authentication and run ownership authorization. Idempotent: cancelling an already-cancelled run returns its current state. The returned run is verified to reference the authorized run.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path.  # Returns The run state after cancellation.  # Errors Returns [`AppError::NotFound`] when unauthorized/unknown (nothing is forwarded upstream) and [`AppError::ExternalService`] on contract mismatch.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -60,7 +63,57 @@ open class WorkflowsAPI {
     }
 
     /**
+     Permanently deletes a workflow run owned by the caller.
+     
+     - parameter runId: (path)  
+     - parameter apiResponseQueue: The queue on which api response is dispatched.
+     - parameter completion: completion handler to receive the data and the error objects
+     */
+    @discardableResult
+    open class func deleteWorkflowRun(runId: String, apiResponseQueue: DispatchQueue = MensetsuContractsAPI.apiResponseQueue, completion: @escaping ((_ data: Void?, _ error: Error?) -> Void)) -> RequestTask {
+        return deleteWorkflowRunWithRequestBuilder(runId: runId).execute(apiResponseQueue) { result in
+            switch result {
+            case .success:
+                completion((), nil)
+            case let .failure(error):
+                completion(nil, error)
+            }
+        }
+    }
 
+    /**
+     Permanently deletes a workflow run owned by the caller.
+     - DELETE /api/v1/workflows/runs/{run_id}
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter runId: (path)  
+     - returns: RequestBuilder<Void> 
+     */
+    open class func deleteWorkflowRunWithRequestBuilder(runId: String) -> RequestBuilder<Void> {
+        var localVariablePath = "/api/v1/workflows/runs/{run_id}"
+        let runIdPreEscape = "\(APIHelper.mapValueToPathItem(runId))"
+        let runIdPostEscape = runIdPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{run_id}", with: runIdPostEscape, options: .literal, range: nil)
+        let localVariableURLString = MensetsuContractsAPI.basePath + localVariablePath
+        let localVariableParameters: [String: Any]? = nil
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: Any?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<Void>.Type = MensetsuContractsAPI.requestBuilderFactory.getNonDecodableBuilder()
+
+        return localVariableRequestBuilder.init(method: "DELETE", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true)
+    }
+
+    /**
+     Returns a snapshot of one workflow run owned by the caller.
+     
      - parameter runId: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -78,7 +131,9 @@ open class WorkflowsAPI {
     }
 
     /**
+     Returns a snapshot of one workflow run owned by the caller.
      - GET /api/v1/workflows/runs/{run_id}
+     - Requires authentication and run ownership authorization. The response is verified to reference the requested run before ids are normalised.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path.  # Returns The run snapshot.  # Errors Returns [`AppError::NotFound`] when unauthorized/unknown and [`AppError::ExternalService`] on contract mismatch.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -107,7 +162,8 @@ open class WorkflowsAPI {
     }
 
     /**
-
+     Returns details for one agent execution within a run owned by the caller.
+     
      - parameter runId: (path)  
      - parameter executionId: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
@@ -126,7 +182,9 @@ open class WorkflowsAPI {
     }
 
     /**
+     Returns details for one agent execution within a run owned by the caller.
      - GET /api/v1/workflows/runs/{run_id}/agents/{execution_id}
+     - Requires authentication and run ownership authorization; the execution is verified to reference the authorized run.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path. * `execution_id` - Agent execution id from the path.  # Returns The agent execution details.  # Errors Returns [`AppError::NotFound`] when unauthorized/unknown and [`AppError::ExternalService`] if the execution references another run.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -159,7 +217,8 @@ open class WorkflowsAPI {
     }
 
     /**
-
+     Lists a page of artifacts produced by a run owned by the caller.
+     
      - parameter runId: (path)  
      - parameter cursor: (query)  (optional)
      - parameter limit: (query)  (optional)
@@ -179,7 +238,9 @@ open class WorkflowsAPI {
     }
 
     /**
+     Lists a page of artifacts produced by a run owned by the caller.
      - GET /api/v1/workflows/runs/{run_id}/artifacts
+     - Requires authentication and run ownership authorization. Cursor and limit are validated (`1..=100`), and every artifact is verified to reference the run.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path. * `query` - Optional cursor and page size.  # Returns A page of artifacts.  # Errors Returns [`AppError::Validation`] for bad cursor/limit, [`AppError::NotFound`] when unauthorized/unknown, and [`AppError::ExternalService`] on run mismatch.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -214,7 +275,8 @@ open class WorkflowsAPI {
     }
 
     /**
-
+     Returns the agent delegation graph for a run owned by the caller.
+     
      - parameter runId: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -232,7 +294,9 @@ open class WorkflowsAPI {
     }
 
     /**
+     Returns the agent delegation graph for a run owned by the caller.
      - GET /api/v1/workflows/runs/{run_id}/delegations/graph
+     - Requires authentication and run ownership authorization.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path.  # Returns The delegation graph for the run.  # Errors Returns [`AppError::NotFound`] when unauthorized/unknown and propagates gRPC errors.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -261,7 +325,8 @@ open class WorkflowsAPI {
     }
 
     /**
-
+     Lists a page of delegations for a run owned by the caller.
+     
      - parameter runId: (path)  
      - parameter cursor: (query)  (optional)
      - parameter limit: (query)  (optional)
@@ -281,7 +346,9 @@ open class WorkflowsAPI {
     }
 
     /**
+     Lists a page of delegations for a run owned by the caller.
      - GET /api/v1/workflows/runs/{run_id}/delegations
+     - Requires authentication and run ownership authorization. Cursor and limit are validated (`1..=100`), and every delegation is verified to reference the run.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path. * `query` - Optional cursor and page size.  # Returns A page of delegations.  # Errors Returns [`AppError::Validation`] for bad cursor/limit, [`AppError::NotFound`] when unauthorized/unknown, and [`AppError::ExternalService`] on run mismatch.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -316,7 +383,8 @@ open class WorkflowsAPI {
     }
 
     /**
-
+     Returns historical execution events for a run owned by the caller.
+     
      - parameter runId: (path)  
      - parameter afterSeq: (query)  (optional)
      - parameter limit: (query)  (optional)
@@ -336,7 +404,9 @@ open class WorkflowsAPI {
     }
 
     /**
+     Returns historical execution events for a run owned by the caller.
      - GET /api/v1/workflows/runs/{run_id}/events/history
+     - Requires authentication and run ownership authorization. Defaults to `after_seq = 0` and `limit = 50`; each event is verified to reference the authorized run.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path. * `query` - Optional starting sequence and page size.  # Returns A page of historical events.  # Errors Returns [`AppError::NotFound`] when unauthorized/unknown and [`AppError::ExternalService`] if an event references another run.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -371,7 +441,8 @@ open class WorkflowsAPI {
     }
 
     /**
-
+     Returns the task dependency graph for a run owned by the caller.
+     
      - parameter runId: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
@@ -389,7 +460,9 @@ open class WorkflowsAPI {
     }
 
     /**
+     Returns the task dependency graph for a run owned by the caller.
      - GET /api/v1/workflows/runs/{run_id}/graph
+     - Requires authentication and run ownership authorization.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path.  # Returns The task graph for the run.  # Errors Returns [`AppError::NotFound`] when unauthorized/unknown and propagates gRPC errors.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -418,7 +491,8 @@ open class WorkflowsAPI {
     }
 
     /**
-
+     Returns a page of execution logs for a run owned by the caller.
+     
      - parameter runId: (path)  
      - parameter cursor: (query)  (optional)
      - parameter limit: (query)  (optional)
@@ -441,7 +515,9 @@ open class WorkflowsAPI {
     }
 
     /**
+     Returns a page of execution logs for a run owned by the caller.
      - GET /api/v1/workflows/runs/{run_id}/logs
+     - Requires authentication and run ownership authorization. Defaults to 100 entries; every returned log entry is checked to reference the authorized run.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path. * `query` - Cursor, limit, severity, task, and execution filters.  # Returns A page of logs.  # Errors Returns [`AppError::NotFound`] when unauthorized/unknown and [`AppError::ExternalService`] if an entry references another run.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -482,7 +558,8 @@ open class WorkflowsAPI {
     }
 
     /**
-
+     Returns details for one task within a run owned by the caller.
+     
      - parameter runId: (path)  
      - parameter taskId: (path)  
      - parameter apiResponseQueue: The queue on which api response is dispatched.
@@ -501,7 +578,9 @@ open class WorkflowsAPI {
     }
 
     /**
+     Returns details for one task within a run owned by the caller.
      - GET /api/v1/workflows/runs/{run_id}/tasks/{task_id}
+     - Requires authentication and run ownership authorization; the task is verified to reference the authorized run.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path. * `task_id` - Task id from the path.  # Returns The task details.  # Errors Returns [`AppError::NotFound`] when unauthorized/unknown and [`AppError::ExternalService`] if the task references another run.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -534,7 +613,8 @@ open class WorkflowsAPI {
     }
 
     /**
-
+     Returns a chunk of a tool invocation's output.
+     
      - parameter runId: (path)  
      - parameter toolInvocationId: (path)  
      - parameter offset: (query)  (optional)
@@ -555,7 +635,9 @@ open class WorkflowsAPI {
     }
 
     /**
+     Returns a chunk of a tool invocation's output.
      - GET /api/v1/workflows/runs/{run_id}/tools/{tool_invocation_id}/output
+     - Requires authentication and run ownership authorization. Defaults to offset 0 and limit 1000; the response is verified to reference the requested invocation.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path. * `tool_invocation_id` - Tool invocation id from the path. * `query` - Optional byte offset and chunk size.  # Returns The requested output chunk.  # Errors Returns [`AppError::NotFound`] when unauthorized/unknown and [`AppError::ExternalService`] if the response references another invocation.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -594,7 +676,8 @@ open class WorkflowsAPI {
     }
 
     /**
-
+     Lists tool invocations for one agent execution in a run owned by the caller.
+     
      - parameter runId: (path)  
      - parameter executionId: (path)  
      - parameter cursor: (query)  (optional)
@@ -615,7 +698,9 @@ open class WorkflowsAPI {
     }
 
     /**
+     Lists tool invocations for one agent execution in a run owned by the caller.
      - GET /api/v1/workflows/runs/{run_id}/agents/{execution_id}/tools
+     - Requires authentication and run ownership authorization. The agent is first fetched and verified, then the tool page is requested with a validated cursor and limit; any invocation referencing another execution is rejected as a contract mismatch.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path. * `execution_id` - Agent execution id from the path. * `query` - Optional cursor and page size.  # Returns A page of tool invocations for the execution.  # Errors Returns [`AppError::Validation`] for bad cursor/limit, [`AppError::NotFound`] when unauthorized/unknown, and [`AppError::ExternalService`] on run/execution mismatch.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -654,7 +739,8 @@ open class WorkflowsAPI {
     }
 
     /**
-
+     Lists a page of agent executions for a run owned by the caller.
+     
      - parameter runId: (path)  
      - parameter cursor: (query)  (optional)
      - parameter limit: (query)  (optional)
@@ -674,7 +760,9 @@ open class WorkflowsAPI {
     }
 
     /**
+     Lists a page of agent executions for a run owned by the caller.
      - GET /api/v1/workflows/runs/{run_id}/agents
+     - Requires authentication and run ownership authorization. Cursor and limit are validated (`1..=100`), and each agent is verified to reference the authorized run.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `run_id` - Run id from the path. * `query` - Optional cursor and page size.  # Returns A page of agent executions.  # Errors Returns [`AppError::Validation`] for bad cursor/limit, [`AppError::NotFound`] when unauthorized/unknown, and [`AppError::ExternalService`] on run mismatch.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -709,7 +797,8 @@ open class WorkflowsAPI {
     }
 
     /**
-
+     Lists a page of the caller's workflow runs, optionally filtered by workspace, status, and run type.
+     
      - parameter workspaceId: (query)  (optional)
      - parameter status: (query)  (optional)
      - parameter type: (query)  (optional)
@@ -731,7 +820,9 @@ open class WorkflowsAPI {
     }
 
     /**
+     Lists a page of the caller's workflow runs, optionally filtered by workspace, status, and run type.
      - GET /api/v1/workflows/runs
+     - Requires authentication. The run id page is resolved by the workflow service using the caller's id (enforcing ownership), then hydrated from intelligence; upstream runs outside the requested ids are dropped with a warning. A limit outside `1..=100` yields 400; a workspace the caller does not own yields 403/404.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller whose runs are listed. * `query` - Workspace/status/type filters plus limit and cursor.  # Returns A page of runs in the order returned by the workflow service, with the next cursor.  # Errors Returns [`AppError::Validation`] for an invalid limit and propagates service/gRPC errors.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -768,7 +859,8 @@ open class WorkflowsAPI {
     }
 
     /**
-
+     Lists the workflow definitions available to the caller.
+     
      - parameter apiResponseQueue: The queue on which api response is dispatched.
      - parameter completion: completion handler to receive the data and the error objects
      */
@@ -785,7 +877,9 @@ open class WorkflowsAPI {
     }
 
     /**
+     Lists the workflow definitions available to the caller.
      - GET /api/v1/workflows
+     - Requires authentication. Definitions are fetched from the intelligence service.  # Arguments * `state` - Application state providing the gRPC client. * `_auth_user` - Authenticated caller (authorization only).  # Returns All workflow definitions.  # Errors Propagates intelligence/gRPC failures as [`AppError`].
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -810,7 +904,8 @@ open class WorkflowsAPI {
     }
 
     /**
-
+     Starts a new workflow run in a workspace owned by the caller.
+     
      - parameter triggerWorkflowRunRequestDto: (body)  
      - parameter idempotencyKey: (header) Forwarded to intelligence to dedupe retries (optional)
      - parameter apiResponseQueue: The queue on which api response is dispatched.
@@ -829,7 +924,9 @@ open class WorkflowsAPI {
     }
 
     /**
+     Starts a new workflow run in a workspace owned by the caller.
      - POST /api/v1/workflows/runs
+     - Requires authentication and verifies workspace ownership before forwarding to the workflow service. An `Idempotency-Key` header is forwarded so retries dedupe; an unknown workflow id yields 400 and reused keys with different requests yield 409.  # Arguments * `state` - Application state providing the database and workflow service. * `auth_user` - Authenticated caller starting the run. * `headers` - Request headers, read for `Idempotency-Key`. * `payload` - Workflow and workspace identifiers.  # Returns `201 Created` with the newly created run.  # Errors Returns [`AppError`] for ownership/authorization failures, unknown workflows, idempotency conflicts, or intelligence errors.
      - Bearer Token:
        - type: http
        - name: bearerAuth
@@ -857,7 +954,8 @@ open class WorkflowsAPI {
     }
 
     /**
-
+     Streams a run's execution events as server-sent events.
+     
      - parameter runId: (path)  
      - parameter afterSeq: (query)  (optional)
      - parameter lastEventID: (header) Resume cursor, used only when after_seq is absent (optional)
@@ -877,7 +975,9 @@ open class WorkflowsAPI {
     }
 
     /**
+     Streams a run's execution events as server-sent events.
      - GET /api/v1/workflows/runs/{run_id}/events
+     - Requires authentication and run ownership authorization. Resumption starts after `after_seq`, falling back to the `Last-Event-ID` header and then 0. Frames carry the sequence as SSE `id`, the event type as `event`, and the event JSON as `data`, with a 15-second keep-alive.  # Arguments * `state` - Application state providing the workflow service and gRPC client. * `auth_user` - Authenticated caller. * `headers` - Request headers, read for `Last-Event-ID`. * `run_id` - Run id from the path. * `query` - Optional `after_seq` resume cursor.  # Returns An SSE stream of execution events.  # Errors Returns [`AppError::NotFound`] when unauthorized/unknown and propagates gRPC errors.
      - Bearer Token:
        - type: http
        - name: bearerAuth

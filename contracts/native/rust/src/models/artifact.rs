@@ -25,6 +25,8 @@ pub struct Artifact {
     pub evidence_ids: Option<Vec<String>>,
     #[serde(rename = "id")]
     pub id: String,
+    #[serde(rename = "review_status", skip_serializing_if = "Option::is_none")]
+    pub review_status: Option<models::ArtifactReviewStatus>,
     #[serde(rename = "run_id")]
     pub run_id: String,
     #[serde(rename = "source_links", skip_serializing_if = "Option::is_none")]
@@ -50,6 +52,7 @@ impl Artifact {
             evidence: None,
             evidence_ids: None,
             id,
+            review_status: None,
             run_id,
             source_links: None,
             surreal_record_id: None,

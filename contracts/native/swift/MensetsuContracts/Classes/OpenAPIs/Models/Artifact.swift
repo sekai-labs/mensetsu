@@ -18,6 +18,7 @@ public struct Artifact: Codable, JSONEncodable, Hashable {
     public var evidence: EvidenceProvenance?
     public var evidenceIds: [String]?
     public var id: String
+    public var reviewStatus: ArtifactReviewStatus?
     public var runId: String
     public var sourceLinks: [SourceLink]?
     public var surrealRecordId: String?
@@ -26,13 +27,14 @@ public struct Artifact: Codable, JSONEncodable, Hashable {
     public var type: ArtifactType
     public var version: Int64?
 
-    public init(agentExecutionId: String? = nil, content: ArtifactContent? = nil, createdAt: String, evidence: EvidenceProvenance? = nil, evidenceIds: [String]? = nil, id: String, runId: String, sourceLinks: [SourceLink]? = nil, surrealRecordId: String? = nil, taskId: String? = nil, title: String, type: ArtifactType, version: Int64? = nil) {
+    public init(agentExecutionId: String? = nil, content: ArtifactContent? = nil, createdAt: String, evidence: EvidenceProvenance? = nil, evidenceIds: [String]? = nil, id: String, reviewStatus: ArtifactReviewStatus? = nil, runId: String, sourceLinks: [SourceLink]? = nil, surrealRecordId: String? = nil, taskId: String? = nil, title: String, type: ArtifactType, version: Int64? = nil) {
         self.agentExecutionId = agentExecutionId
         self.content = content
         self.createdAt = createdAt
         self.evidence = evidence
         self.evidenceIds = evidenceIds
         self.id = id
+        self.reviewStatus = reviewStatus
         self.runId = runId
         self.sourceLinks = sourceLinks
         self.surrealRecordId = surrealRecordId
@@ -49,6 +51,7 @@ public struct Artifact: Codable, JSONEncodable, Hashable {
         case evidence
         case evidenceIds = "evidence_ids"
         case id
+        case reviewStatus = "review_status"
         case runId = "run_id"
         case sourceLinks = "source_links"
         case surrealRecordId = "surreal_record_id"
@@ -68,6 +71,7 @@ public struct Artifact: Codable, JSONEncodable, Hashable {
         try container.encodeIfPresent(evidence, forKey: .evidence)
         try container.encodeIfPresent(evidenceIds, forKey: .evidenceIds)
         try container.encode(id, forKey: .id)
+        try container.encodeIfPresent(reviewStatus, forKey: .reviewStatus)
         try container.encode(runId, forKey: .runId)
         try container.encodeIfPresent(sourceLinks, forKey: .sourceLinks)
         try container.encodeIfPresent(surrealRecordId, forKey: .surrealRecordId)

@@ -57,8 +57,8 @@ class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory = 
 
     /**
      * POST /api/v1/auth/2fa/disable
-     * 
-     * 
+     * Verifies the current TOTP code and disables 2FA for the authenticated user.
+     * # Arguments * &#x60;state&#x60; - Application state providing the identity service. * &#x60;auth_user&#x60; - Authenticated user disabling 2FA. * &#x60;payload&#x60; - TOTP code proving possession of the second factor.  # Returns JSON of the updated user with 2FA disabled.  # Errors Propagates an invalid-code error or identity-service failures.
      * @param verifyTotpRequestDto 
      * @return UserResponseDto
      * @throws IllegalStateException If the request is not correctly configured
@@ -89,8 +89,8 @@ class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory = 
 
     /**
      * POST /api/v1/auth/2fa/disable
-     * 
-     * 
+     * Verifies the current TOTP code and disables 2FA for the authenticated user.
+     * # Arguments * &#x60;state&#x60; - Application state providing the identity service. * &#x60;auth_user&#x60; - Authenticated user disabling 2FA. * &#x60;payload&#x60; - TOTP code proving possession of the second factor.  # Returns JSON of the updated user with 2FA disabled.  # Errors Propagates an invalid-code error or identity-service failures.
      * @param verifyTotpRequestDto 
      * @return ApiResponse<UserResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -131,8 +131,8 @@ class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory = 
 
     /**
      * POST /api/v1/auth/login
-     * 
-     * 
+     * Authenticates with email and password, optionally returning a 2FA challenge.
+     * When the identity service reports &#x60;requires_2fa&#x60;, the response contains the challenge and no cookies; otherwise auth cookies are attached to the &#x60;200 OK&#x60; response.  # Arguments * &#x60;state&#x60; - Application state providing the identity service and cookie TTL configuration. * &#x60;headers&#x60; - Request headers used to capture &#x60;User-Agent&#x60; and forwarded IP. * &#x60;payload&#x60; - Login credentials.  # Returns A &#x60;200 OK&#x60; login response, with cookies only when authentication completed without 2FA.  # Errors Propagates authentication failures such as invalid credentials or a suspended account.
      * @param loginRequestDto 
      * @return LoginResponseDto
      * @throws IllegalStateException If the request is not correctly configured
@@ -163,8 +163,8 @@ class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory = 
 
     /**
      * POST /api/v1/auth/login
-     * 
-     * 
+     * Authenticates with email and password, optionally returning a 2FA challenge.
+     * When the identity service reports &#x60;requires_2fa&#x60;, the response contains the challenge and no cookies; otherwise auth cookies are attached to the &#x60;200 OK&#x60; response.  # Arguments * &#x60;state&#x60; - Application state providing the identity service and cookie TTL configuration. * &#x60;headers&#x60; - Request headers used to capture &#x60;User-Agent&#x60; and forwarded IP. * &#x60;payload&#x60; - Login credentials.  # Returns A &#x60;200 OK&#x60; login response, with cookies only when authentication completed without 2FA.  # Errors Propagates authentication failures such as invalid credentials or a suspended account.
      * @param loginRequestDto 
      * @return ApiResponse<LoginResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -205,8 +205,8 @@ class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory = 
 
     /**
      * POST /api/v1/auth/login-2fa
-     * 
-     * 
+     * Completes login by validating a TOTP code for a user that required 2FA.
+     * On success issues access/refresh cookies just like a normal login.  # Arguments * &#x60;state&#x60; - Application state providing the identity service and cookie TTL configuration. * &#x60;headers&#x60; - Request headers used to capture &#x60;User-Agent&#x60; and forwarded IP. * &#x60;payload&#x60; - Challenge token and TOTP code.  # Returns A &#x60;200 OK&#x60; auth response with auth cookies attached.  # Errors Propagates invalid/expired 2FA code or session errors.
      * @param login2faRequestDto 
      * @return AuthResponseDto
      * @throws IllegalStateException If the request is not correctly configured
@@ -237,8 +237,8 @@ class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory = 
 
     /**
      * POST /api/v1/auth/login-2fa
-     * 
-     * 
+     * Completes login by validating a TOTP code for a user that required 2FA.
+     * On success issues access/refresh cookies just like a normal login.  # Arguments * &#x60;state&#x60; - Application state providing the identity service and cookie TTL configuration. * &#x60;headers&#x60; - Request headers used to capture &#x60;User-Agent&#x60; and forwarded IP. * &#x60;payload&#x60; - Challenge token and TOTP code.  # Returns A &#x60;200 OK&#x60; auth response with auth cookies attached.  # Errors Propagates invalid/expired 2FA code or session errors.
      * @param login2faRequestDto 
      * @return ApiResponse<AuthResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -279,8 +279,8 @@ class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory = 
 
     /**
      * POST /api/v1/auth/logout
-     * 
-     * 
+     * Ends the caller&#39;s current session and clears auth cookies.
+     * # Arguments * &#x60;state&#x60; - Application state providing the identity service. * &#x60;auth_user&#x60; - Authenticated user/session to log out.  # Returns A &#x60;200 OK&#x60; message response with both auth cookies expired.  # Errors Propagates identity-service errors when the session cannot be invalidated.
      * @return MessageResponseDto
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -310,8 +310,8 @@ class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory = 
 
     /**
      * POST /api/v1/auth/logout
-     * 
-     * 
+     * Ends the caller&#39;s current session and clears auth cookies.
+     * # Arguments * &#x60;state&#x60; - Application state providing the identity service. * &#x60;auth_user&#x60; - Authenticated user/session to log out.  # Returns A &#x60;200 OK&#x60; message response with both auth cookies expired.  # Errors Propagates identity-service errors when the session cannot be invalidated.
      * @return ApiResponse<MessageResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -349,8 +349,8 @@ class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory = 
 
     /**
      * POST /api/v1/auth/logout-all
-     * 
-     * 
+     * Revokes every session belonging to the authenticated user and clears auth cookies.
+     * # Arguments * &#x60;state&#x60; - Application state providing the identity service. * &#x60;auth_user&#x60; - User whose sessions should all be invalidated.  # Returns A &#x60;200 OK&#x60; message response with both auth cookies expired.  # Errors Propagates identity-service errors when sessions cannot be revoked.
      * @return MessageResponseDto
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -380,8 +380,8 @@ class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory = 
 
     /**
      * POST /api/v1/auth/logout-all
-     * 
-     * 
+     * Revokes every session belonging to the authenticated user and clears auth cookies.
+     * # Arguments * &#x60;state&#x60; - Application state providing the identity service. * &#x60;auth_user&#x60; - User whose sessions should all be invalidated.  # Returns A &#x60;200 OK&#x60; message response with both auth cookies expired.  # Errors Propagates identity-service errors when sessions cannot be revoked.
      * @return ApiResponse<MessageResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -419,8 +419,8 @@ class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory = 
 
     /**
      * GET /api/v1/auth/me
-     * 
-     * 
+     * Returns the authenticated user&#39;s profile wrapped in a &#x60;user&#x60; object.
+     * # Arguments * &#x60;state&#x60; - Application state providing the identity service. * &#x60;auth_user&#x60; - Authenticated user whose profile is requested.  # Returns JSON of the form &#x60;{\&quot;user\&quot;: {...}}&#x60; containing the current profile.  # Errors Propagates identity-service lookup errors, including user-not-found.
      * @return UserResponseDto
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -450,8 +450,8 @@ class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory = 
 
     /**
      * GET /api/v1/auth/me
-     * 
-     * 
+     * Returns the authenticated user&#39;s profile wrapped in a &#x60;user&#x60; object.
+     * # Arguments * &#x60;state&#x60; - Application state providing the identity service. * &#x60;auth_user&#x60; - Authenticated user whose profile is requested.  # Returns JSON of the form &#x60;{\&quot;user\&quot;: {...}}&#x60; containing the current profile.  # Errors Propagates identity-service lookup errors, including user-not-found.
      * @return ApiResponse<UserResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -489,8 +489,8 @@ class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory = 
 
     /**
      * POST /api/v1/auth/refresh
-     * 
-     * 
+     * Rotates tokens using a refresh token from the JSON body or the refresh cookie.
+     * # Arguments * &#x60;state&#x60; - Application state providing the identity service and cookie TTL configuration. * &#x60;headers&#x60; - Request headers that may carry the refresh cookie. * &#x60;body&#x60; - Optional JSON body carrying an explicit refresh token; takes precedence over cookie.  # Returns A &#x60;200 OK&#x60; token response with the rotated access/refresh cookies set.  # Errors Returns &#x60;Unauthorized&#x60; when no refresh token is supplied, and propagates invalid or expired token errors from the identity service.
      * @param refreshTokenRequestDto  (optional)
      * @return TokenResponseDto
      * @throws IllegalStateException If the request is not correctly configured
@@ -521,8 +521,8 @@ class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory = 
 
     /**
      * POST /api/v1/auth/refresh
-     * 
-     * 
+     * Rotates tokens using a refresh token from the JSON body or the refresh cookie.
+     * # Arguments * &#x60;state&#x60; - Application state providing the identity service and cookie TTL configuration. * &#x60;headers&#x60; - Request headers that may carry the refresh cookie. * &#x60;body&#x60; - Optional JSON body carrying an explicit refresh token; takes precedence over cookie.  # Returns A &#x60;200 OK&#x60; token response with the rotated access/refresh cookies set.  # Errors Returns &#x60;Unauthorized&#x60; when no refresh token is supplied, and propagates invalid or expired token errors from the identity service.
      * @param refreshTokenRequestDto  (optional)
      * @return ApiResponse<TokenResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -563,8 +563,8 @@ class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory = 
 
     /**
      * POST /api/v1/auth/register
-     * 
-     * 
+     * Registers a new account and starts an authenticated session.
+     * Captures the user agent and client IP for the session audit trail, delegates registration to the identity service, and sets auth cookies on the &#x60;201 Created&#x60; response.  # Arguments * &#x60;state&#x60; - Application state providing the identity service and cookie TTL configuration. * &#x60;headers&#x60; - Request headers used to capture &#x60;User-Agent&#x60; and forwarded IP. * &#x60;payload&#x60; - Registration details to validate and persist.  # Returns A &#x60;201 Created&#x60; JSON auth response with access/refresh cookies attached.  # Errors Propagates registration failures such as validation errors or an already-registered email.
      * @param registerRequestDto 
      * @return AuthResponseDto
      * @throws IllegalStateException If the request is not correctly configured
@@ -595,8 +595,8 @@ class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory = 
 
     /**
      * POST /api/v1/auth/register
-     * 
-     * 
+     * Registers a new account and starts an authenticated session.
+     * Captures the user agent and client IP for the session audit trail, delegates registration to the identity service, and sets auth cookies on the &#x60;201 Created&#x60; response.  # Arguments * &#x60;state&#x60; - Application state providing the identity service and cookie TTL configuration. * &#x60;headers&#x60; - Request headers used to capture &#x60;User-Agent&#x60; and forwarded IP. * &#x60;payload&#x60; - Registration details to validate and persist.  # Returns A &#x60;201 Created&#x60; JSON auth response with access/refresh cookies attached.  # Errors Propagates registration failures such as validation errors or an already-registered email.
      * @param registerRequestDto 
      * @return ApiResponse<AuthResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -637,8 +637,8 @@ class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory = 
 
     /**
      * POST /api/v1/auth/2fa/setup
-     * 
-     * 
+     * Begins TOTP enrollment for the authenticated user, returning the secret and provisioning URI.
+     * # Arguments * &#x60;state&#x60; - Application state providing the identity service. * &#x60;auth_user&#x60; - Authenticated user enrolling in 2FA.  # Returns JSON with the TOTP setup data (including the QR/provisioning information).  # Errors Propagates identity-service errors, such as the user not being found.
      * @return TotpSetupResponseDto
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -668,8 +668,8 @@ class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory = 
 
     /**
      * POST /api/v1/auth/2fa/setup
-     * 
-     * 
+     * Begins TOTP enrollment for the authenticated user, returning the secret and provisioning URI.
+     * # Arguments * &#x60;state&#x60; - Application state providing the identity service. * &#x60;auth_user&#x60; - Authenticated user enrolling in 2FA.  # Returns JSON with the TOTP setup data (including the QR/provisioning information).  # Errors Propagates identity-service errors, such as the user not being found.
      * @return ApiResponse<TotpSetupResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -707,8 +707,8 @@ class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory = 
 
     /**
      * POST /api/v1/auth/2fa/verify
-     * 
-     * 
+     * Verifies a TOTP code and activates 2FA for the authenticated user.
+     * # Arguments * &#x60;state&#x60; - Application state providing the identity service. * &#x60;auth_user&#x60; - Authenticated user completing enrollment. * &#x60;payload&#x60; - TOTP code to validate.  # Returns JSON of the updated user with 2FA enabled.  # Errors Propagates an invalid-code error or identity-service failures.
      * @param verifyTotpRequestDto 
      * @return UserResponseDto
      * @throws IllegalStateException If the request is not correctly configured
@@ -739,8 +739,8 @@ class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Factory = 
 
     /**
      * POST /api/v1/auth/2fa/verify
-     * 
-     * 
+     * Verifies a TOTP code and activates 2FA for the authenticated user.
+     * # Arguments * &#x60;state&#x60; - Application state providing the identity service. * &#x60;auth_user&#x60; - Authenticated user completing enrollment. * &#x60;payload&#x60; - TOTP code to validate.  # Returns JSON of the updated user with 2FA enabled.  # Errors Propagates an invalid-code error or identity-service failures.
      * @param verifyTotpRequestDto 
      * @return ApiResponse<UserResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured

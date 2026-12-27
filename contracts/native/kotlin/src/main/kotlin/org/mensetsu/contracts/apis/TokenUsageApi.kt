@@ -48,8 +48,8 @@ class TokenUsageApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * GET /api/v1/admin/analytics/tokens/daily
-     * 
-     * 
+     * Returns per-day token usage across all users over the last 30 days.
+     * Requires authentication and re-checks the admin role from the database, returning 403 for non-admins.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose admin role is verified.  # Returns Daily usage items plus platform-wide period totals.  # Errors Returns [&#x60;AppError::Forbidden&#x60;] for non-admins and [&#x60;AppError::Database&#x60;] on failures.
      * @return DailyTokenUsageResponseDto
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -79,8 +79,8 @@ class TokenUsageApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * GET /api/v1/admin/analytics/tokens/daily
-     * 
-     * 
+     * Returns per-day token usage across all users over the last 30 days.
+     * Requires authentication and re-checks the admin role from the database, returning 403 for non-admins.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose admin role is verified.  # Returns Daily usage items plus platform-wide period totals.  # Errors Returns [&#x60;AppError::Forbidden&#x60;] for non-admins and [&#x60;AppError::Database&#x60;] on failures.
      * @return ApiResponse<DailyTokenUsageResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -118,8 +118,8 @@ class TokenUsageApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * GET /api/v1/admin/usage/tokens
-     * 
-     * 
+     * Returns paginated token-usage records across all users.
+     * Requires authentication and re-checks the admin role from the database, returning 403 for non-admins. Filter aliases and dates are resolved like the user endpoint, with an optional &#x60;user_id&#x60; filter; totals cover the platform scope.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose admin role is verified. * &#x60;query&#x60; - Pagination, search, and filter parameters.  # Returns A page of usage rows with platform-wide totals and the next cursor.  # Errors Returns [&#x60;AppError::Forbidden&#x60;] for non-admins, [&#x60;AppError::Validation&#x60;] for bad cursors/dates, and [&#x60;AppError::Database&#x60;] on query failures.
      * @param beforeTimestamp  (optional)
      * @param beforeEventId  (optional)
      * @param limit  (optional)
@@ -165,8 +165,8 @@ class TokenUsageApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * GET /api/v1/admin/usage/tokens
-     * 
-     * 
+     * Returns paginated token-usage records across all users.
+     * Requires authentication and re-checks the admin role from the database, returning 403 for non-admins. Filter aliases and dates are resolved like the user endpoint, with an optional &#x60;user_id&#x60; filter; totals cover the platform scope.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose admin role is verified. * &#x60;query&#x60; - Pagination, search, and filter parameters.  # Returns A page of usage rows with platform-wide totals and the next cursor.  # Errors Returns [&#x60;AppError::Forbidden&#x60;] for non-admins, [&#x60;AppError::Validation&#x60;] for bad cursors/dates, and [&#x60;AppError::Database&#x60;] on query failures.
      * @param beforeTimestamp  (optional)
      * @param beforeEventId  (optional)
      * @param limit  (optional)
@@ -286,8 +286,8 @@ class TokenUsageApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * GET /api/v1/analytics/tokens/daily
-     * 
-     * 
+     * Returns per-day token usage for the authenticated user over the last 30 days.
+     * Requires authentication. Items are ordered chronologically and include aggregate totals over the period.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose daily usage is returned.  # Returns Daily usage items plus period totals.  # Errors Returns [&#x60;AppError::Database&#x60;] on query failures or malformed aggregate rows.
      * @return DailyTokenUsageResponseDto
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -317,8 +317,8 @@ class TokenUsageApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * GET /api/v1/analytics/tokens/daily
-     * 
-     * 
+     * Returns per-day token usage for the authenticated user over the last 30 days.
+     * Requires authentication. Items are ordered chronologically and include aggregate totals over the period.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose daily usage is returned.  # Returns Daily usage items plus period totals.  # Errors Returns [&#x60;AppError::Database&#x60;] on query failures or malformed aggregate rows.
      * @return ApiResponse<DailyTokenUsageResponseDto?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -356,8 +356,8 @@ class TokenUsageApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * GET /api/v1/usage/tokens
-     * 
-     * 
+     * Returns paginated token-usage records for the authenticated user.
+     * Requires authentication. Filter aliases (&#x60;q&#x60;/&#x60;search&#x60;, &#x60;provider&#x60;/&#x60;model_provider&#x60;, &#x60;agent&#x60;/&#x60;agent_id&#x60;, and the date aliases) are resolved, dates normalized, and the limit clamped to &#x60;1..&#x3D;100&#x60; (default 25). Results are ordered newest-first with a keyset cursor; totals cover the whole user scope independently of page and cursor.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose usage is returned. * &#x60;query&#x60; - Pagination, search, and filter parameters.  # Returns A page of usage rows with scope-wide totals and the next cursor.  # Errors Returns [&#x60;AppError::Validation&#x60;] for malformed cursors/dates and [&#x60;AppError::Database&#x60;] on query failures.
      * @param beforeTimestamp  (optional)
      * @param beforeEventId  (optional)
      * @param limit  (optional)
@@ -403,8 +403,8 @@ class TokenUsageApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * GET /api/v1/usage/tokens
-     * 
-     * 
+     * Returns paginated token-usage records for the authenticated user.
+     * Requires authentication. Filter aliases (&#x60;q&#x60;/&#x60;search&#x60;, &#x60;provider&#x60;/&#x60;model_provider&#x60;, &#x60;agent&#x60;/&#x60;agent_id&#x60;, and the date aliases) are resolved, dates normalized, and the limit clamped to &#x60;1..&#x3D;100&#x60; (default 25). Results are ordered newest-first with a keyset cursor; totals cover the whole user scope independently of page and cursor.  # Arguments * &#x60;state&#x60; - Application state providing the database. * &#x60;auth_user&#x60; - Authenticated caller whose usage is returned. * &#x60;query&#x60; - Pagination, search, and filter parameters.  # Returns A page of usage rows with scope-wide totals and the next cursor.  # Errors Returns [&#x60;AppError::Validation&#x60;] for malformed cursors/dates and [&#x60;AppError::Database&#x60;] on query failures.
      * @param beforeTimestamp  (optional)
      * @param beforeEventId  (optional)
      * @param limit  (optional)

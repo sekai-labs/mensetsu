@@ -56,24 +56,29 @@ namespace Mensetsu.Contracts.Model
         Failed = 5,
 
         /// <summary>
+        /// Enum Timeout for value: timeout
+        /// </summary>
+        Timeout = 6,
+
+        /// <summary>
         /// Enum Retrying for value: retrying
         /// </summary>
-        Retrying = 6,
+        Retrying = 7,
 
         /// <summary>
         /// Enum Blocked for value: blocked
         /// </summary>
-        Blocked = 7,
+        Blocked = 8,
 
         /// <summary>
         /// Enum Cancelled for value: cancelled
         /// </summary>
-        Cancelled = 8,
+        Cancelled = 9,
 
         /// <summary>
         /// Enum Skipped for value: skipped
         /// </summary>
-        Skipped = 9
+        Skipped = 10
     }
 
     /// <summary>
@@ -102,6 +107,9 @@ namespace Mensetsu.Contracts.Model
 
             if (value.Equals("failed"))
                 return TaskStatus.Failed;
+
+            if (value.Equals("timeout"))
+                return TaskStatus.Timeout;
 
             if (value.Equals("retrying"))
                 return TaskStatus.Retrying;
@@ -140,6 +148,9 @@ namespace Mensetsu.Contracts.Model
             if (value.Equals("failed"))
                 return TaskStatus.Failed;
 
+            if (value.Equals("timeout"))
+                return TaskStatus.Timeout;
+
             if (value.Equals("retrying"))
                 return TaskStatus.Retrying;
 
@@ -177,6 +188,9 @@ namespace Mensetsu.Contracts.Model
 
             if (value == TaskStatus.Failed)
                 return "failed";
+
+            if (value == TaskStatus.Timeout)
+                return "timeout";
 
             if (value == TaskStatus.Retrying)
                 return "retrying";
