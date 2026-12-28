@@ -208,9 +208,7 @@ public struct StudyChatView: View {
             NotebookRule()
 
             HStack(spacing: 10) {
-                TextField("Ask the study agent…", text: $inputText, axis: .vertical)
-                    .textFieldStyle(.roundedBorder)
-                    .lineLimit(1...4)
+                messageInputField
 
                 Button {
                     Task { await sendMessage() }
@@ -234,6 +232,18 @@ public struct StudyChatView: View {
         }
         .onChange(of: selectedProvider) { _ in
             Task { await loadModels() }
+        }
+    }
+
+    @ViewBuilder
+    private var messageInputField: some View {
+        if #available(iOS 16.0, *) {
+            TextField("Ask the study agent…", text: $inputText, axis: .vertical)
+                .textFieldStyle(.roundedBorder)
+                .lineLimit(1...4)
+        } else {
+            TextField("Ask the study agent…", text: $inputText)
+                .textFieldStyle(.roundedBorder)
         }
     }
 

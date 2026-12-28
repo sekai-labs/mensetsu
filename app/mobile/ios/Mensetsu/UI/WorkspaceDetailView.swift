@@ -164,7 +164,7 @@ public struct WorkspaceDetailView: View {
                 .navigationTitle("Workspace Sections")
                 .navigationBarTitleDisplayMode(.inline)
             }
-            .presentationDetents([.medium])
+            .mediumPresentationDetent()
         }
         .sheet(isPresented: $showObjectiveSheet) {
             NavigationView {
@@ -1537,7 +1537,7 @@ public final class WorkspaceDetailViewModel: ObservableObject {
         async let matchResult = capture { try await service.getWorkspaceMatch(id: workspaceId) }
         async let companyResult = capture { try await service.getWorkspaceCompany(id: workspaceId) }
         async let questionsResult = capture { try await service.getWorkspaceQuestions(id: workspaceId) }
-        async let lessonsResult = capture { try await service.getWorkspaceLearning(id: workspaceId) }
+        async let lessonsResult = capture { try await service.getWorkspaceLearning(id: workspaceId, q: nil) }
 
         let (matchOutcome, companyOutcome, questionsOutcome, lessonsOutcome) =
             await (matchResult, companyResult, questionsResult, lessonsResult)
@@ -1658,6 +1658,17 @@ private func capture<T>(_ operation: () async throws -> T) async -> Result<T, Er
         return .success(try await operation())
     } catch {
         return .failure(error)
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func mediumPresentationDetent() -> some View {
+        if #available(iOS 16.0, *) {
+            presentationDetents([.medium])
+        } else {
+            self
+        }
     }
 }
 

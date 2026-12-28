@@ -1,4 +1,5 @@
 import Foundation
+import AnyCodable
 import MensetsuContracts
 
 public struct VideoResourceItem: Codable, Identifiable {
