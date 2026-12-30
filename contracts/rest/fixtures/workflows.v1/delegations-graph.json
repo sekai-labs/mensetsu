@@ -1,37 +1,37 @@
 {
   "nodes": [
     {
-      "id": "exec_e9710028d084",
+      "id": "exec_e6d8a8e5c878",
       "label": "technical-research",
       "type": "agent",
       "data": {
         "status": "completed",
-        "task_id": "task_tech_run_1af9",
+        "task_id": "task_tech_run_5432",
         "agent_id": "technical-research"
       }
     },
     {
-      "id": "exec_830d4e70cf66",
+      "id": "exec_0157aeb560ae",
       "label": "evidence-evaluator",
       "type": "agent",
       "data": {
         "status": "completed",
-        "task_id": "task_tech_run_1af9",
+        "task_id": "task_tech_run_5432",
         "agent_id": "evidence-evaluator"
       }
     }
   ],
   "edges": [
     {
-      "id": "del_edge_del_6feba0075e9e",
-      "source": "exec_e9710028d084",
-      "target": "exec_830d4e70cf66",
+      "id": "del_edge_del_a6f5d00204c5",
+      "source": "exec_e6d8a8e5c878",
+      "target": "exec_0157aeb560ae",
       "kind": "delegation",
       "data": {
-        "delegation_id": "del_6feba0075e9e",
+        "delegation_id": "del_a6f5d00204c5",
         "objective": "Audit candidate evidence coverage",
         "status": "completed",
-        "created_at": "2026-11-13T12:39:39.077974Z",
+        "created_at": "2026-12-30T19:55:15.551382Z",
         "parent_agent_id": "technical-research",
         "child_agent_id": "evidence-evaluator"
       }

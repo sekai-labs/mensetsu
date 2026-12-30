@@ -78,24 +78,61 @@ async def execute_sql(sql: str, vars_dict: dict[str, Any] | None = None) -> list
         if resp.status_code != 200:
             raise RuntimeError(f"SurrealDB HTTP {resp.status_code}: {resp.text[:300]}")
         data = resp.json()
+        if isinstance(data, list):
+            for idx, statement in enumerate(data):
+                if isinstance(statement, dict) and statement.get("status") == "ERR":
+                    raise RuntimeError(
+                        f"SurrealDB statement {idx} failed: {statement.get('result')}"
+                    )
         return _extract_rows(data)
+
+
+def _record_id(value: Any, table: str) -> str:
+    """Extract a bare record id from a SurrealDB value."""
+    if isinstance(value, str):
+        return value.replace(f"{table}:", "").strip("`").strip()
+    if isinstance(value, dict):
+        inner = value.get("id")
+        if isinstance(inner, str):
+            return inner.replace(f"{table}:", "").strip("`").strip()
+    return ""
 
 
 async def load_workspace_snapshot(workspace_id: str, lesson_id: str | None = None) -> dict[str, Any]:
     """Load workspace, CV/resume, JD, match analysis, company dossier, and learning units."""
     clean_ws = validate_record_id(workspace_id, "workspace_id")
     ws_rows = await execute_sql(
-        "SELECT id, company_name, role_title, resume_text, job_description, current_objective, "
-        "resume_document_id FROM type::record('workspace', $ws);",
+        "SELECT id, user_id, company_name, role_title, current_objective FROM "
+        "type::record('workspace', $ws);",
         {"ws": clean_ws},
     )
-    workspace = ws_rows[0] if ws_rows else {}
+    workspace = dict(ws_rows[0]) if ws_rows else {}
 
-    profile_rows = await execute_sql(
-        "SELECT * FROM candidate_profile WHERE workspace_id = type::record('workspace', $ws) "
-        "OR workspace_id = $ws LIMIT 1;",
-        {"ws": clean_ws},
+    resume_rows = await execute_sql(
+        "SELECT raw_text, candidate_name, summary FROM type::record('resume', $rid) LIMIT 1;",
+        {"rid": f"res_{clean_ws}"},
     )
+    if resume_rows:
+        workspace["resume_text"] = resume_rows[0].get("raw_text") or ""
+        workspace["candidate_name"] = resume_rows[0].get("candidate_name") or ""
+        workspace["resume_summary"] = resume_rows[0].get("summary") or ""
+
+    jd_rows = await execute_sql(
+        "SELECT raw_text, title FROM type::record('job_description', $jd) LIMIT 1;",
+        {"jd": f"jd_{clean_ws}"},
+    )
+    if jd_rows:
+        workspace["job_description"] = jd_rows[0].get("raw_text") or ""
+        workspace["jd_title"] = jd_rows[0].get("title") or ""
+
+    owner_id = _record_id(workspace.get("user_id"), "user")
+    if owner_id:
+        profile_rows = await execute_sql(
+            "SELECT * FROM candidate_profile WHERE user_id = type::record('user', $uid) LIMIT 1;",
+            {"uid": owner_id},
+        )
+    else:
+        profile_rows = []
     candidate_profile = profile_rows[0] if profile_rows else {}
 
     match_rows = await execute_sql(

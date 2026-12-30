@@ -83,7 +83,8 @@ local message_id = redis.call(
     'run_id', ARGV[1], 'payload', ARGV[2],
     'enqueued_at', ARGV[3], 'due_ts', ARGV[4]
 )
-redis.call('SET', KEYS[1], message_id)
+-- Keep the dedupe key longer than any run lifetime (7 days).
+redis.call('SET', KEYS[1], message_id, 'EX', 604800)
 return message_id
 """
 
@@ -168,7 +169,8 @@ if not previous then
             'enqueued_at', enqueued_at, 'due_ts', tostring(due_ts)
         )
     end
-    redis.call('SET', dedupe_key, previous)
+    -- Keep the dedupe key longer than any run lifetime (7 days).
+    redis.call('SET', dedupe_key, previous, 'EX', 604800)
 end
 redis.call('XACK', stream_key, group_name, msg_id)
 return previous

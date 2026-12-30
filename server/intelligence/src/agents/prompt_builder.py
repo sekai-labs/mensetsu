@@ -18,7 +18,24 @@ UNTRUSTED_INPUT_KEY_LABELS: dict[str, str] = {
     "user_prompt": "UNTRUSTED_USER_INPUT",
     "user_input": "UNTRUSTED_USER_INPUT",
     "untrusted_content": "EXTERNAL_UNTRUSTED_CONTENT",
+    "candidate": "UNTRUSTED_CANDIDATE",
 }
+
+# Container fields whose nested string values originate from scraped or
+# model-derived external content and must be fenced before reaching a prompt.
+NESTED_UNTRUSTED_KEYS: frozenset[str] = frozenset(
+    {
+        "evidence_citations",
+        "source_metadata",
+        "job_requirements",
+        "company_intelligence",
+        "technical_stack",
+        "job_analysis",
+        "company_research",
+        "technical_research",
+        "research_results",
+    }
+)
 
 DYNAMIC_INPUT_KEYS: frozenset[str] = frozenset(
     {
@@ -38,6 +55,32 @@ DYNAMIC_INPUT_KEYS: frozenset[str] = frozenset(
 )
 
 
+# Identifier/locator fields are consumed verbatim by downstream lookups and
+# must stay byte-identical instead of being wrapped as untrusted prose.
+STRUCTURAL_KEYS: frozenset[str] = frozenset(
+    {"id", "type", "category", "provider", "domain", "created_at", "updated_at", "retrieved_at"}
+)
+
+
+def _is_structural_key(key: str) -> bool:
+    """Return whether a nested key carries an identifier or timestamp."""
+    return key in STRUCTURAL_KEYS or key.endswith(("_id", "_ids", "_url", "_at"))
+
+
+def _contain_untrusted_nested(value: Any) -> Any:
+    """Fence nested free text inside an untrusted container field."""
+    if isinstance(value, dict):
+        return {
+            key: child if _is_structural_key(key) else _contain_untrusted_nested(child)
+            for key, child in value.items()
+        }
+    if isinstance(value, list):
+        return [_contain_untrusted_nested(item) for item in value]
+    if isinstance(value, str):
+        return contain_untrusted_text(value, label="EXTERNAL_UNTRUSTED_CONTENT")
+    return value
+
+
 def contain_untrusted_model_inputs(value: Any) -> Any:
     """Wrap untrusted model inputs before they enter model context."""
     if isinstance(value, dict):
@@ -46,6 +89,8 @@ def contain_untrusted_model_inputs(value: Any) -> Any:
             if key in UNTRUSTED_INPUT_KEY_LABELS and isinstance(child, str):
                 label = UNTRUSTED_INPUT_KEY_LABELS[key]
                 result[key] = contain_untrusted_text(child, label=label)
+            elif key in NESTED_UNTRUSTED_KEYS and isinstance(child, (dict, list)):
+                result[key] = _contain_untrusted_nested(child)
             else:
                 result[key] = contain_untrusted_model_inputs(child)
         return result

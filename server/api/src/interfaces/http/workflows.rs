@@ -628,8 +628,9 @@ pub async fn workflow_run_events(
 
 /// Returns a page of execution logs for a run owned by the caller.
 ///
-/// Requires authentication and run ownership authorization. Defaults to 100 entries;
-/// every returned log entry is checked to reference the authorized run.
+/// Requires authentication and run ownership authorization. Defaults to 50 entries and
+/// accepts a limit in `1..=100`; every returned log entry is checked to reference the
+/// authorized run.
 ///
 /// # Arguments
 /// * `state` - Application state providing the workflow service and gRPC client.
@@ -641,8 +642,8 @@ pub async fn workflow_run_events(
 /// A page of logs.
 ///
 /// # Errors
-/// Returns [`AppError::NotFound`] when unauthorized/unknown and
-/// [`AppError::ExternalService`] if an entry references another run.
+/// Returns [`AppError::Validation`] for an invalid limit, [`AppError::NotFound`] when
+/// unauthorized/unknown, and [`AppError::ExternalService`] if an entry references another run.
 #[utoipa::path(
     get,
     path = "/api/v1/workflows/runs/{run_id}/logs",
@@ -661,12 +662,13 @@ pub async fn get_workflow_run_logs(
     Query(query): Query<LogsQuery>,
 ) -> Result<Json<LogsPageResponse>, AppError> {
     let owned = authorize(&state, &auth_user, &run_id).await?;
+    let limit = normalize_collection_limit(query.limit.map(|value| value as usize))?;
     let page: LogsPageResponse = state
         .grpc_client
         .get_logs(
             &owned.run_id.0,
             query.cursor,
-            query.limit.unwrap_or(100),
+            limit,
             query.severity,
             query.task_id,
             query.execution_id,
@@ -815,7 +817,8 @@ pub async fn list_workflow_run_agents(
 /// Returns historical execution events for a run owned by the caller.
 ///
 /// Requires authentication and run ownership authorization. Defaults to `after_seq = 0`
-/// and `limit = 50`; each event is verified to reference the authorized run.
+/// and `limit = 50`, accepting a limit in `1..=100`; each event is verified to reference
+/// the authorized run.
 ///
 /// # Arguments
 /// * `state` - Application state providing the workflow service and gRPC client.
@@ -827,8 +830,8 @@ pub async fn list_workflow_run_agents(
 /// A page of historical events.
 ///
 /// # Errors
-/// Returns [`AppError::NotFound`] when unauthorized/unknown and
-/// [`AppError::ExternalService`] if an event references another run.
+/// Returns [`AppError::Validation`] for an invalid limit, [`AppError::NotFound`] when
+/// unauthorized/unknown, and [`AppError::ExternalService`] if an event references another run.
 #[utoipa::path(
     get,
     path = "/api/v1/workflows/runs/{run_id}/events/history",
@@ -847,13 +850,10 @@ pub async fn get_workflow_run_events_history(
     Query(query): Query<EventsHistoryQuery>,
 ) -> Result<Json<crate::interfaces::http::workflow_dtos::EventsHistoryPageResponse>, AppError> {
     let owned = authorize(&state, &auth_user, &run_id).await?;
+    let limit = normalize_collection_limit(query.limit.map(|value| value as usize))?;
     let page: crate::interfaces::http::workflow_dtos::EventsHistoryPageResponse = state
         .grpc_client
-        .get_events_history(
-            &owned.run_id.0,
-            query.after_seq.unwrap_or(0),
-            query.limit.unwrap_or(50),
-        )
+        .get_events_history(&owned.run_id.0, query.after_seq.unwrap_or(0), limit)
         .await?;
     for e in &page.events {
         ensure_same_run(&owned, &e.run_id)?;

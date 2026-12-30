@@ -192,7 +192,7 @@ async def test_streaming_servicer_replay_live_gap_idle_ping_resub_unsub_and_erro
     assert run1_seqs == [1, 2, 3, 4, 5]
     assert any(f.event_type == "ping" and "12345" in f.payload_json for f in frames)
     assert any(f.run_id == "run-terminal-replay" and f.is_terminal for f in frames)
-    assert "run-ledger-boom" in live_closed
+    assert {"run-1", "run-ledger-boom", "run-stop"} <= set(live_closed)
 
 
 @pytest.mark.asyncio
@@ -241,7 +241,7 @@ async def test_control_servicer_all_commands_and_error_mappings(monkeypatch):
     async def create_run(**kwargs):
         return FakeModel({"created": kwargs["workspace_id"], "llm": kwargs["llm_config"]})
 
-    async def resume_plan(run_id, prompt):
+    async def resume_plan(run_id, prompt, llm_config=None):
         return {"run_id": run_id, "prompt": prompt}
 
     async def list_runs(**kwargs):
@@ -741,6 +741,7 @@ async def test_main_create_grpc_server_serve_grpc_and_entrypoint(monkeypatch):
 
         def add_insecure_port(self, addr):
             self.bound.append(addr)
+            return 50099
 
         async def start(self):
             self.started = True
@@ -788,6 +789,18 @@ async def test_main_create_grpc_server_serve_grpc_and_entrypoint(monkeypatch):
     assert normal_srv.bound == ["127.0.0.1:50099"]
     assert normal_srv.started is True
     assert normal_srv.stopped_grace is None
+
+    def failing_bind_server(interceptors=None, options=None):
+        srv = FakeServer(interceptors=interceptors, options=options)
+        srv.add_insecure_port = lambda addr: 0
+        created_servers.append(srv)
+        return srv
+
+    monkeypatch.setattr(main_module.grpc.aio, "server", failing_bind_server)
+    with pytest.raises(RuntimeError, match="Failed to bind"):
+        await main_module.serve_grpc()
+    failed_srv = created_servers[-1]
+    assert failed_srv.started is False
 
     def cancelling_server(interceptors=None, options=None):
         srv = FakeServer(interceptors=interceptors, options=options)

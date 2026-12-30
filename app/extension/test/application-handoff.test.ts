@@ -69,7 +69,7 @@ function application(overrides: ApplicationRecord = {}): ApplicationRecord {
     revision: '4',
     status: 'prepared',
     application_method: 'email',
-    recipient_email: 'hiring@example.com',
+    contact_email: 'hiring@example.com',
     ...overrides
   };
 }
@@ -90,7 +90,7 @@ test('email confirmation records a manually sent email without inventing a confi
 });
 
 test('website confirmation reconciles an uncertain result before interview handoff', async () => {
-  const api = createStatefulApi(application({ application_method: 'web', recipient_email: null }));
+  const api = createStatefulApi(application({ application_method: 'web', contact_email: null }));
 
   const result = await confirmWebApplication(api, 'application:1');
 
@@ -127,14 +127,14 @@ test('already submitted applications are idempotent and wrong channels are rejec
   await assert.rejects(() => confirmEmailApplication(wrongChannelApi, 'application:1'), /not prepared for email/);
   assert.deepEqual(wrongChannelApi.calls, [['get', 'application:1']]);
 
-  const missingRecipientApi = createStatefulApi(application({ recipient_email: null }));
+  const missingRecipientApi = createStatefulApi(application({ contact_email: null }));
   await assert.rejects(() => confirmEmailApplication(missingRecipientApi, 'application:1'), /not prepared for email/);
   assert.deepEqual(missingRecipientApi.calls, [['get', 'application:1']]);
 });
 
 test('website confirmation does not claim success when uncertain outcome is not reconcilable', async () => {
   const api = createStatefulApi(
-    application({ application_method: 'web', recipient_email: null }),
+    application({ application_method: 'web', contact_email: null }),
     { uncertainResultStatus: 'submitting' }
   );
 

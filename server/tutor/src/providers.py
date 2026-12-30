@@ -7,7 +7,7 @@ import logging
 import os
 from typing import Any
 
-import httpx
+from src.net_guard import pinned_async_client, url_host_is_loopback
 
 logger = logging.getLogger("mensetsu.tutor.providers")
 
@@ -22,6 +22,24 @@ _DEFAULT_MODELS: dict[str, list[str]] = {
     "gemini": ["gemini-2.5-flash", "gemini-2.5-pro"],
     "ollama": ["llama3.2", "qwen2.5-coder:14b"],
 }
+
+
+_PROVIDER_ENV_API_KEYS: dict[str, tuple[str, ...]] = {
+    "openai": ("LLM_OPENAI_API_KEY", "OPENAI_API_KEY"),
+    "openrouter": ("OPENROUTER_API_KEY", "LLM_OPENROUTER_API_KEY"),
+    "anthropic": ("ANTHROPIC_API_KEY",),
+    "gemini": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+}
+
+
+def _provider_env_api_key(provider_key: str) -> str:
+    """Return the first non-empty env API key for ``provider_key`` (aliases included)."""
+    aliases = _PROVIDER_ENV_API_KEYS.get(provider_key, _PROVIDER_ENV_API_KEYS["openai"])
+    for env_name in aliases:
+        val = os.environ.get(env_name, "").strip()
+        if val:
+            return val
+    return ""
 
 
 def _parse_llm_config(llm_config_json: str | None) -> dict[str, Any]:
@@ -69,17 +87,7 @@ def resolve_credentials(
         base_url = str(s_cfg.get("base_url") or "")
 
     if not api_key:
-        env_map = {
-            "openai": ("LLM_OPENAI_API_KEY", "OPENAI_API_KEY"),
-            "openrouter": ("OPENROUTER_API_KEY", "LLM_OPENROUTER_API_KEY"),
-            "anthropic": ("ANTHROPIC_API_KEY",),
-            "gemini": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
-        }
-        for env_name in env_map.get(norm, ("LLM_OPENAI_API_KEY", "OPENAI_API_KEY")):
-            val = os.environ.get(env_name, "").strip()
-            if val:
-                api_key = val
-                break
+        api_key = _provider_env_api_key(norm)
 
     if not base_url:
         if norm == "openai":
@@ -103,14 +111,9 @@ def list_configured_providers(llm_config_json: str | None) -> list[dict[str, Any
         keys.update(k.lower() for k in user_providers)
     if isinstance(system_providers, dict):
         keys.update(k.lower() for k in system_providers)
-    if os.environ.get("OPENAI_API_KEY") or os.environ.get("LLM_OPENAI_API_KEY"):
-        keys.add("openai")
-    if os.environ.get("OPENROUTER_API_KEY"):
-        keys.add("openrouter")
-    if os.environ.get("ANTHROPIC_API_KEY"):
-        keys.add("anthropic")
-    if os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"):
-        keys.add("gemini")
+    for env_provider in _PROVIDER_ENV_API_KEYS:
+        if _provider_env_api_key(env_provider):
+            keys.add(env_provider)
     if not keys:
         keys.add("openai")
 
@@ -169,7 +172,10 @@ async def fetch_provider_models(
     if norm == "ollama":
         ollama_root = base_url.removesuffix("/v1")
         try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(6.0)) as client:
+            ollama_url = f"{ollama_root}/api/tags"
+            async with await pinned_async_client(
+                ollama_url, timeout=6.0, allow_private=url_host_is_loopback(ollama_url)
+            ) as client:
                 resp = await client.get(f"{ollama_root}/api/tags")
                 if resp.status_code == 200:
                     models = [
@@ -196,7 +202,7 @@ async def fetch_provider_models(
             headers["Authorization"] = f"Bearer {api_key}"
 
         try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(8.0)) as client:
+            async with await pinned_async_client(url, timeout=8.0) as client:
                 resp = await client.get(url, headers=headers)
                 if resp.status_code == 200:
                     data = resp.json()

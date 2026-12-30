@@ -5,7 +5,7 @@
  * @returns True for `/login` and `/register`.
  */
 export const isPublicAuthRoute = (path: string): boolean => {
-  return path === '/login' || path === '/register'
+  return path === '/login' || path === '/register' || path === '/setup'
 }
 
 /**

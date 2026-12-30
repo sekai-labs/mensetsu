@@ -14,23 +14,28 @@ from src.fetcher.ssrf_client import (
 from src.generation.resume import parse_resume_activity
 
 
-def test_ssrf_rejects_localhost():
+@pytest.mark.asyncio
+async def test_ssrf_rejects_localhost():
     with pytest.raises(SSRFSecurityError):
-        validate_url_for_ssrf("http://127.0.0.1:8000/internal")
+        await validate_url_for_ssrf("http://127.0.0.1:8000/internal")
 
-def test_ssrf_rejects_cloud_metadata():
+@pytest.mark.asyncio
+async def test_ssrf_rejects_cloud_metadata():
     with pytest.raises(SSRFSecurityError):
-        validate_url_for_ssrf("http://169.254.169.254/latest/meta-data/")
+        await validate_url_for_ssrf("http://169.254.169.254/latest/meta-data/")
 
-def test_ssrf_rejects_private_10_network():
+@pytest.mark.asyncio
+async def test_ssrf_rejects_private_10_network():
     with pytest.raises(SSRFSecurityError):
-        validate_url_for_ssrf("http://10.0.1.5:8080")
+        await validate_url_for_ssrf("http://10.0.1.5:8080")
 
-def test_ssrf_rejects_private_192_network():
+@pytest.mark.asyncio
+async def test_ssrf_rejects_private_192_network():
     with pytest.raises(SSRFSecurityError):
-        validate_url_for_ssrf("http://192.168.1.1/admin")
+        await validate_url_for_ssrf("http://192.168.1.1/admin")
 
-def test_ssrf_rejects_ipv4_mapped_private_address(monkeypatch):
+@pytest.mark.asyncio
+async def test_ssrf_rejects_ipv4_mapped_private_address(monkeypatch):
     monkeypatch.setattr(
         "src.fetcher.ssrf_client.socket.getaddrinfo",
         lambda *_args, **_kwargs: [
@@ -45,7 +50,7 @@ def test_ssrf_rejects_ipv4_mapped_private_address(monkeypatch):
     )
 
     with pytest.raises(SSRFSecurityError):
-        validate_url_for_ssrf("https://company.example.com")
+        await validate_url_for_ssrf("https://company.example.com")
 
 def test_unicode_idn_hostname_matches_httpx_transport_hostname():
     assert _normalize_hostname("bücher.de") == "xn--bcher-kva.de"
@@ -69,22 +74,23 @@ async def test_pinned_backend_matches_normalized_idn_host_before_connecting():
     with pytest.raises(SSRFSecurityError, match="Unexpected connection host"):
         await backend.connect_tcp("attacker.example", 443)
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "address",
-    ["224.0.0.1", "255.255.255.255", "192.0.2.1", "ff02::1"],
+    ["224.0.0.1", "255.255.255.255", "192.0.2.1", "ff02::1", "64:ff9b::1", "64:ff9b:1::1"],
 )
-def test_ssrf_rejects_non_global_reserved_addresses(monkeypatch, address):
+async def test_ssrf_rejects_non_global_reserved_addresses(monkeypatch, address):
     family = socket.AF_INET6 if ":" in address else socket.AF_INET
     monkeypatch.setattr(
         "src.fetcher.ssrf_client.socket.getaddrinfo",
-        lambda _host, port, **_kwargs: [
+        lambda _host, port, *_args, **_kwargs: [
             (family, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", (address, port, 0, 0)
              if family == socket.AF_INET6 else (address, port))
         ],
     )
 
     with pytest.raises(SSRFSecurityError, match="non-global"):
-        validate_url_for_ssrf("https://company.example.com")
+        await validate_url_for_ssrf("https://company.example.com")
 
 def test_prompt_injection_redaction():
     adversarial_cv = (

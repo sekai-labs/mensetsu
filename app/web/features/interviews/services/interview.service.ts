@@ -23,6 +23,7 @@ import type {
   ClaimPageResponseDto,
   LearningUnitResponse,
   LearningUnitPageResponseDto,
+  VideoResource,
   InterviewQuestionResponse,
   InterviewQuestionPageResponseDto,
   KnowledgeGraphResponse,
@@ -30,6 +31,24 @@ import type {
   WorkspaceRoleResponse,
   ToggleLessonResponse,
 } from '../models/interview.model'
+
+type LearningUnitWire = Omit<LearningUnitResponse, 'video_resources'> & {
+  video_resources?: unknown[] | null
+}
+
+const normalizeVideoResources = (raw: unknown): VideoResource[] | null => {
+  if (!Array.isArray(raw)) return null
+  return raw.flatMap((entry) => {
+    if (!entry || typeof entry !== 'object') return []
+    if (!('title' in entry) || typeof entry.title !== 'string') return []
+    if (!('url' in entry) || typeof entry.url !== 'string') return []
+    const resource: VideoResource = { title: entry.title, url: entry.url }
+    if ('video_id' in entry && typeof entry.video_id === 'string') resource.video_id = entry.video_id
+    if ('channel' in entry && typeof entry.channel === 'string') resource.channel = entry.channel
+    if ('duration' in entry && typeof entry.duration === 'string') resource.duration = entry.duration
+    return [resource]
+  })
+}
 
 /**
  * Composable exposing workspace/interview backend API calls.
@@ -362,9 +381,11 @@ export const useInterviewService = () => {
       items.push(
         ...page.items.map((item) => ({
           ...item,
+          video_resources: normalizeVideoResources(item.video_resources),
           chapters: item.chapters?.map((chapter) => ({
             ...chapter,
             id: chapter.id ?? undefined,
+            session_id: chapter.session_id ?? undefined,
             focus_area: chapter.focus_area ?? undefined,
             summary: chapter.summary ?? undefined,
             content: chapter.content ?? undefined,
@@ -403,9 +424,10 @@ export const useInterviewService = () => {
   ): Promise<LearningUnitResponse> => {
     const cleanWsId = cleanWorkspaceId(workspaceId)
     const cleanLessonId = lessonId.replace(/^learning_unit:/, '').replace(/`/g, '')
-    return await request<LearningUnitResponse>(
+    const lesson = await request<LearningUnitWire>(
       `/api/v1/workspaces/${encodeURIComponent(cleanWsId)}/learning/${encodeURIComponent(cleanLessonId)}`
     )
+    return { ...lesson, video_resources: normalizeVideoResources(lesson.video_resources) }
   }
 
   /**

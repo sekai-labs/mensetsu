@@ -1,5 +1,7 @@
+use std::net::SocketAddr;
+
 use axum::{
-    extract::{Path, Query, State},
+    extract::{ConnectInfo, Path, Query, State},
     http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
     routing::{delete, get, post, put},
@@ -154,23 +156,24 @@ fn redirect_response(location: &str, cookie: Option<String>) -> Result<Response>
 
 /// Extracts caller-origin metadata used for audit and risk checks.
 ///
-/// Prefers `X-Forwarded-For` over `X-Real-IP` for the client address.
+/// Uses the shared [`super::auth::client_ip`] helper, which trusts the last
+/// `X-Forwarded-For` entry appended by the nearest proxy and falls back to
+/// `X-Real-IP`.
 ///
 /// # Arguments
 /// * `headers` - Incoming request headers.
 ///
 /// # Returns
 /// A `(user_agent, ip_address)` tuple, each `None` when absent or non-UTF-8.
-fn request_origin_headers(headers: &HeaderMap) -> (Option<String>, Option<String>) {
+fn request_origin_headers(
+    headers: &HeaderMap,
+    peer_addr: SocketAddr,
+) -> (Option<String>, Option<String>) {
     let user_agent = headers
         .get(header::USER_AGENT)
         .and_then(|value| value.to_str().ok())
         .map(str::to_string);
-    let ip_address = headers
-        .get("x-forwarded-for")
-        .or_else(|| headers.get("x-real-ip"))
-        .and_then(|value| value.to_str().ok())
-        .map(str::to_string);
+    let ip_address = super::auth::client_ip(headers, peer_addr);
     (user_agent, ip_address)
 }
 
@@ -302,10 +305,11 @@ pub async fn authorize_link(
 )]
 pub async fn oauth_callback(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     Query(query): Query<OAuthCallbackQuery>,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let (user_agent, ip_address) = request_origin_headers(&headers);
+    let (user_agent, ip_address) = request_origin_headers(&headers, peer_addr);
     let redirect = oauth_service(&state)?
         .handle_callback(
             query.code.as_deref(),

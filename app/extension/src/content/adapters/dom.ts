@@ -249,6 +249,39 @@ export function fillPreparedFields(form: DomRoot | null | undefined, preparedFie
   return { filled, skipped, fields: valuesFromForm(form) };
 }
 
+const RESUME_FILE_INPUT_SELECTOR = 'input[type="file"]';
+const RESUME_TERM_PATTERN = /(resume|r[eé]sum[eé]|curriculum)/i;
+const CV_TOKEN_PATTERN = /(^|[^a-z])cv([^a-z]|$)/i;
+
+function matchesResumeTerm(text: string): boolean {
+  return Boolean(text) && (RESUME_TERM_PATTERN.test(text) || CV_TOKEN_PATTERN.test(text));
+}
+
+function isResumeFileInput(input: DomElement): boolean {
+  const ownText = ['id', 'name', 'aria-label', 'title']
+    .map((attribute) => String(input.getAttribute?.(attribute) || ''))
+    .join(' ');
+  if (matchesResumeTerm(ownText) || matchesResumeTerm(labelFor(input))) return true;
+
+  let container = input.parentNode as DomElement | null | undefined;
+  for (let depth = 0; container && depth < 3; depth += 1) {
+    const tag = String(container.tagName || container.tag || '').toLowerCase();
+    if (tag === 'body' || tag === 'document') break;
+    const fileInputs = container.querySelectorAll?.(RESUME_FILE_INPUT_SELECTOR);
+    if (fileInputs && fileInputs.length <= 1 && matchesResumeTerm(normalizeText(container.textContent || ''))) {
+      return true;
+    }
+    if (tag === 'form') break;
+    container = container.parentNode as DomElement | null | undefined;
+  }
+  return false;
+}
+
+function resumeFileInputs(form: DomRoot | null | undefined): DomElement[] {
+  const inputs = form?.querySelectorAll?.(RESUME_FILE_INPUT_SELECTOR) || [];
+  return Array.from(inputs).filter(isResumeFileInput);
+}
+
 export function attachResume(
   form: DomRoot | null | undefined,
   bytes: Uint8Array | number[] | null | undefined,
@@ -256,7 +289,7 @@ export function attachResume(
   mime = 'application/pdf'
 ): AttachmentResult {
   if (!form || !bytes || bytes.length === 0) return { attached: false, reason: 'resume_missing' };
-  const input = form.querySelector?.('input[type="file"][id*="resume"], input[type="file"][name*="resume"], input[type="file"]');
+  const input = resumeFileInputs(form)[0] || null;
   if (!input) return { attached: false, reason: 'file_input_not_found' };
   if (typeof DataTransfer !== 'function' || typeof File !== 'function') {
     return { attached: false, reason: 'file_api_unavailable' };
@@ -287,13 +320,15 @@ export function valuesFromForm(form: DomRoot | null | undefined): FieldValue[] {
 }
 
 export function resumeRequired(form: DomRoot | null | undefined): boolean {
-  const inputs = form?.querySelectorAll?.('input[type="file"]') || [];
-  return Array.from(inputs).some((input) => input.required === true || input.getAttribute?.('aria-required') === 'true');
+  const resumeInputs = resumeFileInputs(form);
+  const inputs = resumeInputs.length
+    ? resumeInputs
+    : Array.from(form?.querySelectorAll?.(RESUME_FILE_INPUT_SELECTOR) || []);
+  return inputs.some((input) => input.required === true || input.getAttribute?.('aria-required') === 'true');
 }
 
 export function resumeAttached(form: DomRoot | null | undefined): boolean {
-  const inputs = form?.querySelectorAll?.('input[type="file"]') || [];
-  return Array.from(inputs).some((input) => Number(input.files?.length || 0) > 0);
+  return resumeFileInputs(form).some((input) => Number(input.files?.length || 0) > 0);
 }
 
 export function jobDescriptionText(doc: DomRoot | null | undefined, selector: string): string {

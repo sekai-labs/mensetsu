@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
 import MarkdownRenderer from '~/components/ui/MarkdownRenderer.vue'
+import { safeExternalHttpUrl } from '~/utils/safe-external-url'
 import { Check, Copy, ExternalLink, Loader2, MessageSquare, PlayCircle, RotateCcw, Send, Sparkles, Trash2, Wrench } from 'lucide-vue-next'
 
 interface ChatCitation {
@@ -374,18 +375,19 @@ const clearChat = () => {
         <p v-else class="bubble-text">{{ msg.content }}</p>
 
         <div v-if="msg.videos?.length" class="bubble-videos">
-          <a
-            v-for="(vid, vIdx) in msg.videos"
-            :key="vid.video_id || vIdx"
-            :href="vid.url"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="chat-video-card"
-          >
-            <PlayCircle class="tool-icon" aria-hidden="true" />
-            <span>{{ vid.title }} ({{ vid.duration }})</span>
-            <ExternalLink class="tool-icon" aria-hidden="true" />
-          </a>
+          <template v-for="(vid, vIdx) in msg.videos" :key="vid.video_id || vIdx">
+            <a
+              v-if="safeExternalHttpUrl(vid.url)"
+              :href="safeExternalHttpUrl(vid.url)"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="chat-video-card"
+            >
+              <PlayCircle class="tool-icon" aria-hidden="true" />
+              <span>{{ vid.title }} ({{ vid.duration }})</span>
+              <ExternalLink class="tool-icon" aria-hidden="true" />
+            </a>
+          </template>
         </div>
 
         <details v-if="msg.citations?.length" class="bubble-citations">

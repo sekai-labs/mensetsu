@@ -25,7 +25,7 @@ test.describe('Mobile Viewport Adaptations', () => {
     await expect(taskNode).toBeVisible({ timeout: 60000 })
     await taskNode.click()
 
-    const inspector = page.locator('aside')
+    const inspector = page.getByTestId('execution-inspector')
     await expect(inspector).toBeVisible()
     const box = await inspector.boundingBox()
     const viewport = page.viewportSize()
@@ -36,7 +36,7 @@ test.describe('Mobile Viewport Adaptations', () => {
     await inspector.locator('button').first().click()
     await expect(inspector).toBeHidden()
 
-    await page.getByRole('button', { name: /Execution Logs/i }).click()
+    await page.getByTestId('run-tab-logs').click()
     await expect(page.locator('input[placeholder="Search logs..."]')).toBeVisible()
   })
 })

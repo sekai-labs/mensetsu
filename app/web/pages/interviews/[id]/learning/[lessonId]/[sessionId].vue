@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
 import type { VideoResource } from '~/features/interviews/models/interview.model'
 import MarkdownRenderer from '~/components/ui/MarkdownRenderer.vue'
+import { safeExternalHttpUrl } from '~/utils/safe-external-url'
 import SkillPracticePanel from '~/components/learning/SkillPracticePanel.vue'
 import WorkspaceChatPanel from '~/components/learning/WorkspaceChatPanel.vue'
 import {
@@ -222,18 +223,19 @@ const askTutorAboutSession = () => {
         <div v-if="videoList.length" class="session-videos">
           <h3>YouTube References</h3>
           <div class="video-chips">
-            <a
-              v-for="(vid, vIdx) in videoList"
-              :key="vid.video_id || vIdx"
-              :href="vid.url"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="mini-video-link"
-            >
-              <PlayCircle class="video-icon" aria-hidden="true" />
-              <span>{{ vid.title }}</span>
-              <ExternalLink class="ext-icon" aria-hidden="true" />
-            </a>
+            <template v-for="(vid, vIdx) in videoList" :key="vid.video_id || vIdx">
+              <a
+                v-if="safeExternalHttpUrl(vid.url)"
+                :href="safeExternalHttpUrl(vid.url)"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="mini-video-link"
+              >
+                <PlayCircle class="video-icon" aria-hidden="true" />
+                <span>{{ vid.title }}</span>
+                <ExternalLink class="ext-icon" aria-hidden="true" />
+              </a>
+            </template>
           </div>
         </div>
 

@@ -215,7 +215,7 @@ class SafeReaderFetcher:
         Raises:
             SSRFSecurityError: If the initial URL fails SSRF validation.
         """
-        validate_url_for_ssrf(url)
+        await validate_url_for_ssrf(url)
         parsed = urlparse(url)
         domain = parsed.netloc
 

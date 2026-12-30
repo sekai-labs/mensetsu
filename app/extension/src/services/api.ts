@@ -283,6 +283,7 @@ export function createApi({
       } finally {
         await activeStore.clearTokens();
         await activeStore.clearTempToken();
+        await activeStore.clearSession();
       }
     },
 
@@ -290,7 +291,8 @@ export function createApi({
       const tokens = await activeStore.getTokens();
       if (!tokens?.access_token) return { authenticated: false };
       try {
-        const user = await withAuth<unknown>(API_ROUTES.me);
+        const payload = await withAuth<unknown>(API_ROUTES.me);
+        const user = isPlainObject(payload) && 'user' in payload ? payload.user : payload;
         if (!isUserResponse(user)) throw new ApiError('api_error', 'Authentication response did not contain a valid user.');
         return { authenticated: true, user };
       } catch (error) {

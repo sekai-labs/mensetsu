@@ -1,3 +1,4 @@
+import asyncio
 import ipaddress
 import socket
 import warnings
@@ -15,6 +16,7 @@ BLOCKED_CIDRS = [
     ipaddress.ip_network("169.254.0.0/16"), ipaddress.ip_network("0.0.0.0/8"),
     ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network("::1/128"),
     ipaddress.ip_network("fc00::/7"), ipaddress.ip_network("fe80::/10"),
+    ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("64:ff9b:1::/48"),
 ]
 
 class SSRFSecurityError(ValueError):
@@ -78,7 +80,7 @@ def _normalize_hostname(hostname: str) -> str:
         except (httpx.InvalidURL, UnicodeDecodeError) as error:
             raise SSRFSecurityError("Invalid hostname") from error
 
-def resolve_public_addresses(url: str) -> tuple[str, ...]:
+async def resolve_public_addresses(url: str) -> tuple[str, ...]:
     """Resolve a URL host and verify every answer is a public address.
 
     Implements the SSRF policy: only http/https are allowed, all DNS answers
@@ -105,7 +107,8 @@ def resolve_public_addresses(url: str) -> tuple[str, ...]:
         raise SSRFSecurityError("Missing hostname in URL")
     hostname = _normalize_hostname(hostname)
     try:
-        answers = socket.getaddrinfo(
+        loop = asyncio.get_running_loop()
+        answers = await loop.getaddrinfo(
             hostname, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM
         )
     except socket.gaierror as error:
@@ -121,6 +124,7 @@ def resolve_public_addresses(url: str) -> tuple[str, ...]:
             not ip.is_global
             or ip.is_unspecified
             or ip.is_multicast
+            or ip.is_reserved
             or any(ip in network for network in BLOCKED_CIDRS)
         ):
             raise SSRFSecurityError(
@@ -128,7 +132,7 @@ def resolve_public_addresses(url: str) -> tuple[str, ...]:
             )
     return addresses
 
-def validate_url_for_ssrf(url: str) -> None:
+async def validate_url_for_ssrf(url: str) -> None:
     """Validate that a URL resolves only to public addresses.
 
     Args:
@@ -138,7 +142,122 @@ def validate_url_for_ssrf(url: str) -> None:
         SSRFSecurityError: If the URL violates the SSRF policy; see
             :func:`resolve_public_addresses`.
     """
-    resolve_public_addresses(url)
+    await resolve_public_addresses(url)
+
+
+def build_pinned_async_client(
+    hostname: str, addresses: tuple[str, ...], *, timeout: float
+) -> httpx.AsyncClient:
+    """Build an HTTP client pinned to pre-validated addresses.
+
+    Args:
+        hostname: Host the request URL uses; must match connection hosts.
+        addresses: Pre-validated IP addresses.
+        timeout: Request timeout in seconds.
+
+    Returns:
+        A client with redirects and environment proxies disabled.
+    """
+    transport = httpx.AsyncHTTPTransport(trust_env=False)
+    transport._pool._network_backend = _PinnedNetworkBackend(  # type: ignore[assignment]
+        hostname, addresses
+    )
+    return httpx.AsyncClient(
+        timeout=timeout,
+        follow_redirects=False,
+        trust_env=False,
+        transport=transport,
+    )
+
+class _ResolvingValidatedBackend:
+    """Resolve and validate the destination on every new connection.
+
+    Used by clients that are constructed synchronously (such as the chat model
+    client) so DNS never blocks the event loop and a rebinding host cannot
+    bypass validation. Pooled connections stay pinned to the validated IP they
+    connected to.
+    """
+
+    def __init__(self, hostname: str, *, allow_private: bool = False):
+        self.hostname = _normalize_hostname(hostname)
+        self.allow_private = allow_private
+        self.backend = AutoBackend()
+
+    async def connect_tcp(self, host: str, port: int, **kwargs) -> AsyncNetworkStream:
+        if _normalize_hostname(host) != self.hostname:
+            raise SSRFSecurityError(f"Unexpected connection host: {host}")
+        try:
+            answers = await asyncio.get_running_loop().getaddrinfo(
+                self.hostname, port, type=socket.SOCK_STREAM
+            )
+        except socket.gaierror as error:
+            raise SSRFSecurityError(
+                f"Failed to resolve hostname '{self.hostname}': {error}"
+            ) from error
+        addresses = tuple(
+            dict.fromkeys(str(entry[4][0]).split("%", 1)[0] for entry in answers)
+        )
+        if not addresses:
+            raise SSRFSecurityError(f"Hostname '{self.hostname}' returned no addresses")
+        if not self.allow_private:
+            for address in addresses:
+                ip = ipaddress.ip_address(address)
+                if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+                    ip = ip.ipv4_mapped
+                if (
+                    not ip.is_global
+                    or ip.is_unspecified
+                    or ip.is_multicast
+                    or ip.is_reserved
+                    or any(ip in network for network in BLOCKED_CIDRS)
+                ):
+                    raise SSRFSecurityError(
+                        f"Access to '{self.hostname}' ({ip}) is blocked: address is non-global, private, or reserved."
+                    )
+        last_error: Exception | None = None
+        for address in addresses:
+            try:
+                return await self.backend.connect_tcp(address, port, **kwargs)
+            except Exception as error:
+                last_error = error
+        if last_error is not None:
+            raise last_error
+        raise SSRFSecurityError(f"No reachable IP addresses for {self.hostname}")
+
+    async def connect_unix_socket(self, path: str, **kwargs):
+        raise SSRFSecurityError("Unix socket connections are not permitted")
+
+    async def sleep(self, seconds: float) -> None:
+        await self.backend.sleep(seconds)
+
+
+def build_resolving_async_client(
+    hostname: str,
+    *,
+    timeout: float,
+    allow_private: bool = False,
+) -> httpx.AsyncClient:
+    """Build an HTTP client that validates DNS asynchronously per connection.
+
+    Args:
+        hostname: Host the request URL uses; must match connection hosts.
+        timeout: Request timeout in seconds.
+        allow_private: Permit private/loopback targets for allowlisted hosts.
+
+    Returns:
+        A client with redirects and environment proxies disabled.
+    """
+    transport = httpx.AsyncHTTPTransport(trust_env=False)
+    transport._pool._network_backend = _ResolvingValidatedBackend(  # type: ignore[assignment]
+        hostname, allow_private=allow_private
+    )
+    return httpx.AsyncClient(
+        timeout=timeout,
+        follow_redirects=False,
+        trust_env=False,
+        transport=transport,
+    )
+
 
 class _PinnedNetworkBackend:
     def __init__(self, hostname: str, addresses: tuple[str, ...]):
@@ -263,7 +382,7 @@ class _LimitedContentDecoder:
         """
         return self.decoder.flush(output_limit)
 
-def pinned_async_client(url: str, *, timeout: float) -> httpx.AsyncClient:
+async def pinned_async_client(url: str, *, timeout: float) -> httpx.AsyncClient:
     """Build an HTTP client whose DNS answers are pinned to validated IPs.
 
     Resolves and checks the URL host, then installs a custom network backend
@@ -281,16 +400,9 @@ def pinned_async_client(url: str, *, timeout: float) -> httpx.AsyncClient:
         SSRFSecurityError: If the URL fails SSRF validation.
     """
     parsed = urlparse(url)
-    addresses = resolve_public_addresses(url)
-    transport = httpx.AsyncHTTPTransport(trust_env=False)
-    transport._pool._network_backend = _PinnedNetworkBackend(  # type: ignore[assignment]
-        parsed.hostname or "", addresses
-    )
-    return httpx.AsyncClient(
-        timeout=timeout,
-        follow_redirects=False,
-        trust_env=False,
-        transport=transport,
+    addresses = await resolve_public_addresses(url)
+    return build_pinned_async_client(
+        _normalize_hostname(parsed.hostname or ""), addresses, timeout=timeout
     )
 
 async def fetch_limited_response(
@@ -329,7 +441,8 @@ async def fetch_limited_response(
     request_headers = httpx.Headers(headers)
     if "accept-encoding" not in request_headers:
         request_headers["Accept-Encoding"] = "gzip, deflate"
-    async with pinned_async_client(url, timeout=timeout) as client:
+    client = await pinned_async_client(url, timeout=timeout)
+    async with client:
         async with client.stream("GET", url, headers=request_headers) as response:
             encoding = response.headers.get("content-encoding", "identity").strip().lower()
             if encoding not in {"identity", "gzip", "deflate"}:

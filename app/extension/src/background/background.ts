@@ -15,7 +15,7 @@ import {
   evaluateStoredConnection
 } from '../features/connection/onboarding.js';
 import { createWorkflow } from '../features/workflows/workflow.js';
-import { sleep } from '../shared/util.js';
+import { bytesToBase64, sleep } from '../shared/util.js';
 import { confirmEmailApplication, confirmWebApplication } from '../features/applications/application-handoff.js';
 import type {
   ApiClient,
@@ -54,7 +54,8 @@ export function getServices(): Services {
 
 export async function initBackground(): Promise<void> {
   await configureSessionStorage();
-  getServices();
+  const { workflow } = getServices();
+  await workflow.recoverPending();
 }
 
 async function ensureContentScript(tabId: number): Promise<void> {
@@ -92,18 +93,32 @@ export async function loadResumePayload(
     throw new Error('The resume download returned no bytes; refusing to fill without the selected resume.');
   }
   return {
-    bytes: Array.from(download.bytes),
+    bytes: bytesToBase64(download.bytes),
     filename: download.filename || 'resume.pdf',
     mime: download.contentType || 'application/pdf'
   };
 }
 
+// Content scripts may only ask the background to inspect their own tab.
+// Everything else (auth, settings, provider state, workflow mutations) is
+// reserved for the popup/extension pages.
+const CONTENT_SCRIPT_ALLOWED_MESSAGES = new Set<string>([
+  MESSAGE.SCAN,
+  MESSAGE.DISCOVER
+]);
+
 export async function handleBackgroundMessage(
   message: ExtensionMessage,
-  _sender: ExtensionMessageSender = {}
+  sender: ExtensionMessageSender = {}
 ): Promise<unknown> {
   const { store, api, workflow } = getServices();
   const type = message?.type;
+  const fromContentScript = Boolean(sender.tab);
+  if (fromContentScript && !CONTENT_SCRIPT_ALLOWED_MESSAGES.has(type)) {
+    throw new Error(`${type} is not permitted from content scripts.`);
+  }
+  const tabId = fromContentScript ? sender.tab?.id : message.tabId;
+  const url = fromContentScript ? sender.tab?.url ?? sender.url : message.url;
 
   switch (type) {
     case MESSAGE.GET_STATE: {
@@ -127,7 +142,6 @@ export async function handleBackgroundMessage(
         }
       }
 
-      const tabId = message.tabId;
       const state = tabId ? await workflow.getState(tabId) : { review: null, pending: null };
       const result: BackgroundState = {
         settings,
@@ -167,7 +181,11 @@ export async function handleBackgroundMessage(
       return api.login2fa(String(message.code || ''));
 
     case MESSAGE.LOGOUT:
-      return api.logout();
+      try {
+        return await api.logout();
+      } finally {
+        await store.clearSession();
+      }
 
     case MESSAGE.LIST_RESUMES:
       return api.listResumes();
@@ -209,33 +227,28 @@ export async function handleBackgroundMessage(
       return confirmWebApplication(api, String(message.applicationId || ''));
 
     case MESSAGE.SCAN: {
-      const tabId = message.tabId;
       if (!tabId) throw new Error('tabId is required for scan');
-      assertLinkedInDetectionAllowed(message.url, await store.getSettings());
+      assertLinkedInDetectionAllowed(url, await store.getSettings());
       return sendTabMessage(tabId, { type: MESSAGE.SCAN });
     }
 
     case MESSAGE.DISCOVER: {
-      const tabId = message.tabId;
       if (!tabId) throw new Error('tabId is required for discovery');
-      assertLinkedInDetectionAllowed(message.url, await store.getSettings());
+      assertLinkedInDetectionAllowed(url, await store.getSettings());
       return sendTabMessage(tabId, { type: MESSAGE.DISCOVER });
     }
 
     case MESSAGE.PREPARE: {
-      const tabId = message.tabId;
       if (!tabId) throw new Error('tabId is required for prepare');
       return workflow.prepare(tabId, message.scan as Scan, message.resumeUploadId);
     }
 
     case MESSAGE.APPROVE: {
-      const tabId = message.tabId;
       if (!tabId) throw new Error('tabId is required for approve');
       return workflow.approve(tabId, message.scan as Scan);
     }
 
     case MESSAGE.BEGIN_FILL: {
-      const tabId = message.tabId;
       if (!tabId) throw new Error('tabId is required for fill');
       const fillSpec = await workflow.beginFill(tabId, message.scan as Scan);
       let resumePayload: ResumePayload | null = null;
@@ -254,7 +267,6 @@ export async function handleBackgroundMessage(
     }
 
     case MESSAGE.BEGIN_SUBMIT: {
-      const tabId = message.tabId;
       if (!tabId) throw new Error('tabId is required for submit');
       const scan = message.scan as Scan;
       const startResult = await workflow.beginSubmit(tabId, scan, message.valuesFingerprint);
@@ -298,13 +310,11 @@ export async function handleBackgroundMessage(
     }
 
     case MESSAGE.RECONCILE: {
-      const tabId = message.tabId;
       if (!tabId) throw new Error('tabId is required for reconcile');
       return workflow.reconcile(tabId, { submitted: Boolean(message.submitted) });
     }
 
     case MESSAGE.BLOCK: {
-      const tabId = message.tabId;
       if (!tabId) throw new Error('tabId is required for block');
       return workflow.block(tabId, String(message.reasonCode || ''));
     }

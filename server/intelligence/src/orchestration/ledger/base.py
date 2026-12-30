@@ -3,6 +3,7 @@ import asyncio
 import logging
 import random
 from typing import TYPE_CHECKING, Any
+from weakref import WeakKeyDictionary
 
 from src.db.client import SurrealDirectClient, SurrealQueryError
 
@@ -45,6 +46,31 @@ class LedgerHostStub:
         def _normalize_id(self, value: Any, prefix: str = "") -> str: ...
         def _extract_rows(self, res: Any) -> list[dict[str, Any]]: ...
         def __getattr__(self, name: str) -> Any: ...
+
+
+_EVENT_APPEND_LOCKS: WeakKeyDictionary[
+    asyncio.AbstractEventLoop, dict[str, asyncio.Lock]
+] = WeakKeyDictionary()
+
+
+def event_append_lock(run_id: str) -> asyncio.Lock:
+    """Return the per-run lock serializing in-process event appends.
+
+    Concurrent transactions that increment ``workflow_run.last_seq`` contend on
+    the same record. Serializing them in-process prevents SurrealDB lock waits
+    from timing out before its conflict error can be retried; cross-process
+    contention still goes through ``retry_on_write_conflict``.
+    """
+    loop = asyncio.get_running_loop()
+    locks = _EVENT_APPEND_LOCKS.get(loop)
+    if locks is None:
+        locks = {}
+        _EVENT_APPEND_LOCKS[loop] = locks
+    lock = locks.get(run_id)
+    if lock is None:
+        lock = asyncio.Lock()
+        locks[run_id] = lock
+    return lock
 
 
 WRITE_CONFLICT_MARKERS = ("can be retried", "transaction conflict")

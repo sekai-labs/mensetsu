@@ -2,8 +2,10 @@
 import { computed, ref, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
+import { useWorkspaceShell } from '~/composables/useWorkspaceShell'
 import { buildRoleFitLedgerRows } from '~/features/interviews/utils/interview.util'
-import type { WorkspaceResponse, MatchAnalysisResponse } from '~/features/interviews/models/interview.model'
+import { safeExternalHttpUrl } from '~/utils/safe-external-url'
+import type { MatchAnalysisResponse } from '~/features/interviews/models/interview.model'
 import { useI18n } from 'vue-i18n'
 import AppButton from '~/components/ui/AppButton.vue'
 import AppChart, { type ChartSeries } from '~/components/ui/AppChart.vue'
@@ -28,13 +30,14 @@ definePageMeta({
 const { t } = useI18n()
 const route = useRoute()
 const workspaceId = computed(() => String(route.params.id))
-const { getWorkspace, getWorkspaceMatch, getWorkspaceCompany, getWorkspaceSources, updateWorkspaceObjective } = useInterviewService()
+const { getWorkspaceMatch, getWorkspaceCompany, getWorkspaceSources, updateWorkspaceObjective } = useInterviewService()
 
-const { data: ws, pending: pendingWs, error: errorWs, refresh: refreshWs } = await useAsyncData<WorkspaceResponse>(
-  () => `ws-overview-${workspaceId.value}`,
-  () => getWorkspace(workspaceId.value),
-  { watch: [workspaceId] },
-)
+// Workspace data comes from the layout so this page does not fetch it again.
+const workspaceShell = useWorkspaceShell()
+const ws = workspaceShell.workspace
+const pendingWs = workspaceShell.workspacePending
+const errorWs = workspaceShell.workspaceError
+const refreshWs = workspaceShell.refreshWorkspace
 const { data: match, pending: pendingMatch, error: matchError, refresh: refreshMatch } = await useAsyncData<MatchAnalysisResponse>(
   () => `match-overview-${workspaceId.value}`,
   () => getWorkspaceMatch(workspaceId.value),
@@ -450,7 +453,13 @@ const roleFitChartSeries = computed<ChartSeries[]>(() => [
         </div>
         <ul v-else class="source-list">
           <li v-for="source in citations" :key="source.id || source.source_url" class="source-row">
-            <a :href="source.source_url" target="_blank" rel="noopener noreferrer" class="source-link">
+            <a
+              v-if="safeExternalHttpUrl(source.source_url)"
+              :href="safeExternalHttpUrl(source.source_url)"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="source-link"
+            >
               <strong>
                 {{ source.title }}
                 <ExternalLink class="ext-icon" aria-hidden="true" />

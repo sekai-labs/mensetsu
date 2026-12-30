@@ -74,7 +74,7 @@ const graphEdgeCount = computed(() => graphData.value?.edges?.length ?? 0)
 
       <div class="graph-canvas">
         <ClientOnly>
-          <KnowledgeGraph :graph-data="graphData" :workspace-id="workspaceId" />
+          <KnowledgeGraph :graph-data="graphData ?? null" :workspace-id="workspaceId" />
           <template #fallback>
             <div class="graph-fallback" role="status" aria-live="polite">
               <p class="fallback-title">Loading knowledge graph…</p>

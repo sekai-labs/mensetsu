@@ -60,14 +60,17 @@ async def serve_grpc():
     five-second graceful drain.
 
     Raises:
-        RuntimeError: If the internal service token is missing.
+        RuntimeError: If the internal service token is missing or the server
+            cannot bind to the configured address.
     """
     host = os.environ.get("INTELLIGENCE_HOST", "0.0.0.0")
     port = int(os.environ.get("INTELLIGENCE_PORT", "50051"))
     bind_addr = f"{host}:{port}"
 
     server = create_grpc_server()
-    server.add_insecure_port(bind_addr)
+    bound_port = server.add_insecure_port(bind_addr)
+    if not bound_port:
+        raise RuntimeError(f"Failed to bind Intelligence gRPC service on {bind_addr}.")
 
     logger.info(f"Starting Mensetsu Intelligence gRPC service on {bind_addr}...")
     await server.start()

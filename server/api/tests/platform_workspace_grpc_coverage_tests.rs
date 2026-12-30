@@ -3977,7 +3977,7 @@ async fn grpc_client_workflows_metrics_token_usage_and_auth_extractor() {
     direct_client.reconnect().await.unwrap();
 
     let resumed = direct_client
-        .resume_plan("run_1", &ResumePlanPayload { prompt: "continue".into() })
+        .resume_plan("run_1", &ResumePlanPayload { prompt: "continue".into(), llm_config: None })
         .await
         .unwrap();
     assert_eq!(resumed["status"], "resumed");
@@ -4738,7 +4738,7 @@ async fn migrations_db_config_encryption_ssrf_unit_and_integration() {
         .unwrap();
     raw_client
         .query(
-            "DELETE schema_migration WHERE version IN ['014_cv_library', '015_saved_jobs_application_flow', '016_application_dispatch_and_saved_job_index', '017_oauth_identity_providers', '018_advisor_review_and_list_indexes', '019_collection_pagination_indexes', '020_pipeline_log_pagination', '021_remove_duplicate_pipeline_log_index'];",
+            "DELETE schema_migration WHERE version >= '014';",
         )
         .await
         .unwrap()
@@ -4913,7 +4913,7 @@ async fn deep_branch_edge_cases_across_all_modules() {
         .contains("not a canonical prefix"));
 
     raw_client.query("DELETE schema_migration;").await.unwrap().check().unwrap();
-    for i in 0..25 {
+    for i in 0..30 {
         raw_client
             .query("CREATE type::record('schema_migration', $id) SET version = $v, applied_at = time::now();")
             .bind(("id", format!("dup_{i}")))

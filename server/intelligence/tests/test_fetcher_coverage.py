@@ -1,6 +1,7 @@
 import gzip
 import socket
 import zlib
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -131,7 +132,7 @@ async def test_search_engine_blank_query_and_no_configured_providers(monkeypatch
     engine = AgentSearchEngine()
 
     assert await engine.search("   ") == []
-    assert engine.history == []
+    assert list(engine.history) == []
 
     results = await engine.search_web("distributed systems", limit=3)
     assert results == []
@@ -246,7 +247,7 @@ async def test_search_tavily_brave_serpapi_and_searxng_providers(monkeypatch):
     monkeypatch.setenv("SERPAPI_API_KEY", "sp-secret")
     monkeypatch.setenv("SEARXNG_URL", "https://searx.internal/")
 
-    def fake_ssrf(url):
+    async def fake_ssrf(url):
         if "127.0.0.1" in url or not url.startswith("https://"):
             raise SSRFSecurityError("blocked")
 
@@ -393,23 +394,24 @@ def test_reject_placeholder_domain_and_normalize_hostname():
         _normalize_hostname("bad host\x00name")
 
 
-def test_resolve_public_addresses_validation_branches(monkeypatch):
+@pytest.mark.asyncio
+async def test_resolve_public_addresses_validation_branches(monkeypatch):
     with pytest.raises(SSRFSecurityError, match="Unsupported URL scheme"):
-        resolve_public_addresses("ftp://public.org/file")
+        await resolve_public_addresses("ftp://public.org/file")
 
     with pytest.raises(SSRFSecurityError, match="Missing hostname"):
-        resolve_public_addresses("https:///only-path")
+        await resolve_public_addresses("https:///only-path")
 
     def raise_gaierror(*_args, **_kwargs):
         raise socket.gaierror("Name or service not known")
 
     monkeypatch.setattr(ssrf_module.socket, "getaddrinfo", raise_gaierror)
     with pytest.raises(SSRFSecurityError, match="Failed to resolve hostname"):
-        resolve_public_addresses("https://unresolvable.org/")
+        await resolve_public_addresses("https://unresolvable.org/")
 
     monkeypatch.setattr(ssrf_module.socket, "getaddrinfo", lambda *_a, **_k: [])
     with pytest.raises(SSRFSecurityError, match="returned no addresses"):
-        resolve_public_addresses("https://empty-dns.org/")
+        await resolve_public_addresses("https://empty-dns.org/")
 
     for blocked_ip in (
         "127.0.0.1",
@@ -425,6 +427,8 @@ def test_resolve_public_addresses_validation_branches(monkeypatch):
         "fe80::1%eth0",
         "::ffff:127.0.0.1",
         "::ffff:10.1.2.3",
+        "64:ff9b::1",
+        "64:ff9b:1::1",
     ):
         monkeypatch.setattr(
             ssrf_module.socket,
@@ -434,7 +438,7 @@ def test_resolve_public_addresses_validation_branches(monkeypatch):
             ],
         )
         with pytest.raises(SSRFSecurityError, match="non-global"):
-            validate_url_for_ssrf("https://target.org/")
+            await validate_url_for_ssrf("https://target.org/")
 
     monkeypatch.setattr(
         ssrf_module.socket,
@@ -445,9 +449,9 @@ def test_resolve_public_addresses_validation_branches(monkeypatch):
             (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("::ffff:1.1.1.1", 443)),
         ],
     )
-    resolved = resolve_public_addresses("https://public.org/")
+    resolved = await resolve_public_addresses("https://public.org/")
     assert resolved == ("8.8.8.8", "::ffff:1.1.1.1")
-    validate_url_for_ssrf("https://public.org/")
+    await validate_url_for_ssrf("https://public.org/")
 
 
 @pytest.mark.asyncio
@@ -513,9 +517,11 @@ def test_limited_content_decoder_gzip_deflate_raw_deflate_and_errors():
 
 @pytest.mark.asyncio
 async def test_pinned_async_client_and_fetch_limited_response_branches(monkeypatch):
-    monkeypatch.setattr(ssrf_module, "resolve_public_addresses", lambda _url: ("8.8.8.8",))
+    monkeypatch.setattr(
+        ssrf_module, "resolve_public_addresses", AsyncMock(return_value=("8.8.8.8",))
+    )
 
-    client = pinned_async_client("https://public.org/page", timeout=3.0)
+    client = await pinned_async_client("https://public.org/page", timeout=3.0)
     assert isinstance(client._transport._pool._network_backend, _PinnedNetworkBackend)
     assert client.follow_redirects is False
     await client.aclose()
@@ -559,11 +565,13 @@ async def test_pinned_async_client_and_fetch_limited_response_branches(monkeypat
     monkeypatch.setattr(
         ssrf_module,
         "pinned_async_client",
-        lambda _url, timeout: FakePinnedClient(
-            FakeStreamResponse(
-                200,
-                {"content-encoding": "deflate", "content-length": "999", "x-test": "1"},
-                [raw_deflate_payload],
+        AsyncMock(
+            return_value=FakePinnedClient(
+                FakeStreamResponse(
+                    200,
+                    {"content-encoding": "deflate", "content-length": "999", "x-test": "1"},
+                    [raw_deflate_payload],
+                )
             )
         ),
     )
@@ -578,8 +586,10 @@ async def test_pinned_async_client_and_fetch_limited_response_branches(monkeypat
     monkeypatch.setattr(
         ssrf_module,
         "pinned_async_client",
-        lambda _url, timeout: FakePinnedClient(
-            FakeStreamResponse(200, {"content-encoding": "br"}, [b"abc"])
+        AsyncMock(
+            return_value=FakePinnedClient(
+                FakeStreamResponse(200, {"content-encoding": "br"}, [b"abc"])
+            )
         ),
     )
     with pytest.raises(ValueError, match="Unsupported Content-Encoding"):
@@ -593,8 +603,8 @@ async def test_pinned_async_client_and_fetch_limited_response_branches(monkeypat
     monkeypatch.setattr(
         ssrf_module,
         "pinned_async_client",
-        lambda _url, timeout: FakePinnedClient(
-            FakeStreamResponse(200, {}, [b"123456"])
+        AsyncMock(
+            return_value=FakePinnedClient(FakeStreamResponse(200, {}, [b"123456"]))
         ),
     )
     with pytest.raises(ResponseTooLargeError, match="Encoded response exceeds"):
@@ -620,8 +630,10 @@ async def test_pinned_async_client_and_fetch_limited_response_branches(monkeypat
     monkeypatch.setattr(
         ssrf_module,
         "pinned_async_client",
-        lambda _url, timeout: FakePinnedClient(
-            FakeStreamResponse(200, {"content-encoding": "gzip"}, [b"x"])
+        AsyncMock(
+            return_value=FakePinnedClient(
+                FakeStreamResponse(200, {"content-encoding": "gzip"}, [b"x"])
+            )
         ),
     )
     with pytest.raises(ResponseTooLargeError, match="Decoded response exceeds"):
@@ -643,8 +655,10 @@ async def test_pinned_async_client_and_fetch_limited_response_branches(monkeypat
     monkeypatch.setattr(
         ssrf_module,
         "pinned_async_client",
-        lambda _url, timeout: FakePinnedClient(
-            FakeStreamResponse(200, {"content-encoding": "gzip"}, [b"x"])
+        AsyncMock(
+            return_value=FakePinnedClient(
+                FakeStreamResponse(200, {"content-encoding": "gzip"}, [b"x"])
+            )
         ),
     )
     with pytest.raises(ResponseTooLargeError, match="Decoded response exceeds"):
@@ -758,7 +772,9 @@ async def test_safe_reader_fetcher_redirects_statuses_ssrf_and_errors(monkeypatc
         return None
 
     monkeypatch.setattr(reader_module.asyncio, "sleep", instant_sleep)
-    monkeypatch.setattr(reader_module, "validate_url_for_ssrf", lambda _url: None)
+    monkeypatch.setattr(
+        reader_module, "validate_url_for_ssrf", AsyncMock(return_value=None)
+    )
 
     reader = SafeReaderFetcher(timeout_seconds=3.0)
     assert reader._get_domain_lock("a.org") is reader._get_domain_lock("a.org")

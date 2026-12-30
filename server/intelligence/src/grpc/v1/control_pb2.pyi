@@ -43,12 +43,14 @@ class CreateRunCommand(_message.Message):
     def __init__(self, workspace_id: _Optional[str] = ..., user_id: _Optional[str] = ..., workflow_id: _Optional[str] = ..., company_name: _Optional[str] = ..., role_title: _Optional[str] = ..., company_urls: _Optional[_Iterable[str]] = ..., resume_text: _Optional[str] = ..., resume_filename: _Optional[str] = ..., job_description: _Optional[str] = ..., jd_url: _Optional[str] = ..., seniority: _Optional[str] = ..., user_prompt: _Optional[str] = ..., workflow_mode: _Optional[str] = ..., llm_config_json: _Optional[str] = ..., resume_upload_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ...) -> None: ...
 
 class ResumePlanCommand(_message.Message):
-    __slots__ = ("run_id", "prompt")
+    __slots__ = ("run_id", "prompt", "llm_config_json")
     RUN_ID_FIELD_NUMBER: _ClassVar[int]
     PROMPT_FIELD_NUMBER: _ClassVar[int]
+    LLM_CONFIG_JSON_FIELD_NUMBER: _ClassVar[int]
     run_id: str
     prompt: str
-    def __init__(self, run_id: _Optional[str] = ..., prompt: _Optional[str] = ...) -> None: ...
+    llm_config_json: str
+    def __init__(self, run_id: _Optional[str] = ..., prompt: _Optional[str] = ..., llm_config_json: _Optional[str] = ...) -> None: ...
 
 class ListWorkflowsCommand(_message.Message):
     __slots__ = ()

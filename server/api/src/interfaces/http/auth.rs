@@ -1,5 +1,7 @@
+use std::net::{IpAddr, SocketAddr};
+
 use axum::{
-    extract::State,
+    extract::{ConnectInfo, State},
     http::{header, HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -15,6 +17,43 @@ use crate::{
     interfaces::http::{extractors::authenticated_user::AuthenticatedUser, workspaces::AppState},
     shared::error::{AppError, Result},
 };
+
+/// Returns true when the peer is a local or private-network proxy hop.
+fn is_trusted_proxy(peer: IpAddr) -> bool {
+    match peer {
+        IpAddr::V4(ip) => ip.is_loopback() || ip.is_private() || ip.is_link_local(),
+        IpAddr::V6(ip) => {
+            let first = ip.segments()[0];
+            ip.is_loopback() || (first & 0xfe00) == 0xfc00 || (first & 0xffc0) == 0xfe80
+        }
+    }
+}
+
+fn parse_forwarded_ip(raw: &str) -> Option<IpAddr> {
+    let trimmed = raw.trim().trim_matches('"');
+    trimmed.parse::<IpAddr>().ok()
+}
+
+/// Extracts the client IP, trusting proxy headers only from local/private hops.
+///
+/// When the TCP peer is a trusted proxy hop, the last valid `X-Forwarded-For`
+/// entry (appended by the nearest proxy) is used, falling back to `X-Real-IP`.
+/// Direct non-proxy peers are always recorded by their socket address.
+pub(crate) fn client_ip(headers: &HeaderMap, peer: SocketAddr) -> Option<String> {
+    let peer_ip = peer.ip();
+    if !is_trusted_proxy(peer_ip) {
+        return Some(peer_ip.to_string());
+    }
+    let forwarded = headers
+        .get("x-forwarded-for")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.rsplit(',').find_map(parse_forwarded_ip));
+    let real_ip = headers
+        .get("x-real-ip")
+        .and_then(|value| value.to_str().ok())
+        .and_then(parse_forwarded_ip);
+    Some(forwarded.or(real_ip).unwrap_or(peer_ip).to_string())
+}
 
 /// Builds the router for registration, login, 2FA, token refresh, logout, and profile endpoints.
 ///
@@ -127,6 +166,7 @@ fn build_clear_cookies() -> Vec<String> {
 /// Propagates registration failures such as validation errors or an already-registered email.
 pub async fn register(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Json(payload): Json<RegisterRequestDto>,
 ) -> Result<Response> {
@@ -134,11 +174,7 @@ pub async fn register(
         .get(header::USER_AGENT)
         .and_then(|h| h.to_str().ok())
         .map(String::from);
-    let ip_address = headers
-        .get("x-forwarded-for")
-        .or_else(|| headers.get("x-real-ip"))
-        .and_then(|h| h.to_str().ok())
-        .map(String::from);
+    let ip_address = client_ip(&headers, peer_addr);
 
     let auth_data = state
         .identity_service
@@ -189,6 +225,7 @@ pub async fn register(
 /// Propagates authentication failures such as invalid credentials or a suspended account.
 pub async fn login(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Json(payload): Json<LoginRequestDto>,
 ) -> Result<Response> {
@@ -196,11 +233,7 @@ pub async fn login(
         .get(header::USER_AGENT)
         .and_then(|h| h.to_str().ok())
         .map(String::from);
-    let ip_address = headers
-        .get("x-forwarded-for")
-        .or_else(|| headers.get("x-real-ip"))
-        .and_then(|h| h.to_str().ok())
-        .map(String::from);
+    let ip_address = client_ip(&headers, peer_addr);
 
     let login_data = state
         .identity_service
@@ -254,6 +287,7 @@ pub async fn login(
 /// Propagates invalid/expired 2FA code or session errors.
 pub async fn login_2fa(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Json(payload): Json<crate::contexts::identity::application::dtos::Login2faRequestDto>,
 ) -> Result<Response> {
@@ -261,11 +295,7 @@ pub async fn login_2fa(
         .get(header::USER_AGENT)
         .and_then(|h| h.to_str().ok())
         .map(String::from);
-    let ip_address = headers
-        .get("x-forwarded-for")
-        .or_else(|| headers.get("x-real-ip"))
-        .and_then(|h| h.to_str().ok())
-        .map(String::from);
+    let ip_address = client_ip(&headers, peer_addr);
 
     let auth_data = state
         .identity_service

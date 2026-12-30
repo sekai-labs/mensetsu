@@ -1,3 +1,5 @@
+use std::net::SocketAddr;
+
 use mensetsu_api::{
     contexts,
     interfaces::{
@@ -151,7 +153,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .serve(grpc_addr);
     tracing::info!(%grpc_addr, "Internal resume gRPC service listening");
     tokio::select! {
-        result = axum::serve(listener, app) => result?,
+        result = axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<SocketAddr>(),
+        ) => result?,
         result = grpc_server => result?,
     }
     Err(std::io::Error::new(std::io::ErrorKind::UnexpectedEof, "API server stopped").into())

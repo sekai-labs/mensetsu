@@ -544,6 +544,10 @@ pub async fn complete_resume_upload(
         return Err(AppError::Conflict("Upload completion conflict".to_string()));
     }
 
+    if let Err(error) = state.storage.delete(&staging_key).await {
+        tracing::warn!(%error, %staging_key, "Failed to delete staging resume object after finalize");
+    }
+
     Ok(Json(CompleteResumeUploadResponseDto {
         upload_id,
         status: "completed".to_string(),
@@ -814,6 +818,38 @@ pub async fn download_resume_upload(
         .map_err(|e| AppError::Internal(format!("Failed to build resume response: {e}")))
 }
 
+/// Maps statement errors from the resume-deletion transaction, including `THROW`
+/// markers, to their HTTP error variants.
+///
+/// # Arguments
+/// * `result` - Response from the deletion-guard transaction.
+/// * `upload_id` - Upload identifier used in not-found messages.
+///
+/// # Returns
+/// `Some` error when any statement failed, else `None`.
+fn take_resume_delete_error(
+    result: &mut surrealdb::IndexedResults,
+    upload_id: &str,
+) -> Option<AppError> {
+    let mut fallback: Option<String> = None;
+    for error in result.take_errors().into_values() {
+        let message = error.to_string();
+        if message.contains("resume_upload_referenced") {
+            return Some(AppError::Conflict(
+                "Resume upload is referenced by a resume or job application".into(),
+            ));
+        }
+        if message.contains("resume_upload_not_found") {
+            return Some(AppError::NotFound(format!("Upload {upload_id} not found")));
+        }
+        if fallback.is_none() {
+            fallback = Some(message);
+        }
+    }
+    fallback
+        .map(|message| AppError::Database(format!("Failed to guard resume deletion: {message}")))
+}
+
 /// Deletes a completed resume upload and its stored object.
 ///
 /// Requires authentication and ownership. A transaction marks the record `deleting`
@@ -856,7 +892,7 @@ pub async fn delete_resume_upload(
         return Err(AppError::NotFound(format!("Upload {upload_id} not found")));
     }
     let user_id = auth_user.user_id.0.replace("user:", "").replace('`', "");
-    let result = state.db.client.query(
+    let mut result = state.db.client.query(
         "BEGIN TRANSACTION;\
          LET $upload = type::record('resume_upload', $upload_id);\
          LET $owned = SELECT VALUE id FROM resume_upload:$upload_id WHERE user_id = type::record('user', $user_id) AND status IN ['completed', 'deleting'];\
@@ -870,21 +906,12 @@ pub async fn delete_resume_upload(
     ).bind(("upload_id", upload_id.clone()))
         .bind(("user_id", user_id.clone()))
         .await
-        .map_err(|e| {
-            let message = e.to_string();
-            if message.contains("resume_upload_referenced") {
-                AppError::Conflict("Resume upload is referenced by a resume or job application".into())
-            } else if message.contains("resume_upload_not_found") {
-                AppError::NotFound(format!("Upload {upload_id} not found"))
-            } else {
-                AppError::Database(format!("Failed to begin resume deletion: {e}"))
-            }
-        })?;
-    result
-        .check()
-        .map_err(|e| AppError::Database(format!("Failed to guard resume deletion: {e}")))?;
+        .map_err(|e| AppError::Database(format!("Failed to begin resume deletion: {e}")))?;
+    if let Some(error) = take_resume_delete_error(&mut result, &upload_id) {
+        return Err(error);
+    }
     let mut lookup = state.db.client
-        .query("SELECT object_key FROM type::record('resume_upload', $upload_id) WHERE user_id = type::record('user', $user_id) AND status = 'deleting';")
+        .query("SELECT object_key, staging_key FROM type::record('resume_upload', $upload_id) WHERE user_id = type::record('user', $user_id) AND status = 'deleting';")
         .bind(("upload_id", upload_id.clone()))
         .bind(("user_id", user_id))
         .await
@@ -892,17 +919,30 @@ pub async fn delete_resume_upload(
     let rows: Vec<serde_json::Value> = lookup
         .take(0)
         .map_err(|e| AppError::Database(format!("Failed to read deleting resume: {e}")))?;
-    let key = rows
+    let row = rows
         .first()
-        .and_then(|row| row.get("object_key"))
+        .ok_or_else(|| AppError::Conflict("Resume object unavailable".into()))?;
+    let key = row
+        .get("object_key")
         .and_then(|v| v.as_str())
         .filter(|key| key.starts_with("resumes/final/"))
-        .ok_or_else(|| AppError::Conflict("Resume object unavailable".into()))?;
-    if let Err(error) = state.storage.delete(key).await {
+        .ok_or_else(|| AppError::Conflict("Resume object unavailable".into()))?
+        .to_string();
+    let staging_key = row
+        .get("staging_key")
+        .and_then(|v| v.as_str())
+        .filter(|key| !key.trim().is_empty() && key.starts_with("resumes/staging/"))
+        .map(str::to_string);
+    if let Err(error) = state.storage.delete(&key).await {
         let _ = state.db.client.query("UPDATE type::record('resume_upload', $upload_id) SET status = 'completed' WHERE status = 'deleting';")
             .bind(("upload_id", upload_id))
             .await;
         return Err(error);
+    }
+    if let Some(staging_key) = staging_key {
+        if let Err(error) = state.storage.delete(&staging_key).await {
+            tracing::warn!(%error, %staging_key, "Failed to delete staging resume object");
+        }
     }
     state
         .db

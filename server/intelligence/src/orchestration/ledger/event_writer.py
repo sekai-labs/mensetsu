@@ -13,6 +13,7 @@ from src.orchestration.id_validator import validate_id
 from src.orchestration.ledger.base import (
     LOGGED_EVENT_DOMAINS,
     LedgerHostStub,
+    event_append_lock,
     retry_on_write_conflict,
 )
 from src.orchestration.sanitizer import sanitize_data
@@ -214,29 +215,30 @@ class EventWriterMixin(LedgerHostStub):
                 f"Event append transaction for run {clean_run_id} committed without returning the event row"
             )
 
-        try:
-            event = await retry_on_write_conflict(
-                attempt_append,
-                f"event append for {clean_run_id}",
-                attempts=max_retries,
-            )
-            return event, True
-        except Exception:
-            if event_id is None:
+        async with event_append_lock(clean_run_id):
+            try:
+                event = await retry_on_write_conflict(
+                    attempt_append,
+                    f"event append for {clean_run_id}",
+                    attempts=max_retries,
+                )
+                return event, True
+            except Exception:
+                if event_id is None:
+                    raise
+                results = await self.db.execute_query(
+                    "SELECT * FROM execution_event WHERE event_id = $event_id LIMIT 1;",
+                    vars={"event_id": event_id},
+                )
+                for item in results:
+                    rows = item.get("result") if isinstance(item, dict) else None
+                    if isinstance(rows, list) and rows and isinstance(rows[0], dict):
+                        row = dict(rows[0])
+                        row.pop("id", None)
+                        if isinstance(row.get("run_id"), str):
+                            row["run_id"] = row["run_id"].replace("workflow_run:", "")
+                        return TypeAdapter(ExecutionEvent).validate_python(row), False
                 raise
-            results = await self.db.execute_query(
-                "SELECT * FROM execution_event WHERE event_id = $event_id LIMIT 1;",
-                vars={"event_id": event_id},
-            )
-            for item in results:
-                rows = item.get("result") if isinstance(item, dict) else None
-                if isinstance(rows, list) and rows and isinstance(rows[0], dict):
-                    row = dict(rows[0])
-                    row.pop("id", None)
-                    if isinstance(row.get("run_id"), str):
-                        row["run_id"] = row["run_id"].replace("workflow_run:", "")
-                    return TypeAdapter(ExecutionEvent).validate_python(row), False
-            raise
 
     async def append_execution_log(
         self,

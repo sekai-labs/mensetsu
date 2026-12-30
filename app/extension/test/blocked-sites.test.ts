@@ -1,17 +1,17 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 
 import { createWorkflow, WorkflowError } from '../src/features/workflows/workflow.js';
 import { createMemoryStore } from '../src/services/storage.js';
 import { topcvAdapter } from '../src/content/adapters/topcv.js';
 import { linkedinAdapter } from '../src/content/adapters/linkedin.js';
 import { parseHtml } from './fixtures/dom-helper.js';
+import { TOPCV_JOB_DETAIL_HTML, TOPCV_SOURCE_URL } from './fixtures/synthetic-evidence.js';
 import { REASON, SERVER_BLOCK_REASON, toServerBlockReason } from '../src/shared/constants.js';
 import type { ApiClient } from '../src/shared/types.js';
 
-const topcvFixture = fs.readFileSync(new URL('../evidence/topcv-2026-11-10/job-detail.sanitized.html', import.meta.url), 'utf8');
-const topcvMetadata = JSON.parse(fs.readFileSync(new URL('../evidence/topcv-2026-11-10/job-detail.metadata.json', import.meta.url), 'utf8')) as { source_url: string };
+const topcvFixture = TOPCV_JOB_DETAIL_HTML;
+const topcvMetadata = { source_url: TOPCV_SOURCE_URL };
 
 function partialApi(overrides: Partial<ApiClient>): ApiClient {
   return overrides as ApiClient;
@@ -31,7 +31,7 @@ describe('Blocked Sites Safety (TopCV and LinkedIn)', () => {
     assert.strictEqual(toServerBlockReason('unknown_code'), SERVER_BLOCK_REASON.UNSUPPORTED_FORM);
   });
 
-  it('blocks TopCV using captured login-gated evidence without fabricating missing job text', async () => {
+  it('blocks TopCV using login-gated evidence without fabricating missing job text', async () => {
     const doc = parseHtml(topcvFixture);
     const scan = topcvAdapter.scan(doc, topcvMetadata.source_url);
     assert.strictEqual(scan.blocked?.reason, REASON.LOGIN_REQUIRED);
@@ -58,7 +58,7 @@ describe('Blocked Sites Safety (TopCV and LinkedIn)', () => {
     assert.strictEqual(prepareCalled, false);
   });
 
-  it('blocks LinkedIn 429 evidence without scraping or fabricating job details', async () => {
+  it('blocks LinkedIn anti-bot evidence without scraping or fabricating job details', async () => {
     const doc = parseHtml('<html><body><h1>Staff Engineer</h1></body></html>');
     const scan = linkedinAdapter.scan(doc, 'https://www.linkedin.com/jobs/view/4300000000/');
     assert.strictEqual(scan.blocked?.reason, REASON.UNSUPPORTED_FORM);

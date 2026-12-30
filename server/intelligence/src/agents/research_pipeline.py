@@ -290,7 +290,7 @@ async def _gather_web_evidence(
             continue
         try:
             reject_placeholder_domain(norm)
-            validate_url_for_ssrf(norm)
+            await validate_url_for_ssrf(norm)
         except Exception:
             continue
         seen.add(norm)

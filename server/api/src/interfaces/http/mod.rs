@@ -1,3 +1,5 @@
+use std::net::SocketAddr;
+
 pub mod admin;
 pub mod application_dispatch;
 pub mod applications;
@@ -18,6 +20,7 @@ pub mod workflow_dtos;
 pub mod workflows;
 pub mod workspaces;
 use axum::{
+    extract::connect_info::MockConnectInfo,
     http::{header, HeaderValue, Method},
     routing::get,
     Router,
@@ -470,5 +473,6 @@ pub fn create_router(state: AppState) -> Router {
                         .latency_unit(LatencyUnit::Millis),
                 ),
         )
+        .layer(MockConnectInfo(SocketAddr::from(([127, 0, 0, 1], 0))))
         .layer(cors)
 }

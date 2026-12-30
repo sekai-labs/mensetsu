@@ -12,6 +12,7 @@ from src.orchestration.redis_queue import RedisStreamJobQueue
 from src.orchestration.runtime import worker as worker_module
 from src.orchestration.runtime.worker import DurableJobWorker
 from src.orchestration.service import WorkflowService
+from src.orchestration.service import commands as service_commands
 
 
 def make_run(prefix: str, status: str = "running") -> WorkflowRun:
@@ -119,6 +120,8 @@ async def test_cancel_run_is_authoritative_and_closes_tasks_once(queue, monkeypa
     ledger = SurrealLedgerRepository()
     monkeypatch.setattr(service_module, "job_queue", queue)
     monkeypatch.setattr(service_module, "get_ledger", lambda: ledger)
+    monkeypatch.setattr(service_commands, "job_queue", queue)
+    monkeypatch.setattr(service_commands, "get_ledger", lambda: ledger)
 
     run = make_run("authoritative", status="running")
     await ledger.create_workflow_run(run)
@@ -151,6 +154,8 @@ async def test_worker_cancellation_aborts_graph_waits_and_acks_once(queue, monke
     )
     monkeypatch.setattr(service_module, "job_queue", queue)
     monkeypatch.setattr(service_module, "get_ledger", lambda: ledger)
+    monkeypatch.setattr(service_commands, "job_queue", queue)
+    monkeypatch.setattr(service_commands, "get_ledger", lambda: ledger)
 
     worker = DurableJobWorker(
         worker_id=f"worker_cancel_{uuid.uuid4().hex[:8]}",

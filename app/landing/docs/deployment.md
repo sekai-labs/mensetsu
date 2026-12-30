@@ -98,7 +98,7 @@ copying.
 
 ```bash
 for path in / /docs/ /docs/prepare/ /docs/results/ /docs/account/ /docs/setup/ \
-            /docs/architecture/ /docs/modules/ /docs/metrics/ /docs/operations/; do
+            /docs/architecture/ /docs/metrics/ /docs/operations/; do
   printf '%-28s %s\n' "$path" \
     "$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:3002${path}")"
 done

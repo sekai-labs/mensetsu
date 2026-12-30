@@ -623,6 +623,7 @@ const handleDeleteRun = async () => {
             <button
               type="button"
               class="mode-tab"
+              data-testid="graph-mode-tasks"
               :aria-pressed="store?.graphMode.value === 'tasks'"
               @click="store!.graphMode.value = 'tasks'"
             >
@@ -633,6 +634,7 @@ const handleDeleteRun = async () => {
               v-if="showDelegations"
               type="button"
               class="mode-tab"
+              data-testid="graph-mode-delegations"
               :aria-pressed="store?.graphMode.value === 'delegations'"
               @click="store!.graphMode.value = 'delegations'"
             >
@@ -779,6 +781,7 @@ const handleDeleteRun = async () => {
             <button
               type="button"
               class="drawer-tab"
+              data-testid="run-tab-activity"
               :aria-pressed="activeBottomTab === 'activity'"
               @click="activeBottomTab = 'activity'; updateQueryParams()"
             >
@@ -792,6 +795,7 @@ const handleDeleteRun = async () => {
             <button
               type="button"
               class="drawer-tab"
+              data-testid="run-tab-logs"
               :aria-pressed="activeBottomTab === 'logs'"
               @click="activeBottomTab = 'logs'; updateQueryParams()"
             >
@@ -805,6 +809,7 @@ const handleDeleteRun = async () => {
             <button
               type="button"
               class="drawer-tab"
+              data-testid="run-tab-artifacts"
               :aria-pressed="activeBottomTab === 'artifacts'"
               @click="activeBottomTab = 'artifacts'; updateQueryParams()"
             >

@@ -1,4 +1,4 @@
-import { getBackendApiBase, OAUTH_REDIRECT_COOKIE_NAME } from '~/server/utils/config'
+import { getPublicApiBase, OAUTH_REDIRECT_COOKIE_NAME } from '~/server/utils/config'
 import { sanitizeRedirectPath } from '~/features/auth/utils/auth.util'
 
 export default defineEventHandler((event) => {
@@ -23,7 +23,7 @@ export default defineEventHandler((event) => {
   setResponseHeader(event, 'cache-control', 'no-store')
   return sendRedirect(
     event,
-    `${getBackendApiBase()}/api/v1/auth/oauth/authorize/${encodeURIComponent(provider)}`,
+    `${getPublicApiBase()}/api/v1/auth/oauth/authorize/${encodeURIComponent(provider)}`,
     302
   )
 })

@@ -20,4 +20,21 @@ mc mb --ignore-existing "local/${BUCKET_NAME}"
 echo "Enforcing private access (no anonymous read/download)..."
 mc anonymous set none "local/${BUCKET_NAME}"
 
+echo "Ensuring lifecycle rule expires abandoned staging uploads after 1 day..."
+STAGING_PREFIX="resumes/staging/"
+STAGING_EXPIRE_DAYS=1
+if mc ilm rule ls --json "local/${BUCKET_NAME}" 2>/dev/null \
+  | jq -e --arg prefix "${STAGING_PREFIX}" --argjson days "${STAGING_EXPIRE_DAYS}" \
+      '.config.Rules[]? | select(.Filter.Prefix == $prefix and .Status == "Enabled" and .Expiration.Days == $days)' >/dev/null 2>&1; then
+  echo "Lifecycle rule already configured."
+else
+  # Remove any stale rules for the prefix (e.g. different expiry), then add the desired rule.
+  mc ilm rule ls --json "local/${BUCKET_NAME}" 2>/dev/null \
+    | jq -r --arg prefix "${STAGING_PREFIX}" '.config.Rules[]? | select(.Filter.Prefix == $prefix) | .ID' 2>/dev/null \
+    | while IFS= read -r rule_id; do
+        [ -n "${rule_id}" ] && mc ilm rule remove --id "${rule_id}" "local/${BUCKET_NAME}"
+      done
+  mc ilm rule add --expire-days "${STAGING_EXPIRE_DAYS}" --prefix "${STAGING_PREFIX}" "local/${BUCKET_NAME}"
+fi
+
 echo "Private bucket initialized; MinIO CORS is configured at the server origin."

@@ -95,8 +95,17 @@ class DataControlServicer(control_pb2_grpc.DataControlServiceServicer):
                         payload_json=run.model_dump_json(),
                     )
                 elif cmd_type == "resume_plan":
+                    resume_cmd = cmd.resume_plan
+                    resume_llm_config = (
+                        json.loads(resume_cmd.llm_config_json)
+                        if resume_cmd.HasField("llm_config_json")
+                        and resume_cmd.llm_config_json
+                        else None
+                    )
                     res = await WorkflowService.resume_plan(
-                        cmd.resume_plan.run_id, cmd.resume_plan.prompt
+                        resume_cmd.run_id,
+                        resume_cmd.prompt,
+                        llm_config=resume_llm_config,
                     )
                     yield control_pb2.ControlDataEnvelope(
                         correlation_id=corr_id,

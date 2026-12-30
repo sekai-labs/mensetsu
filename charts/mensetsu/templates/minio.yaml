@@ -149,5 +149,8 @@ spec:
               done
               mc mb --ignore-existing "local/${S3_BUCKET}"
               mc anonymous set none "local/${S3_BUCKET}"
+              if ! mc ilm rule ls --json "local/${S3_BUCKET}" 2>/dev/null | grep -q 'resumes/staging/'; then
+                mc ilm rule add --expire-days 1 --prefix "resumes/staging/" "local/${S3_BUCKET}" || true
+              fi
 {{- end }}
 {{- end }}

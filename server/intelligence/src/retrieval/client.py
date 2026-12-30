@@ -13,6 +13,8 @@ from typing import Any
 
 import httpx
 
+from src.orchestration.auth import get_internal_token
+
 logger = logging.getLogger("mensetsu.retrieval.client")
 
 DEFAULT_TIMEOUT_S = 2.5
@@ -55,8 +57,11 @@ class RetrievalClient:
             "metadata": metadata,
         }
         try:
+            headers = {"Authorization": f"Bearer {get_internal_token()}"}
             async with httpx.AsyncClient(timeout=self.timeout_s) as client:
-                resp = await client.post(f"{self.base_url}/index-chunks", json=payload)
+                resp = await client.post(
+                    f"{self.base_url}/index-chunks", json=payload, headers=headers
+                )
                 resp.raise_for_status()
                 data = resp.json()
                 return int(data.get("indexed", 0))
@@ -75,10 +80,12 @@ class RetrievalClient:
         if not query.strip():
             return []
         try:
+            headers = {"Authorization": f"Bearer {get_internal_token()}"}
             async with httpx.AsyncClient(timeout=self.timeout_s) as client:
                 resp = await client.post(
                     f"{self.base_url}/search-hybrid",
                     json={"workspace_id": workspace_id, "query": query, "limit": limit},
+                    headers=headers,
                 )
                 resp.raise_for_status()
                 data = resp.json()

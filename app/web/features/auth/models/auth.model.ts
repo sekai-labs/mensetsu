@@ -1,40 +1,20 @@
-import type { UserRole } from '~/models/common.model'
-import type { components } from '@mensetsu/contracts'
+import type { Schemas, components } from '@mensetsu/contracts'
 
-export interface User {
-  id: string
-  email: string
-  name: string
-  role: UserRole
-  status?: string
-  totp_enabled: boolean
-  created_at: string
-  updated_at: string
-}
+export type User = Schemas['UserResponseDto']
 
-export interface LoginRequest {
-  email: string
-  password: string
-}
+export type LoginRequest = Schemas['LoginRequestDto']
 
-export interface RegisterRequest {
-  email: string
-  password: string
-  name: string
-}
+export type RegisterRequest = Schemas['RegisterRequestDto']
 
-export interface Login2faRequest {
-  temp_token?: string
-  code: string
-}
-
-export interface AuthResponse {
-  user?: User
-  access_token?: string
-  refresh_token?: string
-  requires_2fa?: boolean
+/**
+ * `temp_token` may be omitted when the 2FA challenge was delivered through the
+ * HttpOnly cookie fallback supported by `/api/auth/login-2fa`.
+ */
+export type Login2faRequest = Omit<Schemas['Login2faRequestDto'], 'temp_token'> & {
   temp_token?: string
 }
+
+export type AuthResponse = Schemas['LoginResponseDto']
 
 export type TotpSetupResponse = components['schemas']['TotpSetupResponseDto']
 

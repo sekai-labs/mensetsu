@@ -30,14 +30,16 @@ from src.contracts.v1 import (
     WorkflowTask,
 )
 from src.db.client import SurrealQueryError
-from src.orchestration import redis_queue, service
+from src.orchestration import redis_queue, redis_stream_ops, service
 from src.orchestration.ledger import SurrealLedgerRepository
 from src.orchestration.ledger import base as ledger_base
 from src.orchestration.ledger import events as ledger_events
-from src.orchestration.ledger import runs as ledger_runs
+from src.orchestration.ledger import run_mutations as ledger_run_mutations
 from src.orchestration.ledger.base import FinalRevisionConflict, IdempotencyConflict
 from src.orchestration.runtime import worker as worker_module
 from src.orchestration.runtime import worker_claims, worker_heartbeat, worker_run
+from src.orchestration.service import commands as service_commands
+from src.orchestration.service import queries as service_queries
 
 
 class ScriptedDB:
@@ -306,7 +308,7 @@ async def test_ledger_runs_mixin(monkeypatch):
     async def no_sleep(_s: float) -> None:
         return None
 
-    monkeypatch.setattr(ledger_runs.asyncio, "sleep", no_sleep)
+    monkeypatch.setattr(ledger_run_mutations.asyncio, "sleep", no_sleep)
     monkeypatch.setattr(ledger_base.asyncio, "sleep", no_sleep)
 
     db = ScriptedDB()
@@ -489,12 +491,32 @@ async def test_ledger_runs_mixin(monkeypatch):
     assert rev_num == 2
     assert saved_tasks[-1].id == "task_final_revision_run_abc1"
 
-    db.responses = [[{"status": "OK", "result": [make_run_row("run_1"), make_run_row("run_2")]}]]
+    db.responses = [
+        [{"status": "OK", "result": {"id": "workflow_run:run_9", "created_at": now}}],
+        [
+            {"status": "OK", "result": None},
+            {
+                "status": "OK",
+                "result": [
+                    make_run_row("run_1"),
+                    make_run_row("run_2"),
+                    make_run_row("run_3"),
+                ],
+            },
+        ],
+    ]
     page = await repo.list_workflow_runs(
         workspace_id="ws_12345", status="running", run_type="static", limit=2, cursor="run_9"
     )
     assert len(page.items) == 2
     assert page.next_cursor == "run_2"
+    assert db.calls[-2][0].startswith("SELECT id, created_at FROM ONLY")
+    assert "created_at < $cur.created_at" in db.calls[-1][0]
+    assert "ORDER BY created_at DESC, id DESC" in db.calls[-1][0]
+
+    db.responses = [[{"status": "OK", "result": None}]]
+    with pytest.raises(ValueError, match="Invalid run cursor"):
+        await repo.list_workflow_runs(limit=2, cursor="run_missing")
 
 
 @pytest.mark.asyncio
@@ -1184,6 +1206,9 @@ async def test_workflow_service_all_methods(monkeypatch):
     fq = ServiceFakeQueue()
     monkeypatch.setattr(service, "get_ledger", lambda: fl)
     monkeypatch.setattr(service, "job_queue", fq)
+    monkeypatch.setattr(service_commands, "get_ledger", lambda: fl)
+    monkeypatch.setattr(service_commands, "job_queue", fq)
+    monkeypatch.setattr(service_queries, "get_ledger", lambda: fl)
 
     defs = await service.WorkflowService.list_definitions()
     assert len(defs) >= 1
@@ -1252,6 +1277,162 @@ async def test_workflow_service_all_methods(monkeypatch):
     assert (await service.WorkflowService.get_task_graph(r1.id)).nodes == []
     assert (await service.WorkflowService.get_delegation_graph(r1.id)).nodes == []
     assert (await service.WorkflowService.get_events_history(r1.id)).events == []
+
+
+@pytest.mark.asyncio
+async def test_list_workflow_runs_paginates_on_created_at_and_id():
+    db = ScriptedDB()
+    repo = SurrealLedgerRepository(db_client=db)
+    now = datetime.now(timezone.utc).isoformat()
+    db.responses = [
+        [{"status": "OK", "result": {"id": "workflow_run:run_5", "created_at": now}}],
+        [
+            {"status": "OK", "result": None},
+            {
+                "status": "OK",
+                "result": [
+                    make_run_row("run_a"),
+                    make_run_row("run_b"),
+                    make_run_row("run_c"),
+                ],
+            },
+        ],
+    ]
+    page = await repo.list_workflow_runs(limit=2, cursor="run_5")
+    assert [item.id for item in page.items] == ["run_a", "run_b"]
+    assert page.next_cursor == "run_b"
+    assert db.calls[0][0].startswith("SELECT id, created_at FROM ONLY")
+    page_query, page_vars = db.calls[1]
+    assert "created_at < $cur.created_at" in page_query
+    assert "id < $cur.id" in page_query
+    assert "ORDER BY created_at DESC, id DESC" in page_query
+    assert page_vars["cursor"] == "run_5"
+    assert page_vars["limit"] == 3
+
+    db.responses = [
+        [
+            {"status": "OK", "result": None},
+            {"status": "OK", "result": [make_run_row("run_a"), make_run_row("run_b")]},
+        ],
+    ]
+    page = await repo.list_workflow_runs(limit=2)
+    assert page.next_cursor is None
+
+    db.responses = [[{"status": "OK", "result": None}]]
+    with pytest.raises(ValueError, match="Invalid run cursor"):
+        await repo.list_workflow_runs(limit=2, cursor="run_missing")
+
+
+@pytest.mark.asyncio
+async def test_resume_plan_rejects_terminal_and_reuses_real_inputs(monkeypatch):
+    class FakeLedger:
+        def __init__(self):
+            self.runs: dict[str, WorkflowRun] = {}
+            self.db: Any = None
+
+        async def get_workflow_run(self, run_id: str):
+            return self.runs.get(run_id)
+
+        async def update_workflow_run(self, run_id: str, updates: dict[str, Any]):
+            self.runs[run_id] = self.runs[run_id].model_copy(update=updates)
+
+        async def append_event_transactional(self, **kwargs):
+            return kwargs
+
+    class FakeRedis:
+        def __init__(self):
+            self.kv: dict[str, Any] = {}
+
+        async def set(self, key: str, value: Any, ex=None, nx: bool = False):
+            if nx and key in self.kv:
+                return False
+            self.kv[key] = value
+            return True
+
+        async def get(self, key: str):
+            return self.kv.get(key)
+
+        async def delete(self, key: str):
+            self.kv.pop(key, None)
+
+    class FakeQueue:
+        def __init__(self):
+            self.enqueued: list[dict[str, Any]] = []
+            self.redis = FakeRedis()
+
+        async def get_client(self):
+            return self.redis
+
+        async def enqueue_job(self, **kwargs):
+            self.enqueued.append(kwargs)
+
+    class FakeDb:
+        async def execute_query(self, query: str, vars: dict[str, Any] | None = None):
+            if "workspace" in query:
+                return [
+                    {
+                        "status": "OK",
+                        "result": [
+                            {
+                                "company_name": "DB Company",
+                                "role_title": "DB Role",
+                                "seniority": "senior",
+                            }
+                        ],
+                    }
+                ]
+            if "resume" in query:
+                return [{"status": "OK", "result": {"raw_text": "db resume"}}]
+            if "job_description" in query:
+                return [{"status": "OK", "result": {"raw_text": "db jd"}}]
+            return [{"status": "OK", "result": None}]
+
+    ledger = FakeLedger()
+    queue = FakeQueue()
+    live = make_run_model("run_live", status="running", plan_revision=2)
+    terminal = make_run_model("run_done", status="completed")
+    stored = make_run_model("run_stored", status="running")
+    ledger.runs = {run.id: run for run in (live, terminal, stored)}
+    queue.redis.kv[f"mensetsu:create_payload:{stored.id}"] = json.dumps(
+        {
+            "company_name": "Stored Company",
+            "role_title": "Stored Role",
+            "company_urls": ["https://stored.example"],
+            "resume_text": "stored resume",
+            "job_description": "stored jd",
+            "llm_config": {"model": "gpt-x"},
+        }
+    )
+    monkeypatch.setattr(service_commands, "get_ledger", lambda: ledger)
+    monkeypatch.setattr(service_commands, "job_queue", queue)
+
+    with pytest.raises(ValueError, match="cannot resume planning"):
+        await service.WorkflowService.resume_plan(terminal.id, "again")
+
+    result = await service.WorkflowService.resume_plan(stored.id, "new focus")
+    assert result["plan_revision"] == 2
+    stored_payload = queue.enqueued[-1]["payload"]
+    assert stored_payload["company_name"] == "Stored Company"
+    assert stored_payload["role_title"] == "Stored Role"
+    assert stored_payload["company_urls"] == ["https://stored.example"]
+    assert stored_payload["resume_text"] == "stored resume"
+    assert stored_payload["job_description"] == "stored jd"
+    assert stored_payload["llm_config"] == {"model": "gpt-x"}
+    assert stored_payload["user_prompt"] == "new focus"
+    assert stored_payload["plan_revision"] == 2
+    assert stored_payload["resume_plan"] is True
+
+    ledger.db = FakeDb()
+    result = await service.WorkflowService.resume_plan(live.id, "from db")
+    assert result["plan_revision"] == 3
+    db_payload = queue.enqueued[-1]["payload"]
+    assert db_payload["company_name"] == "DB Company"
+    assert db_payload["role_title"] == "DB Role"
+    assert db_payload["resume_text"] == "db resume"
+    assert db_payload["job_description"] == "db jd"
+    assert db_payload["seniority"] == "senior"
+    assert "Target Company" not in json.dumps(db_payload)
+    assert "Target Role" not in json.dumps(db_payload)
 
 
 @pytest.mark.asyncio
@@ -1344,7 +1525,7 @@ async def test_redis_queue_operations(monkeypatch):
 
     fake_redis = FakeRedisClient()
     fake_redis.xgroup_error = RuntimeError("some non-busygroup warning")
-    monkeypatch.setattr(redis_queue.aioredis, "from_url", lambda *a, **kw: fake_redis)
+    monkeypatch.setattr(redis_stream_ops.aioredis, "from_url", lambda *a, **kw: fake_redis)
 
     q = redis_queue.RedisStreamJobQueue(redis_url="redis://fake", stream_key="s", group_name="g")
     assert await q.get_client() is fake_redis

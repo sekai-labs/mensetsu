@@ -1223,10 +1223,11 @@ pub async fn update_admin_user(
     let row = updated.ok_or_else(|| AppError::NotFound("User not found".into()))?;
 
     if payload.status.as_deref() == Some("disabled") {
-        let _ = db
-            .query("UPDATE auth_session SET revoked = true WHERE user_id = type::record('user', $uid);")
+        db.query("UPDATE auth_session SET revoked = true WHERE user_id = type::record('user', $uid);")
             .bind(("uid", target_id))
-            .await;
+            .await
+            .and_then(|r| r.check())
+            .map_err(|e| AppError::Database(format!("Failed to revoke user sessions: {e}")))?;
     }
 
     Ok(Json(map_admin_user_row(&row)))

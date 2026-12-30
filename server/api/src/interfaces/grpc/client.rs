@@ -59,6 +59,7 @@ pub struct CreateRunPayload {
 #[derive(Debug, Clone, Serialize)]
 pub struct ResumePlanPayload {
     pub prompt: String,
+    pub llm_config: Option<serde_json::Value>,
 }
 
 #[derive(Clone)]
@@ -482,9 +483,14 @@ impl GrpcClient {
         run_id: &str,
         payload: &ResumePlanPayload,
     ) -> Result<serde_json::Value> {
+        let llm_config_json = payload
+            .llm_config
+            .as_ref()
+            .and_then(|config| serde_json::to_string(config).ok());
         self.execute_json(control_command::Command::ResumePlan(ResumePlanCommand {
             run_id: run_id.to_string(),
             prompt: payload.prompt.clone(),
+            llm_config_json,
         }))
         .await
     }
@@ -550,10 +556,14 @@ impl GrpcClient {
             .await
             .map_err(|e| AppError::Internal(format!("Failed to connect to tutor service: {e}")))?;
         let mut client = proto::tutor::tutor_service_client::TutorServiceClient::new(channel);
+        let mut request = tonic::Request::new(proto::tutor::ListProvidersRequest {
+            llm_config_json: llm_config_json.unwrap_or_default(),
+        });
+        request
+            .metadata_mut()
+            .insert("authorization", self.auth_header_value.clone());
         let resp = client
-            .list_providers(proto::tutor::ListProvidersRequest {
-                llm_config_json: llm_config_json.unwrap_or_default(),
-            })
+            .list_providers(request)
             .await
             .map_err(|e| AppError::Internal(format!("Tutor ListProviders failed: {e}")))?
             .into_inner();
@@ -590,11 +600,15 @@ impl GrpcClient {
             .await
             .map_err(|e| AppError::Internal(format!("Failed to connect to tutor service: {e}")))?;
         let mut client = proto::tutor::tutor_service_client::TutorServiceClient::new(channel);
+        let mut request = tonic::Request::new(proto::tutor::ListProviderModelsRequest {
+            provider_key: provider_key.to_string(),
+            llm_config_json: llm_config_json.unwrap_or_default(),
+        });
+        request
+            .metadata_mut()
+            .insert("authorization", self.auth_header_value.clone());
         let resp = client
-            .list_provider_models(proto::tutor::ListProviderModelsRequest {
-                provider_key: provider_key.to_string(),
-                llm_config_json: llm_config_json.unwrap_or_default(),
-            })
+            .list_provider_models(request)
             .await
             .map_err(|e| AppError::Internal(format!("Tutor ListProviderModels failed: {e}")))?
             .into_inner();
@@ -641,19 +655,23 @@ impl GrpcClient {
             .await
             .map_err(|e| AppError::Internal(format!("Failed to connect to tutor service: {e}")))?;
         let mut client = proto::tutor::tutor_service_client::TutorServiceClient::new(channel);
+        let mut request = tonic::Request::new(proto::tutor::TutorWorkspaceChatRequest {
+            workspace_id: workspace_id.to_string(),
+            message: message.to_string(),
+            history_json: history_json.to_string(),
+            lesson_id: lesson_id.unwrap_or_default(),
+            session_title: session_title.unwrap_or_default(),
+            section_context: section_context.unwrap_or_default(),
+            llm_config_json: llm_config_json.unwrap_or_default(),
+            provider_key: provider_key.unwrap_or_default(),
+            model: model.unwrap_or_default(),
+            mode: mode.unwrap_or_else(|| "lesson_tutor".to_string()),
+        });
+        request
+            .metadata_mut()
+            .insert("authorization", self.auth_header_value.clone());
         let resp = client
-            .workspace_chat(proto::tutor::TutorWorkspaceChatRequest {
-                workspace_id: workspace_id.to_string(),
-                message: message.to_string(),
-                history_json: history_json.to_string(),
-                lesson_id: lesson_id.unwrap_or_default(),
-                session_title: session_title.unwrap_or_default(),
-                section_context: section_context.unwrap_or_default(),
-                llm_config_json: llm_config_json.unwrap_or_default(),
-                provider_key: provider_key.unwrap_or_default(),
-                model: model.unwrap_or_default(),
-                mode: mode.unwrap_or_else(|| "lesson_tutor".to_string()),
-            })
+            .workspace_chat(request)
             .await
             .map_err(|e| AppError::Internal(format!("Tutor WorkspaceChat failed: {e}")))?
             .into_inner();

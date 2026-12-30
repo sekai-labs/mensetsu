@@ -475,7 +475,12 @@ async def test_runtime_support_helpers_and_middleware(monkeypatch):
     assert runtime_support.current_llm_config_var.get() is None
 
     assert runtime_support.has_explicit_llm_config(None, "research") is False
-    assert runtime_support.has_explicit_llm_config({"model_routing": {"research": "m"}}, "research") is True
+    assert (
+        runtime_support.has_explicit_llm_config(
+            {"model_routing": {"research": {"model": "m"}}}, "research"
+        )
+        is True
+    )
     assert (
         runtime_support.has_explicit_llm_config(
             {"user_providers": {"openai": {"api_key": "sk-1"}}}, "research"
@@ -665,11 +670,12 @@ async def test_agent_tools_full_suite(monkeypatch):
     search_engine = FakeSearch()
     rt.set_search_engine(search_engine)
     monkeypatch.setattr(agent_tools, "reject_placeholder_domain", lambda u: None)
-    monkeypatch.setattr(
-        agent_tools,
-        "validate_url_for_ssrf",
-        lambda u: (_ for _ in ()).throw(ValueError("ssrf")) if "127.0.0.1" in u else None,
-    )
+
+    async def fake_validate_ssrf(u: str) -> None:
+        if "127.0.0.1" in u:
+            raise ValueError("ssrf")
+
+    monkeypatch.setattr(agent_tools, "validate_url_for_ssrf", fake_validate_ssrf)
 
     ag_tok = runtime_support.current_agent_id_var.set("advisor")
     try:
@@ -1057,6 +1063,8 @@ async def test_runtime_loop_advisor_and_final_review(monkeypatch):
         execution_id,
         parent_execution_id,
         recovery_context=None,
+        messages_out=None,
+        tools_override=None,
     ):
         rec = AgentExecution(
             id=execution_id,
@@ -1403,7 +1411,7 @@ async def test_run_agent_loop_middlewares_and_error_paths(monkeypatch):
         captured_mw.extend(kwargs["middleware"])
         return FakeCompiledAgent()
 
-    monkeypatch.setattr(runtime_module, "create_agent", fake_create_agent)
+    monkeypatch.setattr("src.agents.runtime.loop.create_agent", fake_create_agent)
 
     rec, out = await rt._run_agent_loop(
         agent_id="job-analysis",

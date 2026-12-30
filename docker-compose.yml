@@ -10,7 +10,7 @@ services:
         max-file: "3"
     user: "0:0"
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - surreal_data:/data
     restart: unless-stopped
@@ -50,7 +50,7 @@ services:
     mem_limit: 3584m
     cpus: 1.5
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     restart: unless-stopped
@@ -280,6 +280,7 @@ services:
       - SURREAL_USER=${SURREAL_USER:-root}
       - SURREAL_PASS=${SURREAL_PASS:-root}
       - EMBEDDING_MODEL=BAAI/bge-small-en-v1.5
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
       interval: 10s
@@ -314,6 +315,7 @@ services:
       - SURREALDB_USER=${SURREALDB_USER:-root}
       - SURREALDB_PASS=${SURREALDB_PASS:-root}
       - RETRIEVAL_SERVICE_URL=http://retrieval:8001
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN}
     healthcheck:
       test: ["CMD", "python", "-c", "import grpc; c=grpc.insecure_channel('127.0.0.1:50053'); grpc.channel_ready_future(c).result(timeout=2)"]
       interval: 10s

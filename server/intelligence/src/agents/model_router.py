@@ -1,12 +1,82 @@
+import ipaddress
 import logging
 import os
 from typing import Any
+from urllib.parse import urlparse
+from weakref import WeakValueDictionary
 
+import httpx
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
+from src.fetcher.ssrf_client import build_resolving_async_client
+
 logger = logging.getLogger("mensetsu.model_router")
+
+_PINNED_MODEL_CLIENTS: WeakValueDictionary[
+    tuple[str, float, bool], httpx.AsyncClient
+] = WeakValueDictionary()
+
+
+def _is_loopback_hostname(hostname: str) -> bool:
+    """Return True only for explicit loopback hosts such as localhost or 127.0.0.1."""
+    if hostname == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(hostname).is_loopback
+    except ValueError:
+        return False
+
+
+def _pinned_model_client(
+    base_url: str | None, provider_key: str, timeout_s: float
+) -> httpx.AsyncClient | None:
+    """Build a bounded, DNS-validating HTTP client for a provider host.
+
+    DNS resolution and SSRF validation happen asynchronously on each new TCP
+    connection, so construction never blocks the worker event loop and a
+    rebinding host cannot fall back to an unpinned SDK client.
+
+    Args:
+        base_url: Resolved provider base URL, or None for the SDK default host.
+        provider_key: Provider name; ``ollama`` may use private addresses.
+        timeout_s: Request timeout in seconds.
+
+    Returns:
+        A cached validating ``httpx.AsyncClient`` or None for the SDK default.
+
+    Raises:
+        ValueError: When the URL is malformed or embeds credentials.
+    """
+    if not base_url:
+        return None
+    parsed = urlparse(base_url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError(f"Invalid provider base URL: {base_url}")
+    if parsed.username or parsed.password:
+        raise ValueError("Provider base URLs with embedded credentials are not permitted")
+
+    hostname = parsed.hostname.lower().rstrip(".")
+    allowlisted = {
+        entry.strip().lower()
+        for entry in os.environ.get("ALLOWED_PRIVATE_HOSTS", "").split(",")
+        if entry.strip()
+    }
+    allow_private = hostname in allowlisted or (
+        provider_key.lower() == "ollama" and _is_loopback_hostname(hostname)
+    )
+
+    key = (base_url, timeout_s, allow_private)
+    cached = _PINNED_MODEL_CLIENTS.get(key)
+    if cached is not None and not cached.is_closed:
+        return cached
+
+    client = build_resolving_async_client(
+        hostname, timeout=timeout_s, allow_private=allow_private
+    )
+    _PINNED_MODEL_CLIENTS[key] = client
+    return client
 
 ROLE_SLOT_MAP = {
     "router": "reasoning",
@@ -124,6 +194,8 @@ def create_model_instance(
         elif norm_provider == "ollama":
             norm_base = "http://localhost:11434/v1"
 
+    pinned_client = _pinned_model_client(norm_base, norm_provider, timeout_s)
+
     return ChatOpenAI(
         model=model,
         api_key=SecretStr(api_key or "sk-dummy-key"),
@@ -131,6 +203,7 @@ def create_model_instance(
         temperature=temperature,
         timeout=timeout_s,
         max_retries=0,
+        http_async_client=pinned_client,
     )
 
 

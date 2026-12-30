@@ -2,6 +2,41 @@ import { sessionManager } from '~/server/utils/session'
 import { getBackendApiBase, SESSION_COOKIE_NAME } from '~/server/utils/config'
 import { isEventsPath, isPdfDownloadPath, buildProxyHeaders, buildTargetUrl } from '~/server/utils/routes'
 import { refreshSessionToken } from '~/server/utils/auth-refresh'
+import type { H3Event } from 'h3'
+
+/**
+ * Ends the request after a failed token refresh.
+ *
+ * An explicit 401 means the refresh token is no longer accepted, so the session
+ * cookie is cleared. Any other failure (5xx, network) is transient and must not
+ * log the user out.
+ *
+ * @param event Current request.
+ * @param tokenId Session id from the cookie.
+ * @param error Refresh failure.
+ * @throws Always throws an HTTP error mapped from the refresh failure.
+ */
+function refreshFailureStatus(error: unknown): number | undefined {
+  if (!error || typeof error !== 'object') return undefined
+  if ('statusCode' in error && typeof error.statusCode === 'number') return error.statusCode
+  if ('status' in error && typeof error.status === 'number') return error.status
+  return undefined
+}
+
+async function throwRefreshFailure(event: H3Event, tokenId: string, error: unknown): Promise<never> {
+  if (refreshFailureStatus(error) === 401) {
+    await sessionManager.deleteSession(tokenId)
+    deleteCookie(event, SESSION_COOKIE_NAME, { path: '/' })
+    throw createError({
+      statusCode: 401,
+      message: 'Session expired',
+    })
+  }
+  throw createError({
+    statusCode: 503,
+    message: 'Authentication service temporarily unavailable',
+  })
+}
 
 export default defineEventHandler(async (event) => {
   const [pathnameRaw = ''] = event.path.split('?')
@@ -65,15 +100,31 @@ export default defineEventHandler(async (event) => {
     }
 
     if (upstreamRes.status === 401 && session?.refreshToken && tokenId) {
+      let newAccessToken: string
       try {
-        const newAccessToken = await refreshSessionToken(apiBase, tokenId, session)
-        downloadHeaders.Authorization = `Bearer ${newAccessToken}`
+        newAccessToken = await refreshSessionToken(apiBase, tokenId, session)
+      } catch (refreshErr: unknown) {
+        newAccessToken = await throwRefreshFailure(event, tokenId, refreshErr)
+      }
+
+      downloadHeaders.Authorization = `Bearer ${newAccessToken}`
+      try {
         upstreamRes = await fetch(upstreamUrl, {
           method: 'GET',
           headers: downloadHeaders,
           signal: abortController.signal,
         })
       } catch {
+        if (abortController.signal.aborted) {
+          return
+        }
+        throw createError({
+          statusCode: 502,
+          message: 'Failed to connect to upstream download service',
+        })
+      }
+
+      if (upstreamRes.status === 401) {
         await sessionManager.deleteSession(tokenId)
         deleteCookie(event, SESSION_COOKIE_NAME, { path: '/' })
         throw createError({
@@ -152,15 +203,31 @@ export default defineEventHandler(async (event) => {
     }
 
     if (upstreamRes.status === 401 && session?.refreshToken && tokenId) {
+      let newAccessToken: string
       try {
-        const newAccessToken = await refreshSessionToken(apiBase, tokenId, session)
-        sseHeaders.Authorization = `Bearer ${newAccessToken}`
+        newAccessToken = await refreshSessionToken(apiBase, tokenId, session)
+      } catch (refreshErr: unknown) {
+        newAccessToken = await throwRefreshFailure(event, tokenId, refreshErr)
+      }
+
+      sseHeaders.Authorization = `Bearer ${newAccessToken}`
+      try {
         upstreamRes = await fetch(upstreamUrl, {
           method: 'GET',
           headers: sseHeaders,
           signal: abortController.signal,
         })
       } catch {
+        if (abortController.signal.aborted) {
+          return
+        }
+        throw createError({
+          statusCode: 502,
+          message: 'Failed to connect to upstream SSE stream',
+        })
+      }
+
+      if (upstreamRes.status === 401) {
         await sessionManager.deleteSession(tokenId)
         deleteCookie(event, SESSION_COOKIE_NAME, { path: '/' })
         throw createError({
@@ -221,9 +288,20 @@ export default defineEventHandler(async (event) => {
     }
 
     if ((errorObj.statusCode === 401 || errorObj.status === 401) && session?.refreshToken && tokenId) {
+      let newAccessToken: string
       try {
-        const newAccessToken = await refreshSessionToken(apiBase, tokenId, session)
-        headers.Authorization = `Bearer ${newAccessToken}`
+        newAccessToken = await refreshSessionToken(apiBase, tokenId, session)
+      } catch (refreshErr: unknown) {
+        const latest = await sessionManager.getSession(tokenId)
+        if (latest && latest.refreshToken !== session.refreshToken && latest.accessToken) {
+          newAccessToken = latest.accessToken
+        } else {
+          newAccessToken = await throwRefreshFailure(event, tokenId, refreshErr)
+        }
+      }
+
+      headers.Authorization = `Bearer ${newAccessToken}`
+      try {
         const retriedRaw = await $fetch.raw(targetUrl, {
           method,
           headers,
@@ -234,26 +312,21 @@ export default defineEventHandler(async (event) => {
           setResponseStatus(event, retriedRaw.status)
         }
         return retriedRaw._data
-      } catch {
-        const latest = await sessionManager.getSession(tokenId)
-        if (latest && latest.refreshToken !== session.refreshToken && latest.accessToken) {
-          headers.Authorization = `Bearer ${latest.accessToken}`
-          const retriedRaw = await $fetch.raw(targetUrl, {
-            method,
-            headers,
-            body: body as Record<string, unknown> | undefined,
-            query: getQuery(event),
-          })
-          if (retriedRaw.status) {
-            setResponseStatus(event, retriedRaw.status)
-          }
-          return retriedRaw._data
+      } catch (retryErr: unknown) {
+        const retryErrorObj = retryErr as {
+          statusCode?: number
+          data?: unknown
+          status?: number
         }
-        await sessionManager.deleteSession(tokenId)
-        deleteCookie(event, SESSION_COOKIE_NAME, { path: '/' })
+        const retryStatus = retryErrorObj.statusCode || retryErrorObj.status
+        if (retryStatus === 401) {
+          await sessionManager.deleteSession(tokenId)
+          deleteCookie(event, SESSION_COOKIE_NAME, { path: '/' })
+        }
         throw createError({
-          statusCode: 401,
-          message: 'Session expired',
+          statusCode: retryStatus || 500,
+          data: retryErrorObj.data,
+          message: 'Proxy request failed',
         })
       }
     }

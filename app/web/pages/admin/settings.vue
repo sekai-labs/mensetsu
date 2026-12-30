@@ -25,9 +25,18 @@ interface SystemConfigMap {
   BRAVE_API_KEY?: string
 }
 
-const { data: configData, refresh: refreshConfig } = await useAsyncData('admin-sys-config', async () => {
-  return await request<SystemConfigMap>('/api/v1/admin/settings')
-})
+const {
+  data: configData,
+  pending: configPending,
+  error: configError,
+  refresh: refreshConfig,
+} = await useAsyncData(
+  'admin-sys-config',
+  async () => {
+    return await request<SystemConfigMap>('/api/v1/admin/settings')
+  },
+  { server: false }
+)
 
 const configForm = ref<SystemConfigMap>({
   MAX_CONCURRENT_AGENTS: 5,
@@ -62,6 +71,7 @@ const configFeedbackTone = ref<'ok' | 'error'>('ok')
  * @returns Resolves when the save attempt and refresh complete.
  */
 const handleSaveConfig = async () => {
+  if (configPending.value || !configData.value) return
   isSavingConfig.value = true
   configFeedback.value = ''
   try {
@@ -179,9 +189,20 @@ const toggleProvider = async (p: AdminProvider) => {
           <h2 id="worker-settings-title">Worker limits</h2>
           <p>Limits that apply to all research workers.</p>
         </div>
-        <button type="button" class="primary-action" :disabled="isSavingConfig" @click="handleSaveConfig">
+        <button
+          type="button"
+          class="primary-action"
+          :disabled="isSavingConfig || configPending || !configData"
+          @click="handleSaveConfig"
+        >
           {{ isSavingConfig ? 'Saving…' : 'Save settings' }}
         </button>
+      </div>
+
+      <p v-if="configPending" role="status">Loading platform settings…</p>
+      <div v-else-if="configError" role="alert" class="feedback" data-state="error">
+        <p>Could not load platform settings. Saving is disabled until they load.</p>
+        <button type="button" class="secondary-action" @click="refreshConfig()">Retry</button>
       </div>
 
       <p

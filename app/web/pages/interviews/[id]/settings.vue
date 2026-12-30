@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
+import { useWorkspaceShell } from '~/composables/useWorkspaceShell'
 import type { WorkspaceResponse } from '~/features/interviews/models/interview.model'
 import AppButton from '~/components/ui/AppButton.vue'
 import StatusBadge from '~/components/ui/StatusBadge.vue'
@@ -12,25 +13,32 @@ definePageMeta({
 const route = useRoute()
 /** Current interview workspace id from the route, stringified for the data key and requests. */
 const workspaceId = computed(() => String(route.params.id))
-const { getWorkspace, updateWorkspaceObjective } = useInterviewService()
+const { updateWorkspaceObjective } = useInterviewService()
 
-const { data: ws, pending, error, refresh } = await useAsyncData<WorkspaceResponse>(
-  `ws-settings-${workspaceId.value}`,
-  () => getWorkspace(workspaceId.value)
-)
+// Workspace data comes from the layout so this page does not fetch it again.
+const workspaceShell = useWorkspaceShell()
+const ws = workspaceShell.workspace
+const pending = workspaceShell.workspacePending
+const error = workspaceShell.workspaceError
+const refresh = workspaceShell.refreshWorkspace
 
 const objective = ref('')
 const savedObjective = ref('')
+const syncedWorkspaceId = ref('')
 const isSaving = ref(false)
 const saveError = ref('')
 const saveSuccess = ref(false)
 
 watch(
-  () => ws.value,
-  (workspace?: WorkspaceResponse | null) => {
+  () => [ws.value, workspaceId.value] as const,
+  ([workspace, id]) => {
     if (!workspace) return
+    // Background refreshes (progress SSE) must not overwrite unsaved edits for
+    // the workspace the user is already editing.
+    if (syncedWorkspaceId.value === id && objective.value.trim() !== savedObjective.value.trim()) return
     objective.value = workspace.current_objective ?? ''
     savedObjective.value = objective.value
+    syncedWorkspaceId.value = id
   },
   { immediate: true }
 )

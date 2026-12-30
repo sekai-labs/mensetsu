@@ -221,6 +221,10 @@ impl IdentityService {
             .await?
             .ok_or_else(|| AppError::Unauthorized("User not found".into()))?;
 
+        if user.status != UserStatus::Active {
+            return Err(AppError::Unauthorized("Account is suspended".into()));
+        }
+
         let totp_secret = user
             .totp_secret
             .as_deref()
@@ -283,6 +287,12 @@ impl IdentityService {
             .find_by_id(user_id)
             .await?
             .ok_or_else(|| AppError::NotFound(format!("User {user_id} not found")))?;
+
+        if user.totp_enabled {
+            return Err(AppError::Conflict(
+                "Two-factor authentication is already enabled; disable it before enrolling again".into(),
+            ));
+        }
 
         let secret = totp_rs::Secret::generate();
         let secret_str = secret.to_base32();

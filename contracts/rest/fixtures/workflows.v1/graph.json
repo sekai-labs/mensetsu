@@ -1,7 +1,7 @@
 {
   "nodes": [
     {
-      "id": "task_company_run_1af9",
+      "id": "task_company_run_5432",
       "label": "Research Target Company",
       "type": "task",
       "data": {
@@ -11,14 +11,15 @@
         "task_type": "research",
         "required": true,
         "added_in_revision": 1,
+        "superseded_in_revision": null,
         "execution_ids": [
-          "exec_02bc8ad7e764"
+          "exec_4cd04fcbf19b"
         ],
         "group": "research"
       }
     },
     {
-      "id": "task_curriculum_run_1af9",
+      "id": "task_curriculum_run_5432",
       "label": "Construct Knowledge Graph & Curriculum",
       "type": "task",
       "data": {
@@ -28,17 +29,37 @@
         "task_type": "curriculum",
         "required": true,
         "added_in_revision": 1,
+        "superseded_in_revision": null,
         "execution_ids": [
-          "exec_78f1d60713e9",
-          "exec_d57c68aa6c7b",
-          "exec_cd8ed1f05c75",
-          "exec_eef06424bb93"
+          "exec_136a90f94b63",
+          "exec_603a94f8ddca",
+          "exec_ce1aa67b2342",
+          "exec_de5409786e49",
+          "exec_f6b134848a81",
+          "exec_c1650d612c1d",
+          "exec_182f71b2eafc"
         ],
         "group": "curriculum"
       }
     },
     {
-      "id": "task_job_run_1af9",
+      "id": "task_final_review_run_5432_r0",
+      "label": "Review final workflow aggregate",
+      "type": "task",
+      "data": {
+        "status": "completed",
+        "assigned_agent": "advisor",
+        "attempt": 1,
+        "task_type": "validation",
+        "required": true,
+        "added_in_revision": 1,
+        "superseded_in_revision": null,
+        "execution_ids": [],
+        "group": "validation"
+      }
+    },
+    {
+      "id": "task_job_run_5432",
       "label": "Analyze Job Description & Skills",
       "type": "task",
       "data": {
@@ -48,14 +69,15 @@
         "task_type": "research",
         "required": true,
         "added_in_revision": 1,
+        "superseded_in_revision": null,
         "execution_ids": [
-          "exec_53945c37ca61"
+          "exec_5003e2c8581e"
         ],
         "group": "research"
       }
     },
     {
-      "id": "task_normalize_run_1af9",
+      "id": "task_normalize_run_5432",
       "label": "Normalize CV and JD inputs",
       "type": "task",
       "data": {
@@ -65,12 +87,13 @@
         "task_type": "normalization",
         "required": true,
         "added_in_revision": 1,
+        "superseded_in_revision": null,
         "execution_ids": [],
         "group": "normalization"
       }
     },
     {
-      "id": "task_persist_run_1af9",
+      "id": "task_persist_run_5432",
       "label": "Persist Domain Entities to SurrealDB",
       "type": "task",
       "data": {
@@ -80,12 +103,13 @@
         "task_type": "persistence",
         "required": true,
         "added_in_revision": 1,
+        "superseded_in_revision": null,
         "execution_ids": [],
         "group": "persistence"
       }
     },
     {
-      "id": "task_qgen_run_1af9",
+      "id": "task_qgen_run_5432",
       "label": "Generate Question Book & Rubrics",
       "type": "task",
       "data": {
@@ -95,34 +119,35 @@
         "task_type": "generation",
         "required": true,
         "added_in_revision": 1,
+        "superseded_in_revision": null,
         "execution_ids": [
-          "exec_644b0d011310",
-          "exec_7ba306e89037",
-          "exec_d320419a4e19",
-          "exec_ed5388eddc0d",
-          "exec_1ddeb9e7f192",
-          "exec_1a5cb11966f5",
-          "exec_388f7ab0e08e",
-          "exec_e2a033707629",
-          "exec_e9c4b84cb4f0",
-          "exec_c7b522353d6a",
-          "exec_89ba2a10e726",
-          "exec_0fac8220deca",
-          "exec_9c3b96d7bfd8",
-          "exec_7d2bd36d0e95",
-          "exec_898f4f4a311c",
-          "exec_f152b9cef354",
-          "exec_ea3737edbcc7",
-          "exec_dfc70f4dbbbb",
-          "exec_103447cce0d2",
-          "exec_5e069a4fad29",
-          "exec_182ebafbc071"
+          "exec_feeb730c9530",
+          "exec_c0df05b28b8d",
+          "exec_d657388df3b1",
+          "exec_d47be902789a",
+          "exec_13802d065d82",
+          "exec_0e8aa861cc48",
+          "exec_4e89c71a6d6a",
+          "exec_76839ce0c308",
+          "exec_94b0a7b12e1a",
+          "exec_97759cd8865c",
+          "exec_5ed6b8168b1b",
+          "exec_42696dec2682",
+          "exec_b1708b988fca",
+          "exec_f3d843d30ab8",
+          "exec_3be7e234ed1d",
+          "exec_664cf73ec6a2",
+          "exec_7b4ebb8440df",
+          "exec_41557e1f5afc",
+          "exec_24cddf9af63e",
+          "exec_131ddd174ad7",
+          "exec_6c20ac5b0eec"
         ],
         "group": "generation"
       }
     },
     {
-      "id": "task_qval_run_1af9",
+      "id": "task_qval_run_5432",
       "label": "Audit Question Book & Evaluation Rubrics",
       "type": "task",
       "data": {
@@ -132,12 +157,13 @@
         "task_type": "validation",
         "required": true,
         "added_in_revision": 1,
+        "superseded_in_revision": null,
         "execution_ids": [],
         "group": "validation"
       }
     },
     {
-      "id": "task_synth_run_1af9",
+      "id": "task_synth_run_5432",
       "label": "Synthesize Match Analysis & Evidence Evaluation",
       "type": "task",
       "data": {
@@ -147,14 +173,15 @@
         "task_type": "synthesis",
         "required": true,
         "added_in_revision": 1,
+        "superseded_in_revision": null,
         "execution_ids": [
-          "exec_1ca8ed853935"
+          "exec_78be716bf369"
         ],
         "group": "synthesis"
       }
     },
     {
-      "id": "task_tech_run_1af9",
+      "id": "task_tech_run_5432",
       "label": "Research Technical Stack & Architecture",
       "type": "task",
       "data": {
@@ -164,8 +191,9 @@
         "task_type": "research",
         "required": true,
         "added_in_revision": 1,
+        "superseded_in_revision": null,
         "execution_ids": [
-          "exec_e9710028d084"
+          "exec_e6d8a8e5c878"
         ],
         "group": "research"
       }
@@ -173,63 +201,63 @@
   ],
   "edges": [
     {
-      "id": "edge_task_normalize_run_1af9_to_task_company_run_1af9",
-      "source": "task_normalize_run_1af9",
-      "target": "task_company_run_1af9",
+      "id": "edge_task_normalize_run_5432_to_task_company_run_5432",
+      "source": "task_normalize_run_5432",
+      "target": "task_company_run_5432",
       "kind": "dependency"
     },
     {
-      "id": "edge_task_synth_run_1af9_to_task_curriculum_run_1af9",
-      "source": "task_synth_run_1af9",
-      "target": "task_curriculum_run_1af9",
+      "id": "edge_task_synth_run_5432_to_task_curriculum_run_5432",
+      "source": "task_synth_run_5432",
+      "target": "task_curriculum_run_5432",
       "kind": "dependency"
     },
     {
-      "id": "edge_task_normalize_run_1af9_to_task_job_run_1af9",
-      "source": "task_normalize_run_1af9",
-      "target": "task_job_run_1af9",
+      "id": "edge_task_normalize_run_5432_to_task_job_run_5432",
+      "source": "task_normalize_run_5432",
+      "target": "task_job_run_5432",
       "kind": "dependency"
     },
     {
-      "id": "edge_task_qgen_run_1af9_to_task_persist_run_1af9",
-      "source": "task_qgen_run_1af9",
-      "target": "task_persist_run_1af9",
+      "id": "edge_task_qgen_run_5432_to_task_persist_run_5432",
+      "source": "task_qgen_run_5432",
+      "target": "task_persist_run_5432",
       "kind": "dependency"
     },
     {
-      "id": "edge_task_curriculum_run_1af9_to_task_qgen_run_1af9",
-      "source": "task_curriculum_run_1af9",
-      "target": "task_qgen_run_1af9",
+      "id": "edge_task_curriculum_run_5432_to_task_qgen_run_5432",
+      "source": "task_curriculum_run_5432",
+      "target": "task_qgen_run_5432",
       "kind": "dependency"
     },
     {
-      "id": "edge_task_qgen_run_1af9_to_task_qval_run_1af9",
-      "source": "task_qgen_run_1af9",
-      "target": "task_qval_run_1af9",
+      "id": "edge_task_qgen_run_5432_to_task_qval_run_5432",
+      "source": "task_qgen_run_5432",
+      "target": "task_qval_run_5432",
       "kind": "dependency"
     },
     {
-      "id": "edge_task_company_run_1af9_to_task_synth_run_1af9",
-      "source": "task_company_run_1af9",
-      "target": "task_synth_run_1af9",
+      "id": "edge_task_company_run_5432_to_task_synth_run_5432",
+      "source": "task_company_run_5432",
+      "target": "task_synth_run_5432",
       "kind": "dependency"
     },
     {
-      "id": "edge_task_job_run_1af9_to_task_synth_run_1af9",
-      "source": "task_job_run_1af9",
-      "target": "task_synth_run_1af9",
+      "id": "edge_task_job_run_5432_to_task_synth_run_5432",
+      "source": "task_job_run_5432",
+      "target": "task_synth_run_5432",
       "kind": "dependency"
     },
     {
-      "id": "edge_task_tech_run_1af9_to_task_synth_run_1af9",
-      "source": "task_tech_run_1af9",
-      "target": "task_synth_run_1af9",
+      "id": "edge_task_tech_run_5432_to_task_synth_run_5432",
+      "source": "task_tech_run_5432",
+      "target": "task_synth_run_5432",
       "kind": "dependency"
     },
     {
-      "id": "edge_task_normalize_run_1af9_to_task_tech_run_1af9",
-      "source": "task_normalize_run_1af9",
-      "target": "task_tech_run_1af9",
+      "id": "edge_task_normalize_run_5432_to_task_tech_run_5432",
+      "source": "task_normalize_run_5432",
+      "target": "task_tech_run_5432",
       "kind": "dependency"
     }
   ]

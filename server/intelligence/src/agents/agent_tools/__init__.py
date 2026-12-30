@@ -1,4 +1,8 @@
 """Execution-scoped agent tools package."""
+from src.fetcher.reader import SafeResearchFetcher as SafeResearchFetcher
+from src.fetcher.ssrf_client import (
+    PlaceholderDomainError as PlaceholderDomainError,
+)
 from src.fetcher.ssrf_client import (
     reject_placeholder_domain as reject_placeholder_domain,
 )

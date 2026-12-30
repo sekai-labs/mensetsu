@@ -187,7 +187,7 @@ def build_support(ledger: SurrealLedgerRepository, db: Any) -> StaticNodeSupport
         if not jd_url:
             raise ValueError("Job description URL is missing; paste the job description text instead.")
         reject_placeholder_domain(jd_url)
-        validate_url_for_ssrf(jd_url)
+        await validate_url_for_ssrf(jd_url)
         doc = await SafeReaderFetcher(timeout_seconds=15.0).fetch_document(jd_url)
         text = doc.markdown.strip()
         if doc.access_status != "success" or not text:

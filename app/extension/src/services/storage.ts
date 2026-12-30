@@ -46,6 +46,15 @@ async function remove(areaName: StoreAreaName, key: string): Promise<void> {
   await callApi(area.remove as (...args: unknown[]) => unknown, area, [key]);
 }
 
+async function clear(areaName: StoreAreaName): Promise<void> {
+  const area = storageArea(areaName);
+  if (!area) {
+    memorySession.clear();
+    return;
+  }
+  await callApi(area.clear as (...args: unknown[]) => unknown, area, []);
+}
+
 function pendingEntries(entries: Record<string, unknown> | null | undefined): PendingEntry[] {
   return Object.entries(entries || {})
     .filter(([key]) => key.startsWith(STORAGE_KEY.PENDING_PREFIX))
@@ -69,6 +78,9 @@ export function createExtensionStore(): ExtensionStore {
     },
     async clearTokens(): Promise<void> {
       await remove('session', STORAGE_KEY.TOKENS);
+    },
+    async clearSession(): Promise<void> {
+      await clear('session');
     },
     async getTempToken(): Promise<string | null> {
       return ((await get('session', STORAGE_KEY.TEMP_TOKEN)) as string | null) || null;
@@ -164,6 +176,9 @@ export function createMemoryStore(seed: MemoryStoreSeed = {}): MemoryStore {
     },
     async clearTokens(): Promise<void> {
       drop('session', STORAGE_KEY.TOKENS);
+    },
+    async clearSession(): Promise<void> {
+      state.session = {};
     },
     async getTempToken(): Promise<string | null> {
       return (read('session', STORAGE_KEY.TEMP_TOKEN) as string | null) || null;

@@ -4,6 +4,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -636,7 +637,10 @@ async def test_static_support_helpers(monkeypatch):
         await support.restored_job_description_text("run12345678", empty_norm)
 
     monkeypatch.setattr("src.fetcher.ssrf_client.reject_placeholder_domain", lambda url: None)
-    monkeypatch.setattr("src.fetcher.ssrf_client.validate_url_for_ssrf", lambda url: None)
+    monkeypatch.setattr(
+        "src.fetcher.ssrf_client.validate_url_for_ssrf",
+        AsyncMock(return_value=None),
+    )
 
     class FakeFetcher:
         def __init__(self, timeout_seconds: float = 15.0) -> None:
@@ -863,6 +867,7 @@ async def test_static_research_and_synthesis_nodes(monkeypatch):
         run_id: str,
         input_data: dict[str, Any],
         recovery_context=None,
+        **kwargs,
     ):
         call_counts[agent_id] = call_counts.get(agent_id, 0) + 1
         if agent_id == "company-research" and call_counts[agent_id] == 1:
@@ -1000,6 +1005,7 @@ async def test_static_curriculum_and_questions_nodes(monkeypatch):
         run_id: str,
         input_data: dict[str, Any],
         recovery_context=None,
+        **kwargs,
     ):
         if agent_id == "curriculum" and input_data.get("curriculum_stage") == "graph":
             return make_execution(agent_id, run_id, task_id), {
@@ -1595,6 +1601,7 @@ async def test_hybrid_curriculum_and_questions_nodes(monkeypatch):
         run_id: str,
         input_data: dict[str, Any],
         recovery_context=None,
+        **kwargs,
     ):
         if input_data.get("curriculum_stage") == "graph":
             return make_execution(agent_id, run_id, task_id), {
@@ -1693,6 +1700,7 @@ async def test_hybrid_curriculum_and_questions_nodes(monkeypatch):
         run_id: str,
         input_data: dict[str, Any],
         recovery_context=None,
+        **kwargs,
     ):
         cat = input_data["target_category"]
         part = input_data["batch_part"]
@@ -1898,6 +1906,7 @@ async def test_dynamic_planning_nodes(monkeypatch):
         run_id: str,
         input_data: dict[str, Any],
         recovery_context=None,
+        **kwargs,
     ):
         nonlocal plan_attempts
         plan_attempts += 1

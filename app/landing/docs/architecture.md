@@ -43,10 +43,9 @@ Consequences:
 - `output: 'static'`; every route is prerendered at build time.
 - `trailingSlash: 'always'` makes `/docs/setup/` canonical; nginx redirects slashless `/docs/setup` requests with HTTP 308.
 - Landing: `/` (`src/pages/index.astro`), composed from the `components/landing/*` sections.
-- Documentation: `/docs/` and `/docs/<section>/` under `src/pages/docs/**`, rendered inside `DocsLayout.astro`.
-- Navigation data and `canonicalDocPath()` live in `src/data/docsNavigation.ts`; they drive canonical sidebar, breadcrumbs, search, pager, and landing links.
-- `DocsLayout.astro` renders the page body once, adds stable ids to section headings (`src/data/docsToc.ts`), and builds the "On this page" navigation from them.
-- Interactive behavior is progressive enhancement only: sidebar search filtering, the mobile section toggle, table-of-contents scroll tracking, and code-copy buttons.
+- Documentation: `/docs/` and `/docs/<section>/` render from the Starlight content collection under `src/content/docs/docs/**`; `astro.config.mjs` owns the sidebar and `content.config.ts` owns the collection schema.
+- `canonicalDocPath()` in `src/data/docsNavigation.ts` normalizes landing-page links to trailing-slash docs routes.
+- Starlight owns the documentation sidebar, search, and "On this page" navigation; the app only customizes its header and footer.
 
 ---
 
@@ -65,7 +64,6 @@ Consequences:
 | `/docs/auth` | Local sign-in, TOTP, and instance-specific external providers |
 | `/docs/workflows` | Workspace preparation runs, events, and diagnosis |
 | `/docs/architecture` | Rust API, Python intelligence, gRPC, Redis, SurrealDB, SearXNG |
-| `/docs/modules` | Repository map and code ownership |
 | `/docs/contributing` | Toolchain, contracts, tests, review flow |
 
 Claims are grounded in the current Rust API, Python worker, protobuf contracts, and migrations. The landing app does

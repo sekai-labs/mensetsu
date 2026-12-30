@@ -55,10 +55,18 @@ class RunQueriesMixin(LedgerHostStub):
                 first page.
 
         Returns:
-            A page whose ``next_cursor`` is set only when the page was full.
+            A page whose ``next_cursor`` is set only when more items exist.
+
+        Raises:
+            ValueError: If ``cursor`` does not identify an existing run.
         """
         conditions = []
-        vars_payload: dict[str, Any] = {"limit": limit}
+        clean_cursor = validate_id(cursor, "cursor") if cursor else None
+        fetch_limit = limit + 1
+        vars_payload: dict[str, Any] = {
+            "limit": fetch_limit,
+            "cursor": clean_cursor,
+        }
 
         if workspace_id:
             clean_ws = validate_id(workspace_id, "workspace_id")
@@ -70,29 +78,42 @@ class RunQueriesMixin(LedgerHostStub):
         if run_type:
             conditions.append("type = $run_type")
             vars_payload["run_type"] = run_type
-        if cursor:
-            clean_cur = validate_id(cursor, "cursor")
-            conditions.append("id < type::record('workflow_run', $cursor)")
-            vars_payload["cursor"] = clean_cur
+        if clean_cursor:
+            cursor_result = await self.db.execute_query(
+                "SELECT id, created_at FROM ONLY type::record('workflow_run', $cursor);",
+                vars={"cursor": clean_cursor},
+            )
+            cursor_rows = cursor_result[-1].get("result") if cursor_result else None
+            if not cursor_rows:
+                raise ValueError("Invalid run cursor.")
 
-        where_clause = ("WHERE " + " AND ".join(conditions)) if conditions else ""
+        conditions.append(
+            "($cur = NONE OR created_at < $cur.created_at OR "
+            "(created_at = $cur.created_at AND id < $cur.id))"
+        )
         query = (
-            "SELECT * FROM workflow_run " + where_clause + " ORDER BY created_at DESC LIMIT $limit;"
+            "LET $cur = IF !$cursor { NONE } ELSE {\n"
+            "    (SELECT id, created_at FROM ONLY type::record('workflow_run', $cursor))\n"
+            "};\n"
+            "SELECT * FROM workflow_run WHERE "
+            + " AND ".join(conditions)
+            + " ORDER BY created_at DESC, id DESC LIMIT $limit;"
         )
         res = await self.db.execute_query(query, vars=vars_payload)
+        rows = (res[-1].get("result") or []) if isinstance(res, list) and res else []
+        has_more = len(rows) > limit
         items: list[WorkflowRun] = []
-        if isinstance(res, list) and res:
-            for item in res:
-                if isinstance(item, dict) and item.get("result"):
-                    for r in item["result"]:
-                        row = dict(r)
-                        if "workspace_id" in row and isinstance(row["workspace_id"], str):
-                            row["workspace_id"] = row["workspace_id"].replace("workspace:", "")
-                        if "id" in row and isinstance(row["id"], str):
-                            row["id"] = row["id"].replace("workflow_run:", "")
-                        items.append(WorkflowRun.model_validate(row))
-        next_cursor = items[-1].id if len(items) == limit else None
-        return RunsPageResponse(items=items, next_cursor=next_cursor)
+        for raw in rows[:limit]:
+            row = dict(raw)
+            if "workspace_id" in row and isinstance(row["workspace_id"], str):
+                row["workspace_id"] = row["workspace_id"].replace("workspace:", "")
+            if "id" in row and isinstance(row["id"], str):
+                row["id"] = row["id"].replace("workflow_run:", "")
+            items.append(WorkflowRun.model_validate(row))
+        return RunsPageResponse(
+            items=items,
+            next_cursor=items[-1].id if has_more and items else None,
+        )
 
 
     async def delete_workflow_run(self, run_id: str) -> bool:

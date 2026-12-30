@@ -2,7 +2,7 @@
 import { useRoute } from 'vue-router'
 import { ArrowRight, RefreshCw } from 'lucide-vue-next'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
-import { useWorkflowService } from '~/services/workflow.service'
+import { useWorkspaceShell } from '~/composables/useWorkspaceShell'
 import { useWorkflowRunStore } from '~/composables/useWorkflowStore'
 import type {
   ClaimResponseDto,
@@ -20,15 +20,14 @@ const route = useRoute()
 /** Current interview workspace id from the route, stringified for data keys and requests. */
 const workspaceId = computed(() => String(route.params.id))
 const {
-  getWorkspace,
   getWorkspaceCompany,
   getWorkspaceClaims,
   getWorkspaceSources,
   getWorkspaceSource,
 } = useInterviewService()
-const { listWorkflowRuns } = useWorkflowService()
 
-const { data: ws } = await useAsyncData(`research-ws-${workspaceId.value}`, () => getWorkspace(workspaceId.value))
+// Workspace and latest-run data come from the layout so this page does not fetch them again.
+const { workspace: ws, activeRunId } = useWorkspaceShell()
 const { data: companyData } = await useAsyncData(`research-comp-${workspaceId.value}`, () => getWorkspaceCompany(workspaceId.value))
 const { data: claimPage, error: claimError, refresh: refreshClaimPage } = await useAsyncData(
   `research-claims-${workspaceId.value}`,
@@ -38,15 +37,19 @@ const { data: sourceCountPage } = await useAsyncData(
   `research-source-count-${workspaceId.value}`,
   () => getWorkspaceSources(workspaceId.value, { limit: 1 })
 )
-const { data: runsData } = await useAsyncData(`research-runs-${workspaceId.value}`, () => listWorkflowRuns({ workspace_id: workspaceId.value, limit: 1 }))
-
-/** Id of the most recent workflow run for this workspace, or `''` when none exists. */
-const activeRunId = computed(() => runsData.value?.items?.[0]?.id || '')
 const { store: workflowStore } = useWorkflowRunStore(activeRunId)
 
 onMounted(() => {
   if (workflowStore.value && activeRunId.value) {
     workflowStore.value.connectSse()
+  }
+})
+
+// The layout resolves the latest run asynchronously and on route changes; the
+// store may not exist yet at mount, so connect whenever both become available.
+watch([activeRunId, workflowStore], ([runId, store]) => {
+  if (runId && store) {
+    store.connectSse()
   }
 })
 

@@ -144,6 +144,10 @@ class WorkerRunMixin:
             already terminal or cancellation handling took over.
         """
         run = await self.ledger.get_workflow_run(run_id)
+        if run is None:
+            logger.info(f"Run {run_id} no longer exists. Acknowledging stale job without executing.")
+            await self.queue.ack_job(msg_id)
+            return False
         if run and run.status == "cancelled":
             logger.info(f"Run {run_id} is cancelled. Closing open work and acknowledging message.")
             await self._close_cancelled_job(run_id, msg_id, lost_lease_event)

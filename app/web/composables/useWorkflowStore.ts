@@ -66,6 +66,7 @@ export interface WorkflowRunInstance {
   loadMoreLogs: () => Promise<void>
   connectSse: (eventSourceFactory?: (url: string) => EventSource) => void
   disconnectSse: () => void
+  dispose: () => void
   processIncomingEvent: (ev: WorkflowEvent) => void
   patchTaskStatus: (taskId: string, status: TaskStatus, error?: string | null) => void
 }
@@ -119,6 +120,8 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null
   let reconnectBackoffMs = 1000
   let isTerminalReached = false
+  let disposed = false
+  let connectionGeneration = 0
   let throttleRunSnapshotTimer: ReturnType<typeof setTimeout> | null = null
   let throttleTaskGraphTimer: ReturnType<typeof setTimeout> | null = null
   let throttleDelegationGraphTimer: ReturnType<typeof setTimeout> | null = null
@@ -839,6 +842,7 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
    * marks the store disconnected. Idempotent.
    */
   const disconnectSse = () => {
+    connectionGeneration++
     if (eventSource) {
       eventSource.close()
       eventSource = null
@@ -848,6 +852,17 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
       reconnectTimer = null
     }
     isConnected.value = false
+  }
+
+  /**
+   * Permanently tears down this run store after eviction.
+   *
+   * Cancels any pending reconnect and prevents later `connectSse` calls or
+   * in-flight `onerror` continuations from reviving the connection.
+   */
+  const dispose = () => {
+    disposed = true
+    disconnectSse()
   }
 
   /**
@@ -863,8 +878,9 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
    *   defaults to the global `EventSource`.
    */
   const connectSse = (eventSourceFactory?: (url: string) => EventSource) => {
-    if (isTerminalReached || typeof window === 'undefined') return
+    if (disposed || isTerminalReached || typeof window === 'undefined') return
     disconnectSse()
+    const generation = connectionGeneration
 
     const sseUrl = `/api/backend/workflows/runs/${encodeURIComponent(runId)}/events?after_seq=${lastSeq.value}`
     eventSource = eventSourceFactory ? eventSourceFactory(sseUrl) : new EventSource(sseUrl)
@@ -914,34 +930,44 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
     }
 
     eventSource.onerror = async () => {
+      if (disposed || generation !== connectionGeneration) return
       isConnected.value = false
       connectionError.value = 'SSE connection lost. Reconnecting...'
       disconnectSse()
 
-      if (isTerminalReached) return
+      if (disposed || isTerminalReached) return
 
+      const errorGeneration = connectionGeneration
+      let runError: unknown = null
       try {
         await service.getWorkflowRun(runId)
       } catch (err: unknown) {
-        if (err && typeof err === 'object') {
-          const status = 'statusCode' in err ? err.statusCode : ('status' in err ? err.status : undefined)
-          if (status === 401) {
-            connectionError.value = 'Session expired. Please log in.'
-            if (typeof window !== 'undefined') {
-              window.location.href = '/login'
-            }
-            return
+        runError = err
+      }
+
+      if (disposed || errorGeneration !== connectionGeneration) return
+
+      if (runError && typeof runError === 'object') {
+        const status = 'statusCode' in runError ? runError.statusCode : ('status' in runError ? runError.status : undefined)
+        if (status === 401) {
+          connectionError.value = 'Session expired. Please log in.'
+          if (typeof window !== 'undefined') {
+            window.location.href = '/login'
           }
-          if (status === 404) {
-            connectionError.value = 'Run not found or not accessible.'
-            sectionErrors.value.run = 'Run not found or not accessible.'
-            isTerminalReached = true
-            return
-          }
+          return
+        }
+        if (status === 404) {
+          connectionError.value = 'Run not found or not accessible.'
+          sectionErrors.value.run = 'Run not found or not accessible.'
+          isTerminalReached = true
+          return
         }
       }
 
+      if (disposed || errorGeneration !== connectionGeneration) return
       reconnectTimer = setTimeout(() => {
+        reconnectTimer = null
+        if (disposed || errorGeneration !== connectionGeneration) return
         reconnectBackoffMs = Math.min(reconnectBackoffMs * 1.5, 10000)
         connectSse(eventSourceFactory)
       }, reconnectBackoffMs)
@@ -974,6 +1000,7 @@ function createRunStoreInstance(runId: string): WorkflowRunInstance {
     loadMoreLogs,
     connectSse,
     disconnectSse,
+    dispose,
     processIncomingEvent,
     patchTaskStatus,
   }
@@ -1024,32 +1051,50 @@ export function useWorkflowRunStore(runId: string | Ref<string>): {
 
   const isClientOrTest = import.meta.client || typeof window !== 'undefined' || process.env.NODE_ENV === 'test'
   if (isClientOrTest) {
-    if (resolvedRunId.value) {
-      storeRef.value = getOrCreateStore(resolvedRunId.value)
+    let attachedId: string | null = null
+    let isMounted = false
+    const attach = (id: string) => {
+      if (!id) return
+      const entry = activeStores.get(id)
+      if (entry) {
+        entry.subscribers++
+        attachedId = id
+      }
     }
+    const detach = () => {
+      if (!attachedId) return
+      const entry = activeStores.get(attachedId)
+      if (entry) {
+        entry.subscribers--
+        if (entry.subscribers <= 0) {
+          entry.store.dispose()
+          activeStores.delete(attachedId)
+        }
+      }
+      attachedId = null
+    }
+    const syncStore = (id: string) => {
+      storeRef.value = id ? getOrCreateStore(id) : null
+      if (isMounted && attachedId !== (id || null)) {
+        detach()
+        attach(id)
+      }
+    }
+
+    syncStore(resolvedRunId.value)
     if (getCurrentInstance()) {
       onMounted(() => {
-        const id = resolvedRunId.value
-        if (id) {
-          const entry = activeStores.get(id)
-          if (entry) {
-            entry.subscribers++
-          }
-        }
+        isMounted = true
+        attach(resolvedRunId.value)
+      })
+
+      watch(resolvedRunId, (id) => {
+        syncStore(id)
       })
 
       onUnmounted(() => {
-        const id = resolvedRunId.value
-        if (id) {
-          const entry = activeStores.get(id)
-          if (entry) {
-            entry.subscribers--
-            if (entry.subscribers <= 0) {
-              entry.store.disconnectSse()
-              activeStores.delete(id)
-            }
-          }
-        }
+        isMounted = false
+        detach()
       })
     }
   }

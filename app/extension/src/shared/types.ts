@@ -71,7 +71,7 @@ export interface ResumeDownload {
 }
 
 export interface ResumePayload {
-  bytes: number[] | Uint8Array;
+  bytes: string;
   filename: string;
   mime: string;
 }
@@ -277,7 +277,6 @@ export interface PendingEntry {
 
 export type ApplicationRecord = Partial<JobApplicationResponseDto> & {
   application_method?: string | null;
-  recipient_email?: string | null;
   [key: string]: unknown;
 };
 
@@ -328,6 +327,7 @@ export interface ExtensionStore {
   getTokens(): Promise<StoredTokens | null>;
   setTokens(tokens: StoredTokens): Promise<void>;
   clearTokens(): Promise<void>;
+  clearSession(): Promise<void>;
   getTempToken(): Promise<string | null>;
   setTempToken(token: string): Promise<void>;
   clearTempToken(): Promise<void>;

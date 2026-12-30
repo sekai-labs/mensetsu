@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
 import type { VideoResource } from '~/features/interviews/models/interview.model'
 import MarkdownRenderer from '~/components/ui/MarkdownRenderer.vue'
+import { safeExternalHttpUrl } from '~/utils/safe-external-url'
 import LearningDiagram from '~/components/learning/LearningDiagram.vue'
 import WorkspaceChatPanel from '~/components/learning/WorkspaceChatPanel.vue'
 import {
@@ -172,6 +173,12 @@ const lessonNotesMarkdown = computed(() => {
   const l = currentLesson.value
   if (!l) return ''
   return l.lesson_notes || l.deep_dive_markdown || l.content_markdown || l.summary || ''
+})
+
+const visualDiagram = computed(() => currentLesson.value?.visual_diagram ?? null)
+const hasVisualDiagram = computed(() => {
+  const nodes = visualDiagram.value?.data?.nodes
+  return Array.isArray(nodes) && nodes.length > 0
 })
 
 const videoList = computed<VideoResource[]>(() => {
@@ -368,11 +375,15 @@ const openTutorWithPrompt = (prompt: string) => {
             </div>
           </section>
 
-          <section v-if="currentLesson.visual_diagram?.nodes?.length" class="wb-panel content-card" aria-label="Architecture diagram">
+          <section
+            v-if="visualDiagram && hasVisualDiagram"
+            class="wb-panel content-card"
+            aria-label="Architecture diagram"
+          >
             <div class="wb-section-head">
               <h2>Architecture &amp; Flow</h2>
             </div>
-            <LearningDiagram :diagram="currentLesson.visual_diagram" />
+            <LearningDiagram :diagram="visualDiagram" />
           </section>
 
           <section v-if="currentLesson.core_concepts?.length" class="wb-panel content-card" aria-label="Active recall checklist">
@@ -457,7 +468,13 @@ const openTutorWithPrompt = (prompt: string) => {
             </div>
             <ul class="video-list">
               <li v-for="(vid, vIdx) in videoList" :key="vid.video_id || vIdx">
-                <a :href="vid.url" target="_blank" rel="noopener noreferrer" class="video-card">
+                <a
+                  v-if="safeExternalHttpUrl(vid.url)"
+                  :href="safeExternalHttpUrl(vid.url)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="video-card"
+                >
                   <PlayCircle class="video-icon" aria-hidden="true" />
                   <div class="video-copy">
                     <strong>{{ vid.title }}</strong>

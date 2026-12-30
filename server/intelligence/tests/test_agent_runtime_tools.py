@@ -40,6 +40,15 @@ def requested_question_batch(messages, default: tuple[str, int] = ("general", 1)
                 return category.group(1), int(part.group(1))
     return default
 
+def required_curriculum_units(messages, default: int = 2) -> int:
+    for m in messages:
+        content = getattr(m, "content", "")
+        if isinstance(content, str):
+            match = re.search(r'"required_units": (\d+)', content)
+            if match:
+                return int(match.group(1))
+    return default
+
 def shape_curriculum_payload(payload: dict, messages) -> tuple[type, dict]:
     from src.agents.schemas import CURRICULUM_STAGE_SCHEMAS, CurriculumOutput
 
@@ -52,7 +61,7 @@ def shape_curriculum_payload(payload: dict, messages) -> tuple[type, dict]:
         }
     if stage == "units":
         return CURRICULUM_STAGE_SCHEMAS["units"], {
-            "learning_units": payload["learning_units"][:2],
+            "learning_units": payload["learning_units"][:required_curriculum_units(messages)],
             "summary": payload["summary"],
         }
     return CurriculumOutput, payload

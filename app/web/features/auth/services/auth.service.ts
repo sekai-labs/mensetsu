@@ -35,8 +35,9 @@ export const useAuthService = () => {
   /**
    * Fetches the current session user from `/api/auth/me`.
    *
-   * On SSR it forwards `cookie`/`authorization` request headers. Failure clears
-   * `user` instead of throwing; `isInitialized` is set either way.
+   * On SSR it forwards `cookie`/`authorization` request headers. Only an
+   * explicit 401 clears `user` and marks auth initialized; transient network
+   * or 5xx failures leave state uninitialized so a later navigation can retry.
    *
    * @returns The authenticated user, or null when unauthenticated/unreachable.
    */
@@ -49,12 +50,20 @@ export const useAuthService = () => {
       }
       const res = await $fetch<{ user: User }>('/api/auth/me', { headers })
       user.value = res.user
-      return res.user
-    } catch {
-      user.value = null
-      return null
-    } finally {
       isInitialized.value = true
+      return res.user
+    } catch (err: unknown) {
+      const errorObj = err as {
+        statusCode?: number
+        status?: number
+        response?: { status?: number }
+      }
+      const status = errorObj?.statusCode ?? errorObj?.status ?? errorObj?.response?.status
+      if (status === 401) {
+        user.value = null
+        isInitialized.value = true
+      }
+      return null
     }
   }
 

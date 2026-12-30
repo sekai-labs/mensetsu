@@ -9,6 +9,7 @@ from src.orchestration import service as service_module
 from src.orchestration.ledger import IdempotencyConflict
 from src.orchestration.redis_queue import RedisStreamJobQueue
 from src.orchestration.service import WorkflowService
+from src.orchestration.service import commands as service_commands
 
 
 @pytest_asyncio.fixture
@@ -19,6 +20,7 @@ async def idempotent_queue(monkeypatch):
         group_name=f"test_idempotency_group_{suffix}",
     )
     monkeypatch.setattr(service_module, "job_queue", queue)
+    monkeypatch.setattr(service_commands, "job_queue", queue)
     yield queue
     await queue.close()
 

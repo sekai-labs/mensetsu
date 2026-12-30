@@ -6,12 +6,173 @@ from datetime import datetime, timezone
 from typing import Any
 
 from src.contracts.v1 import (
+    PlanRevisedPayload,
     WorkflowDefinition,
     WorkflowRun,
 )
 from src.orchestration.shared import DEFINITIONS, get_ledger, job_queue
 
 logger = logging.getLogger("mensetsu.orchestration.service")
+
+_CREATE_PAYLOAD_KEY_PREFIX = "mensetsu:create_payload:"
+_CREATE_PAYLOAD_TTL_SECONDS = 7 * 24 * 60 * 60
+_PLACEHOLDER_COMPANY = "Target Company"
+_PLACEHOLDER_ROLE = "Target Role"
+
+
+def _empty_run_context() -> dict[str, Any]:
+    """Return the job-payload fields shared by all workflow definitions."""
+    return {
+        "company_name": "",
+        "role_title": "",
+        "company_urls": [],
+        "resume_text": "",
+        "resume_upload_id": None,
+        "resume_filename": None,
+        "job_description": "",
+        "jd_url": None,
+        "seniority": None,
+        "user_prompt": None,
+        "workflow_mode": "hybrid",
+        "llm_config": None,
+    }
+
+
+async def _queue_client() -> Any | None:
+    """Return the job queue's Redis client when the backend exposes one."""
+    get_client = getattr(job_queue, "get_client", None)
+    if get_client is None:
+        return None
+    try:
+        return await get_client()
+    except Exception as error:
+        logger.warning(f"Could not open the queue Redis client for run context: {error}")
+        return None
+
+
+async def _remember_create_payload(run_id: str, payload: dict[str, Any]) -> None:
+    """Persist non-secret run inputs so a later resume can rebuild the job payload."""
+    client = await _queue_client()
+    if client is None:
+        return
+    safe_payload = {key: value for key, value in payload.items() if key != "llm_config"}
+    try:
+        await client.set(
+            f"{_CREATE_PAYLOAD_KEY_PREFIX}{run_id}",
+            json.dumps(safe_payload, ensure_ascii=False, separators=(",", ":")),
+            ex=_CREATE_PAYLOAD_TTL_SECONDS,
+            nx=True,
+        )
+    except Exception as error:
+        logger.warning(f"Could not persist create payload for run {run_id}: {error}")
+
+
+async def _load_create_payload(run_id: str) -> dict[str, Any] | None:
+    """Load the create payload stored when the run was enqueued."""
+    client = await _queue_client()
+    if client is None:
+        return None
+    try:
+        raw = await client.get(f"{_CREATE_PAYLOAD_KEY_PREFIX}{run_id}")
+        if not raw:
+            return None
+        payload = json.loads(raw)
+        return payload if isinstance(payload, dict) else None
+    except Exception as error:
+        logger.warning(f"Could not load create payload for run {run_id}: {error}")
+        return None
+
+
+async def _forget_create_payload(run_id: str) -> None:
+    """Drop the cached create payload after its run is deleted."""
+    client = await _queue_client()
+    if client is None:
+        return
+    try:
+        await client.delete(f"{_CREATE_PAYLOAD_KEY_PREFIX}{run_id}")
+    except Exception as error:
+        logger.warning(f"Could not delete create payload for run {run_id}: {error}")
+
+
+def _first_query_row(response: Any) -> dict[str, Any] | None:
+    """Extract the first dict row from a SurrealDB query response."""
+    if not isinstance(response, list):
+        return None
+    for item in response:
+        if not isinstance(item, dict) or not item.get("result"):
+            continue
+        result = item["result"]
+        if isinstance(result, dict):
+            return result
+        if isinstance(result, list) and result and isinstance(result[0], dict):
+            return result[0]
+    return None
+
+
+async def _load_run_context_from_db(active_ledger: Any, run: WorkflowRun) -> dict[str, Any]:
+    """Load real workspace/resume/JD inputs for a run whose payload expired."""
+    db = getattr(active_ledger, "db", None)
+    if db is None:
+        return {}
+    workspace_id = str(run.workspace_id).replace("workspace:", "")
+    context: dict[str, Any] = {}
+    queries = (
+        (
+            "workspace",
+            "SELECT company_name, role_title, seniority, company_urls, user_prompt, workflow_mode "
+            "FROM type::record('workspace', $record_id);",
+            workspace_id,
+            (
+                "company_name",
+                "role_title",
+                "seniority",
+                "company_urls",
+                "user_prompt",
+                "workflow_mode",
+            ),
+        ),
+        (
+            "resume",
+            "SELECT raw_text, source_upload_id, source_filename FROM ONLY type::record('resume', $record_id);",
+            f"res_{workspace_id}",
+            ("resume_text", "resume_upload_id", "resume_filename"),
+        ),
+        (
+            "job_description",
+            "SELECT raw_text, jd_url FROM ONLY type::record('job_description', $record_id);",
+            f"jd_{workspace_id}",
+            ("job_description", "jd_url"),
+        ),
+    )
+    for table, query, record_id, fields in queries:
+        try:
+            row = _first_query_row(
+                await db.execute_query(query, vars={"record_id": record_id})
+            )
+        except Exception as error:
+            logger.warning(
+                f"Could not load {table} context for workspace {workspace_id}: {error}"
+            )
+            continue
+        if not row:
+            continue
+        for field in fields:
+            if field in ("resume_text", "job_description"):
+                value = row.get("raw_text")
+            elif field == "resume_upload_id":
+                raw_upload = row.get("source_upload_id")
+                value = (
+                    str(raw_upload).removeprefix("resume_upload:")
+                    if raw_upload
+                    else None
+                )
+            elif field == "resume_filename":
+                value = row.get("source_filename")
+            else:
+                value = row.get(field)
+            if value:
+                context[field] = value
+    return context
 
 
 class WorkflowCommandsMixin:
@@ -138,71 +299,108 @@ class WorkflowCommandsMixin:
             )
             run.last_seq = 1
 
-        await job_queue.enqueue_job(
-            run_id=run.id,
-            payload={
-                "run_id": run.id,
-                "workflow_id": run.workflow_id,
-                "workspace_id": workspace_id,
-                "user_id": user_id,
-                "company_name": company_name,
-                "role_title": role_title,
-                "company_urls": company_urls or [],
-                "resume_text": resume_text,
-                "resume_upload_id": resume_upload_id,
-                "resume_filename": resume_filename,
-                "job_description": job_description,
-                "jd_url": jd_url,
-                "seniority": seniority,
-                "user_prompt": user_prompt,
-                "workflow_mode": workflow_mode,
-                "llm_config": llm_config,
-            },
-            deduplicate_by_run_id=idempotency_key is not None,
-        )
+        job_payload = {
+            "run_id": run.id,
+            "workflow_id": run.workflow_id,
+            "workspace_id": workspace_id,
+            "user_id": user_id,
+            "company_name": company_name,
+            "role_title": role_title,
+            "company_urls": company_urls or [],
+            "resume_text": resume_text,
+            "resume_upload_id": resume_upload_id,
+            "resume_filename": resume_filename,
+            "job_description": job_description,
+            "jd_url": jd_url,
+            "seniority": seniority,
+            "user_prompt": user_prompt,
+            "workflow_mode": workflow_mode,
+            "llm_config": llm_config,
+        }
+        await _remember_create_payload(run.id, job_payload)
+        try:
+            await job_queue.enqueue_job(
+                run_id=run.id,
+                payload=job_payload,
+                deduplicate_by_run_id=idempotency_key is not None,
+            )
+        except Exception:
+            await _forget_create_payload(run.id)
+            raise
         return run
 
     @staticmethod
-    async def resume_plan(run_id: str, prompt: str) -> dict[str, Any]:
+    async def resume_plan(
+        run_id: str,
+        prompt: str,
+        llm_config: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         """Bump the run's plan revision and enqueue a planning resume.
 
         Args:
             run_id: Id of the run whose plan is being resumed.
             prompt: User prompt that drives the revised plan.
+            llm_config: Fresh provider configuration supplied by the API.
 
         Returns:
             Status payload with the run id and new plan revision.
 
         Raises:
             KeyError: If the run does not exist.
+            ValueError: If the run is completed, failed, or cancelled.
         """
         active_ledger = get_ledger()
         run = await active_ledger.get_workflow_run(run_id)
         if not run:
             raise KeyError(f"Workflow run '{run_id}' not found")
+        if run.status not in ("pending", "running"):
+            raise ValueError(
+                f"Workflow run '{run_id}' cannot resume planning from status '{run.status}'."
+            )
 
         new_revision = run.plan_revision + 1
         await active_ledger.update_workflow_run(run_id, {"plan_revision": new_revision})
         await active_ledger.append_event_transactional(
             run_id=run_id,
             event_type="plan.revised",
-            payload={"run_id": run_id, "prompt": prompt, "plan_revision": new_revision},
+            payload=PlanRevisedPayload(
+                revision=new_revision,
+                reason=prompt,
+            ).model_dump(),
         )
 
-        await job_queue.enqueue_job(
-            run_id=run.id,
-            payload={
+        context = _empty_run_context()
+        stored_payload = await _load_create_payload(run.id)
+        if stored_payload is None:
+            context.update(await _load_run_context_from_db(active_ledger, run))
+        else:
+            context.update(stored_payload)
+            if (
+                context.get("company_name") in (None, "", _PLACEHOLDER_COMPANY)
+                or context.get("role_title") in (None, "", _PLACEHOLDER_ROLE)
+            ):
+                db_context = await _load_run_context_from_db(active_ledger, run)
+                for field in ("company_name", "role_title"):
+                    if context.get(field) in (
+                        None,
+                        "",
+                        _PLACEHOLDER_COMPANY,
+                        _PLACEHOLDER_ROLE,
+                    ) and db_context.get(field):
+                        context[field] = db_context[field]
+        context.update(
+            {
                 "run_id": run.id,
                 "workflow_id": run.workflow_id,
                 "workspace_id": run.workspace_id,
                 "user_id": run.user_id,
-                "company_name": "Target Company",
-                "role_title": "Target Role",
                 "user_prompt": prompt,
                 "plan_revision": new_revision,
                 "resume_plan": True,
-            },
+                "llm_config": llm_config,
+            }
         )
+        await job_queue.enqueue_job(run_id=run.id, payload=context)
 
         return {"status": "plan_resumed", "run_id": run_id, "plan_revision": new_revision}
 
@@ -284,5 +482,6 @@ class WorkflowCommandsMixin:
             except Exception as ce:
                 logger.warning(f"Could not publish cancellation signal before deleting {run_id}: {ce}")
         await active_ledger.delete_workflow_run(run_id)
+        await _forget_create_payload(run.id)
         return {"deleted": True, "run_id": run.id}
 

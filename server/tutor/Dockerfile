@@ -10,6 +10,7 @@ RUN uv sync --no-dev --no-install-project
 COPY src ./src
 
 ENV PYTHONPATH=/app
+ENV PATH="/app/.venv/bin:$PATH"
 EXPOSE 50053
 
 CMD ["uv", "run", "--no-sync", "python", "-m", "src.server"]

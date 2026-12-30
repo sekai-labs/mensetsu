@@ -1,12 +1,12 @@
 [
   {
-    "id": "exec_02bc8ad7e764",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_company_run_1af9",
+    "id": "exec_final_review_26cd42bccf12664d",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_final_review_run_5432_r0",
     "parent_execution_id": null,
     "child_execution_ids": [],
-    "agent_id": "company-research",
-    "objective": "Analyze company Acme Systems culture and tech stack",
+    "agent_id": "advisor",
+    "objective": "Review the final workflow aggregate against its required outputs and provenance.",
     "status": "completed",
     "delegation_depth": 0,
     "retries": 0,
@@ -14,43 +14,39 @@
     "model_provider": "ScriptedToolCallingFakeModel:",
     "model_name": "custom-model",
     "budgets": {
-      "model_calls": 40,
-      "tool_calls": 40,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 480000.0,
-      "external_requests": 25
-    },
-    "budgets_used": {
       "model_calls": 8,
-      "tool_calls": 7,
-      "tokens_in": 3040,
-      "tokens_out": 375,
-      "wall_time_ms": 39699.48068074882,
-      "external_requests": 1
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
     },
-    "tool_call_count": 7,
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 139.77140600036364,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
     "notes": [],
     "artifact_ids": [
-      "art_92c27da0f317",
-      "art_1b5b3f8e7787",
-      "art_16510bd60905",
-      "art_6f8ccdc6cc9d",
-      "art_8f85743990b8"
+      "art_final_review_0b954d88c5ea7d2d"
     ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
     "error": null,
-    "started_at": "2026-11-13 12:39:23.085844+00:00",
-    "completed_at": "2026-11-13 12:40:04.785931+00:00"
+    "started_at": "2026-12-30 19:55:45.171055+00:00",
+    "completed_at": "2026-12-30 19:55:45.479548+00:00"
   },
   {
-    "id": "exec_0fac8220deca",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_qgen_run_1af9",
-    "parent_execution_id": null,
+    "id": "exec_review_dc85e39b51522b01",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": "exec_6c20ac5b0eec",
     "child_execution_ids": [],
-    "agent_id": "interview-generation",
-    "objective": "Generate exactly 5 resume_deep_dive interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 3 of 3; focus on the given target_topics)",
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
     "status": "completed",
     "delegation_depth": 0,
     "retries": 0,
@@ -58,39 +54,39 @@
     "model_provider": "ScriptedToolCallingFakeModel:",
     "model_name": "custom-model",
     "budgets": {
-      "model_calls": 15,
-      "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 600000.0,
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
       "external_requests": 25
     },
     "budgets_used": {
       "model_calls": 1,
       "tool_calls": 0,
-      "tokens_in": 520,
-      "tokens_out": 80,
-      "wall_time_ms": 1579.1095248423517,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 280.08048300034716,
       "external_requests": 0
     },
     "tool_call_count": 0,
     "notes": [],
     "artifact_ids": [
-      "art_8fa1c3551fab"
+      "art_3e8beb1ab3f6"
     ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
     "error": null,
-    "started_at": "2026-11-13 12:41:55.413085+00:00",
-    "completed_at": "2026-11-13 12:41:59.589137+00:00"
+    "started_at": "2026-12-30 19:55:43.780775+00:00",
+    "completed_at": "2026-12-30 19:55:44.314501+00:00"
   },
   {
-    "id": "exec_103447cce0d2",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_qgen_run_1af9",
-    "parent_execution_id": null,
+    "id": "exec_review_2202036248c604af",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": "exec_131ddd174ad7",
     "child_execution_ids": [],
-    "agent_id": "interview-generation",
-    "objective": "Generate exactly 5 behavioral interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 1 of 3; focus on the given target_topics)",
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
     "status": "completed",
     "delegation_depth": 0,
     "retries": 0,
@@ -98,35 +94,755 @@
     "model_provider": "ScriptedToolCallingFakeModel:",
     "model_name": "custom-model",
     "budgets": {
-      "model_calls": 15,
-      "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 600000.0,
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
       "external_requests": 25
     },
     "budgets_used": {
       "model_calls": 1,
       "tool_calls": 0,
-      "tokens_in": 520,
-      "tokens_out": 80,
-      "wall_time_ms": 1712.8801471553743,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 378.6275389993534,
       "external_requests": 0
     },
     "tool_call_count": 0,
     "notes": [],
     "artifact_ids": [
-      "art_2fcca043c223"
+      "art_770509e84094"
     ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
     "error": null,
-    "started_at": "2026-11-13 12:42:13.279960+00:00",
-    "completed_at": "2026-11-13 12:42:17.422106+00:00"
+    "started_at": "2026-12-30 19:55:43.590761+00:00",
+    "completed_at": "2026-12-30 19:55:44.224863+00:00"
   },
   {
-    "id": "exec_182ebafbc071",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_qgen_run_1af9",
+    "id": "exec_review_4058a469c2ecde85",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": "exec_24cddf9af63e",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 396.7347289999452,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_dbdda6047ecd"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:42.929914+00:00",
+    "completed_at": "2026-12-30 19:55:43.719716+00:00"
+  },
+  {
+    "id": "exec_review_ffeb093606888c1c",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": "exec_41557e1f5afc",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 456.84461899872986,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_b6339f1385b1"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:42.805927+00:00",
+    "completed_at": "2026-12-30 19:55:43.566402+00:00"
+  },
+  {
+    "id": "exec_review_043963ef315208b4",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": "exec_7b4ebb8440df",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 405.56550300061645,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_17634543dad8"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:42.136176+00:00",
+    "completed_at": "2026-12-30 19:55:42.910510+00:00"
+  },
+  {
+    "id": "exec_review_fa6e7295f1be9e3a",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": "exec_664cf73ec6a2",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 568.7137639997673,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_c6b5001b23ea"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:41.949047+00:00",
+    "completed_at": "2026-12-30 19:55:42.787086+00:00"
+  },
+  {
+    "id": "exec_review_628de2aabaa363d2",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": "exec_3be7e234ed1d",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 339.6058210000774,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_3eff21ebfe77"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:41.382584+00:00",
+    "completed_at": "2026-12-30 19:55:42.049798+00:00"
+  },
+  {
+    "id": "exec_review_18b280056a13b869",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": "exec_f3d843d30ab8",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 403.1587509998644,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_98c4e1948c22"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:41.294442+00:00",
+    "completed_at": "2026-12-30 19:55:41.929402+00:00"
+  },
+  {
+    "id": "exec_review_9412b95a8951ac5f",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": "exec_b1708b988fca",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 370.23536100059573,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_1c08fc1bb415"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:40.581860+00:00",
+    "completed_at": "2026-12-30 19:55:41.374197+00:00"
+  },
+  {
+    "id": "exec_review_64dfec2e1ca055f5",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": "exec_42696dec2682",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 465.9135689998948,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_3d083e5fe1ef"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:40.516496+00:00",
+    "completed_at": "2026-12-30 19:55:41.262397+00:00"
+  },
+  {
+    "id": "exec_review_fb0a9272b0d0f040",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": "exec_5ed6b8168b1b",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 381.36208200012334,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_bc362a933876"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:39.805540+00:00",
+    "completed_at": "2026-12-30 19:55:40.556856+00:00"
+  },
+  {
+    "id": "exec_review_2b08f8b7bac5d199",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": "exec_97759cd8865c",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 451.8231490001199,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_7fa7cde439a9"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:39.740958+00:00",
+    "completed_at": "2026-12-30 19:55:40.500521+00:00"
+  },
+  {
+    "id": "exec_review_a9cc16828d371f13",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": "exec_94b0a7b12e1a",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 608.6857469999813,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_986872b8f95a"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:38.245876+00:00",
+    "completed_at": "2026-12-30 19:55:39.768878+00:00"
+  },
+  {
+    "id": "exec_review_1b2cd1ee5a1be128",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": "exec_76839ce0c308",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 1205.1374269994994,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_412c852de9a2"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:38.197118+00:00",
+    "completed_at": "2026-12-30 19:55:39.727052+00:00"
+  },
+  {
+    "id": "exec_review_904d94044e7f4431",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": "exec_4e89c71a6d6a",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 433.4222680008679,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_5983236dc432"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:37.295914+00:00",
+    "completed_at": "2026-12-30 19:55:38.226123+00:00"
+  },
+  {
+    "id": "exec_review_54d14e97d691582d",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": "exec_0e8aa861cc48",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 621.7384459996538,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_7482ad7c468e"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:37.202417+00:00",
+    "completed_at": "2026-12-30 19:55:38.166852+00:00"
+  },
+  {
+    "id": "exec_review_4e94529e734d302f",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": "exec_13802d065d82",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 351.24003300006734,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_5b103c24ae56"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:36.406935+00:00",
+    "completed_at": "2026-12-30 19:55:37.252456+00:00"
+  },
+  {
+    "id": "exec_review_9063bb376848b079",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": "exec_c0df05b28b8d",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 476.0886609983572,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_5a8d326d8933"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:36.290467+00:00",
+    "completed_at": "2026-12-30 19:55:37.180982+00:00"
+  },
+  {
+    "id": "exec_review_79c5ac9fa38e21d9",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": "exec_d47be902789a",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 696.0280570001487,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_04e4966d0896"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:35.098487+00:00",
+    "completed_at": "2026-12-30 19:55:36.382099+00:00"
+  },
+  {
+    "id": "exec_review_46a9e3649d47a5c3",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": "exec_d657388df3b1",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 908.0957309997757,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_1a66ab22e1f2"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:34.958122+00:00",
+    "completed_at": "2026-12-30 19:55:36.277523+00:00"
+  },
+  {
+    "id": "exec_6c20ac5b0eec",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
     "parent_execution_id": null,
     "child_execution_ids": [],
     "agent_id": "interview-generation",
@@ -140,8 +856,8 @@
     "budgets": {
       "model_calls": 15,
       "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
       "wall_time_ms": 600000.0,
       "external_requests": 25
     },
@@ -150,228 +866,23 @@
       "tool_calls": 0,
       "tokens_in": 520,
       "tokens_out": 80,
-      "wall_time_ms": 1923.7398351542652,
+      "wall_time_ms": 771.2069780009188,
       "external_requests": 0
     },
     "tool_call_count": 0,
     "notes": [],
     "artifact_ids": [
-      "art_5e282eb9cf5d"
+      "art_9e387a17abb7"
     ],
     "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
     "error": null,
-    "started_at": "2026-11-13 12:42:13.984672+00:00",
-    "completed_at": "2026-11-13 12:42:17.636565+00:00"
+    "started_at": "2026-12-30 19:55:34.948055+00:00",
+    "completed_at": "2026-12-30 19:55:44.459931+00:00"
   },
   {
-    "id": "exec_1a5cb11966f5",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_qgen_run_1af9",
-    "parent_execution_id": null,
-    "child_execution_ids": [],
-    "agent_id": "interview-generation",
-    "objective": "Generate exactly 5 target_stack interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 3 of 3; focus on the given target_topics)",
-    "status": "completed",
-    "delegation_depth": 0,
-    "retries": 0,
-    "current_activity": null,
-    "model_provider": "ScriptedToolCallingFakeModel:",
-    "model_name": "custom-model",
-    "budgets": {
-      "model_calls": 15,
-      "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 600000.0,
-      "external_requests": 25
-    },
-    "budgets_used": {
-      "model_calls": 1,
-      "tool_calls": 0,
-      "tokens_in": 520,
-      "tokens_out": 80,
-      "wall_time_ms": 2192.8295171819627,
-      "external_requests": 0
-    },
-    "tool_call_count": 0,
-    "notes": [],
-    "artifact_ids": [
-      "art_64d29358e43f"
-    ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
-    "error": null,
-    "started_at": "2026-11-13 12:41:42.223868+00:00",
-    "completed_at": "2026-11-13 12:41:47.075923+00:00"
-  },
-  {
-    "id": "exec_1ca8ed853935",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_synth_run_1af9",
-    "parent_execution_id": null,
-    "child_execution_ids": [],
-    "agent_id": "evidence-evaluator",
-    "objective": "Evaluate candidate CV and JD match, verify claims, and identify skill gaps",
-    "status": "completed",
-    "delegation_depth": 0,
-    "retries": 0,
-    "current_activity": null,
-    "model_provider": "ScriptedToolCallingFakeModel:",
-    "model_name": "custom-model",
-    "budgets": {
-      "model_calls": 50,
-      "tool_calls": 50,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 360000.0,
-      "external_requests": 25
-    },
-    "budgets_used": {
-      "model_calls": 1,
-      "tool_calls": 0,
-      "tokens_in": 520,
-      "tokens_out": 80,
-      "wall_time_ms": 684.5889016985893,
-      "external_requests": 0
-    },
-    "tool_call_count": 0,
-    "notes": [],
-    "artifact_ids": [
-      "art_434e9005e7b8"
-    ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
-    "error": null,
-    "started_at": "2026-11-13 12:40:16.862642+00:00",
-    "completed_at": "2026-11-13 12:40:18.518934+00:00"
-  },
-  {
-    "id": "exec_1ddeb9e7f192",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_qgen_run_1af9",
-    "parent_execution_id": null,
-    "child_execution_ids": [],
-    "agent_id": "interview-generation",
-    "objective": "Generate exactly 5 target_stack interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 2 of 3; focus on the given target_topics)",
-    "status": "completed",
-    "delegation_depth": 0,
-    "retries": 0,
-    "current_activity": null,
-    "model_provider": "ScriptedToolCallingFakeModel:",
-    "model_name": "custom-model",
-    "budgets": {
-      "model_calls": 15,
-      "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 600000.0,
-      "external_requests": 25
-    },
-    "budgets_used": {
-      "model_calls": 1,
-      "tool_calls": 0,
-      "tokens_in": 520,
-      "tokens_out": 80,
-      "wall_time_ms": 2941.561156883836,
-      "external_requests": 0
-    },
-    "tool_call_count": 0,
-    "notes": [],
-    "artifact_ids": [
-      "art_1ae6333af2c3"
-    ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
-    "error": null,
-    "started_at": "2026-11-13 12:41:41.986242+00:00",
-    "completed_at": "2026-11-13 12:41:47.514347+00:00"
-  },
-  {
-    "id": "exec_388f7ab0e08e",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_qgen_run_1af9",
-    "parent_execution_id": null,
-    "child_execution_ids": [],
-    "agent_id": "interview-generation",
-    "objective": "Generate exactly 5 technical_fundamentals interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 1 of 3; focus on the given target_topics)",
-    "status": "completed",
-    "delegation_depth": 0,
-    "retries": 0,
-    "current_activity": null,
-    "model_provider": "ScriptedToolCallingFakeModel:",
-    "model_name": "custom-model",
-    "budgets": {
-      "model_calls": 15,
-      "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 600000.0,
-      "external_requests": 25
-    },
-    "budgets_used": {
-      "model_calls": 1,
-      "tool_calls": 0,
-      "tokens_in": 520,
-      "tokens_out": 80,
-      "wall_time_ms": 2521.928729955107,
-      "external_requests": 0
-    },
-    "tool_call_count": 0,
-    "notes": [],
-    "artifact_ids": [
-      "art_e6876cd13694"
-    ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
-    "error": null,
-    "started_at": "2026-11-13 12:41:48.441097+00:00",
-    "completed_at": "2026-11-13 12:41:53.179917+00:00"
-  },
-  {
-    "id": "exec_53945c37ca61",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_job_run_1af9",
-    "parent_execution_id": null,
-    "child_execution_ids": [],
-    "agent_id": "job-analysis",
-    "objective": "Extract key requirements for role Lead Backend Architect",
-    "status": "completed",
-    "delegation_depth": 0,
-    "retries": 0,
-    "current_activity": null,
-    "model_provider": "ScriptedToolCallingFakeModel:",
-    "model_name": "custom-model",
-    "budgets": {
-      "model_calls": 30,
-      "tool_calls": 30,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 480000.0,
-      "external_requests": 25
-    },
-    "budgets_used": {
-      "model_calls": 8,
-      "tool_calls": 7,
-      "tokens_in": 3140,
-      "tokens_out": 385,
-      "wall_time_ms": 40801.31044983864,
-      "external_requests": 1
-    },
-    "tool_call_count": 7,
-    "notes": [],
-    "artifact_ids": [
-      "art_af6147636517",
-      "art_d73e495dc518",
-      "art_b076785cbf58",
-      "art_f02d3fb3dd57",
-      "art_a858a8640345",
-      "art_42193a791d75"
-    ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
-    "error": null,
-    "started_at": "2026-11-13 12:39:23.373984+00:00",
-    "completed_at": "2026-11-13 12:40:06.292436+00:00"
-  },
-  {
-    "id": "exec_5e069a4fad29",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_qgen_run_1af9",
+    "id": "exec_131ddd174ad7",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
     "parent_execution_id": null,
     "child_execution_ids": [],
     "agent_id": "interview-generation",
@@ -385,8 +896,8 @@
     "budgets": {
       "model_calls": 15,
       "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
       "wall_time_ms": 600000.0,
       "external_requests": 25
     },
@@ -395,27 +906,27 @@
       "tool_calls": 0,
       "tokens_in": 520,
       "tokens_out": 80,
-      "wall_time_ms": 2158.0521892756224,
+      "wall_time_ms": 1032.6107389992103,
       "external_requests": 0
     },
     "tool_call_count": 0,
     "notes": [],
     "artifact_ids": [
-      "art_a4bc5465b46f"
+      "art_61a1ae0ea1ff"
     ],
     "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
     "error": null,
-    "started_at": "2026-11-13 12:42:13.814599+00:00",
-    "completed_at": "2026-11-13 12:42:18.128395+00:00"
+    "started_at": "2026-12-30 19:55:34.649942+00:00",
+    "completed_at": "2026-12-30 19:55:44.330396+00:00"
   },
   {
-    "id": "exec_644b0d011310",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_qgen_run_1af9",
+    "id": "exec_24cddf9af63e",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
     "parent_execution_id": null,
     "child_execution_ids": [],
     "agent_id": "interview-generation",
-    "objective": "Generate exactly 5 system_design interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 1 of 3; focus on the given target_topics)",
+    "objective": "Generate exactly 5 behavioral interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 1 of 3; focus on the given target_topics)",
     "status": "completed",
     "delegation_depth": 0,
     "retries": 0,
@@ -425,8 +936,8 @@
     "budgets": {
       "model_calls": 15,
       "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
       "wall_time_ms": 600000.0,
       "external_requests": 25
     },
@@ -435,478 +946,23 @@
       "tool_calls": 0,
       "tokens_in": 520,
       "tokens_out": 80,
-      "wall_time_ms": 4614.451241213828,
+      "wall_time_ms": 518.6173249985586,
       "external_requests": 0
     },
     "tool_call_count": 0,
     "notes": [],
     "artifact_ids": [
-      "art_6c7251da011c"
+      "art_1b7682360252"
     ],
     "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
     "error": null,
-    "started_at": "2026-11-13 12:41:31.734602+00:00",
-    "completed_at": "2026-11-13 12:41:40.406098+00:00"
+    "started_at": "2026-12-30 19:55:34.010390+00:00",
+    "completed_at": "2026-12-30 19:55:44.049147+00:00"
   },
   {
-    "id": "exec_78f1d60713e9",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_curriculum_run_1af9",
-    "parent_execution_id": null,
-    "child_execution_ids": [],
-    "agent_id": "curriculum",
-    "objective": "Construct the knowledge graph of skills and prerequisite relations",
-    "status": "completed",
-    "delegation_depth": 0,
-    "retries": 0,
-    "current_activity": null,
-    "model_provider": "ScriptedToolCallingFakeModel:",
-    "model_name": "custom-model",
-    "budgets": {
-      "model_calls": 15,
-      "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 600000.0,
-      "external_requests": 25
-    },
-    "budgets_used": {
-      "model_calls": 8,
-      "tool_calls": 7,
-      "tokens_in": 3140,
-      "tokens_out": 385,
-      "wall_time_ms": 17370.7552338019,
-      "external_requests": 1
-    },
-    "tool_call_count": 7,
-    "notes": [],
-    "artifact_ids": [
-      "art_9e9f4ae561c5",
-      "art_5401c1514bdf",
-      "art_0babcc69c09c",
-      "art_442d9f81f5f6",
-      "art_286ac6d5f342",
-      "art_abafea5d7c53"
-    ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
-    "error": null,
-    "started_at": "2026-11-13 12:40:22.986201+00:00",
-    "completed_at": "2026-11-13 12:40:41.144813+00:00"
-  },
-  {
-    "id": "exec_7ba306e89037",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_qgen_run_1af9",
-    "parent_execution_id": null,
-    "child_execution_ids": [],
-    "agent_id": "interview-generation",
-    "objective": "Generate exactly 5 system_design interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 2 of 3; focus on the given target_topics)",
-    "status": "completed",
-    "delegation_depth": 0,
-    "retries": 0,
-    "current_activity": null,
-    "model_provider": "ScriptedToolCallingFakeModel:",
-    "model_name": "custom-model",
-    "budgets": {
-      "model_calls": 15,
-      "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 600000.0,
-      "external_requests": 25
-    },
-    "budgets_used": {
-      "model_calls": 1,
-      "tool_calls": 0,
-      "tokens_in": 520,
-      "tokens_out": 80,
-      "wall_time_ms": 5011.120812036097,
-      "external_requests": 0
-    },
-    "tool_call_count": 0,
-    "notes": [],
-    "artifact_ids": [
-      "art_2e26ba98d168"
-    ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
-    "error": null,
-    "started_at": "2026-11-13 12:41:32.083989+00:00",
-    "completed_at": "2026-11-13 12:41:40.096520+00:00"
-  },
-  {
-    "id": "exec_7d2bd36d0e95",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_qgen_run_1af9",
-    "parent_execution_id": null,
-    "child_execution_ids": [],
-    "agent_id": "interview-generation",
-    "objective": "Generate exactly 5 project_deep_dive interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 2 of 3; focus on the given target_topics)",
-    "status": "completed",
-    "delegation_depth": 0,
-    "retries": 0,
-    "current_activity": null,
-    "model_provider": "ScriptedToolCallingFakeModel:",
-    "model_name": "custom-model",
-    "budgets": {
-      "model_calls": 15,
-      "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 600000.0,
-      "external_requests": 25
-    },
-    "budgets_used": {
-      "model_calls": 1,
-      "tool_calls": 0,
-      "tokens_in": 520,
-      "tokens_out": 80,
-      "wall_time_ms": 2248.9384058862925,
-      "external_requests": 0
-    },
-    "tool_call_count": 0,
-    "notes": [],
-    "artifact_ids": [
-      "art_4c90ae71d391"
-    ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
-    "error": null,
-    "started_at": "2026-11-13 12:42:01.098252+00:00",
-    "completed_at": "2026-11-13 12:42:05.733172+00:00"
-  },
-  {
-    "id": "exec_830d4e70cf66",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_tech_run_1af9",
-    "parent_execution_id": "exec_e9710028d084",
-    "child_execution_ids": [],
-    "agent_id": "evidence-evaluator",
-    "objective": "Audit candidate evidence coverage",
-    "status": "completed",
-    "delegation_depth": 1,
-    "retries": 0,
-    "current_activity": null,
-    "model_provider": "ScriptedToolCallingFakeModel:",
-    "model_name": "custom-model",
-    "budgets": {
-      "model_calls": 50,
-      "tool_calls": 50,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 360000.0,
-      "external_requests": 25
-    },
-    "budgets_used": {
-      "model_calls": 1,
-      "tool_calls": 0,
-      "tokens_in": 520,
-      "tokens_out": 80,
-      "wall_time_ms": 1789.451058022678,
-      "external_requests": 0
-    },
-    "tool_call_count": 0,
-    "notes": [],
-    "artifact_ids": [
-      "art_9f3f0ffd99f9"
-    ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
-    "error": null,
-    "started_at": "2026-11-13 12:39:37.415043+00:00",
-    "completed_at": "2026-11-13 12:39:44.516488+00:00"
-  },
-  {
-    "id": "exec_898f4f4a311c",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_qgen_run_1af9",
-    "parent_execution_id": null,
-    "child_execution_ids": [],
-    "agent_id": "interview-generation",
-    "objective": "Generate exactly 5 project_deep_dive interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 3 of 3; focus on the given target_topics)",
-    "status": "completed",
-    "delegation_depth": 0,
-    "retries": 0,
-    "current_activity": null,
-    "model_provider": "ScriptedToolCallingFakeModel:",
-    "model_name": "custom-model",
-    "budgets": {
-      "model_calls": 15,
-      "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 600000.0,
-      "external_requests": 25
-    },
-    "budgets_used": {
-      "model_calls": 1,
-      "tool_calls": 0,
-      "tokens_in": 520,
-      "tokens_out": 80,
-      "wall_time_ms": 1754.740733653307,
-      "external_requests": 0
-    },
-    "tool_call_count": 0,
-    "notes": [],
-    "artifact_ids": [
-      "art_654db111aa59"
-    ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
-    "error": null,
-    "started_at": "2026-11-13 12:42:01.587687+00:00",
-    "completed_at": "2026-11-13 12:42:06.372559+00:00"
-  },
-  {
-    "id": "exec_89ba2a10e726",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_qgen_run_1af9",
-    "parent_execution_id": null,
-    "child_execution_ids": [],
-    "agent_id": "interview-generation",
-    "objective": "Generate exactly 5 resume_deep_dive interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 2 of 3; focus on the given target_topics)",
-    "status": "completed",
-    "delegation_depth": 0,
-    "retries": 0,
-    "current_activity": null,
-    "model_provider": "ScriptedToolCallingFakeModel:",
-    "model_name": "custom-model",
-    "budgets": {
-      "model_calls": 15,
-      "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 600000.0,
-      "external_requests": 25
-    },
-    "budgets_used": {
-      "model_calls": 1,
-      "tool_calls": 0,
-      "tokens_in": 520,
-      "tokens_out": 80,
-      "wall_time_ms": 2475.8126069791615,
-      "external_requests": 0
-    },
-    "tool_call_count": 0,
-    "notes": [],
-    "artifact_ids": [
-      "art_58aa77a0b9ce"
-    ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
-    "error": null,
-    "started_at": "2026-11-13 12:41:55.192622+00:00",
-    "completed_at": "2026-11-13 12:42:00.090413+00:00"
-  },
-  {
-    "id": "exec_9c3b96d7bfd8",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_qgen_run_1af9",
-    "parent_execution_id": null,
-    "child_execution_ids": [],
-    "agent_id": "interview-generation",
-    "objective": "Generate exactly 5 project_deep_dive interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 1 of 3; focus on the given target_topics)",
-    "status": "completed",
-    "delegation_depth": 0,
-    "retries": 0,
-    "current_activity": null,
-    "model_provider": "ScriptedToolCallingFakeModel:",
-    "model_name": "custom-model",
-    "budgets": {
-      "model_calls": 15,
-      "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 600000.0,
-      "external_requests": 25
-    },
-    "budgets_used": {
-      "model_calls": 1,
-      "tool_calls": 0,
-      "tokens_in": 520,
-      "tokens_out": 80,
-      "wall_time_ms": 2192.792419809848,
-      "external_requests": 0
-    },
-    "tool_call_count": 0,
-    "notes": [],
-    "artifact_ids": [
-      "art_1b22a16690b3"
-    ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
-    "error": null,
-    "started_at": "2026-11-13 12:42:01.141032+00:00",
-    "completed_at": "2026-11-13 12:42:06.292107+00:00"
-  },
-  {
-    "id": "exec_c7b522353d6a",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_qgen_run_1af9",
-    "parent_execution_id": null,
-    "child_execution_ids": [],
-    "agent_id": "interview-generation",
-    "objective": "Generate exactly 5 resume_deep_dive interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 1 of 3; focus on the given target_topics)",
-    "status": "completed",
-    "delegation_depth": 0,
-    "retries": 0,
-    "current_activity": null,
-    "model_provider": "ScriptedToolCallingFakeModel:",
-    "model_name": "custom-model",
-    "budgets": {
-      "model_calls": 15,
-      "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 600000.0,
-      "external_requests": 25
-    },
-    "budgets_used": {
-      "model_calls": 1,
-      "tool_calls": 0,
-      "tokens_in": 520,
-      "tokens_out": 80,
-      "wall_time_ms": 2595.0222508981824,
-      "external_requests": 0
-    },
-    "tool_call_count": 0,
-    "notes": [],
-    "artifact_ids": [
-      "art_d2567f939482"
-    ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
-    "error": null,
-    "started_at": "2026-11-13 12:41:54.703028+00:00",
-    "completed_at": "2026-11-13 12:41:59.381544+00:00"
-  },
-  {
-    "id": "exec_cd8ed1f05c75",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_curriculum_run_1af9",
-    "parent_execution_id": null,
-    "child_execution_ids": [],
-    "agent_id": "curriculum",
-    "objective": "Write one prerequisite-aware learning unit for each of: Skill 2, Skill 3",
-    "status": "completed",
-    "delegation_depth": 0,
-    "retries": 0,
-    "current_activity": null,
-    "model_provider": "ScriptedToolCallingFakeModel:",
-    "model_name": "custom-model",
-    "budgets": {
-      "model_calls": 15,
-      "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 600000.0,
-      "external_requests": 25
-    },
-    "budgets_used": {
-      "model_calls": 8,
-      "tool_calls": 7,
-      "tokens_in": 3140,
-      "tokens_out": 385,
-      "wall_time_ms": 40799.796267878264,
-      "external_requests": 1
-    },
-    "tool_call_count": 7,
-    "notes": [],
-    "artifact_ids": [
-      "art_a4d2ff7bd5c5",
-      "art_01ed89be2677",
-      "art_760802e77ad6",
-      "art_6b2ccf972769",
-      "art_5329a4f7374d",
-      "art_c3a7b98b2422"
-    ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
-    "error": null,
-    "started_at": "2026-11-13 12:40:42.080352+00:00",
-    "completed_at": "2026-11-13 12:41:24.786874+00:00"
-  },
-  {
-    "id": "exec_d320419a4e19",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_qgen_run_1af9",
-    "parent_execution_id": null,
-    "child_execution_ids": [],
-    "agent_id": "interview-generation",
-    "objective": "Generate exactly 5 system_design interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 3 of 3; focus on the given target_topics)",
-    "status": "completed",
-    "delegation_depth": 0,
-    "retries": 0,
-    "current_activity": null,
-    "model_provider": "ScriptedToolCallingFakeModel:",
-    "model_name": "custom-model",
-    "budgets": {
-      "model_calls": 15,
-      "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 600000.0,
-      "external_requests": 25
-    },
-    "budgets_used": {
-      "model_calls": 1,
-      "tool_calls": 0,
-      "tokens_in": 520,
-      "tokens_out": 80,
-      "wall_time_ms": 4092.915658839047,
-      "external_requests": 0
-    },
-    "tool_call_count": 0,
-    "notes": [],
-    "artifact_ids": [
-      "art_73cba7b7b3e7"
-    ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
-    "error": null,
-    "started_at": "2026-11-13 12:41:32.170683+00:00",
-    "completed_at": "2026-11-13 12:41:40.788061+00:00"
-  },
-  {
-    "id": "exec_d57c68aa6c7b",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_curriculum_run_1af9",
-    "parent_execution_id": null,
-    "child_execution_ids": [],
-    "agent_id": "curriculum",
-    "objective": "Write one prerequisite-aware learning unit for each of: Skill 0, Skill 1",
-    "status": "completed",
-    "delegation_depth": 0,
-    "retries": 0,
-    "current_activity": null,
-    "model_provider": "ScriptedToolCallingFakeModel:",
-    "model_name": "custom-model",
-    "budgets": {
-      "model_calls": 15,
-      "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 600000.0,
-      "external_requests": 25
-    },
-    "budgets_used": {
-      "model_calls": 8,
-      "tool_calls": 7,
-      "tokens_in": 3140,
-      "tokens_out": 385,
-      "wall_time_ms": 43621.68402830139,
-      "external_requests": 1
-    },
-    "tool_call_count": 7,
-    "notes": [],
-    "artifact_ids": [
-      "art_5bd5c2a6f190",
-      "art_12031261c8a4",
-      "art_5137a40d6dd9",
-      "art_a375ab301b75",
-      "art_19afc15b4767",
-      "art_e0c696c5f5a0"
-    ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
-    "error": null,
-    "started_at": "2026-11-13 12:40:41.847993+00:00",
-    "completed_at": "2026-11-13 12:41:26.962969+00:00"
-  },
-  {
-    "id": "exec_dfc70f4dbbbb",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_qgen_run_1af9",
+    "id": "exec_41557e1f5afc",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
     "parent_execution_id": null,
     "child_execution_ids": [],
     "agent_id": "interview-generation",
@@ -920,8 +976,8 @@
     "budgets": {
       "model_calls": 15,
       "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
       "wall_time_ms": 600000.0,
       "external_requests": 25
     },
@@ -930,149 +986,23 @@
       "tool_calls": 0,
       "tokens_in": 520,
       "tokens_out": 80,
-      "wall_time_ms": 1829.6324000693858,
+      "wall_time_ms": 648.1824830007099,
       "external_requests": 0
     },
     "tool_call_count": 0,
     "notes": [],
     "artifact_ids": [
-      "art_67cdcf8bb87b"
+      "art_f795d921190e"
     ],
     "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
     "error": null,
-    "started_at": "2026-11-13 12:42:07.925726+00:00",
-    "completed_at": "2026-11-13 12:42:12.348706+00:00"
+    "started_at": "2026-12-30 19:55:33.883249+00:00",
+    "completed_at": "2026-12-30 19:55:43.845973+00:00"
   },
   {
-    "id": "exec_e2a033707629",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_qgen_run_1af9",
-    "parent_execution_id": null,
-    "child_execution_ids": [],
-    "agent_id": "interview-generation",
-    "objective": "Generate exactly 5 technical_fundamentals interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 2 of 3; focus on the given target_topics)",
-    "status": "completed",
-    "delegation_depth": 0,
-    "retries": 0,
-    "current_activity": null,
-    "model_provider": "ScriptedToolCallingFakeModel:",
-    "model_name": "custom-model",
-    "budgets": {
-      "model_calls": 15,
-      "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 600000.0,
-      "external_requests": 25
-    },
-    "budgets_used": {
-      "model_calls": 1,
-      "tool_calls": 0,
-      "tokens_in": 520,
-      "tokens_out": 80,
-      "wall_time_ms": 3062.243910972029,
-      "external_requests": 0
-    },
-    "tool_call_count": 0,
-    "notes": [],
-    "artifact_ids": [
-      "art_dbaa6f8a5aad"
-    ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
-    "error": null,
-    "started_at": "2026-11-13 12:41:48.577789+00:00",
-    "completed_at": "2026-11-13 12:41:53.597233+00:00"
-  },
-  {
-    "id": "exec_e9710028d084",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_tech_run_1af9",
-    "parent_execution_id": null,
-    "child_execution_ids": [
-      "exec_830d4e70cf66"
-    ],
-    "agent_id": "technical-research",
-    "objective": "Extract architectural patterns and distributed systems signals",
-    "status": "completed",
-    "delegation_depth": 0,
-    "retries": 0,
-    "current_activity": null,
-    "model_provider": "ScriptedToolCallingFakeModel:",
-    "model_name": "custom-model",
-    "budgets": {
-      "model_calls": 40,
-      "tool_calls": 40,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 480000.0,
-      "external_requests": 25
-    },
-    "budgets_used": {
-      "model_calls": 8,
-      "tool_calls": 7,
-      "tokens_in": 3040,
-      "tokens_out": 375,
-      "wall_time_ms": 47572.334460914135,
-      "external_requests": 1
-    },
-    "tool_call_count": 7,
-    "notes": [],
-    "artifact_ids": [
-      "art_94096189c311",
-      "art_825841ec6c7a",
-      "art_d8bba3c9fbad",
-      "art_d968cc1ae146",
-      "art_43ab2a0aa8be"
-    ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
-    "error": null,
-    "started_at": "2026-11-13 12:39:23.183978+00:00",
-    "completed_at": "2026-11-13 12:40:12.186835+00:00"
-  },
-  {
-    "id": "exec_e9c4b84cb4f0",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_qgen_run_1af9",
-    "parent_execution_id": null,
-    "child_execution_ids": [],
-    "agent_id": "interview-generation",
-    "objective": "Generate exactly 5 technical_fundamentals interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 3 of 3; focus on the given target_topics)",
-    "status": "completed",
-    "delegation_depth": 0,
-    "retries": 0,
-    "current_activity": null,
-    "model_provider": "ScriptedToolCallingFakeModel:",
-    "model_name": "custom-model",
-    "budgets": {
-      "model_calls": 15,
-      "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 600000.0,
-      "external_requests": 25
-    },
-    "budgets_used": {
-      "model_calls": 1,
-      "tool_calls": 0,
-      "tokens_in": 520,
-      "tokens_out": 80,
-      "wall_time_ms": 1734.1885389760137,
-      "external_requests": 0
-    },
-    "tool_call_count": 0,
-    "notes": [],
-    "artifact_ids": [
-      "art_488828bc5d3d"
-    ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
-    "error": null,
-    "started_at": "2026-11-13 12:41:49.103417+00:00",
-    "completed_at": "2026-11-13 12:41:53.776423+00:00"
-  },
-  {
-    "id": "exec_ea3737edbcc7",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_qgen_run_1af9",
+    "id": "exec_7b4ebb8440df",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
     "parent_execution_id": null,
     "child_execution_ids": [],
     "agent_id": "interview-generation",
@@ -1086,8 +1016,8 @@
     "budgets": {
       "model_calls": 15,
       "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
       "wall_time_ms": 600000.0,
       "external_requests": 25
     },
@@ -1096,108 +1026,23 @@
       "tool_calls": 0,
       "tokens_in": 520,
       "tokens_out": 80,
-      "wall_time_ms": 2103.3294638618827,
+      "wall_time_ms": 667.7204799998435,
       "external_requests": 0
     },
     "tool_call_count": 0,
     "notes": [],
     "artifact_ids": [
-      "art_77ca774942de"
+      "art_cdfa32c2c705"
     ],
     "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
     "error": null,
-    "started_at": "2026-11-13 12:42:07.886652+00:00",
-    "completed_at": "2026-11-13 12:42:12.311175+00:00"
+    "started_at": "2026-12-30 19:55:33.542179+00:00",
+    "completed_at": "2026-12-30 19:55:43.288412+00:00"
   },
   {
-    "id": "exec_ed5388eddc0d",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_qgen_run_1af9",
-    "parent_execution_id": null,
-    "child_execution_ids": [],
-    "agent_id": "interview-generation",
-    "objective": "Generate exactly 5 target_stack interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 1 of 3; focus on the given target_topics)",
-    "status": "completed",
-    "delegation_depth": 0,
-    "retries": 0,
-    "current_activity": null,
-    "model_provider": "ScriptedToolCallingFakeModel:",
-    "model_name": "custom-model",
-    "budgets": {
-      "model_calls": 15,
-      "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 600000.0,
-      "external_requests": 25
-    },
-    "budgets_used": {
-      "model_calls": 1,
-      "tool_calls": 0,
-      "tokens_in": 520,
-      "tokens_out": 80,
-      "wall_time_ms": 2860.2583911269903,
-      "external_requests": 0
-    },
-    "tool_call_count": 0,
-    "notes": [],
-    "artifact_ids": [
-      "art_e7c490dee2a2"
-    ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
-    "error": null,
-    "started_at": "2026-11-13 12:41:41.783348+00:00",
-    "completed_at": "2026-11-13 12:41:46.848095+00:00"
-  },
-  {
-    "id": "exec_eef06424bb93",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_curriculum_run_1af9",
-    "parent_execution_id": null,
-    "child_execution_ids": [],
-    "agent_id": "curriculum",
-    "objective": "Write one prerequisite-aware learning unit for each of: Skill 4, Skill 5",
-    "status": "completed",
-    "delegation_depth": 0,
-    "retries": 0,
-    "current_activity": null,
-    "model_provider": "ScriptedToolCallingFakeModel:",
-    "model_name": "custom-model",
-    "budgets": {
-      "model_calls": 15,
-      "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
-      "wall_time_ms": 600000.0,
-      "external_requests": 25
-    },
-    "budgets_used": {
-      "model_calls": 8,
-      "tool_calls": 7,
-      "tokens_in": 3140,
-      "tokens_out": 385,
-      "wall_time_ms": 40958.691868931055,
-      "external_requests": 1
-    },
-    "tool_call_count": 7,
-    "notes": [],
-    "artifact_ids": [
-      "art_bfec07079b8b",
-      "art_3b0fb1eda5e5",
-      "art_812014fa4554",
-      "art_b6addabd0366",
-      "art_c1b78529d007",
-      "art_1d96886477d9"
-    ],
-    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
-    "error": null,
-    "started_at": "2026-11-13 12:40:42.127701+00:00",
-    "completed_at": "2026-11-13 12:41:24.986448+00:00"
-  },
-  {
-    "id": "exec_f152b9cef354",
-    "run_id": "run_1af985c4ebd3460d83b4e92f9c6f9595",
-    "task_id": "task_qgen_run_1af9",
+    "id": "exec_664cf73ec6a2",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
     "parent_execution_id": null,
     "child_execution_ids": [],
     "agent_id": "interview-generation",
@@ -1211,8 +1056,8 @@
     "budgets": {
       "model_calls": 15,
       "tool_calls": 10,
-      "tokens_in": 50000,
-      "tokens_out": 10000,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
       "wall_time_ms": 600000.0,
       "external_requests": 25
     },
@@ -1221,17 +1066,937 @@
       "tool_calls": 0,
       "tokens_in": 520,
       "tokens_out": 80,
-      "wall_time_ms": 2394.0643309615552,
+      "wall_time_ms": 587.8360329988936,
       "external_requests": 0
     },
     "tool_call_count": 0,
     "notes": [],
     "artifact_ids": [
-      "art_6adc46f60edf"
+      "art_dabc43aa20c0"
     ],
     "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
     "error": null,
-    "started_at": "2026-11-13 12:42:07.311457+00:00",
-    "completed_at": "2026-11-13 12:42:11.930247+00:00"
+    "started_at": "2026-12-30 19:55:32.834287+00:00",
+    "completed_at": "2026-12-30 19:55:43.094873+00:00"
+  },
+  {
+    "id": "exec_3be7e234ed1d",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": null,
+    "child_execution_ids": [],
+    "agent_id": "interview-generation",
+    "objective": "Generate exactly 5 project_deep_dive interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 3 of 3; focus on the given target_topics)",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 15,
+      "tool_calls": 10,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 600000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 520,
+      "tokens_out": 80,
+      "wall_time_ms": 585.2542129996436,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_9ec2aa3fec61"
+    ],
+    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
+    "error": null,
+    "started_at": "2026-12-30 19:55:32.757056+00:00",
+    "completed_at": "2026-12-30 19:55:42.449220+00:00"
+  },
+  {
+    "id": "exec_f3d843d30ab8",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": null,
+    "child_execution_ids": [],
+    "agent_id": "interview-generation",
+    "objective": "Generate exactly 5 project_deep_dive interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 2 of 3; focus on the given target_topics)",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 15,
+      "tool_calls": 10,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 600000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 520,
+      "tokens_out": 80,
+      "wall_time_ms": 734.0765629996895,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_4ee209eacb1d"
+    ],
+    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
+    "error": null,
+    "started_at": "2026-12-30 19:55:32.505415+00:00",
+    "completed_at": "2026-12-30 19:55:42.198370+00:00"
+  },
+  {
+    "id": "exec_b1708b988fca",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": null,
+    "child_execution_ids": [],
+    "agent_id": "interview-generation",
+    "objective": "Generate exactly 5 project_deep_dive interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 1 of 3; focus on the given target_topics)",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 15,
+      "tool_calls": 10,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 600000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 520,
+      "tokens_out": 80,
+      "wall_time_ms": 488.0591439996351,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_b5e55c95d032"
+    ],
+    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
+    "error": null,
+    "started_at": "2026-12-30 19:55:31.764692+00:00",
+    "completed_at": "2026-12-30 19:55:41.745503+00:00"
+  },
+  {
+    "id": "exec_42696dec2682",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": null,
+    "child_execution_ids": [],
+    "agent_id": "interview-generation",
+    "objective": "Generate exactly 5 resume_deep_dive interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 3 of 3; focus on the given target_topics)",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 15,
+      "tool_calls": 10,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 600000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 520,
+      "tokens_out": 80,
+      "wall_time_ms": 571.5938359990105,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_67607031b1e1"
+    ],
+    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
+    "error": null,
+    "started_at": "2026-12-30 19:55:31.716683+00:00",
+    "completed_at": "2026-12-30 19:55:41.532555+00:00"
+  },
+  {
+    "id": "exec_5ed6b8168b1b",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": null,
+    "child_execution_ids": [],
+    "agent_id": "interview-generation",
+    "objective": "Generate exactly 5 resume_deep_dive interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 2 of 3; focus on the given target_topics)",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 15,
+      "tool_calls": 10,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 600000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 520,
+      "tokens_out": 80,
+      "wall_time_ms": 520.0684370011004,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_69b3b75f2a21"
+    ],
+    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
+    "error": null,
+    "started_at": "2026-12-30 19:55:31.673728+00:00",
+    "completed_at": "2026-12-30 19:55:41.047523+00:00"
+  },
+  {
+    "id": "exec_97759cd8865c",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": null,
+    "child_execution_ids": [],
+    "agent_id": "interview-generation",
+    "objective": "Generate exactly 5 resume_deep_dive interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 1 of 3; focus on the given target_topics)",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 15,
+      "tool_calls": 10,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 600000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 520,
+      "tokens_out": 80,
+      "wall_time_ms": 320.72285499998543,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_36b621146654"
+    ],
+    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
+    "error": null,
+    "started_at": "2026-12-30 19:55:30.927295+00:00",
+    "completed_at": "2026-12-30 19:55:40.932612+00:00"
+  },
+  {
+    "id": "exec_94b0a7b12e1a",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": null,
+    "child_execution_ids": [],
+    "agent_id": "interview-generation",
+    "objective": "Generate exactly 5 technical_fundamentals interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 3 of 3; focus on the given target_topics)",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 15,
+      "tool_calls": 10,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 600000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 520,
+      "tokens_out": 80,
+      "wall_time_ms": 416.0967140014691,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_2c0d5a2ecc0d"
+    ],
+    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
+    "error": null,
+    "started_at": "2026-12-30 19:55:30.811554+00:00",
+    "completed_at": "2026-12-30 19:55:40.218464+00:00"
+  },
+  {
+    "id": "exec_76839ce0c308",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": null,
+    "child_execution_ids": [],
+    "agent_id": "interview-generation",
+    "objective": "Generate exactly 5 technical_fundamentals interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 2 of 3; focus on the given target_topics)",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 15,
+      "tool_calls": 10,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 600000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 520,
+      "tokens_out": 80,
+      "wall_time_ms": 566.8720590001612,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_aa97b34467df"
+    ],
+    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
+    "error": null,
+    "started_at": "2026-12-30 19:55:30.756133+00:00",
+    "completed_at": "2026-12-30 19:55:40.134028+00:00"
+  },
+  {
+    "id": "exec_4e89c71a6d6a",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": null,
+    "child_execution_ids": [],
+    "agent_id": "interview-generation",
+    "objective": "Generate exactly 5 technical_fundamentals interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 1 of 3; focus on the given target_topics)",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 15,
+      "tool_calls": 10,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 600000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 520,
+      "tokens_out": 80,
+      "wall_time_ms": 677.0484589997068,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_da5fd69d9db9"
+    ],
+    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
+    "error": null,
+    "started_at": "2026-12-30 19:55:29.649499+00:00",
+    "completed_at": "2026-12-30 19:55:39.284238+00:00"
+  },
+  {
+    "id": "exec_0e8aa861cc48",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": null,
+    "child_execution_ids": [],
+    "agent_id": "interview-generation",
+    "objective": "Generate exactly 5 target_stack interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 3 of 3; focus on the given target_topics)",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 15,
+      "tool_calls": 10,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 600000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 520,
+      "tokens_out": 80,
+      "wall_time_ms": 789.7882020006364,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_774dbb90a84c"
+    ],
+    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
+    "error": null,
+    "started_at": "2026-12-30 19:55:29.568242+00:00",
+    "completed_at": "2026-12-30 19:55:39.154680+00:00"
+  },
+  {
+    "id": "exec_13802d065d82",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": null,
+    "child_execution_ids": [],
+    "agent_id": "interview-generation",
+    "objective": "Generate exactly 5 target_stack interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 2 of 3; focus on the given target_topics)",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 15,
+      "tool_calls": 10,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 600000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 520,
+      "tokens_out": 80,
+      "wall_time_ms": 852.0128540003498,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_398cc3a8e259"
+    ],
+    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
+    "error": null,
+    "started_at": "2026-12-30 19:55:29.542065+00:00",
+    "completed_at": "2026-12-30 19:55:37.882274+00:00"
+  },
+  {
+    "id": "exec_d47be902789a",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": null,
+    "child_execution_ids": [],
+    "agent_id": "interview-generation",
+    "objective": "Generate exactly 5 target_stack interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 1 of 3; focus on the given target_topics)",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 15,
+      "tool_calls": 10,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 600000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 520,
+      "tokens_out": 80,
+      "wall_time_ms": 395.17778899971745,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_1bbb7e0e767b"
+    ],
+    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
+    "error": null,
+    "started_at": "2026-12-30 19:55:28.783115+00:00",
+    "completed_at": "2026-12-30 19:55:36.871908+00:00"
+  },
+  {
+    "id": "exec_c0df05b28b8d",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": null,
+    "child_execution_ids": [],
+    "agent_id": "interview-generation",
+    "objective": "Generate exactly 5 system_design interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 2 of 3; focus on the given target_topics)",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 15,
+      "tool_calls": 10,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 600000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 520,
+      "tokens_out": 80,
+      "wall_time_ms": 322.53824599865766,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_40a211fab9b0"
+    ],
+    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
+    "error": null,
+    "started_at": "2026-12-30 19:55:28.776397+00:00",
+    "completed_at": "2026-12-30 19:55:37.733155+00:00"
+  },
+  {
+    "id": "exec_d657388df3b1",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": null,
+    "child_execution_ids": [],
+    "agent_id": "interview-generation",
+    "objective": "Generate exactly 5 system_design interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 3 of 3; focus on the given target_topics)",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 15,
+      "tool_calls": 10,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 600000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 520,
+      "tokens_out": 80,
+      "wall_time_ms": 499.4429320013296,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_681c52e53ecf"
+    ],
+    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
+    "error": null,
+    "started_at": "2026-12-30 19:55:28.765934+00:00",
+    "completed_at": "2026-12-30 19:55:36.786729+00:00"
+  },
+  {
+    "id": "exec_review_089915076728101e",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": "exec_feeb730c9530",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 566.6866770006891,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_38d228f6238a"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:27.816815+00:00",
+    "completed_at": "2026-12-30 19:55:28.570708+00:00"
+  },
+  {
+    "id": "exec_feeb730c9530",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_qgen_run_5432",
+    "parent_execution_id": null,
+    "child_execution_ids": [],
+    "agent_id": "interview-generation",
+    "objective": "Generate exactly 5 system_design interview questions with rigorous rubrics for Lead Backend Architect at Acme Systems (batch 1 of 3; focus on the given target_topics)",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 15,
+      "tool_calls": 10,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 600000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 520,
+      "tokens_out": 80,
+      "wall_time_ms": 184.1807009986951,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_e732972d58d6"
+    ],
+    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
+    "error": null,
+    "started_at": "2026-12-30 19:55:27.406158+00:00",
+    "completed_at": "2026-12-30 19:55:28.678860+00:00"
+  },
+  {
+    "id": "exec_review_2cad42d594ae0078",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_curriculum_run_5432",
+    "parent_execution_id": "exec_182f71b2eafc",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 228.75468699930934,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_c8b03186d9ed"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:26.559517+00:00",
+    "completed_at": "2026-12-30 19:55:26.979246+00:00"
+  },
+  {
+    "id": "exec_review_a264293b22cc9901",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_curriculum_run_5432",
+    "parent_execution_id": "exec_c1650d612c1d",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 303.16905600011523,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_0e0f0da32033"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:25.952541+00:00",
+    "completed_at": "2026-12-30 19:55:26.578352+00:00"
+  },
+  {
+    "id": "exec_review_cc6b58b186d80c31",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_curriculum_run_5432",
+    "parent_execution_id": "exec_f6b134848a81",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 396.8983679988014,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_06f1bce28ab0"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:25.926186+00:00",
+    "completed_at": "2026-12-30 19:55:26.548369+00:00"
+  },
+  {
+    "id": "exec_review_b01ba31d7f0310de",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_curriculum_run_5432",
+    "parent_execution_id": "exec_de5409786e49",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 374.30756999856385,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_dc4f6b542ec3"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:25.235977+00:00",
+    "completed_at": "2026-12-30 19:55:25.944636+00:00"
+  },
+  {
+    "id": "exec_review_4ba34e0cf6fb3520",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_curriculum_run_5432",
+    "parent_execution_id": "exec_ce1aa67b2342",
+    "child_execution_ids": [],
+    "agent_id": "advisor",
+    "objective": "Review the candidate deliverable against the supplied objective and contract.",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 8,
+      "tool_calls": 4,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 180000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 20,
+      "tokens_out": 15,
+      "wall_time_ms": 494.9459340004978,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_dd1aca47f7eb"
+    ],
+    "public_summary": "verdict='approve' issue='none' target_stage=None reason='Deliverable satisfies the objective and contract.' recovery_strategy=None",
+    "error": null,
+    "started_at": "2026-12-30 19:55:25.078414+00:00",
+    "completed_at": "2026-12-30 19:55:25.918710+00:00"
+  },
+  {
+    "id": "exec_182f71b2eafc",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_curriculum_run_5432",
+    "parent_execution_id": null,
+    "child_execution_ids": [],
+    "agent_id": "curriculum",
+    "objective": "Write one prerequisite-aware learning unit for each of: Skill 5",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 15,
+      "tool_calls": 10,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 600000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 520,
+      "tokens_out": 80,
+      "wall_time_ms": 565.527901000678,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_7d91d82a9b07"
+    ],
+    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
+    "error": null,
+    "started_at": "2026-12-30 19:55:24.969125+00:00",
+    "completed_at": "2026-12-30 19:55:27.069661+00:00"
+  },
+  {
+    "id": "exec_c1650d612c1d",
+    "run_id": "run_54323a628a1643919366798c7f859186",
+    "task_id": "task_curriculum_run_5432",
+    "parent_execution_id": null,
+    "child_execution_ids": [],
+    "agent_id": "curriculum",
+    "objective": "Write one prerequisite-aware learning unit for each of: Skill 4",
+    "status": "completed",
+    "delegation_depth": 0,
+    "retries": 0,
+    "current_activity": null,
+    "model_provider": "ScriptedToolCallingFakeModel:",
+    "model_name": "custom-model",
+    "budgets": {
+      "model_calls": 15,
+      "tool_calls": 10,
+      "tokens_in": 120000,
+      "tokens_out": 24000,
+      "wall_time_ms": 600000.0,
+      "external_requests": 25
+    },
+    "budgets_used": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "tokens_in": 520,
+      "tokens_out": 80,
+      "wall_time_ms": 650.9734129995195,
+      "external_requests": 0
+    },
+    "tool_call_count": 0,
+    "notes": [],
+    "artifact_ids": [
+      "art_b64696145555"
+    ],
+    "public_summary": "Grounded research confirms Acme uses distributed Python and Rust.",
+    "error": null,
+    "started_at": "2026-12-30 19:55:24.928379+00:00",
+    "completed_at": "2026-12-30 19:55:26.848719+00:00"
   }
 ]

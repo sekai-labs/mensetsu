@@ -4,6 +4,7 @@ import pytest
 
 import src.orchestration.service as service_module
 from src.orchestration.service import WorkflowService
+from src.orchestration.service import queries as service_queries
 
 
 @pytest.mark.asyncio
@@ -15,6 +16,7 @@ async def test_tool_output_pages_by_utf8_bytes_without_splitting_characters(monk
             return SimpleNamespace(output_summary=summary)
 
     monkeypatch.setattr(service_module, "get_ledger", lambda: FakeLedger())
+    monkeypatch.setattr(service_queries, "get_ledger", lambda: FakeLedger())
     first = await WorkflowService.get_tool_output("run", "tool", offset=0, limit=2)
     assert first is not None
     assert first.content == "A🙂"

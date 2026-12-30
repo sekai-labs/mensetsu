@@ -43,7 +43,7 @@ async function startSavedApplication(
 
 export async function confirmEmailApplication(api: ApplicationHandoffApi, applicationId: string): Promise<ApplicationRecord> {
   let application = unwrapApplication(await api.getApplication(applicationId));
-  if (application.application_method !== 'email' || !application.recipient_email) {
+  if (application.application_method !== 'email' || !application.contact_email) {
     throw new Error('This application is not prepared for email.');
   }
   if (application.status === 'submitted') return application;

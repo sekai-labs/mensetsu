@@ -207,7 +207,8 @@ const formatJson = (val: unknown) => {
 <template>
   <aside
     v-if="isOpen"
-    class="w-full lg:w-[450px] shrink-0 border-l border-[var(--border-hairline)] bg-[var(--bg-panel)] flex flex-col h-full overflow-hidden z-30"
+    data-testid="execution-inspector"
+    class="inspector-sheet w-full lg:w-[450px] shrink-0 border-l border-[var(--border-hairline)] bg-[var(--bg-panel)] flex flex-col h-full overflow-hidden z-30"
   >
 
     <div class="p-4 border-b border-[var(--border-hairline)] flex items-center justify-between gap-3 shrink-0 bg-[var(--bg-chrome)]">
@@ -495,3 +496,16 @@ const formatJson = (val: unknown) => {
     </div>
   </aside>
 </template>
+
+<style scoped>
+@media (max-width: 760px) {
+  .inspector-sheet {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 70;
+    border-left: 0;
+  }
+}
+</style>

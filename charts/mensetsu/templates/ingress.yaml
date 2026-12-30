@@ -22,6 +22,15 @@ spec:
     - host: {{ .Values.ingress.webHost | quote }}
       http:
         paths:
+          {{- if .Values.api.enabled }}
+          - path: /api/v1
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "mensetsu.fullname" . }}-api
+                port:
+                  number: {{ .Values.api.service.httpPort }}
+          {{- end }}
           - path: /
             pathType: Prefix
             backend:

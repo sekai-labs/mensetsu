@@ -1,5 +1,8 @@
+import asyncio
+import base64
 import json
 import os
+import time
 from typing import Any
 
 import httpx
@@ -52,6 +55,77 @@ class SurrealDirectClient:
             "surreal-db": st.surreal_db,
             "Accept": "application/json",
         }
+        self._client: httpx.AsyncClient | None = None
+        self._client_loop: asyncio.AbstractEventLoop | None = None
+        self._token: str | None = None
+        self._token_expiry: float = 0.0
+        self._auth_lock: asyncio.Lock | None = None
+
+    def _get_client(self) -> httpx.AsyncClient:
+        """Return the event-loop-bound HTTP client, creating it lazily."""
+        loop = asyncio.get_running_loop()
+        if self._client is not None and (self._client.is_closed or self._client_loop is not loop):
+            stale = self._client
+            self._client = None
+            self._client_loop = None
+            if not stale.is_closed:
+                try:
+                    loop.create_task(stale.aclose())
+                except RuntimeError:
+                    pass
+        if self._client is None:
+            self._client = httpx.AsyncClient(timeout=10.0)
+            self._client_loop = loop
+        return self._client
+
+    async def aclose(self) -> None:
+        """Close the underlying pooled HTTP client if it exists."""
+        if self._client is not None and not self._client.is_closed:
+            await self._client.aclose()
+        self._client = None
+        self._client_loop = None
+        self._token = None
+        self._token_expiry = 0.0
+        self._auth_lock = None
+
+    @staticmethod
+    def _jwt_expiry(token: str) -> float:
+        """Decode a JWT ``exp`` claim without verifying the signature."""
+        try:
+            payload = token.split(".")[1]
+            padded = payload + "=" * (-len(payload) % 4)
+            decoded = json.loads(base64.urlsafe_b64decode(padded).decode("utf-8"))
+            exp = decoded.get("exp")
+            if isinstance(exp, (int, float)):
+                return float(exp)
+        except Exception:
+            pass
+        return time.time() + 3000.0
+
+    async def _ensure_auth(self, client: httpx.AsyncClient) -> dict[str, str]:
+        """Return request headers with a cached bearer token (or Basic fallback)."""
+        loop = asyncio.get_running_loop()
+        if self._auth_lock is None or self._client_loop is not loop:
+            self._auth_lock = asyncio.Lock()
+        async with self._auth_lock:
+            if self._token and time.time() < self._token_expiry - 30.0:
+                return {**self.headers, "Authorization": f"Bearer {self._token}"}
+            user, password = self.auth
+            try:
+                resp = await client.post(
+                    f"{self.base_url}/signin",
+                    json={"user": user, "pass": password},
+                    headers={"Accept": "application/json"},
+                )
+                if resp.status_code == 200:
+                    token = resp.json().get("token")
+                    if isinstance(token, str) and token:
+                        self._token = token
+                        self._token_expiry = self._jwt_expiry(token)
+                        return {**self.headers, "Authorization": f"Bearer {token}"}
+            except Exception:
+                pass
+            return dict(self.headers)
 
     async def execute_query(self, query: str, vars: dict | None = None) -> list[dict]:
         """Execute a SurrealQL query over HTTP and return per-statement results.
@@ -59,8 +133,8 @@ class SurrealDirectClient:
         Bound ``vars`` are emitted as ``LET`` statements before the query so
         no client-side interpolation occurs. Values are sanitized for UTF-16
         surrogates and stripped of ``None`` entries inside dicts/lists (a
-        top-level ``None`` is bound as ``NONE``). Each call opens a short-lived
-        HTTP client with a 10-second timeout.
+        top-level ``None`` is bound as ``NONE``). The pooled HTTP client is reused for the
+        lifetime of the event loop with a 10-second request timeout.
 
         Args:
             query: SurrealQL text, optionally containing ``$param`` references.
@@ -127,27 +201,39 @@ class SurrealDirectClient:
                 val_json = json.dumps(drop_none(clean_value(v)), default=str, ensure_ascii=False)
                 let_lines.append("LET $" + str(k) + " = " + val_json + ";")
             full_query = "\n".join(let_lines) + "\n" + query
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.post(
-                f"{self.base_url}/sql",
-                auth=self.auth,
-                headers=self.headers,
-                content=full_query.encode("utf-8", "ignore"),
+        client = self._get_client()
+        headers = await self._ensure_auth(client)
+        request_kwargs: dict[str, Any] = {
+            "headers": headers,
+            "content": full_query.encode("utf-8", "ignore"),
+        }
+        if "Authorization" not in headers:
+            request_kwargs["auth"] = self.auth
+        resp = await client.post(f"{self.base_url}/sql", **request_kwargs)
+        if resp.status_code == 401:
+            self._token = None
+            self._token_expiry = 0.0
+            headers = await self._ensure_auth(client)
+            request_kwargs["headers"] = headers
+            if "Authorization" in headers:
+                request_kwargs.pop("auth", None)
+            else:
+                request_kwargs["auth"] = self.auth
+            resp = await client.post(f"{self.base_url}/sql", **request_kwargs)
+        if resp.status_code >= 400:
+            raise SurrealQueryError(f"SurrealDB HTTP {resp.status_code}: {resp.text[:500]}")
+        results = resp.json()
+        failures = [
+            (idx, item.get("result") or item.get("detail"))
+            for idx, item in enumerate(results if isinstance(results, list) else [])
+            if isinstance(item, dict) and item.get("status") == "ERR"
+        ]
+        if failures:
+            root = next(
+                (f for f in failures if "not executed" not in str(f[1]).lower()),
+                failures[0],
             )
-            if resp.status_code >= 400:
-                raise SurrealQueryError(f"SurrealDB HTTP {resp.status_code}: {resp.text[:500]}")
-            results = resp.json()
-            failures = [
-                (idx, item.get("result") or item.get("detail"))
-                for idx, item in enumerate(results if isinstance(results, list) else [])
-                if isinstance(item, dict) and item.get("status") == "ERR"
-            ]
-            if failures:
-                root = next(
-                    (f for f in failures if "not executed" not in str(f[1]).lower()),
-                    failures[0],
-                )
-                raise SurrealQueryError(
-                    f"SurrealDB statement {root[0]} failed: {root[1]} ({len(failures)} failed statements)"
-                )
-            return results
+            raise SurrealQueryError(
+                f"SurrealDB statement {root[0]} failed: {root[1]} ({len(failures)} failed statements)"
+            )
+        return results

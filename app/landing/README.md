@@ -13,7 +13,7 @@ and no API credentials. Sign-in and workspace actions are plain links to `PUBLIC
 | --- | --- |
 | Framework | Astro 7, static `output: 'static'` (scripts run Astro under Bun) |
 | Styling | Tailwind CSS v4 via `@tailwindcss/vite`; design tokens and component styles in `src/styles/global.css` |
-| Tests | Vitest (navigation, table of contents, workspace URLs, canonical paths) |
+| Tests | Vitest (workspace URL normalization and link generation) |
 | Runtime | nginx serving the prerendered `dist/` directory |
 | Port | Container `80`, host `3002` in `docker-compose.yml` |
 
@@ -45,38 +45,24 @@ app/landing/
 ├── src/
 │   ├── components/
 │   │   ├── landing/             Hero, pipeline, feature grid, architecture, CTA
-│   │   ├── docs/                Sidebar, table of contents, breadcrumb, pager
+│   │   ├── docs/                Starlight header and footer customizations
 │   │   ├── navigation/          Header and footer
 │   │   └── ui/                  Callout and code block
+│   ├── content/
+│   │   └── docs/docs/           Starlight MDX guides and index
 │   ├── data/
-│   │   ├── docsNavigation.ts    Documentation tree, search, adjacent links
-│   │   ├── docsToc.ts           Heading ids and table-of-contents extraction
+│   │   ├── docsNavigation.ts    Canonical documentation path helper
 │   │   └── workspace.ts         PUBLIC_WORKSPACE_URL resolver
 │   ├── layouts/
-│   │   ├── DocsLayout.astro
 │   │   └── Layout.astro
 │   ├── pages/
 │   │   ├── index.astro
 │   │   ├── 404.astro
-│   │   └── docs/
-│   │       ├── index.astro                 Guide index by reader task
-│   │       ├── prepare/index.astro         Create a preparation
-│   │       ├── results/index.astro         Review results and practice
-│   │       ├── account/index.astro         Account, files, and privacy
-│   │       ├── setup/index.astro           Local setup and deployment
-│   │       ├── workflows/index.astro       Preparation run behavior
-│   │       ├── architecture/index.astro    API and service architecture
-│   │       ├── modules/index.astro         Repository map and ownership
-│   │       ├── auth/index.astro            Sign-in configuration
-│   │       ├── metrics/index.astro         Usage and token records
-│   │       ├── security/index.astro        Data and security boundaries
-│   │       ├── operations/index.astro      Operations and maintenance
-│   │       └── contributing/index.astro    Contributing guide
+│   │   ├── fr/index.astro
+│   │   └── ja/index.astro
 │   └── styles/
-│       └── global.css           Tailwind import, theme tokens, base styles
+│       └── docs.css             Starlight and shared documentation styles
 └── test/
-    ├── docs-navigation.test.ts
-    ├── docs-toc.test.ts
     └── workspace-url.test.ts
 ```
 
@@ -130,7 +116,7 @@ curl -fsS http://localhost:3002/ >/dev/null
 ```bash
 for path in / /docs/ /docs/prepare/ /docs/results/ /docs/account/ \
             /docs/setup/ /docs/workflows/ /docs/architecture/ \
-            /docs/modules/ /docs/auth/ /docs/metrics/ /docs/security/ \
+            /docs/auth/ /docs/metrics/ /docs/security/ \
             /docs/operations/ /docs/contributing/; do
   code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:3002${path}")
   test "$code" = "200"

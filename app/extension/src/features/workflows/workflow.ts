@@ -489,9 +489,17 @@ export function createWorkflow({
           await activeStore.deletePending(item.applicationId);
           continue;
         }
+        const outcome = item.pending?.lastOutcome;
+        // An uncertain outcome belongs in `unknown`; forcing submitted=false
+        // would permanently close the server's reconciliation path. Leave it
+        // for the user to confirm or deny explicitly.
+        if (!outcome || outcome === OUTCOME.UNCERTAIN) {
+          results.push({ applicationId: item.applicationId, recovered: false, skipped: true });
+          continue;
+        }
         try {
           const result = await reconcile(item.pending.tabId, {
-            submitted: false
+            submitted: outcome === OUTCOME.CONFIRMED
           } satisfies ReconcileApplicationRequestDto);
           results.push({ applicationId: item.applicationId, recovered: true, review: result.review });
         } catch (error) {

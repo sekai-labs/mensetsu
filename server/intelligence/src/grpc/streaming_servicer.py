@@ -166,11 +166,14 @@ class WorkflowEventStreamServicer(streaming_pb2_grpc.WorkflowEventStreamServiceS
                 return
             except Exception as e:
                 logger.exception(f"Subscription loop for {run_id} ended: {e}")
-                if next_event is not None and not next_event.done():
-                    next_event.cancel()
+            finally:
+                if next_event is not None:
+                    if not next_event.done():
+                        next_event.cancel()
                     with contextlib.suppress(BaseException):
                         await next_event
-                await live_gen.aclose()
+                with contextlib.suppress(Exception):
+                    await live_gen.aclose()
 
         async def reader_loop():
             """Consume client messages and drive subscriptions.

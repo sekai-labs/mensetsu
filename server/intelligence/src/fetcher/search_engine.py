@@ -2,7 +2,7 @@ import asyncio
 import logging
 import os
 import time
-from collections import defaultdict
+from collections import OrderedDict, defaultdict, deque
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Literal
@@ -12,6 +12,9 @@ import httpx
 from src.fetcher.ssrf_client import validate_url_for_ssrf
 
 logger = logging.getLogger("mensetsu.search")
+
+SEARCH_CACHE_MAX_ENTRIES = 256
+SEARCH_HISTORY_MAX_ENTRIES = 200
 
 
 @dataclass
@@ -97,8 +100,8 @@ class AgentSearchEngine:
         self.brave_api_key = os.environ.get("BRAVE_API_KEY")
         self.serpapi_api_key = os.environ.get("SERPAPI_API_KEY")
         self.searxng_url = os.environ.get("SEARXNG_URL")
-        self.history: list[dict[str, Any]] = []
-        self._cache: dict[str, list[SearchResult]] = {}
+        self.history: deque[dict[str, Any]] = deque(maxlen=SEARCH_HISTORY_MAX_ENTRIES)
+        self._cache: OrderedDict[str, list[SearchResult]] = OrderedDict()
         self.last_search_blocked: bool = False
 
     async def search(
@@ -147,8 +150,10 @@ class AgentSearchEngine:
             return []
 
         cache_key = f"web:{clean_q}:{limit}"
-        if cache_key in self._cache:
-            return self._cache[cache_key]
+        cached_results = self._cache.get(cache_key)
+        if cached_results is not None:
+            self._cache.move_to_end(cache_key)
+            return cached_results
 
         start_time = time.time()
         results: list[SearchResult] = []
@@ -197,6 +202,9 @@ class AgentSearchEngine:
             }
         )
         self._cache[cache_key] = deduped
+        self._cache.move_to_end(cache_key)
+        while len(self._cache) > SEARCH_CACHE_MAX_ENTRIES:
+            self._cache.popitem(last=False)
         return deduped
 
     def _deduplicate_results(
@@ -266,7 +274,7 @@ class AgentSearchEngine:
             for item in data.get("results", []):
                 u = item.get("url", "")
                 try:
-                    validate_url_for_ssrf(u)
+                    await validate_url_for_ssrf(u)
                 except Exception:
                     continue
                 out.append(
@@ -309,7 +317,7 @@ class AgentSearchEngine:
             for item in data.get("web", {}).get("results", [])[:limit]:
                 u = item.get("url", "")
                 try:
-                    validate_url_for_ssrf(u)
+                    await validate_url_for_ssrf(u)
                 except Exception:
                     continue
                 out.append(
@@ -353,7 +361,7 @@ class AgentSearchEngine:
             for item in data.get("organic_results", [])[:limit]:
                 u = item.get("link", "")
                 try:
-                    validate_url_for_ssrf(u)
+                    await validate_url_for_ssrf(u)
                 except Exception:
                     continue
                 out.append(
@@ -401,7 +409,7 @@ class AgentSearchEngine:
             for item in raw_results[:limit]:
                 u = item.get("url", "")
                 try:
-                    validate_url_for_ssrf(u)
+                    await validate_url_for_ssrf(u)
                 except Exception:
                     continue
                 out.append(

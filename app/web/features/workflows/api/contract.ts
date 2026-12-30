@@ -9,6 +9,7 @@ import type {
   ToolOutputResponse,
   WorkflowEvent,
 } from '~/models/generated/workflows.v1'
+import { WORKFLOW_EVENT_TYPES } from '~/models/generated/workflows.v1'
 
 export interface ParsedSseFrame {
   id?: number
@@ -17,42 +18,7 @@ export interface ParsedSseFrame {
   rawEvent?: WorkflowEvent
 }
 
-export const KNOWN_EVENT_TYPES: Record<string, true> = {
-  'workflow.created': true,
-  'workflow.started': true,
-  'workflow.completed': true,
-  'workflow.failed': true,
-  'workflow.cancelled': true,
-  'plan.created': true,
-  'plan.revised': true,
-  'task.added': true,
-  'task.removed': true,
-  'task.queued': true,
-  'task.started': true,
-  'task.completed': true,
-  'task.failed': true,
-  'task.retrying': true,
-  'task.blocked': true,
-  'agent.started': true,
-  'agent.activity': true,
-  'agent.completed': true,
-  'agent.failed': true,
-  'agent.model_usage': true,
-  'delegation.requested': true,
-  'delegation.accepted': true,
-  'delegation.started': true,
-  'delegation.completed': true,
-  'delegation.failed': true,
-  'tool.started': true,
-  'tool.completed': true,
-  'tool.failed': true,
-  'artifact.created': true,
-  'finding.saved': true,
-  'evidence.saved': true,
-  'checkpoint.created': true,
-  'execution.resumed': true,
-  'worker.recovered': true,
-}
+export const KNOWN_EVENT_TYPES: ReadonlySet<string> = new Set(WORKFLOW_EVENT_TYPES)
 
 export const TERMINAL_EVENT_TYPES: Record<string, true> = {
   'workflow.completed': true,
@@ -110,7 +76,7 @@ export function parseWorkflowEvent(raw: unknown): WorkflowEvent | null {
     return null
   }
 
-  if (!KNOWN_EVENT_TYPES[eventType]) {
+  if (!KNOWN_EVENT_TYPES.has(eventType)) {
     console.warn(`[WorkflowContract] Unknown event type encountered: "${eventType}". Ignoring without crash.`, envelope)
     return null
   }

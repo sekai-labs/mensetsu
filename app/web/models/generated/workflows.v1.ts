@@ -2173,6 +2173,7 @@ export type TaskStatus =
   | 'running'
   | 'completed'
   | 'failed'
+  | 'timeout'
   | 'retrying'
   | 'blocked'
   | 'cancelled'

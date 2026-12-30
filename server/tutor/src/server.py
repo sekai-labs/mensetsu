@@ -9,6 +9,7 @@ import os
 import grpc
 from src.agent import run_tutor_chat
 from src.grpc.v1 import tutor_pb2, tutor_pb2_grpc
+from src.internal_auth import GrpcAuthInterceptor, get_internal_token
 from src.providers import fetch_provider_models, list_configured_providers
 
 logging.basicConfig(
@@ -99,9 +100,12 @@ class TutorServicer(tutor_pb2_grpc.TutorServiceServicer):
 
 async def serve() -> None:
     port = int(os.environ.get("TUTOR_GRPC_PORT", "50053"))
-    server = grpc.aio.server()
+    get_internal_token()
+    server = grpc.aio.server(interceptors=[GrpcAuthInterceptor()])
     tutor_pb2_grpc.add_TutorServiceServicer_to_server(TutorServicer(), server)
-    server.add_insecure_port(f"0.0.0.0:{port}")
+    bound_port = server.add_insecure_port(f"0.0.0.0:{port}")
+    if bound_port == 0:
+        raise RuntimeError(f"Failed to bind mensetsu-tutor gRPC to 0.0.0.0:{port}")
     logger.info("mensetsu-tutor gRPC listening on 0.0.0.0:%d", port)
     await server.start()
     await server.wait_for_termination()

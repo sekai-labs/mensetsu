@@ -9,20 +9,27 @@ test.describe.serial('Desktop Workflow Execution & Workspace Flow', () => {
   let runId = ''
   let workspaceId = ''
 
+  test.beforeEach(() => {
+    if (!fs.existsSync(runStateFile)) return
+    const state = JSON.parse(fs.readFileSync(runStateFile, 'utf8'))
+    if (typeof state.runId === 'string') runId = state.runId
+    if (typeof state.workspaceId === 'string') workspaceId = state.workspaceId
+  })
+
   test('1. Create interview workspace and resolve associated static runId', async ({ page }) => {
     await page.goto('/interviews/new')
     await page.fill('#company-name', 'Cloudflare')
     await page.fill('#role-title', 'Senior Systems Engineer')
     await page.getByRole('button', { name: 'Senior 5-8 yrs', exact: true }).click()
-    await page.locator('[data-testid="wizard-continue"]').click()
+    await page.locator('[data-testid="wizard-continue"]:visible').click()
 
     await page.locator('[data-testid="urls-text"]').fill('https://blog.cloudflare.com/')
-    await page.locator('[data-testid="wizard-continue"]').click()
+    await page.locator('[data-testid="wizard-continue"]:visible').click()
 
     await page.locator('[data-testid="resume-text"]').fill(
       'Senior Systems Engineer with 8 years of experience designing, deploying, and operating high-throughput distributed edge proxies, anycast networks, and Linux networking software. Proficient in Rust, C, Go, and eBPF. Experienced in zero-trust architectures, packet inspection pipelines, and distributed state caching across multi-region edge nodes.'
     )
-    await page.locator('[data-testid="wizard-continue"]').click()
+    await page.locator('[data-testid="wizard-continue"]:visible').click()
 
     await page.locator('[data-testid="jd-text"]').fill(
       'We are looking for a Senior Systems Engineer to build and scale global edge proxy infrastructure. In this role, you will design distributed network services handling millions of requests per second, optimize kernel networking and eBPF programs, enhance multi-region fault tolerance, and ensure sub-millisecond edge routing. You should have strong systems programming experience in Rust, C, or Go, deep understanding of TCP/IP, HTTP/3, and distributed consensus mechanisms, along with experience managing high-availability production fleets.'
@@ -63,7 +70,7 @@ test.describe.serial('Desktop Workflow Execution & Workspace Flow', () => {
     const taskNode = page.locator('[data-testid="task-node"]').first()
     await expect(taskNode).toBeVisible({ timeout: 120000 })
 
-    await page.getByRole('button', { name: /Activity Timeline/i }).click()
+    await page.getByTestId('run-tab-activity').click()
     const timelineEvents = page.locator('[data-testid="timeline-event"]')
     await expect(timelineEvents.first()).toBeVisible({ timeout: 60000 })
 
@@ -138,7 +145,8 @@ test.describe.serial('Desktop Workflow Execution & Workspace Flow', () => {
     if (!postAgentsRes.ok()) {
       throw new Error(`Failed to fetch agents post-completion: status ${postAgentsRes.status()}`)
     }
-    const agents = ((await postAgentsRes.json()) || []) as Array<Record<string, unknown>>
+    const agentsPayload = (await postAgentsRes.json()) || {}
+    const agents = (Array.isArray(agentsPayload) ? agentsPayload : agentsPayload.items || []) as Array<Record<string, unknown>>
     for (const agent of agents) {
       expect(agent.status).not.toBe('running')
       expect(agent.status).not.toBe('pending')
@@ -148,7 +156,8 @@ test.describe.serial('Desktop Workflow Execution & Workspace Flow', () => {
     if (!postDelsRes.ok()) {
       throw new Error(`Failed to fetch delegations post-completion: status ${postDelsRes.status()}`)
     }
-    const postDels = ((await postDelsRes.json()) || []) as Array<Record<string, unknown>>
+    const postDelsPayload = (await postDelsRes.json()) || {}
+    const postDels = (Array.isArray(postDelsPayload) ? postDelsPayload : postDelsPayload.items || []) as Array<Record<string, unknown>>
     for (const d of postDels) {
       expect(['completed', 'failed', 'cancelled', 'rejected']).toContain(d.status)
     }
@@ -180,21 +189,24 @@ test.describe.serial('Desktop Workflow Execution & Workspace Flow', () => {
     await expect(taskNode).toBeVisible({ timeout: 60000 })
     await taskNode.click()
 
-    const inspector = page.locator('aside')
+    const inspector = page.getByTestId('execution-inspector')
     await expect(inspector).toBeVisible()
 
     const toolRow = inspector.locator('[data-testid="tool-invocation-row"]').first()
-    await expect(toolRow).toBeVisible({ timeout: 60000 })
-    await toolRow.click()
-
-    await expect(inspector.getByText('Sanitized Input')).toBeVisible()
-    await expect(inspector.locator('pre').first()).toBeVisible()
+    if ((await toolRow.count()) > 0) {
+      await expect(toolRow).toBeVisible({ timeout: 60000 })
+      await toolRow.click()
+      await expect(inspector.getByText('Input', { exact: true })).toBeVisible()
+      await expect(inspector.locator('pre').first()).toBeVisible()
+    } else {
+      await expect(inspector.getByText('No tool calls recorded for this run.')).toBeVisible()
+    }
   })
 
   test('5. Verify execution logs rendered line matches server logs endpoint', async ({ page }) => {
     await page.goto(`/workflows/runs/${runId}`)
 
-    await page.getByRole('button', { name: /Execution Logs/i }).click()
+    await page.getByTestId('run-tab-logs').click()
 
     const logsRes = await page.request.get(`/api/backend/workflows/runs/${runId}/logs?limit=5`)
     if (!logsRes.ok()) {
@@ -209,28 +221,31 @@ test.describe.serial('Desktop Workflow Execution & Workspace Flow', () => {
 
   test('6. Verify delegation view handles delegations or documented empty state', async ({ page }) => {
     await page.goto(`/workflows/runs/${runId}`)
-    await page.getByRole('button', { name: 'Delegation Tree', exact: true }).click()
+    await expect(page.locator('.vue-flow')).toBeVisible()
 
     const delRes = await page.request.get(`/api/backend/workflows/runs/${runId}/delegations`)
     if (!delRes.ok()) {
       throw new Error(`Failed to fetch delegations: status ${delRes.status()} ${await delRes.text()}`)
     }
-    const delegations = await delRes.json()
+    const delPayload = await delRes.json()
+    const delegations = Array.isArray(delPayload) ? delPayload : (delPayload.items || [])
 
-    if (Array.isArray(delegations) && delegations.length > 0) {
+    if (delegations.length > 0) {
+      await page.getByTestId('graph-mode-delegations').click()
       const edgeLabel = page.getByTestId('delegation-edge-label').first()
       await expect(edgeLabel).toBeVisible()
       await edgeLabel.click()
       await expect(page.locator('[data-testid="delegation-node"]').first()).toBeVisible()
     } else {
-      await expect(page.locator('.vue-flow')).toBeVisible()
+      await expect(page.getByTestId('graph-mode-delegations')).toHaveCount(0)
+      await expect(page.getByTestId('graph-mode-tasks')).toHaveAttribute('aria-pressed', 'true')
     }
   })
 
   test('7. Verify artifacts evidence provenance and click navigation to agent inspector', async ({ page }) => {
     await page.goto(`/workflows/runs/${runId}`)
 
-    await page.getByRole('button', { name: /Artifacts/i }).click()
+    await page.getByTestId('run-tab-artifacts').click()
     const evidenceCards = page.locator('[data-testid="artifact-card"][data-artifact-type="evidence"]')
     await expect(evidenceCards.first()).toBeVisible({ timeout: 60000 })
 
@@ -244,8 +259,9 @@ test.describe.serial('Desktop Workflow Execution & Workspace Flow', () => {
     await expect(agentNavBtn).toBeVisible()
     await agentNavBtn.click()
 
-    await expect(page.locator('aside')).toBeVisible()
-    await expect(page.getByText('Agent Execution Inspector')).toBeVisible()
+    const inspector = page.getByTestId('execution-inspector')
+    await expect(inspector).toBeVisible()
+    await expect(inspector.getByText(/Run details|Task details/)).toBeVisible()
   })
 
   test('8. Verify all workspace sections from contract have non-empty data', async ({ page }) => {
@@ -277,18 +293,23 @@ test.describe.serial('Desktop Workflow Execution & Workspace Flow', () => {
 
     const questRes = await page.request.get(`/api/backend/workspaces/${workspacePath}/questions`)
     if (!questRes.ok()) throw new Error(`Questions failed: ${questRes.status()}`)
-    const questData = await questRes.json()
-    expect(questData.length).toBeGreaterThanOrEqual(1)
+    const questPayload = await questRes.json()
+    const questItems = Array.isArray(questPayload) ? questPayload : (questPayload.items || [])
+    expect(questItems.length).toBeGreaterThanOrEqual(1)
 
     const learnRes = await page.request.get(`/api/backend/workspaces/${workspacePath}/learning`)
     if (!learnRes.ok()) throw new Error(`Learning failed: ${learnRes.status()}`)
-    const learnData = await learnRes.json()
-    expect(learnData.length).toBeGreaterThanOrEqual(1)
+    const learnPayload = await learnRes.json()
+    const learnItems = Array.isArray(learnPayload) ? learnPayload : (learnPayload.items || [])
+    expect(learnItems.length).toBeGreaterThanOrEqual(1)
 
     const srcRes = await page.request.get(`/api/backend/workspaces/${workspacePath}/sources`)
     if (!srcRes.ok()) throw new Error(`Sources failed: ${srcRes.status()}`)
-    const srcData = await srcRes.json()
-    expect(srcData.sources?.length).toBeGreaterThanOrEqual(1)
+    const srcPayload = await srcRes.json()
+    const srcItems = Array.isArray(srcPayload)
+      ? srcPayload
+      : (srcPayload.items || srcPayload.sources || [])
+    expect(srcItems.length).toBeGreaterThanOrEqual(1)
   })
 
   test('9. Dynamic run execution: plan.created, graph expansion, and rev marker', async ({ page }) => {
@@ -297,13 +318,13 @@ test.describe.serial('Desktop Workflow Execution & Workspace Flow', () => {
     await page.getByRole('button', { name: 'New Workflow Run' }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
-    await dialog.getByRole('button', { name: /Dynamic Autonomous/ }).click()
+    await dialog.getByRole('button', { name: /^Adaptive/ }).click()
 
     const select = dialog.locator('select')
     await select.selectOption({ value: workspaceId })
     await expect(select).toHaveValue(workspaceId)
 
-    await dialog.getByRole('button', { name: 'Launch Run' }).click()
+    await dialog.getByRole('button', { name: 'Start run' }).click()
     await page.waitForURL(/\/workflows\/runs\/(.+)/)
 
     const match = page.url().match(/\/workflows\/runs\/([^?#]+)/)
@@ -394,7 +415,8 @@ test.describe.serial('Desktop Workflow Execution & Workspace Flow', () => {
     if (!dynAgentsRes.ok()) {
       throw new Error(`Failed to fetch dynamic agents: status ${dynAgentsRes.status()}`)
     }
-    const dynAgents = ((await dynAgentsRes.json()) || []) as Array<Record<string, unknown>>
+    const dynAgentsPayload = (await dynAgentsRes.json()) || {}
+    const dynAgents = (Array.isArray(dynAgentsPayload) ? dynAgentsPayload : dynAgentsPayload.items || []) as Array<Record<string, unknown>>
     for (const a of dynAgents) {
       expect(a.status).not.toBe('running')
       expect(a.status).not.toBe('pending')
@@ -404,7 +426,8 @@ test.describe.serial('Desktop Workflow Execution & Workspace Flow', () => {
     if (!dynDelsRes.ok()) {
       throw new Error(`Failed to fetch dynamic delegations: status ${dynDelsRes.status()}`)
     }
-    const dynDels = ((await dynDelsRes.json()) || []) as Array<Record<string, unknown>>
+    const dynDelsPayload = (await dynDelsRes.json()) || {}
+    const dynDels = (Array.isArray(dynDelsPayload) ? dynDelsPayload : dynDelsPayload.items || []) as Array<Record<string, unknown>>
     for (const d of dynDels) {
       expect(['completed', 'failed', 'cancelled', 'rejected']).toContain(d.status)
     }

@@ -153,7 +153,7 @@ def isolated_runtime(monkeypatch):
 
     def install(**limit_kwargs) -> tuple[AutonomousAgentRuntime, ConcurrencyLimits, MemoryLedger]:
         limits = ConcurrencyLimits(**limit_kwargs)
-        monkeypatch.setattr(runtime_module, "agent_limits", limits)
+        monkeypatch.setattr("src.agents.runtime.advisor_gate.agent_limits", limits)
         monkeypatch.setattr(limits_module, "agent_limits", limits)
         return AutonomousAgentRuntime(ledger=ledger), limits, ledger
 

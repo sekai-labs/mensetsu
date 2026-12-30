@@ -56,6 +56,20 @@ function $(selector: string): UiElement {
   return document.querySelector(selector) as unknown as UiElement;
 }
 
+const WORKFLOW_ACTION_SELECTORS = ['#prepare-btn', '#approve-btn', '#fill-btn', '#submit-btn'] as const;
+
+function setWorkflowActionsEnabled(enabled: boolean): void {
+  for (const selector of WORKFLOW_ACTION_SELECTORS) {
+    $(selector).disabled = !enabled;
+  }
+}
+
+function requireScan(action: string): Scan | null {
+  if (currentScan) return currentScan;
+  showAlert(`Inspect the active tab before ${action}.`, 'info');
+  return null;
+}
+
 function showAlert(message: string | null, type: 'error' | 'info' | 'success' | 'warning' = 'error'): void {
   const box = $('#alert-box');
   if (!message) {
@@ -219,6 +233,9 @@ async function refreshState(): Promise<void> {
       await loadResumes();
       if (state.review) {
         renderReview(state.review);
+        if (!currentScan) {
+          showAlert('Application review restored. Choose "Inspect active tab" to reload the page before continuing.', 'info');
+        }
       }
       await setMode(preferredMode());
     }
@@ -359,6 +376,7 @@ async function loadResumes(): Promise<void> {
 function renderReview(review: ReviewSummary | null): void {
   currentReview = review;
   if (!review) return;
+  setWorkflowActionsEnabled(Boolean(currentScan));
 
   $('#job-company').textContent = review.companyName || '-';
   $('#job-role').textContent = review.roleTitle || '-';
@@ -444,6 +462,7 @@ function renderReview(review: ReviewSummary | null): void {
       prepareBtn.classList.remove('hidden');
       break;
   }
+
 }
 
 async function handleScan(): Promise<void> {
@@ -496,6 +515,7 @@ async function handleScan(): Promise<void> {
       $('#actions-card').classList.remove('hidden');
       $('#prepare-btn').classList.remove('hidden');
       $('#resume-card').classList.remove('hidden');
+      if (currentReview) renderReview(currentReview);
     }
   } catch (error) {
     showAlert(String((error as Error)?.message || error), 'error');
@@ -777,14 +797,9 @@ function updateEmailDraftLink(): void {
   $('#open-email-draft').href = `mailto:${encodeURIComponent(currentEmailRecipient)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
-function emailRecipient(job: SavedJob, application: JobApplicationResponseDto): string {
-  const record = application as unknown as { recipient_email?: string | null; recipientEmail?: string | null };
-  return record.recipient_email || record.recipientEmail || job.contact_email || '';
-}
-
 function showEmailDraft(job: SavedJob, application: JobApplicationResponseDto): ApplicationEmailDraft {
   const draft = createApplicationEmailDraft({
-    recipientEmail: emailRecipient(job, application),
+    recipientEmail: application.contact_email || job.contact_email || '',
     roleTitle: job.role_title || '',
     companyName: job.company_name || '',
     candidateName: state?.auth?.user?.name || '',
@@ -918,7 +933,9 @@ async function handleWebsiteSubmitted(): Promise<void> {
 }
 
 async function handlePrepare(): Promise<void> {
-  if (!activeTab?.id || !currentScan) return;
+  if (!activeTab?.id) return;
+  const scan = requireScan('preparing the application');
+  if (!scan) return;
   const resumeUploadId = $('#resume-select').value;
   if (!resumeUploadId) {
     showAlert('Please select a resume before preparing the application.', 'error');
@@ -930,7 +947,7 @@ async function handlePrepare(): Promise<void> {
     const res = await sendBackground<PrepareResult>({
       type: MESSAGE.PREPARE,
       tabId: activeTab.id,
-      scan: currentScan,
+      scan,
       resumeUploadId
     });
     renderReview(res.review);
@@ -941,13 +958,15 @@ async function handlePrepare(): Promise<void> {
 }
 
 async function handleApprove(): Promise<void> {
-  if (!activeTab?.id || !currentScan) return;
+  if (!activeTab?.id) return;
+  const scan = requireScan('approving the application');
+  if (!scan) return;
   showAlert(null);
   try {
     const res = await sendBackground<{ review: ReviewSummary | null }>({
       type: MESSAGE.APPROVE,
       tabId: activeTab.id,
-      scan: currentScan
+      scan
     });
     renderReview(res.review);
     showAlert('Application approved. You can now fill the form.', 'success');
@@ -957,13 +976,15 @@ async function handleApprove(): Promise<void> {
 }
 
 async function handleFill(): Promise<void> {
-  if (!activeTab?.id || !currentScan) return;
+  if (!activeTab?.id) return;
+  const scan = requireScan('filling the form');
+  if (!scan) return;
   showAlert(null);
   try {
     const res = await sendBackground<{ review: ReviewSummary | null; fill: FillReport }>({
       type: MESSAGE.BEGIN_FILL,
       tabId: activeTab.id,
-      scan: currentScan
+      scan
     });
     renderReview(res.review);
     const filledCount = res.fill?.filled?.length || 0;
@@ -980,7 +1001,9 @@ async function handleFill(): Promise<void> {
 }
 
 async function handleSubmit(): Promise<void> {
-  if (!activeTab?.id || !currentScan) return;
+  if (!activeTab?.id) return;
+  const scan = requireScan('starting the submit handoff');
+  if (!scan) return;
   showAlert(null);
   const btn = $('#submit-btn');
   btn.disabled = true;
@@ -992,7 +1015,7 @@ async function handleSubmit(): Promise<void> {
     const res = await sendBackground<BeginSubmitResult & SubmitCompletionResult>({
       type: MESSAGE.BEGIN_SUBMIT,
       tabId: activeTab.id,
-      scan: currentScan,
+      scan,
       valuesFingerprint: currentReview?.filledFingerprint ?? undefined
     });
     renderReview(res.review);
@@ -1026,8 +1049,10 @@ async function handleReconcile(submitted: boolean): Promise<void> {
 }
 
 async function handleBlockReport(): Promise<void> {
-  if (!activeTab?.id || !currentScan?.blocked) return;
-  const job = currentScan.job || {};
+  if (!activeTab?.id) return;
+  const scan = requireScan('recording a site block');
+  if (!scan?.blocked) return;
+  const job = scan.job || {};
   if (!job.companyName?.trim() || !job.title?.trim() || !job.description?.trim()) {
     showAlert('Cannot create an application record without verified company, role, and job-description text.', 'error');
     return;
@@ -1039,17 +1064,17 @@ async function handleBlockReport(): Promise<void> {
       await sendBackground<PrepareResult>({
         type: MESSAGE.PREPARE,
         tabId: activeTab.id,
-        scan: currentScan,
+        scan,
         resumeUploadId
       });
     }
     const res = await sendBackground<BlockResult>({
       type: MESSAGE.BLOCK,
       tabId: activeTab.id,
-      reasonCode: currentScan.blocked.reason
+      reasonCode: scan.blocked.reason
     });
     renderReview(res.review ?? null);
-    showAlert(`Site block recorded in Mensetsu (${currentScan.blocked.reason}).`, 'info');
+    showAlert(`Site block recorded in Mensetsu (${scan.blocked.reason}).`, 'info');
   } catch (error) {
     showAlert(String((error as Error)?.message || error), 'error');
   }

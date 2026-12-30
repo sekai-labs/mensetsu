@@ -25,6 +25,7 @@ message CreateRunCommand {
 message ResumePlanCommand {
   string run_id = 1;
   string prompt = 2;
+  optional string llm_config_json = 3;
 }
 
 message ListWorkflowsCommand {}

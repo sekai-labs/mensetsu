@@ -1,5 +1,6 @@
 import { sessionManager } from '~/server/utils/session'
 import { getBackendApiBase, SESSION_COOKIE_NAME } from '~/server/utils/config'
+import { refreshSessionToken } from '~/server/utils/auth-refresh'
 
 export default defineEventHandler(async (event) => {
   const tokenId = getCookie(event, SESSION_COOKIE_NAME)
@@ -43,21 +44,27 @@ export default defineEventHandler(async (event) => {
   } catch (err: unknown) {
     const errorObj = err as { statusCode?: number }
     if (errorObj.statusCode === 401) {
+      let newAccessToken: string
+      try {
+        newAccessToken = await refreshSessionToken(apiBase, tokenId, session)
+      } catch (refreshErr: unknown) {
+        const refreshObj = refreshErr as { statusCode?: number }
+        if (refreshObj.statusCode === 401) {
+          await sessionManager.deleteSession(tokenId)
+          deleteCookie(event, SESSION_COOKIE_NAME, { path: '/' })
+          throw createError({
+            statusCode: 401,
+            message: 'Session expired',
+          })
+        }
+        throw createError({
+          statusCode: 500,
+          message: 'Failed to refresh session',
+        })
+      }
 
       try {
-        const refreshRes = await $fetch<{
-          access_token: string
-          refresh_token: string
-        }>(`${apiBase}/api/v1/auth/refresh`, {
-          method: 'POST',
-          body: {
-            refresh_token: session.refreshToken,
-          },
-        })
-
-        await sessionManager.updateAccessToken(tokenId, refreshRes.access_token, refreshRes.refresh_token)
-
-        const retryRes = await $fetch<{
+        return await $fetch<{
           user: {
             id: string
             email: string
@@ -70,17 +77,22 @@ export default defineEventHandler(async (event) => {
           }
         }>(`${apiBase}/api/v1/auth/me`, {
           headers: {
-            Authorization: `Bearer ${refreshRes.access_token}`,
+            Authorization: `Bearer ${newAccessToken}`,
           },
         })
-
-        return retryRes
-      } catch {
-        await sessionManager.deleteSession(tokenId)
-        deleteCookie(event, SESSION_COOKIE_NAME, { path: '/' })
+      } catch (retryErr: unknown) {
+        const retryObj = retryErr as { statusCode?: number }
+        if (retryObj.statusCode === 401) {
+          await sessionManager.deleteSession(tokenId)
+          deleteCookie(event, SESSION_COOKIE_NAME, { path: '/' })
+          throw createError({
+            statusCode: 401,
+            message: 'Session expired',
+          })
+        }
         throw createError({
-          statusCode: 401,
-          message: 'Session expired',
+          statusCode: 500,
+          message: 'Failed to fetch current user',
         })
       }
     }

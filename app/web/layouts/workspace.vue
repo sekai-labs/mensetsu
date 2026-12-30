@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useInterviewService } from '~/features/interviews/services/interview.service'
 import { useInterviewEventsService } from '~/features/interviews/services/interview-events.service'
 import { useWorkflowService } from '~/services/workflow.service'
 import { useWorkspaceTheme } from '~/composables/useWorkspaceTheme'
+import { provideWorkspaceShell, type WorkspaceShellError } from '~/composables/useWorkspaceShell'
 import AppHeader from '~/components/navigation/AppHeader.vue'
 import AppSidebar from '~/components/navigation/AppSidebar.vue'
 import MobileNavigationDrawer from '~/components/navigation/MobileNavigationDrawer.vue'
@@ -19,22 +20,50 @@ const workspaceId = computed(() => String(route.params.id || ''))
 const { getWorkspace } = useInterviewService()
 const { listWorkflowRuns } = useWorkflowService()
 
-const { data: workspace, error: workspaceError, refresh: refreshWorkspace } = await useAsyncData<WorkspaceResponse | null>(
+const workspaceRequest = useAsyncData<WorkspaceResponse | null>(
   () => `ws-shell-${workspaceId.value}`,
   () => (workspaceId.value ? getWorkspace(workspaceId.value) : Promise.resolve(null)),
   { watch: [workspaceId] }
 )
+const { data: workspace, error: workspaceError, pending: workspacePending, refresh: refreshWorkspace } = workspaceRequest
 
-const { data: runsData } = await useAsyncData(
+const runsRequest = useAsyncData(
   () => `ws-runs-${workspaceId.value}`,
   () => (workspaceId.value ? listWorkflowRuns({ workspace_id: workspaceId.value, limit: 1 }) : Promise.resolve(null)),
   { watch: [workspaceId] }
 )
+const { data: runsData } = runsRequest
 
 const activeRunId = computed(() => {
   const latest = runsData.value?.items?.[0]
   return latest ? latest.id : null
 })
+
+// Progress SSE triggers `refreshWorkspace()` repeatedly. Keep the last good
+// workspace so a background pending/error state never blanks the page.
+const lastWorkspace = shallowRef<{ id: string; value: WorkspaceResponse } | null>(null)
+watch(workspace, (value) => {
+  if (value) lastWorkspace.value = { id: workspaceId.value, value }
+})
+const stableWorkspace = computed(() => {
+  if (workspace.value) return workspace.value
+  return lastWorkspace.value?.id === workspaceId.value ? lastWorkspace.value.value : null
+})
+const initialPending = computed(() => workspacePending.value && !stableWorkspace.value)
+const initialError = computed(() =>
+  stableWorkspace.value ? undefined : (workspaceError.value as WorkspaceShellError | undefined)
+)
+
+provideWorkspaceShell({
+  workspaceId,
+  workspace: stableWorkspace,
+  workspaceError: initialError,
+  workspacePending: initialPending,
+  refreshWorkspace,
+  activeRunId: computed(() => activeRunId.value ?? ''),
+})
+
+await Promise.all([workspaceRequest, runsRequest])
 
 const getErrorStatus = (error: unknown): number | undefined => {
   if (!error || typeof error !== 'object') return undefined

@@ -663,6 +663,23 @@ pub async fn get_llm_settings(
     Ok(Json(result))
 }
 
+/// Validates a provider base URL for stored configuration.
+///
+/// Malformed URLs, embedded credentials, unsupported schemes, and hosts that
+/// resolve to private/local addresses are rejected immediately. A transient DNS
+/// failure is deferred: the provider clients revalidate and pin DNS on every
+/// new connection at use time.
+async fn validate_stored_provider_base_url(
+    raw: &str,
+    allowlist: &[String],
+) -> Result<String> {
+    let trimmed = raw.trim();
+    match crate::shared::ssrf::resolve_and_verify_url(trimmed, false, allowlist).await {
+        Ok(_) | Err(AppError::ExternalService(_)) => Ok(trimmed.to_string()),
+        Err(err) => Err(err),
+    }
+}
+
 /// Creates or updates one LLM provider configuration for the authenticated user.
 ///
 /// Requires authentication. The provider name is case-normalised and must be one of
@@ -735,11 +752,25 @@ pub async fn upsert_llm_setting(
         false
     };
 
-    let base_url = payload.base_url.or_else(|| {
-        existing
+    let base_url = match payload.base_url.as_deref() {
+        Some(raw) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                None
+            } else {
+                Some(
+                    validate_stored_provider_base_url(
+                        trimmed,
+                        &state.config.allowed_private_hosts,
+                    )
+                    .await?,
+                )
+            }
+        }
+        None => existing
             .as_ref()
-            .and_then(|e| e["base_url"].as_str().map(|s| s.to_string()))
-    });
+            .and_then(|e| e["base_url"].as_str().map(|s| s.to_string())),
+    };
     let model_chat = payload.model_chat.or_else(|| {
         existing
             .as_ref()
@@ -770,8 +801,7 @@ pub async fn upsert_llm_setting(
         WHERE user_id = type::record('user', $uid) AND provider = $provider;
     ";
 
-    let _ = db
-        .query(upsert_query)
+    db.query(upsert_query)
         .bind(("uid", user.id.clone()))
         .bind(("provider", provider.clone()))
         .bind(("enc_key", encrypted_key.clone()))
@@ -781,6 +811,7 @@ pub async fn upsert_llm_setting(
         .bind(("model_embed", model_embed.clone()))
         .bind(("is_shared", is_shared))
         .await
+        .and_then(|r| r.check())
         .map_err(|e| AppError::Database(format!("Failed to save LLM config: {e}")))?;
 
     let has_key = encrypted_key.is_some();
@@ -836,11 +867,11 @@ pub async fn delete_llm_setting(
     Path(provider): Path<String>,
 ) -> Result<StatusCode> {
     let db = &state.db.client;
-    let _ = db
-        .query("DELETE user_llm_config WHERE user_id = type::record('user', $uid) AND provider = $provider;")
+    db.query("DELETE user_llm_config WHERE user_id = type::record('user', $uid) AND provider = $provider;")
         .bind(("uid", auth_user.user_id.0))
         .bind(("provider", provider.to_lowercase()))
         .await
+        .and_then(|r| r.check())
         .map_err(|e| AppError::Database(e.to_string()))?;
 
     Ok(StatusCode::OK)
@@ -1067,13 +1098,10 @@ pub async fn upsert_user_provider(
     let resolved_base_url = match payload.base_url {
         Some(url) if !url.trim().is_empty() => {
             let trimmed = url.trim();
-            crate::shared::ssrf::resolve_and_verify_url(
-                trimmed,
-                false,
-                &state.config.allowed_private_hosts,
+            Some(
+                validate_stored_provider_base_url(trimmed, &state.config.allowed_private_hosts)
+                    .await?,
             )
-            .await?;
-            Some(trimmed.to_string())
         }
         Some(_) => None,
         None => existing_record

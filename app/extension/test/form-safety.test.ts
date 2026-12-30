@@ -1,23 +1,16 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { parseHtml } from './fixtures/dom-helper.js';
-import { fillPreparedFields } from '../src/content/adapters/dom.js';
+import { GREENHOUSE_FORM_HTML } from './fixtures/synthetic-evidence.js';
+import { fillPreparedFields, resumeRequired } from '../src/content/adapters/dom.js';
 import { greenhouseAdapter } from '../src/content/adapters/greenhouse.js';
 import type { PreparedFields } from '../src/shared/types.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const evidenceDir = path.resolve(__dirname, '..', 'evidence');
-
 describe('Form Safety and Guardrails', () => {
-  const greenhouseDir = path.join(evidenceDir, 'greenhouse-2026-11-10');
-  const formHtml = fs.readFileSync(path.join(greenhouseDir, 'job-post.application-form.sanitized.html'), 'utf8');
+  const formHtml = GREENHOUSE_FORM_HTML;
 
-  it('fills only safe named fields and attaches resume on Greenhouse evidence', () => {
+  it('fills only safe named fields and attaches the resume instead of the cover letter', () => {
     const doc = parseHtml(formHtml, 'Greenhouse Job');
     const preparedFields: PreparedFields = {
       first_name: 'Jane',
@@ -69,6 +62,43 @@ describe('Form Safety and Guardrails', () => {
     assert.strictEqual(result.resumeAttached, true);
     assert.strictEqual(form.querySelector('#resume')?.files?.[0]?.name, 'candidate_resume.pdf');
     assert.strictEqual(form.querySelector('#resume')?.files?.[0]?.type, 'application/pdf');
+    assert.strictEqual(form.querySelector('#cover_letter')?.files?.length ?? 0, 0, 'Cover letter input must not receive the resume');
+  });
+
+  it('detects a single file input labelled by its form heading', () => {
+    const doc = parseHtml(`
+      <form id="application-form">
+        <h2>Resume/CV</h2>
+        <input type="file" required />
+      </form>
+    `);
+    assert.strictEqual(resumeRequired(doc.querySelector('form#application-form')), true);
+  });
+
+  it('treats an unlabelled required file input as required rather than skipping the gate', () => {
+    const doc = parseHtml(`
+      <form id="application-form">
+        <input type="file" required />
+      </form>
+    `);
+    assert.strictEqual(resumeRequired(doc.querySelector('form#application-form')), true);
+  });
+
+  it('reports file_input_not_found when the only file input is a cover letter', () => {
+    const doc = parseHtml(`
+      <form id="application-form">
+        <label for="cover_letter">Cover letter</label>
+        <input type="file" id="cover_letter" name="cover_letter" />
+      </form>
+    `);
+    const result = greenhouseAdapter.fill(doc, {}, {
+      bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46]),
+      filename: 'candidate_resume.pdf',
+      mime: 'application/pdf'
+    });
+
+    assert.strictEqual(result.resumeAttached, false);
+    assert.strictEqual(result.resume?.reason, 'file_input_not_found');
   });
 
   it('reports the selected resume as unattached whenever the attachment step fails', () => {

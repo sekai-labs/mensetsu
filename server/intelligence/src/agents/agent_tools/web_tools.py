@@ -6,6 +6,7 @@ from typing import Any
 import httpx
 from langchain_core.tools import tool
 
+from src.agents import agent_tools as agent_tools
 from src.agents.registry import registry
 from src.agents.runtime_support import (
     MAX_CONSECUTIVE_NOT_FOUND,
@@ -17,12 +18,7 @@ from src.agents.runtime_support import (
 from src.contracts.v1 import (
     AgentExecution,
 )
-from src.fetcher.reader import SafeResearchFetcher
-from src.fetcher.ssrf_client import (
-    PlaceholderDomainError,
-    reject_placeholder_domain,
-    validate_url_for_ssrf,
-)
+from src.fetcher.ssrf_client import PlaceholderDomainError
 from src.orchestration.sanitizer import sanitize_data
 
 from .helpers import (
@@ -88,8 +84,8 @@ def build_web_tools(
         usable = []
         for r in results:
             try:
-                reject_placeholder_domain(r.url)
-                validate_url_for_ssrf(r.url)
+                agent_tools.reject_placeholder_domain(r.url)
+                await agent_tools.validate_url_for_ssrf(r.url)
             except Exception:
                 continue
             usable.append(
@@ -139,12 +135,12 @@ def build_web_tools(
                 "Only read URLs that appear in web_search results or the provided company URLs."
             )
         try:
-            reject_placeholder_domain(url)
+            agent_tools.reject_placeholder_domain(url)
         except PlaceholderDomainError as pe:
             return f"Error: refused to read {url}. {pe}"
         try:
-            validate_url_for_ssrf(url)
-            fetcher = SafeResearchFetcher()
+            await agent_tools.validate_url_for_ssrf(url)
+            fetcher = agent_tools.SafeResearchFetcher()
             title, markdown = await fetcher.fetch_clean_text(url)
         except httpx.HTTPStatusError as he:
             if he.response.status_code == 404:

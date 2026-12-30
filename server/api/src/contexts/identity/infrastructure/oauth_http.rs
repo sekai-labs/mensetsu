@@ -280,7 +280,9 @@ impl OAuthHttpClient {
     }
 
     /// Reads a response body while enforcing the 1 MiB maximum, rejecting
-    /// oversized provider responses to bound memory use.
+    /// oversized provider responses to bound memory use. Bytes are consumed
+    /// incrementally so an oversized response is abandoned as soon as the cap
+    /// is crossed instead of being buffered first.
     ///
     /// # Arguments
     /// * `response` - Reqwest response to consume.
@@ -291,17 +293,23 @@ impl OAuthHttpClient {
     /// # Errors
     /// Returns external-service errors when the body cannot be read or exceeds
     /// the maximum size.
-    async fn read_limited(&self, response: reqwest::Response) -> Result<Vec<u8>> {
-        let body = response
-            .bytes()
-            .await
-            .map_err(|e| AppError::ExternalService(format!("OAuth response read failed: {e}")))?;
-        if body.len() > MAX_RESPONSE_BYTES {
-            return Err(AppError::ExternalService(
-                "OAuth response exceeded the maximum size".into(),
-            ));
+    async fn read_limited(&self, mut response: reqwest::Response) -> Result<Vec<u8>> {
+        let mut body = Vec::new();
+        loop {
+            let chunk = response.chunk().await.map_err(|e| {
+                AppError::ExternalService(format!("OAuth response read failed: {e}"))
+            })?;
+            let Some(chunk) = chunk else {
+                break;
+            };
+            if body.len().saturating_add(chunk.len()) > MAX_RESPONSE_BYTES {
+                return Err(AppError::ExternalService(
+                    "OAuth response exceeded the maximum size".into(),
+                ));
+            }
+            body.extend_from_slice(&chunk);
         }
-        Ok(body.to_vec())
+        Ok(body)
     }
 
     /// Discovers OIDC metadata from an issuer and re-validates every endpoint

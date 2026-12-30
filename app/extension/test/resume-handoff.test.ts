@@ -17,7 +17,7 @@ describe('Selected resume handoff', () => {
   it('returns the downloaded bytes for the chosen resume', async () => {
     const payload = await loadResumePayload({ downloadResume: async () => download() }, 'upload_1');
 
-    assert.deepStrictEqual(payload.bytes, [0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]);
+    assert.strictEqual(payload.bytes, 'JVBERi0xLjc=');
     assert.strictEqual(payload.filename, 'candidate_resume.pdf');
     assert.strictEqual(payload.mime, 'application/pdf');
   });

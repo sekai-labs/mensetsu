@@ -103,6 +103,10 @@ def grounded_resume_schema(resume_text: str) -> type[DynamicResumeExtraction]:
                 )
             return self
 
+    # ToolStrategy derives the synthetic output tool name from the class name.
+    # Keep the wire name stable across the validated subclass.
+    _ValidatedResumeExtraction.__name__ = DynamicResumeExtraction.__name__
+    _ValidatedResumeExtraction.__qualname__ = DynamicResumeExtraction.__qualname__
     return _ValidatedResumeExtraction
 
 

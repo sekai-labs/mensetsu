@@ -69,7 +69,7 @@ impl UserDbRecord {
         };
 
         let status = match self.status.as_deref() {
-            Some("suspended") => UserStatus::Suspended,
+            Some("suspended") | Some("disabled") => UserStatus::Suspended,
             _ => UserStatus::Active,
         };
 
@@ -177,8 +177,7 @@ impl UserRepository for SurrealUserRepository {
                 created_at = type::datetime($created_at),
                 updated_at = type::datetime($updated_at);
         ";
-        let _ = self
-            .client
+        self.client
             .query(query)
             .bind(("id", user_id.to_string()))
             .bind(("email", user.email.clone()))
@@ -191,6 +190,8 @@ impl UserRepository for SurrealUserRepository {
             .bind(("created_at", user.created_at.to_rfc3339()))
             .bind(("updated_at", user.updated_at.to_rfc3339()))
             .await
+            .map_err(|e| AppError::Database(format!("Failed to save user {user_id}: {e}")))?
+            .check()
             .map_err(|e| AppError::Database(format!("Failed to save user {user_id}: {e}")))?;
 
         Ok(())
@@ -348,8 +349,7 @@ impl AuthSessionRepository for SurrealAuthSessionRepository {
                 last_used_at = type::datetime($last_used_at),
                 revoked = $revoked;
         ";
-        let _ = self
-            .client
+        self.client
             .query(query)
             .bind(("id", sid.to_string()))
             .bind(("user_id", session.user_id.0.clone()))
@@ -361,6 +361,8 @@ impl AuthSessionRepository for SurrealAuthSessionRepository {
             .bind(("last_used_at", session.last_used_at.to_rfc3339()))
             .bind(("revoked", session.revoked))
             .await
+            .map_err(|e| AppError::Database(format!("Failed to save auth session {sid}: {e}")))?
+            .check()
             .map_err(|e| AppError::Database(format!("Failed to save auth session {sid}: {e}")))?;
 
         Ok(())
@@ -377,14 +379,13 @@ impl AuthSessionRepository for SurrealAuthSessionRepository {
     /// # Errors
     /// Returns a database error when the update query fails.
     async fn revoke(&self, id: &SessionId) -> Result<()> {
-        let mut res = self
-            .client
+        self.client
             .query("UPDATE type::record('auth_session', $id) SET revoked = true, updated_at = time::now();")
             .bind(("id", id.0.clone()))
             .await
+            .map_err(|e| AppError::Database(format!("Failed to revoke auth session: {e}")))?
+            .check()
             .map_err(|e| AppError::Database(format!("Failed to revoke auth session: {e}")))?;
-
-        let _: Option<serde_json::Value> = res.take(0).ok().flatten();
         Ok(())
     }
 
@@ -399,14 +400,13 @@ impl AuthSessionRepository for SurrealAuthSessionRepository {
     /// # Errors
     /// Returns a database error when the update query fails.
     async fn revoke_all_for_user(&self, user_id: &UserId) -> Result<()> {
-        let mut res = self
-            .client
+        self.client
             .query("UPDATE auth_session SET revoked = true WHERE user_id = type::record('user', $user_id);")
             .bind(("user_id", user_id.0.clone()))
             .await
+            .map_err(|e| AppError::Database(format!("Failed to revoke all sessions for user: {e}")))?
+            .check()
             .map_err(|e| AppError::Database(format!("Failed to revoke all sessions for user: {e}")))?;
-
-        let _: Vec<serde_json::Value> = res.take(0).unwrap_or_default();
         Ok(())
     }
 
@@ -428,16 +428,15 @@ impl AuthSessionRepository for SurrealAuthSessionRepository {
         new_token_hash: &str,
         new_expires_at: DateTime<Utc>,
     ) -> Result<()> {
-        let mut res = self
-            .client
+        self.client
             .query("UPDATE type::record('auth_session', $id) SET refresh_token_hash = $hash, expires_at = $exp, last_used_at = time::now();")
             .bind(("id", id.0.clone()))
             .bind(("hash", new_token_hash.to_string()))
             .bind(("exp", new_expires_at))
             .await
+            .map_err(|e| AppError::Database(format!("Failed to rotate session refresh token: {e}")))?
+            .check()
             .map_err(|e| AppError::Database(format!("Failed to rotate session refresh token: {e}")))?;
-
-        let _: Option<serde_json::Value> = res.take(0).ok().flatten();
         Ok(())
     }
 }

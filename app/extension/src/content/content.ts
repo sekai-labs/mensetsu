@@ -2,6 +2,7 @@ import { MESSAGE, REASON } from '../shared/constants.js';
 import { getAdapterForDiscoveryUrl, getAdapterForUrl } from './adapters/index.js';
 import { computeStructureFingerprint, computeValuesFingerprint } from '../features/applications/review.js';
 import { getExtensionApi, isPromiseExtensionApi } from '../shared/browser-api.js';
+import { base64ToBytes } from '../shared/util.js';
 import type { DomDocument } from './adapters/dom-types.js';
 import type { ContentMessageResult, DiscoveryResult, ExtensionMessage, ResumeAttachment } from '../shared/types.js';
 
@@ -108,12 +109,16 @@ async function handleContentMessage(message: ExtensionMessage): Promise<unknown>
         throw new Error('This site does not support automated form filling. Fill the employer form yourself and confirm the result in Mensetsu.');
       }
 
-      let resume = message.resume ?? null;
-      if (resume?.bytes && !(resume.bytes instanceof Uint8Array)) {
-        resume = { ...resume, bytes: new Uint8Array(resume.bytes) };
-      }
+      const resumePayload = message.resume ?? null;
+      const resume: ResumeAttachment | null = resumePayload?.bytes
+        ? {
+            bytes: base64ToBytes(resumePayload.bytes),
+            filename: resumePayload.filename,
+            mime: resumePayload.mime
+          }
+        : null;
 
-      const fillReport = fill.call(adapter, page, message.preparedFields ?? {}, resume as ResumeAttachment | null);
+      const fillReport = fill.call(adapter, page, message.preparedFields ?? {}, resume);
       const valuesFingerprint = await computeValuesFingerprint(fillReport.fields);
       return {
         ...fillReport,

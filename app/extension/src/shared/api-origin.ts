@@ -81,5 +81,5 @@ export function isSameOriginUrl(candidate: string, origin: string): boolean {
 
 export function originPattern(origin: string): string {
   const url = new URL(origin);
-  return `${url.protocol}//${url.host}/*`;
+  return `${url.protocol}//${url.hostname}/*`;
 }

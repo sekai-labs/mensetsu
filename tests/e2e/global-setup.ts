@@ -42,7 +42,7 @@ async function globalSetup(config: FullConfig) {
     throw new Error(`[globalSetup] Backend/Frontend stack (web: ${baseURL}/login, api: ${apiURL}/health/ready) not healthy with HTTP 200 within 3 minutes.${detail}`)
   }
 
-  const authDir = path.resolve(config.rootDir, 'tests/e2e/.auth')
+  const authDir = path.resolve(config.rootDir, '.auth')
   fs.mkdirSync(authDir, { recursive: true })
   const authFile = path.join(authDir, 'user.json')
 

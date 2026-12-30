@@ -2,17 +2,17 @@
 
 from __future__ import annotations
 
-import ipaddress
 import json
 import logging
 import os
 import re
-import socket
 from typing import Any
-from urllib.parse import quote_plus, urlparse
+from urllib.parse import quote_plus
 
 import httpx
 
+from src.internal_auth import get_internal_token
+from src.net_guard import UnsafeURLError, pinned_async_client
 from src.surreal import append_lesson_note
 
 logger = logging.getLogger("mensetsu.tutor.tools")
@@ -108,64 +108,54 @@ async def search_youtube_videos(query: str, limit: int = 3) -> list[dict[str, st
     return out
 
 
-def _is_safe_public_url(raw_url: str) -> bool:
-    try:
-        parsed = urlparse(raw_url.strip())
-    except Exception:
-        return False
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        return False
-    host = parsed.hostname.lower()
-    if host in {"localhost", "127.0.0.1", "::1", "0.0.0.0", "169.254.169.254"}:
-        return False
-    try:
-        infos = socket.getaddrinfo(host, None)
-    except OSError:
-        return False
-    for info in infos:
-        ip_str = info[4][0]
-        try:
-            ip_obj = ipaddress.ip_address(ip_str)
-        except ValueError:
-            return False
-        if (
-            ip_obj.is_private
-            or ip_obj.is_loopback
-            or ip_obj.is_link_local
-            or ip_obj.is_reserved
-            or ip_obj.is_multicast
-        ):
-            return False
-    return True
+MAX_WEBPAGE_BYTES = 512 * 1024
 
 
 async def fetch_public_webpage(url: str) -> str:
     """SSRF-guarded public webpage reader returning plain text snippet."""
-    if not _is_safe_public_url(url):
-        return "Blocked URL: only public HTTP/HTTPS destinations are permitted."
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(6.0), follow_redirects=False) as client:
-            resp = await client.get(url, headers={"User-Agent": "MensetsuTutor/1.0"})
+        async with await pinned_async_client(url, timeout=6.0) as client, client.stream(
+            "GET",
+            url,
+            headers={
+                "User-Agent": "MensetsuTutor/1.0",
+                "Accept-Encoding": "identity",
+            },
+        ) as resp:
+            if resp.is_redirect:
+                return "Blocked URL: redirects are not followed."
             if resp.status_code >= 400:
                 return f"HTTP {resp.status_code} when fetching {url}"
-            text = re.sub(r"<[^>]+>", " ", resp.text)
-            text = " ".join(text.split())
-            return text[:3000]
+            chunks: list[bytes] = []
+            total = 0
+            async for chunk in resp.aiter_bytes():
+                total += len(chunk)
+                if total > MAX_WEBPAGE_BYTES:
+                    return "Blocked URL: response exceeds size limit."
+                chunks.append(chunk)
+            raw_text = b"".join(chunks).decode("utf-8", errors="ignore")
+    except UnsafeURLError as exc:
+        return f"Blocked URL: {exc}"
     except Exception as exc:
         return f"Fetch error: {exc}"
+    text = re.sub(r"<[^>]+>", " ", raw_text)
+    text = " ".join(text.split())
+    return text[:3000]
 
 
 async def search_workspace_rag(workspace_id: str, query: str, limit: int = 6) -> list[dict[str, Any]]:
     """Call mensetsu-retrieval /search-hybrid fail-open."""
     base = os.environ.get("RETRIEVAL_SERVICE_URL", "http://retrieval:8001").rstrip("/")
     try:
+        headers = {"Authorization": f"Bearer {get_internal_token()}"}
         async with httpx.AsyncClient(timeout=httpx.Timeout(3.0)) as client:
             resp = await client.post(
                 f"{base}/search-hybrid",
                 json={"workspace_id": workspace_id, "query": query, "limit": limit},
+                headers=headers,
             )
             if resp.status_code == 200:
-                items = resp.json().get("results") or []
+                items = resp.json().get("items") or []
                 return [item for item in items if isinstance(item, dict)]
     except Exception as exc:
         logger.warning("Retrieval /search-hybrid failed: %s", exc)
@@ -323,7 +313,10 @@ async def execute_tool_call(
 
     if name == "search_youtube_videos":
         query = str(args.get("query") or "")
-        limit = int(args.get("limit") or 3)
+        try:
+            limit = int(args.get("limit") or 3)
+        except (TypeError, ValueError):
+            limit = 3
         videos = await search_youtube_videos(query, limit=min(max(limit, 1), 5))
         collected_videos.extend(videos)
         return json.dumps(videos)

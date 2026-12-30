@@ -1,3 +1,5 @@
+from unittest.mock import AsyncMock
+
 import httpx
 import pytest
 
@@ -23,7 +25,9 @@ async def test_fetch_document_uses_declared_response_charset(monkeypatch):
         return response
 
     monkeypatch.setattr(reader_module, "fetch_limited_response", fetch_response)
-    monkeypatch.setattr(reader_module, "validate_url_for_ssrf", lambda _url: None)
+    monkeypatch.setattr(
+        reader_module, "validate_url_for_ssrf", AsyncMock(return_value=None)
+    )
 
     document = await SafeReaderFetcher().fetch_document("https://example.invalid/job")
 

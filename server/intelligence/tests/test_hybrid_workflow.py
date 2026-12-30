@@ -230,6 +230,8 @@ def test_hybrid_task_failure_payload_matches_event_contract():
 @pytest.mark.asyncio
 async def test_hybrid_curriculum_generates_one_lesson_per_prioritized_skill():
     mock_ledger = MagicMock()
+    mock_ledger.db = MagicMock()
+    mock_ledger.db.execute_query = AsyncMock(return_value=[])
     mock_ledger.update_workflow_run = AsyncMock()
     mock_ledger.append_event_transactional = AsyncMock()
     mock_ledger.save_task = AsyncMock()
@@ -548,6 +550,8 @@ def test_question_skill_references_must_match_curriculum_names():
 
 def _replan_ledger(next_attempt: int = 1) -> MagicMock:
     ledger = MagicMock()
+    ledger.db = MagicMock()
+    ledger.db.execute_query = AsyncMock(return_value=[])
     ledger.next_task_attempt = AsyncMock(return_value=next_attempt)
     ledger.save_task = AsyncMock()
     ledger.append_event_transactional = AsyncMock()
@@ -617,9 +621,22 @@ async def test_dynamic_task_replans_with_prior_error_on_second_attempt():
             "summary": "Recovered research"
         }
 
+    async def passthrough_two_step(runtime_obj, _ledger, **kwargs):
+        return await runtime_obj.execute_agent_loop(
+            agent_id=kwargs["agent_id"],
+            objective=kwargs["objective"],
+            task_id=kwargs["task_id"],
+            run_id=kwargs["run_id"],
+            input_data=kwargs["task_input"],
+            recovery_context=kwargs.get("recovery_context"),
+        )
+
     with patch(
         "src.agents.runtime.agent_runtime.execute_agent_loop",
         side_effect=execute_agent_loop,
+    ), patch(
+        "src.agents.research_pipeline.run_two_step_research_task",
+        side_effect=passthrough_two_step,
     ), patch("asyncio.sleep", new_callable=AsyncMock):
         result = await node(_dynamic_task_inputs())
 
@@ -676,9 +693,22 @@ async def test_dynamic_task_keeps_missing_research_fallback_after_replans_exhaus
         calls.append(kwargs)
         raise RuntimeError("provider repeatedly unavailable")
 
+    async def passthrough_two_step(runtime_obj, _ledger, **kwargs):
+        return await runtime_obj.execute_agent_loop(
+            agent_id=kwargs["agent_id"],
+            objective=kwargs["objective"],
+            task_id=kwargs["task_id"],
+            run_id=kwargs["run_id"],
+            input_data=kwargs["task_input"],
+            recovery_context=kwargs.get("recovery_context"),
+        )
+
     with patch(
         "src.agents.runtime.agent_runtime.execute_agent_loop",
         side_effect=execute_agent_loop,
+    ), patch(
+        "src.agents.research_pipeline.run_two_step_research_task",
+        side_effect=passthrough_two_step,
     ), patch("asyncio.sleep", new_callable=AsyncMock):
         result = await node(_dynamic_task_inputs())
 

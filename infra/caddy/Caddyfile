@@ -57,6 +57,17 @@
 		}
 	}
 
+	handle /api/v1/* {
+		rate_limit {
+			zone public_api_per_ip {
+				key {remote_host}
+				events 120
+				window 1m
+			}
+		}
+		reverse_proxy api:3000
+	}
+
 	handle {
 		rate_limit {
 			zone app_per_ip {

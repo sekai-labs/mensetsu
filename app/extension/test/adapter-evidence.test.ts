@@ -1,30 +1,25 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { parseHtml } from './fixtures/dom-helper.js';
+import {
+  GREENHOUSE_CONFIRMATION_HTML,
+  GREENHOUSE_FORM_HTML,
+  GREENHOUSE_SOURCE_URL,
+  TOPCV_JOB_DETAIL_HTML,
+  TOPCV_SOURCE_URL
+} from './fixtures/synthetic-evidence.js';
 import { greenhouseAdapter } from '../src/content/adapters/greenhouse.js';
 import { topcvAdapter } from '../src/content/adapters/topcv.js';
 import { linkedinAdapter } from '../src/content/adapters/linkedin.js';
 import { getAdapterForUrl } from '../src/content/adapters/index.js';
 import { REASON, SITE } from '../src/shared/constants.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const evidenceDir = path.resolve(__dirname, '..', 'evidence');
-
-interface PageMetadata {
-  source_url: string;
-}
-
 describe('Adapter Evidence Verification', () => {
   describe('Greenhouse Adapter Evidence', () => {
-    const greenhouseDir = path.join(evidenceDir, 'greenhouse-2026-11-10');
-    const formHtml = fs.readFileSync(path.join(greenhouseDir, 'job-post.application-form.sanitized.html'), 'utf8');
-    const confirmationHtml = fs.readFileSync(path.join(greenhouseDir, 'confirmation.sanitized.html'), 'utf8');
-    const metadata = JSON.parse(fs.readFileSync(path.join(greenhouseDir, 'job-post.metadata.json'), 'utf8')) as PageMetadata;
+    const formHtml = GREENHOUSE_FORM_HTML;
+    const confirmationHtml = GREENHOUSE_CONFIRMATION_HTML;
+    const metadata = { source_url: GREENHOUSE_SOURCE_URL };
 
     it('matches Greenhouse job post URLs and canonicalizes to stable identity', () => {
       const url1 = 'https://job-boards.greenhouse.io/gitlab/jobs/8629019002';
@@ -78,9 +73,8 @@ describe('Adapter Evidence Verification', () => {
   });
 
   describe('TopCV Adapter Evidence', () => {
-    const topcvDir = path.join(evidenceDir, 'topcv-2026-11-10');
-    const jobDetailHtml = fs.readFileSync(path.join(topcvDir, 'job-detail.sanitized.html'), 'utf8');
-    const metadata = JSON.parse(fs.readFileSync(path.join(topcvDir, 'job-detail.metadata.json'), 'utf8')) as PageMetadata;
+    const jobDetailHtml = TOPCV_JOB_DETAIL_HTML;
+    const metadata = { source_url: TOPCV_SOURCE_URL };
 
     it('matches TopCV URLs and canonicalizes to stable viec-lam path', () => {
       assert.strictEqual(topcvAdapter.matches(metadata.source_url), true);
@@ -114,12 +108,9 @@ describe('Adapter Evidence Verification', () => {
   });
 
   describe('LinkedIn Adapter Evidence', () => {
-    const linkedinDir = path.join(evidenceDir, 'linkedin-2026-11-10');
-    const observations = JSON.parse(fs.readFileSync(path.join(linkedinDir, 'observations.json'), 'utf8')) as Record<string, unknown>;
     const url = 'https://www.linkedin.com/jobs/view/4300000000/';
 
     it('matches LinkedIn job view URLs and canonicalizes', () => {
-      assert.ok(observations);
       assert.strictEqual(linkedinAdapter.matches(url), true);
       assert.strictEqual(linkedinAdapter.canonicalize(url), 'https://linkedin.com/jobs/view/4300000000');
     });

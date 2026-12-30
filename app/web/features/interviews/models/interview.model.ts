@@ -32,33 +32,19 @@ export type WorkspaceStatsDto = Schemas['WorkspaceStatsDto']
 export type LearningStatsDto = Schemas['LearningStatsDto']
 export type QuestionStatsDto = Schemas['QuestionStatsDto']
 
-export interface StrengthEvidence {
-  skill: string
-  evidence_quote: string
-  relevance: string
-}
+export type StrengthEvidence = Schemas['StrengthEvidence']
 
-export interface GapEvidence {
-  skill: string
-  requirement_quote: string
+export type GapEvidence = Schemas['GapEvidence'] & {
   importance: 'required' | 'preferred' | 'optional'
-  recommended_focus: string
 }
 
-export interface WordingImprovement {
-  original_text: string
-  suggested_revision: string
-  rationale: string
+export type WordingImprovement = Schemas['WordingImprovement'] & {
   original_bullet?: string
   improved_bullet?: string
 }
 
-export interface MatchAnalysisResponse {
-  workspace_id: string
-  overall_match_ratio: number
-  strengths: StrengthEvidence[]
+export type MatchAnalysisResponse = Omit<Schemas['MatchAnalysis'], 'gaps' | 'wording_improvements'> & {
   gaps: GapEvidence[]
-  risks: string[]
   wording_improvements: WordingImprovement[]
 }
 
@@ -67,16 +53,14 @@ export type SourcePageResponseDto = Schemas['SourcePageResponseDto']
 export type ClaimResponseDto = Schemas['ClaimResponseDto']
 export type ClaimPageResponseDto = Schemas['ClaimPageResponseDto']
 export type CompanyDossierResponseDto = Schemas['CompanyDossierResponseDto']
-export interface LessonChapter {
+export type LessonChapter = Omit<
+  Schemas['LessonChapter'],
+  'timestamp' | 'title' | 'id' | 'session_id'
+> & {
   id?: string
   session_id?: string
   title: string
   timestamp?: string
-  estimated_minutes?: number
-  focus_area?: string
-  summary?: string
-  content?: string
-  content_markdown?: string
 }
 
 export interface VisualDiagram {
@@ -93,60 +77,29 @@ export interface VideoResource {
   duration?: string
 }
 
-export interface LearningUnitResponse {
-  id: string
-  workspace_id: string
-  skill?: string
-  title: string
-  summary?: string
-  lesson_notes?: string | null
-  depth_tier?: string | null
-  video_url?: string | null
-  video_title?: string | null
+export type LearningUnitResponse = Omit<
+  Schemas['LearningUnit'],
+  'video_resources' | 'diagram' | 'chapters'
+> & {
   video_resources?: VideoResource[] | null
-  deepened_at?: string | null
+  chapters?: LessonChapter[] | null
+  visual_diagram?: VisualDiagram
   order_index?: number
-  prerequisites: string[]
-  estimated_minutes: number
   core_concepts?: string[]
   deep_dive_markdown?: string
-  content_markdown?: string
-  chapters?: LessonChapter[]
-  visual_diagram?: VisualDiagram
   is_completed?: boolean
-  completed?: boolean
-  created_at?: string
 }
 export type LearningUnitPageResponseDto = Schemas['LearningUnitPageResponseDto']
 
-export type QuestionCategory =
-  | 'resume_deep_dive'
-  | 'project_deep_dive'
-  | 'technical_fundamentals'
-  | 'target_stack'
-  | 'system_design'
-  | 'debugging'
-  | 'behavioral'
+export type QuestionCategory = Schemas['QuestionCategory']
+export type QuestionDifficulty = Schemas['QuestionDifficulty']
 
-export type QuestionDifficulty = 'easy' | 'medium' | 'hard'
-
-export interface InterviewQuestionResponse {
-  id: string
-  workspace_id: string
-  category: QuestionCategory
-  difficulty: QuestionDifficulty
-  question: string
-  context_or_trigger?: string
-  skills_tested?: string[]
-  interviewer_intent?: string
+export type InterviewQuestionResponse = Omit<Schemas['InterviewQuestion'], 'answer_outline'> & {
   answer_outline?: string | string[]
-  strong_answer_rubric?: string[]
-  common_weaknesses?: string[]
+  context_or_trigger?: string
   common_pitfalls?: string[]
   evaluation_rubric?: string[]
-  follow_up_questions?: string[]
   source_citation_id?: string
-  created_at?: string
 }
 export type InterviewQuestionPageResponseDto = Schemas['InterviewQuestionPageResponseDto']
 

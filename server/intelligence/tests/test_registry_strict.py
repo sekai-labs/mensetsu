@@ -13,10 +13,18 @@ def test_registry_strict_validation():
     assert len(agents) >= 9
     assert all(isinstance(agent, AgentDefinition) for agent in agents)
     assert all(agent.instructions.strip() for agent in agents)
-    assert registry.get("advisor").allowed_tools == []
-
+    tool_free_agents = {
+        "advisor",
+        "curriculum",
+        "evidence-evaluator",
+        "interview-generation",
+        "lesson-writer",
+        "planner",
+        "session-writer",
+    }
     for agent in agents:
-        if agent.id == "advisor":
+        if agent.id in tool_free_agents:
+            assert agent.allowed_tools == []
             continue
         assert agent.allowed_tools
         for tool_name in agent.allowed_tools:

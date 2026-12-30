@@ -994,6 +994,7 @@ pub async fn update_workspace_objective(
 
         let resume_payload = ResumePlanPayload {
             prompt: payload.prompt.clone(),
+            llm_config: resolve_llm_config(&state, &auth_user.user_id).await?,
         };
 
         let _ = state

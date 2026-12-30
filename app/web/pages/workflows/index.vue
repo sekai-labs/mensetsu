@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppButton from '~/components/ui/AppButton.vue'
 import AppDataTable from '~/components/ui/AppDataTable.vue'
@@ -41,7 +41,7 @@ const filterType = ref<WorkflowType | 'all'>('all')
 const filterStatus = ref<RunStatus | 'all'>('all')
 const searchQuery = ref('')
 const currentCursor = ref<string | undefined>(undefined)
-const cursorHistory = ref<string[]>([])
+const cursorHistory = ref<Array<string | undefined>>([])
 
 const {
   data: runsPage,
@@ -161,26 +161,36 @@ const formatDuration = (ms?: number | null) => {
 }
 
 /**
+ * Resets cursor-based pagination back to the first page.
+ * Clears both the active cursor and the history of previous cursors.
+ */
+const resetPagination = () => {
+  currentCursor.value = undefined
+  cursorHistory.value = []
+}
+
+watch([filterType, filterStatus], resetPagination)
+
+/**
  * Advances to the next page, pushing the current cursor onto history.
  *
- * No-ops when there is no next cursor.
+ * The page-one cursor is `undefined`, so it is pushed as well; this keeps
+ * `handlePrevPage` able to return to page one.
  */
 const handleNextPage = () => {
   if (!nextCursor.value) return
-  if (currentCursor.value) {
-    cursorHistory.value.push(currentCursor.value)
-  }
+  cursorHistory.value.push(currentCursor.value)
   currentCursor.value = nextCursor.value
 }
 
 /**
  * Returns to the previous page by popping cursor history.
  *
- * Sets the cursor to `undefined` when history is empty.
+ * No-op when already on the first page.
  */
 const handlePrevPage = () => {
-  const prev = cursorHistory.value.pop()
-  currentCursor.value = prev
+  if (!cursorHistory.value.length) return
+  currentCursor.value = cursorHistory.value.pop()
 }
 
 const handleRetryRun = async (run: { id: string; workflow_id: string; workspace_id: string }) => {
